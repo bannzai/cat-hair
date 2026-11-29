@@ -4,7 +4,7 @@ extends MeshInstance3D
 
 ## 房の輪郭と家具の縁を表せる格子の間隔 (m)。1 辺 6 m の部屋で約 3,600 頂点。
 const SPACING: float = 0.1
-## 厚い塊の高さの上限 (m)。床に入った毛は床の裏に隠れる。
+## 立った人のひざを超え、ソファの背 (85 cm) と並ぶ山の高さ (m)。
 const MAX_HEIGHT: float = 0.84
 ## 1 m² にこの本数が埋もれているとき、毛が床全面を覆う。
 const FULL_DENSITY: float = 14000.0
@@ -131,8 +131,6 @@ func refill_area(spec: Dictionary, point: Vector3) -> Dictionary:
 
 ## 毛を取った場所を中心に、次の描画で沈める量を足す。同時に複数本取った時も面の更新は一度で済む。
 func pluck(point: Vector3, bucket: Dictionary) -> void:
-	if not visible or height_at(point) <= 0.0:
-		return
 	if _cuts.is_empty():
 		_apply_cuts.call_deferred(bucket)
 	var center: Vector2 = (Vector2(point.x, point.z) - _bounds.position) / _bounds.size
@@ -149,7 +147,7 @@ func pluck(point: Vector3, bucket: Dictionary) -> void:
 
 ## 山の頂点・法線と、その上の毛の姿勢を同じ高さに合わせる。
 func _apply_cuts(bucket: Dictionary) -> void:
-	var old_heights: PackedFloat32Array = _heights
+	var old_heights: PackedFloat32Array = _heights.duplicate()
 	var dirty := Rect2i()
 	for i: int in _cuts:
 		_heights[i] = maxf(-DEPTH_STEP, _heights[i] - _cuts[i])

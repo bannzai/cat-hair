@@ -51,8 +51,8 @@ const INVALID_COLOR: Color = Color(0.0, 0.0, 0.0, 0.0)
 const EXCLUSION_RETRY_LIMIT: int = 64
 ## 表面の向きを変えない時の面の局所基底 (+Y が上向きの法線)
 const UPWARD_BASIS: Basis = Basis.IDENTITY
-## 1 本ずつ描く毛の本数の既定の上限 (屋敷全体)。決めた計測は ADR 0002 の 2026-11-27 (issue #65) の追記
-const DEFAULT_DRAW_BUDGET: int = 240000
+## 1 本ずつ描く毛の本数の既定の上限 (屋敷全体)。決めた計測は ADR 0002 の 2026-11-29 (issue #90) の追記
+const DEFAULT_DRAW_BUDGET: int = 360000
 ## 描き足しの乱数のシードを、配置の乱数のシードからずらす幅。同じシードだと描き足す毛が配置の最初の毛と同じ位置・色の
 ## 列をたどるため、別の列にする。populate の同じシードで描き足しも同じになればよく、1 で足りる
 const REFILL_SEED_OFFSET: int = 1
@@ -807,27 +807,14 @@ func intersect_surfaces(from: Vector3, direction: Vector3, max_distance: float) 
 
 ## 根元が半径内にある毛を近い順に返す。順番が不要な時は、指定本数が見つかったところで探索を終える。
 func find_hairs_near(
-	surface_index: int, point: Vector3, radius: float, max_count: int, nearest_first: bool = true
+	surface_index: int, point: Vector3, radius: float, max_count: int,
+	nearest_first: bool = true, group: int = -1,
 ) -> PackedInt32Array:
-	var result: PackedInt32Array = PackedInt32Array()
 	if surface_index < 0 or surface_index >= _buckets.size() or max_count <= 0:
-		return result
-	var bucket: Dictionary = _buckets[surface_index]
-	var transforms: Array[Transform3D] = bucket["transforms"]
-	var hair_ids: PackedInt32Array = bucket["hair_ids"]
-	var candidates: Array[Vector2] = []
-	var radius_sq: float = radius * radius
-	for slot: int in range((bucket["multimesh"] as MultiMesh).visible_instance_count):
-		var dist_sq: float = transforms[slot].origin.distance_squared_to(point)
-		if dist_sq <= radius_sq:
-			candidates.append(Vector2(dist_sq, float(hair_ids[slot])))
-			if not nearest_first and candidates.size() == max_count:
-				break
-	if nearest_first:
-		candidates.sort()
-	for index: int in range(mini(max_count, candidates.size())):
-		result.append(int(candidates[index].y))
-	return result
+		return PackedInt32Array()
+	return HairNearby.find(
+		_buckets[surface_index], point, radius, max_count, nearest_first, group, classify_hair_color
+	)
 
 
 ## 共有メッシュ・マテリアルを用意し、毛 ID の逆引き配列を total 本分確保する

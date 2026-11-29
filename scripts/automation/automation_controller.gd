@@ -224,19 +224,14 @@ static func remove_picked_hairs(
 	world: MansionWorld, surface_index: int, color_id: StringName, count: int, near_point: Vector3
 ) -> void:
 	var hair_field: Node3D = world.get_hair_field()
-	var picked_ids: PackedInt32Array = PackedInt32Array()
-	for hair_id: int in hair_field.find_hairs_near(
-		surface_index, near_point, INF, hair_field.get_surface_remaining_count(surface_index)
-	):
-		if picked_ids.size() >= count:
-			break
-		if world.get_hair_color_id(hair_id) == color_id:
-			picked_ids.append(hair_id)
+	var group: int = SurfaceHairScript.STANDARD_COLORS.find(color_id)
+	if group < 0:
+		return
+	var picked_ids: PackedInt32Array = hair_field.find_hairs_near(
+		surface_index, near_point, INF, count, true, group
+	)
 	HairFieldScript.remove_buried_hairs(
-		hair_field,
-		surface_index,
-		SurfaceHairScript.STANDARD_COLORS.find(color_id),
-		count - picked_ids.size(),
+		hair_field, surface_index, group, count - picked_ids.size(),
 	)
 	for hair_id: int in picked_ids:
 		hair_field.remove_hair(hair_id)

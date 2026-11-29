@@ -92,13 +92,20 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		var hit: Dictionary = field.intersect_surfaces(edge, Vector3.DOWN, 2.1)
 		_check(not hit.is_empty() and (hit["point"] as Vector3).y > 0,
 			"%s の壁の内面から 5 cm の床に毛が積もる" % room.display_name)
-		var floor_index: int = layout.surfaces.find(layout.find_surface(
-			StringName("%s_floor" % room.room_id)))
-		var tallest: float = 0.0
-		for slot: int in range(field.get_surface_visible_instance_count(floor_index)):
-			var id: int = field.get_hair_id_at_slot(floor_index, slot)
-			tallest = maxf(tallest, field.get_hair_transform(id).origin.y)
-		_check(tallest >= 0.4, "%s に高さ 0.4 m 以上の山がある (%.2f m)" % [room.display_name, tallest])
+		# 頂点そのものを測り、床から浮かせた個々の毛の根元の高さを山に加えない。
+		var layer: FloorFur = field.get_node("HairSurface_%s_floor" % room.room_id).get_child(0)
+		var vertices: PackedVector3Array = layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var peak := Vector3.ZERO
+		for vertex: Vector3 in vertices:
+			if vertex.y > peak.y:
+				peak = vertex
+		var second: float = 0.0
+		for vertex: Vector3 in vertices:
+			if Vector2(vertex.x - peak.x, vertex.z - peak.z).length() >= 1.5:
+				second = maxf(second, vertex.y + layer.position.y)
+		_check(peak.y + layer.position.y >= 0.4 and second >= 0.4,
+			"%s の床に 1.5 m 以上離れて高さ 0.4 m 以上の山がある (%.2f / %.2f m)"
+			% [room.display_name, peak.y + layer.position.y, second])
 
 
 ## 手で 1 本抜くと残り本数が 9,999,998 本になり、描いている毛の本数は変わらないか
@@ -113,8 +120,26 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 	var near_height: float = _floor_height(hair_field, point)
 	var far_point: Vector3 = point + Vector3.RIGHT
 	var far_height: float = _floor_height(hair_field, far_point)
+	var neighbors: PackedInt32Array = hair_field.find_hairs_near(0, point, 0.22, 4)
+	var witness: int = -1
+	for neighbor: int in neighbors:
+		if neighbor != aimed:
+			witness = neighbor
+			break
+	var before_root := Vector3.ZERO
+	var before_ground: float = 0.0
+	if witness >= 0:
+		before_root = hair_field.get_hair_transform(witness).origin
+		before_ground = _floor_height(hair_field, before_root)
 	await _checker._press_physical_key(KEY_E)
 	await _checker.process_frame
+	if witness >= 0:
+		var root_after: Vector3 = hair_field.get_hair_transform(witness).origin
+		var drop: float = before_ground - _floor_height(hair_field, before_root)
+		_check(drop > 0.001 and absf(before_root.y - root_after.y - drop) < 0.001,
+			"抜かなかった隣の毛も山肌と同じ距離だけ沈む")
+	else:
+		_check(false, "抜く毛の隣に山肌への追従を測れる毛がある")
 	_check(near_height - _floor_height(hair_field, point) >
 		far_height - _floor_height(hair_field, far_point) + 0.001,
 		"取った毛の根元の層が 1 m 離れた所より先に下がる")
@@ -130,6 +155,20 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 			HairFieldScript.count_drawn_hairs(hair_field),
 		],
 	)
+	var after_one: float = _floor_height(hair_field, point)
+	var taken: int = 0
+	for _i: int in range(29):
+		var target := Vector3(point.x, _floor_height(hair_field, point), point.z)
+		var ids: PackedInt32Array = hair_field.find_hairs_near(0, target, 0.25, 1)
+		if ids.is_empty():
+			break
+		var root: Vector3 = hair_field.get_hair_transform(ids[0]).origin
+		taken += main.hand.pluck_at({"surface_index": 0, "point": root})
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(taken == 29 and after_one - _floor_height(hair_field, point) > 0.01
+		and absf(far_height - _floor_height(hair_field, far_point)) < 0.001,
+		"同じ房で合計 30 本取ると最初の 1 本より 1 cm 以上沈み、離れた所の高さは保たれる")
 
 
 ## 上から照準を落とした交点の高さ。床の外では 0 を返す。
