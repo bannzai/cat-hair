@@ -122,6 +122,9 @@ func _capture_scenes() -> bool:
 	var ok: bool = await _verify_windowed_mouse_capture(main)
 	if ok:
 		ok = await _capture_look_prototype(main, game_state)
+	if ok:
+		game_state.apply_tuning_and_rebuild(MansionTuningScript.new(), false)
+		ok = await preload("res://scripts/dev/screenshot_floor_piles.gd").capture(self, main, _capture)
 	_cleanup(main, game_state, created_state)
 	return ok
 
