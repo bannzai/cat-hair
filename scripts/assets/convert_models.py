@@ -3,18 +3,14 @@
 AGENTS.md「検証方法」)。書き出した glb は assets/models/ に commit し、ゲームはこのスクリプトを実行しない。
 
 使い方: blender -b [<.blend>] -P scripts/assets/convert_models.py -- <種類> <出力の glb> [<入力>...]
-  種類 arms:  入力は FBX と肌のテクスチャ (fps arms (rigged only) の FPS ARMS RIG 1.fbx と new_diff.png)。
-              骨は残す (ゲームが親指と人差し指の骨を回してつまむ形にするため)
   種類 buyer: <.blend> に NPC male Steve の steve_npc1.blend を渡し、入力に同じ zip を展開したディレクトリを渡す。
               顔と頭の写真のテクスチャを、写真でない単色に差し替える (Steam で売る物に実在の人の顔を出さないため。
               issue #15 で決めた)。立ち姿の動き (idol) の最初の形でメッシュを固め、骨を外す (動かさない置き物のため)
-どちらも、読んだモデルの骨・メッシュ・材質・画像の一覧を標準出力に出す (ゲーム側の骨の名前・大きさを決める材料)。
+読んだモデルの骨・メッシュ・材質・画像の一覧を標準出力に出す (ゲーム側の大きさを決める材料)。
 """
 import os
-import re
 import sys
 
-import bmesh
 import bpy
 
 # steve_npc1.blend の材質ごとに貼る画像 (zip の中のファイル名)。この blend は古い Blender の材質の形式で画像を
@@ -37,10 +33,6 @@ BUYER_FLAT_COLORS = {
     "mouth2.000": FACE_SKIN_COLOR,
     "eye.000": EYE_COLOR,
 }
-# 右手の骨の名前 (Rigify の名前。手首・手のひら・指)。腕のメッシュはこの骨に最も強く結び付いた頂点だけを残す
-RIGHT_HAND_BONE = re.compile(r"^(hand|palm_[a-z]+|thumb\.\d+|f_[a-z]+\.\d+)\.R$")
-# 腕の肌の粗さ。人の肌は薄く艶があり、布 (0.8) より少しだけ光を返す見当
-SKIN_ROUGHNESS = 0.65
 # 立ち姿として固める動きの名前と、その動きの中の時刻 (frame)。steve_npc1.blend の動きの一覧 (ACTION の行) の、
 # 立って待つ動き idol の最初の形
 STANDING_ACTION_NAME = "idol"
@@ -116,52 +108,6 @@ def bake_standing_pose() -> None:
     bpy.data.objects.remove(rig)
 
 
-def attach_skin_texture(texture_path: str) -> None:
-    """FBX が画像を相対パスで見つけられなかった材質に、肌のテクスチャを貼る"""
-    image = bpy.data.images.load(texture_path)
-    image.pack()
-    for material in bpy.data.materials:
-        material.use_nodes = True
-        nodes = material.node_tree.nodes
-        bsdf = next((node for node in nodes if node.type == "BSDF_PRINCIPLED"), None)
-        if bsdf is None:
-            continue
-        # FBX の材質は金属の値を持ち込み、肌が銅のように光った (PR #69 の最初の撮影)。肌は金属でなく、艶の少ない値にする。
-        # 画像がすでにつながっている材質にも掛ける
-        bsdf.inputs["Metallic"].default_value = 0.0
-        bsdf.inputs["Roughness"].default_value = SKIN_ROUGHNESS
-        if bsdf.inputs["Base Color"].is_linked:
-            continue
-        texture_node = nodes.new("ShaderNodeTexImage")
-        texture_node.image = image
-        material.node_tree.links.new(texture_node.outputs["Color"], bsdf.inputs["Base Color"])
-        print("ATTACH", material.name, image.name)
-
-
-def keep_only_right_hand() -> None:
-    """腕のメッシュから、右手 (手のひら・指) の骨に最も強く結び付いた頂点だけを残し、腕と左手の頂点を消す。
-    ゲームは右手だけを見せ、肩から手首は基本の形の袖と前腕で結ぶ。骨を縮めて隠すと、2 つの骨にまたがる肘と手首の肌が
-    離れた 2 点の間に引き伸ばされ、手から細い棘が伸びて見えた (PR #69 の df6437b・3e12482 の撮影 pull-suit-pinch)"""
-    for obj in [candidate for candidate in bpy.data.objects if candidate.type == "MESH"]:
-        names = {group.index: group.name for group in obj.vertex_groups}
-        mesh = obj.data
-        bm = bmesh.new()
-        bm.from_mesh(mesh)
-        deform = bm.verts.layers.deform.active
-        doomed = []
-        for vert in bm.verts:
-            weights = vert[deform] if deform is not None else {}
-            strongest = max(weights.items(), key=lambda item: item[1])[0] if len(weights) else None
-            if strongest is None or not RIGHT_HAND_BONE.match(names.get(strongest, "")):
-                doomed.append(vert)
-        print("KEEP_RIGHT_HAND", obj.name, "removed", len(doomed))
-        bmesh.ops.delete(bm, geom=doomed, context="VERTS")
-        bm.to_mesh(mesh)
-        bm.free()
-        mesh.update()
-        print("KEEP_RIGHT_HAND", obj.name, "kept", len(mesh.vertices))
-
-
 def export_glb(out_path: str) -> None:
     """場面を glb に書き出す (画像は glb の中に入れる。動きは入れない)"""
     bpy.ops.export_scene.gltf(
@@ -176,12 +122,7 @@ def main() -> None:
     """引数の種類に合わせて読み込み・加工・書き出しを行う"""
     args = sys.argv[sys.argv.index("--") + 1:]
     kind, out_path = args[0], args[1]
-    if kind == "arms":
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.fbx(filepath=args[2])
-        attach_skin_texture(args[3])
-        keep_only_right_hand()
-    elif kind == "buyer":
+    if kind == "buyer":
         bake_standing_pose()
         assign_buyer_materials(args[2])
     else:

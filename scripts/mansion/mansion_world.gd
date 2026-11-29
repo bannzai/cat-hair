@@ -158,6 +158,17 @@ func get_trader_position() -> Vector3:
 	return _trader.global_position if _trader != null else Vector3.ZERO
 
 
+## 買取業者を歩行の障害物にせず、肩幅と靴から帽子までを含む範囲で照準との交点を返す。外れたら null。
+func intersect_trader(from: Vector3, direction: Vector3) -> Variant:
+	if _trader == null:
+		return null
+	# 体のモデルは頭のてっぺんを TRADER_HEIGHT_M に合わせてあり、上に 1 cm の余裕を取る。
+	var bounds: AABB = AABB(
+		_trader.global_position + Vector3(-0.28, 0.0, -0.16), Vector3(0.56, TRADER_HEIGHT_M + 0.01, 0.32)
+	)
+	return bounds.intersects_ray(from, direction)
+
+
 ## 最初の部屋の南西の隅 (裏口の側) に買取業者を立たせる
 func _build_trader(layout: MansionLayout) -> void:
 	if layout.rooms.is_empty():

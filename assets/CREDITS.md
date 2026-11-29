@@ -86,12 +86,6 @@
 - ライセンス: CC0 1.0。クレジット表記は不要
 - 改変: なし (ニットを掛ける椅子として置く。ニットの掛け布はゲームが基本の形で足す)
 
-- ファイル: `models/first_person_arms.glb`
-- 素材名・作者: fps arms (rigged only) / para (OpenGameArt)。作者の記載では MakeHuman の出力を元にしている
-- 入手 URL: https://opengameart.org/content/fps-arms-rigged-only (`fps arms.7z` の `FPS ARMS RIG 1.fbx` と `new_diff.png`)
-- ライセンス: CC0 1.0 (配布ページの License(s) 欄)。クレジット表記は不要
-- 改変: Blender で FBX を読み、肌のテクスチャを貼り、右手の骨に結び付いた頂点だけを残して glb に書き出した (`scripts/assets/convert_models.py`。`.github/workflows/convert-models.yml` が GitHub Actions で実行する)
-
 - ファイル: `models/buyer.glb`
 - 素材名・作者: NPC male Steve / supersteve (OpenGameArt)
 - 入手 URL: https://opengameart.org/content/npc-male-steve (`steve_npc1.zip` の `steve_npc1.blend` と服・腕・靴のテクスチャ)
@@ -122,4 +116,4 @@
 
 ## 床の毛
 
-`textures/floor_fur.png` は本作のために Python と Pillow で描いた画像。色と曲がり方が異なる短い毛を重ね、端をまたぐ毛は反対側にも描いている。
+`textures/floor_fur.png` は本作のために Ruby で白・黒・茶の先細りのベジェ曲線を重ね、resvg で描画した画像。端をまたぐ毛は反対側にも描いている。
