@@ -6,6 +6,9 @@ extends RefCounted
 ## ひと房の周囲を少数の区画で探索できる一辺の長さ (m)。
 const CELL_SIZE: float = 0.5
 
+## 片手で取る程度の本数だけ、距離順の挿入にする。多数の範囲道具では全体をまとめてソートする。
+const INSERTION_LIMIT: int = 8
+
 ## 床に沿った区画ごとに、そこに根元を置いた MultiMesh のスロットを持つ。
 var _cells: Dictionary[Vector2i, Dictionary] = {}
 
@@ -26,6 +29,11 @@ func erase(slot: int, root: Vector3) -> void:
 		_cells.erase(cell)
 
 
+## 一つの区画の根元。区画どうしは重ならないため、複数の房が沈んでも各根元は一度だけ更新する。
+func slots_at(cell: Vector2i) -> PackedInt32Array:
+	return PackedInt32Array(_cells[cell].keys()) if _cells.has(cell) else PackedInt32Array()
+
+
 ## 指定した水平範囲と重なる区画のスロットを列挙する。
 func slots_in(area: Rect2) -> PackedInt32Array:
 	var slots := PackedInt32Array()
@@ -33,9 +41,7 @@ func slots_in(area: Rect2) -> PackedInt32Array:
 	var last := Vector2i((area.end / CELL_SIZE).floor())
 	for z: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
-			var cell := Vector2i(x, z)
-			if _cells.has(cell):
-				slots.append_array(PackedInt32Array(_cells[cell].keys()))
+			slots.append_array(slots_at(Vector2i(x, z)))
 	return slots
 
 
@@ -48,7 +54,7 @@ func find(
 	var hair_ids: PackedInt32Array = bucket["hair_ids"]
 	var colors: PackedColorArray = bucket["colors"]
 	# 到達距離のないロボットもまず近傍を探す。要求本数に足りない時だけ面全体に広げる。
-	if nearest_first and is_inf(radius) and max_count <= 8:
+	if nearest_first and is_inf(radius) and max_count <= INSERTION_LIMIT:
 		var close: PackedInt32Array = find(
 			bucket, point, 2.0 * CELL_SIZE, max_count, true, group, classify
 		)
@@ -58,7 +64,7 @@ func find(
 	var candidates: Array[Vector2] = []
 	var limit: float = radius * radius
 	# 手・ロボットが一度に取る少数なら挿入で足りる。範囲道具の多数の候補は最後にまとめて並べる。
-	var bounded: bool = max_count <= 8
+	var bounded: bool = max_count <= INSERTION_LIMIT
 	var slots: Variant
 	if nearest_first and radius <= 4.0 * CELL_SIZE:
 		var extent := Vector2.ONE * radius

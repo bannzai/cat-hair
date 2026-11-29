@@ -4,6 +4,8 @@ extends MeshInstance3D
 
 ## 房の輪郭と家具の縁を表せる格子の間隔 (m)。1 辺 6 m の部屋で約 3,600 頂点。
 const SPACING: float = 0.1
+## 傾きは格子間隔の 1 割だけ横の高さで測る。根元を更新する範囲にもこの分を含める。
+const SLOPE_SAMPLE_M: float = SPACING * 0.1
 ## 立った人のひざを超え、ソファの背 (85 cm) と並ぶ山の高さ (m)。
 const MAX_HEIGHT: float = 0.84
 ## 1 m² にこの本数が埋もれているとき、毛が床全面を覆う。
@@ -42,7 +44,7 @@ func _slope_at(point: Vector3, height: float, depth: float, heights: PackedFloat
 	if height <= 0.0:
 		return Basis.IDENTITY
 	var p: Vector2 = Vector2(point.x, point.z)
-	var step: float = SPACING * 0.1
+	var step: float = SLOPE_SAMPLE_M
 	var dx: float = maxf(_sample(p + Vector2.RIGHT * step, heights) - depth, 0.0) - height
 	var dz: float = maxf(_sample(p + Vector2.DOWN * step, heights) - depth, 0.0) - height
 	return Basis(Quaternion(Vector3.UP, Vector3(-dx, step, -dz).normalized()))
@@ -59,6 +61,7 @@ func build(spec: Dictionary, buried: int) -> void:
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	var noise: FastNoiseLite = FastNoiseLite.new()
+	# 玄関ではソファ幅ほどの起伏がいくつか並び、居間の入口からも輪郭を見分けられる間隔。
 	noise.frequency = 0.58
 	noise.fractal_octaves = 2
 	_heights.resize(_grid.x * _grid.y)
@@ -72,6 +75,7 @@ func build(spec: Dictionary, buried: int) -> void:
 				var local: Vector3 = footprint["inverse"] * Vector3(p.x, frame.origin.y, p.y)
 				var outside: Vector2 = Vector2(absf(local.x), absf(local.z)) - footprint["half"]
 				margin = minf(margin, maxf(outside.x, outside.y))
+			# なだらかな谷にも 6.5 cm 残す。敷物の下だけは 6 mm に抑え、外側へ距離に応じて戻す。
 			var mound: float = smoothstep(-0.32, 0.58, relief)
 			# 縁の格子は敷物の下に入る薄さにし、外では床板を覆ったまま山へつなぐ。
 			var h: float = 0.065 + (MAX_HEIGHT - 0.065) * mound * mound
@@ -116,7 +120,7 @@ func update_buried(buried: int, bucket: Dictionary) -> void:
 	_depth = next
 	position.y = -_depth
 	visible = _depth < MAX_HEIGHT
-	_redrape(bucket, _heights, old, _bounds)
+	_redrape(bucket, _heights, old, (bucket["nearby"] as HairNearby).slots_in(_bounds))
 
 
 ## 掘った所で露出する次の毛を、同じ房の範囲に置く。
@@ -136,7 +140,7 @@ func pluck(point: Vector3, bucket: Dictionary) -> void:
 	var center: Vector2 = (Vector2(point.x, point.z) - _bounds.position) / _bounds.size
 	center *= Vector2(_grid - Vector2i.ONE)
 	var cell := Vector2i(center.round())
-	# 周囲約 30 cm の房が一緒に沈み、同じ所で数百本取るとひざ丈の山から床がのぞく。
+	# 中心は 1 本で 5 mm 下げ、30 cm 先で 0 にする。1 本では山を残し、300 本で床板が見える深さを取る。
 	for z: int in range(maxi(0, cell.y - 3), mini(_grid.y, cell.y + 4)):
 		for x: int in range(maxi(0, cell.x - 3), mini(_grid.x, cell.x + 4)):
 			var weight: float = 1.0 - smoothstep(0.0, 3.0, center.distance_to(Vector2(x, z)))
@@ -149,18 +153,27 @@ func pluck(point: Vector3, bucket: Dictionary) -> void:
 func _apply_cuts(bucket: Dictionary) -> void:
 	var old_heights: PackedFloat32Array = _heights.duplicate()
 	var dirty := Rect2i()
+	var touched: Dictionary[Vector2i, bool] = {}
+	var step: Vector2 = _bounds.size / Vector2(_grid - Vector2i.ONE)
 	for i: int in _cuts:
 		_heights[i] = maxf(-DEPTH_STEP, _heights[i] - _cuts[i])
 		@warning_ignore("integer_division")
 		var cell := Vector2i(i % _grid.x, i / _grid.x)
 		var area := Rect2i(cell, Vector2i.ONE)
 		dirty = area if dirty.size == Vector2i.ZERO else dirty.merge(area)
+		# この頂点を使う三角形と、傾きのサンプルが届く隣の根元だけを対象にする。
+		var center: Vector2 = _bounds.position + Vector2(cell) * step
+		var reach: Vector2 = step + Vector2.ONE * SLOPE_SAMPLE_M
+		var first := Vector2i(((center - reach) / HairNearby.CELL_SIZE).floor())
+		var last := Vector2i(((center + reach) / HairNearby.CELL_SIZE).floor())
+		for z: int in range(first.y, last.y + 1):
+			for x: int in range(first.x, last.x + 1):
+				touched[Vector2i(x, z)] = true
 	_cuts.clear()
-	var step: Vector2 = _bounds.size / Vector2(_grid - Vector2i.ONE)
 	dirty = dirty.grow(1).intersection(Rect2i(Vector2i.ZERO, _grid))
 	_update_mesh(dirty)
-	var area := Rect2(_bounds.position + Vector2(dirty.position) * step, Vector2(dirty.size) * step)
-	_redrape(bucket, old_heights, _depth, area.grow(SPACING))
+	for cell: Vector2i in touched:
+		_redrape(bucket, old_heights, _depth, (bucket["nearby"] as HairNearby).slots_at(cell))
 
 
 ## 格子の変更範囲の頂点と法線を更新し、色・UV・面のつながりを保って描き直す。
@@ -185,14 +198,14 @@ func _update_mesh(dirty: Rect2i) -> void:
 
 
 ## 高さまたは傾きの変わった格子に乗っている根元を、新しい山肌へ移す。
-func _redrape(bucket: Dictionary, old_heights: PackedFloat32Array, old: float, area: Rect2) -> void:
+func _redrape(
+	bucket: Dictionary, old_heights: PackedFloat32Array, old: float, slots: PackedInt32Array
+) -> void:
 	var transforms: Array[Transform3D] = bucket["transforms"]
 	var strands: MultiMesh = bucket["multimesh"]
-	for slot: int in (bucket["nearby"] as HairNearby).slots_in(area):
+	for slot: int in slots:
 		var strand: Transform3D = transforms[slot]
 		var p := Vector2(strand.origin.x, strand.origin.z)
-		if not area.has_point(p):
-			continue
 		var old_height: float = maxf(_sample(p, old_heights) - old, 0.0)
 		var new_height: float = height_at(strand.origin)
 		if old_height == 0.0 and new_height == 0.0:
