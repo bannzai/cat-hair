@@ -10,8 +10,7 @@ const SLOPE_SAMPLE_M: float = SPACING * 0.1
 const MAX_HEIGHT: float = 0.84
 ## 1 m² にこの本数が埋もれているとき、毛が床全面を覆う。
 const FULL_DENSITY: float = 14000.0
-## 1 本分の体積は、初期の各三角形の底面積 × 3 頂点の平均高さを合計し、床の初期本数で割った値。
-## 手で 100 本取っても急な穴にならず、離れた房は保てるよう、まず半径 60 cm の房に配る。
+## 1 本分の体積をまず半径 60 cm の房に配り、手で 100 本取っても急な穴ができず、離れた房の高さも保てるようにする。
 const PICK_RADIUS_CELLS: int = 6
 ## 回収位置を持たない、部屋全体にかかる道具を表す格子外の位置。
 const WHOLE_FLOOR := Vector2i(-1, -1)
@@ -24,7 +23,7 @@ var _heights: PackedFloat64Array
 var _full_heights: PackedFloat64Array
 ## 頂点の高さ 1 m が山の体積に寄与する面積 (接する三角形の面積の各 1/3)。
 var _areas: PackedFloat64Array
-## この床から 1 本を回収したときに引く体積 (m³)。
+## 1 本分の体積 (m³)。初期の各三角形の底面積 × 3 頂点の平均高さを合計し、床の初期本数で割る。
 var _volume_per_hair: float
 ## この床に最初に割り当てた、描く毛と埋もれた毛を合わせた本数。
 var _initial_count: int

@@ -205,6 +205,7 @@ static func count_surface_groups(field: Node3D, surface_index: int) -> PackedInt
 ## field の表面 surface_index の埋もれた毛 (描いていない毛) から、色の系統 group の毛を最大 count 本消し、
 ## 消した本数を返す。描いている同じ色の毛が足りない時に、GameState と同じ本数を減らすために使う
 ## (掃除ロボットが取った毛・部屋ごとにかける道具)。公開の関数の数の上限に収めるため add_hair と同じく field を受け取る
+## point を渡すロボットは回収位置の周りから、位置を省く部屋全体の道具は床全体から山の体積を引く。
 static func remove_buried_hairs(
 	field: Node3D, surface_index: int, group: int, count: int, point: Vector3 = Vector3.INF
 ) -> int:
