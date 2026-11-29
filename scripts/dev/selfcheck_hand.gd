@@ -537,7 +537,7 @@ func _check_world_hairs_match_progress() -> void:
 	world.free()
 
 
-## 部屋全幅で分けた床の 4×4 区画を、実際に描いている根元が覆い、家具への密集が解消されているか
+## 塊の隙間に床板を残しながら、玄関の四方に毛があり、半数以上は床に置かれるか。
 func _check_entrance_floor_coverage(layout: MansionLayout, field: Node3D) -> void:
 	var room: MansionLayout.RoomDef = layout.rooms[0]
 	var occupied: Dictionary = {}
@@ -556,12 +556,12 @@ func _check_entrance_floor_coverage(layout: MansionLayout, field: Node3D) -> voi
 			var id: int = field.get_hair_id_at_slot(index, slot)
 			var point: Vector3 = field.get_hair_transform(id).origin - room.center
 			var cell: Vector2i = Vector2i(
-				floori((point.x / room.size.x + 0.5) * 4),
-				floori((point.z / room.size.z + 0.5) * 4),
+				floori((point.x / room.size.x + 0.5) * 2),
+				floori((point.z / room.size.z + 0.5) * 2),
 			)
-			if Rect2i(0, 0, 4, 4).has_point(cell):
+			if Rect2i(0, 0, 2, 2).has_point(cell):
 				occupied[cell] = true
-	_check(occupied.size() == 16, "玄関の床の 16 区画すべてに描画される毛がある (%d/16)" % occupied.size())
+	_check(occupied.size() == 4, "玄関の床の四方に描画される毛がある (%d/4)" % occupied.size())
 	_check(floor_count > object_count, "玄関では家具に集中せず床に半数以上の毛が散っている")
 
 

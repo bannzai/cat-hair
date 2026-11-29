@@ -77,10 +77,12 @@ static func _counts(rows: Array) -> Array[PackedInt32Array]:
 
 
 ## 同じ種と描画枠で床の毛を置く。埋もれた本数だけを変えて、掃除の途中と再読み込みした時の形を比べる。
-static func _make_floor_with_buried(buried: int, initial_buried: int = -1) -> Node3D:
+static func _make_floor_with_buried(
+	buried: int, initial_buried: int = -1, floor_fur: bool = true
+) -> Node3D:
 	var field := HairFieldScript.new()
 	field.draw_budget = 256
-	field.add_oriented_surface("floor", Transform3D.IDENTITY, FUR_FLOOR_SIZE, 1.0, [], true)
+	field.add_oriented_surface("floor", Transform3D.IDENTITY, FUR_FLOOR_SIZE, 1.0, [], floor_fur)
 	field.populate_with_group_counts(_counts([PackedInt32Array([field.draw_budget + buried, 0, 0])]),
 		HairFieldScript.DEFAULT_SEED,
 		PackedInt32Array([field.draw_budget + initial_buried])
@@ -131,7 +133,7 @@ func _check_picks_and_drops_in_one_frame() -> void:
 
 ## 層が床下に隠れる最少の本数と、層が最も厚くなる本数を超えた側で、毛の根元と照準の当たる高さを確かめる。
 func _check_floor_fur_density_limits() -> void:
-	var bare: Node3D = _make_floor_with_buried(0)
+	var bare: Node3D = _make_floor_with_buried(0, -1, false)
 	var one: Node3D = _make_floor_with_buried(1)
 	var layer: FloorFur = one.get_child(0).get_child(0) as FloorFur
 	_check(layer != null and not layer.visible and _same_floor_roots_and_hits(one, bare),
