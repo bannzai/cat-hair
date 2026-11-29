@@ -263,8 +263,8 @@ func _verify_bulk_pick(main: Node3D, state: Node) -> void:
 	for vertex: Vector3 in vertices:
 		if layer.height_at(vertex) > layer.height_at(peak):
 			peak = vertex
-	var before: float = layer.height_at(peak)
-	var volume: float = _mesh_volume(layer)
+	var height_before_pick: float = layer.height_at(peak)
+	var volume_before_pick: float = _mesh_volume(layer)
 	var initial: int = state.automation.get_initial_surface_hairs(surface.surface_id)
 	var left: int = field.get_surface_remaining_count(0)
 	var half := floori(initial * 0.5)
@@ -272,8 +272,8 @@ func _verify_bulk_pick(main: Node3D, state: Node) -> void:
 	_check(Pick.robot_pick(main, 0, peak, left - half), "ロボットが床の残りをちょうど半分にする")
 	await _checker.process_frame
 	await _checker.process_frame
-	var drop := before - layer.height_at(peak)
-	var volume_ratio := _mesh_volume(layer) / volume
+	var drop := height_before_pick - layer.height_at(peak)
+	var volume_ratio := _mesh_volume(layer) / volume_before_pick
 	print("ロボット回収後の高低差 %.5f m、残り体積の割合 %.7f" % [drop, volume_ratio])
 	_check(drop >= 0.10 and absf(volume_ratio - float(half) / left) < 0.0001,
 		"半分取るとその峰が 10 cm 以上下がり、山の体積が床の残り本数の割合に一致する")
