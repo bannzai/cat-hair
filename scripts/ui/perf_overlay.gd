@@ -47,11 +47,6 @@ func _ready() -> void:
 	set_overlay_visible(false)
 
 
-## 表示の出し入れを切り替える
-func toggle() -> void:
-	set_overlay_visible(not visible)
-
-
 ## 表示を出す・隠す。出す時はすぐに描き直す
 func set_overlay_visible(shown: bool) -> void:
 	visible = shown

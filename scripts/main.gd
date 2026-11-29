@@ -181,6 +181,7 @@ func _ready() -> void:
 
 	_game_state = _resolve_game_state()
 	_build_hand_ui()
+	set_debug_hud_visible(false)
 	if not _game_state.state_changed.is_connected(_refresh_hud):
 		_game_state.state_changed.connect(_refresh_hud)
 	if not _game_state.mansion_rebuilt.is_connected(_on_mansion_rebuilt):
@@ -212,7 +213,7 @@ func _exit_tree() -> void:
 
 ## 照準を合わせた相手に応じて毛を取るか買取業者の画面を開く。
 ## プレイ中の F1 (開発者調整画面開閉)・B (図鑑開閉)・T (道具を買う画面の開閉)・R (掃除ロボットの回る順の画面の開閉)・
-## F5 (手動セーブ)・F3 (fps と 1 フレームの時間の表示の出し入れ)・H (操作の案内の開閉。画面を開いていない時だけ) を処理する。
+## F5 (手動セーブ)・F3 (開発者向け表示の出し入れ)・H (操作の案内の開閉。画面を開いていない時だけ) を処理する。
 ## 画面は 1 つずつしか開かない (開いている画面と別の画面のキーは何もしない)。F3 は画面を開いていても効く (画面を開いた時の重さも読めるように)
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(HandController.ACTION_PLUCK):
@@ -226,7 +227,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_pluck_popup_remaining = 0.0
 	elif _is_key_press(event, TOGGLE_PERF_KEY):
 		if _is_playing:
-			perf_overlay.toggle()
+			set_debug_hud_visible(not perf_overlay.visible)
 	elif event.is_action_pressed("toggle_dev_panel"):
 		if _is_playing and _no_panel_open_except(dev_tuning_panel):
 			toggle_dev_panel()
@@ -565,11 +566,18 @@ func _refresh_tool_slots() -> void:
 	)
 
 
-## 今いる部屋の名前・きれいさ・機嫌のゲージと次の掃除代を描き直す (部屋の外では隠す)
+## F3 で確認する計測値・道具の番号枠・今いる部屋の住人の表示を切り替える
+func set_debug_hud_visible(shown: bool) -> void:
+	perf_overlay.set_overlay_visible(shown)
+	look_hud.set_tool_slots_visible(shown)
+	_refresh_room_gauge()
+
+
+## 開発者向け表示の時だけ、今いる部屋の住人のゲージと掃除代を描き直す
 func _refresh_room_gauge() -> void:
 	if room_gauge_panel == null:
 		return
-	var room: MansionLayout.RoomDef = get_current_room()
+	var room: MansionLayout.RoomDef = get_current_room() if perf_overlay.visible else null
 	room_gauge_panel.visible = room != null
 	if room == null:
 		return

@@ -73,6 +73,29 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	)
 
 
+## 通常時と F3 の切り替え前後で、住人と道具の番号枠がプレイヤーに見えるかを確かめる
+static func verify_debug_hud(checker: SceneTree, main: Node3D) -> void:
+	var slots: Control = main.look_hud.get_node("ToolSlots")
+	checker._check(
+		not slots.is_visible_in_tree() and not main.room_gauge_panel.is_visible_in_tree()
+		and main.tool_detail_label.is_visible_in_tree(),
+		"通常の屋敷では住人と道具の番号枠を隠し、持っている道具の説明を表示する",
+	)
+	await checker._press_physical_key(KEY_F3)
+	checker._check(
+		main.perf_overlay.visible and main.perf_overlay.text.contains("fps")
+		and slots.is_visible_in_tree() and main.room_gauge_panel.is_visible_in_tree()
+		and main.player.controls_enabled,
+		"F3 キー入力で住人・道具の番号枠・fps と 1 フレームの時間の表示が出て、歩く操作は続けられる",
+	)
+	await checker._press_physical_key(KEY_F3)
+	checker._check(
+		not main.perf_overlay.visible and not slots.is_visible_in_tree()
+		and not main.room_gauge_panel.is_visible_in_tree(),
+		"もう一度 F3 を押すと住人・道具の番号枠・fps の表示が隠れる",
+	)
+
+
 ## 道具を選ぶキー (ToolController.SELECT_KEYS の、キーで選ぶ道具の並びの位置) を返す
 static func _select_key(tool_id: StringName) -> Key:
 	return ToolController.SELECT_KEYS[ToolCatalogScript.selectable_tool_ids().find(tool_id)]
@@ -539,7 +562,8 @@ func _verify_trader_range_and_room_gauge(main: Node3D) -> void:
 	await _checker.process_frame
 	await _checker.process_frame
 	_check(
-		main.perf_overlay.visible and main.get_current_room() == null and not main.room_gauge_panel.visible,
+		main.perf_overlay.visible and main.get_current_room() == null
+		and not main.room_gauge_panel.visible,
 		"F3 の表示中も、どの部屋の床の上にもいない時は部屋のゲージを隠す",
 	)
 	await _checker._press_physical_key(KEY_F3)

@@ -306,7 +306,7 @@ func _capture_perf_overlay(main: Node3D) -> String:
 		await process_frame
 	var ok: bool = await _capture("tmp/screenshot-perf-overlay.png")
 	print("screenshot perf overlay: %s" % main.perf_overlay.text)
-	main.perf_overlay.set_overlay_visible(false)
+	main.set_debug_hud_visible(false)
 	return "" if ok else "fps と 1 フレームの時間の表示を保存できない"
 
 
@@ -383,12 +383,12 @@ func _capture_out_of_reach(main: Node3D, guide: Label) -> String:
 	return ""
 
 
-## 粘着ローラーを床の毛にかけた直後 (跡の円盤・取りこぼした毛・取りこぼしの割合・道具の並び・部屋のゲージ) と、
+## 粘着ローラーを床の毛にかけた直後 (跡の円盤・取りこぼした毛・取りこぼしの割合) と、
 ## 道具を買う画面を撮る。撮れたら空文字、失敗したら理由を返す
 func _capture_tools(main: Node3D) -> String:
 	var game_state: Node = main.get_game_state()
 	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
-	# 手に持つ 8 つの道具を全部持った時の右下の道具の枠の並びも同じ 1 枚で確かめる (大型の道具は後で撮る)。
+	# 手に持つ道具をそろえ、その中から粘着ローラーを選んで使う。
 	# 所持金は 7 つの道具の値段の合計に足りる額で、HUD に 5 桁の所持金が出る見え方も撮れる額にする
 	game_state.save_data.building_progress.money = 100000
 	for tool_def: Dictionary in ToolCatalogScript.hand_held_tools():
