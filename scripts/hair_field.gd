@@ -459,10 +459,10 @@ func remove_hair(hair_id: int) -> bool:
 		return false
 	if _id_to_slot[hair_id] < 0:
 		return false
-	var plucked_point: Vector3 = get_hair_transform(hair_id).origin
+	var plucked: Transform3D = get_hair_transform(hair_id)
 	var surface_index: int = _erase_drawn(hair_id)
 	_remaining_count -= 1
-	_draw_buried_hair(surface_index, plucked_point)
+	_draw_buried_hair(surface_index, plucked)
 	return true
 
 
@@ -519,7 +519,7 @@ func _next_hair_id() -> int:
 
 ## 表面 surface_index に埋もれた毛があり、描いている本数が draw_cap より少なければ、埋もれた毛から 1 本
 ## (系統は埋もれた毛の本数に比例した抽選) を表面のどこかに描き足す。残り本数は変えない
-func _draw_buried_hair(surface_index: int, plucked_point: Vector3) -> void:
+func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	var bucket: Dictionary = _buckets[surface_index]
 	var buried: PackedInt32Array = bucket["buried"]
 	if (
@@ -529,13 +529,13 @@ func _draw_buried_hair(surface_index: int, plucked_point: Vector3) -> void:
 		return
 	var spec: Dictionary = _surfaces[surface_index]
 	var fur: FloorFur = spec.get("fur")
-	if fur != null and fur.height_at(plucked_point) > 0.0:
-		fur.pluck(plucked_point, bucket)
-		spec = fur.refill_area(spec, plucked_point)
+	if fur != null and fur.height_at(plucked.origin) > 0.0:
+		fur.pluck(plucked.origin, bucket)
+		spec = fur.refill_area(spec, plucked.origin)
 	var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, _refill_rng)
 	# 取った直後の跡に別の根元を出さない。極小の検証用の面でも上限回数で描き足す。
 	for _attempt: int in range(EXCLUSION_RETRY_LIMIT):
-		if xform.origin.distance_squared_to(plucked_point) >= HAIR_LENGTH_M * HAIR_LENGTH_M:
+		if xform.origin.distance_squared_to(plucked.origin) >= HAIR_LENGTH_M * HAIR_LENGTH_M:
 			break
 		xform = _random_hair_transform(spec, _hair_aabb, _refill_rng)
 	# 家具の隙間で房の範囲がほぼ埋まる時も、表面で見える本数を保つ。
@@ -543,7 +543,7 @@ func _draw_buried_hair(surface_index: int, plucked_point: Vector3) -> void:
 		xform = _random_hair_transform(_surfaces[surface_index], _hair_aabb, _refill_rng)
 		if _is_excluded(xform.origin, spec["exclusions"]):
 			# 広い範囲でも置き場が見つからなければ、今まで毛が見えていた根元を使う。
-			xform.origin = plucked_point
+			xform = plucked
 	var group: int = pick_buried_group(buried, _refill_rng)
 	buried[group] -= 1
 	bucket["buried"] = buried
