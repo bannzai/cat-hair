@@ -817,7 +817,12 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 				surface_hair.count_for_color(color_id) if surface_hair != null else 0
 			)
 		counts_by_surface.append(group_counts)
-	_hair_field.populate_with_group_counts(counts_by_surface)
+	var initial_totals := PackedInt32Array()
+	for initial: SurfaceHair in MansionBuilderScript.distribute_hairs(
+		layout, layout.tuning.hair_count):
+		initial_totals.append(initial.total_count())
+	_hair_field.populate_with_group_counts(
+		counts_by_surface, HairFieldScript.DEFAULT_SEED, initial_totals)
 
 
 ## 表面と同じ部屋に置いた物 (その表面自身の物を除く) の床の上の占有範囲を、HairField の除外範囲の形で返す

@@ -38,6 +38,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_fabric_tap(main)
 	await suite._verify_roller_sweep(main, game_state)
 	await suite._verify_grab_upgrade(main, game_state)
+	await suite._verify_bulk_pick(main, game_state)
 	main.hand.allow_uncaptured_pluck = false
 	main.tools.allow_uncaptured_use = false
 	Input.action_release(HandController.ACTION_PLUCK)
@@ -122,9 +123,16 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 		return
 	var drawn_before: int = HairFieldScript.count_drawn_hairs(hair_field)
 	var point: Vector3 = hair_field.get_hair_transform(aimed).origin
-	var near_height: float = _floor_height(hair_field, point)
+	var floor_def: MansionLayout.SurfaceDef = main.mansion_world.get_surface_def(0)
+	var layer: FloorFur = hair_field.get_node("HairSurface_%s" % floor_def.surface_id).get_child(0)
+	var floor_count: int = hair_field.get_surface_remaining_count(0)
+	for index: int in range(hair_field.get_surface_count()):
+		if main.mansion_world.get_surface_def(index).surface_type == MansionLayout.SURFACE_FLOOR:
+			_check(floor_count >= hair_field.get_surface_remaining_count(index),
+				"手で 100 本取る床は初期本数が最も多い")
+	var near_height: float = layer.height_at(point)
 	var far_point: Vector3 = point + Vector3.RIGHT
-	var far_height: float = _floor_height(hair_field, far_point)
+	var far_height: float = layer.height_at(far_point)
 	var neighbors: PackedInt32Array = hair_field.find_hairs_near(0, point, 0.1, 4)
 	var witness: int = -1
 	for neighbor: int in neighbors:
@@ -135,18 +143,18 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 	var before_ground: float = 0.0
 	if witness >= 0:
 		before_root = hair_field.get_hair_transform(witness).origin
-		before_ground = _floor_height(hair_field, before_root)
+		before_ground = layer.height_at(before_root)
 	await _checker._press_physical_key(KEY_E)
 	await _checker.process_frame
 	if witness >= 0:
 		var root_after: Vector3 = hair_field.get_hair_transform(witness).origin
-		var drop: float = before_ground - _floor_height(hair_field, before_root)
-		_check(drop > 0.001 and absf(before_root.y - root_after.y - drop) < 0.001,
+		var drop: float = before_ground - layer.height_at(before_root)
+		_check(drop > 0.0 and absf(before_root.y - root_after.y - drop) < 0.000001,
 			"抜かなかった隣の毛も山肌と同じ距離だけ沈む")
 	else:
 		_check(false, "抜く毛の隣に山肌への追従を測れる毛がある")
-	_check(near_height - _floor_height(hair_field, point) >
-		far_height - _floor_height(hair_field, far_point) + 0.001,
+	_check(near_height - layer.height_at(point) >
+		far_height - layer.height_at(far_point),
 		"取った毛の根元の層が 1 m 離れた所より先に下がる")
 	_check(
 		game_state.get_total_remaining_hairs() == 9999998
@@ -162,7 +170,7 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 	)
 	var taken: int = 0
 	for _i: int in range(99):
-		var target := Vector3(point.x, _floor_height(hair_field, point), point.z)
+		var target := Vector3(point.x, layer.height_at(point), point.z)
 		var ids: PackedInt32Array = hair_field.find_hairs_near(0, target, 0.25, 1)
 		if ids.is_empty():
 			break
@@ -170,16 +178,10 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 		taken += main.hand.pluck_at({"surface_index": 0, "point": root})
 	await _checker.process_frame
 	await _checker.process_frame
-	var drop_100: float = near_height - _floor_height(hair_field, point)
+	var drop_100: float = near_height - layer.height_at(point)
+	print("床の初期本数 %d、手で 100 本取った後の高低差 %.7f m" % [floor_count, drop_100])
 	_check(taken == 99 and drop_100 >= 0 and drop_100 < 0.01,
 		"同じ房から手で 100 本取ったときの高さの変化は 1 cm 未満 (%.5f m)" % drop_100)
-
-
-
-## 上から照準を落とした交点の高さ。床の外では 0 を返す。
-static func _floor_height(field: Node3D, p: Vector3) -> float:
-	var hit: Dictionary = field.intersect_surfaces(Vector3(p.x, 2, p.z), Vector3.DOWN, 2.1)
-	return 0.0 if hit.is_empty() else (hit["point"] as Vector3).y
 
 
 ## 壁掛けの上着とソファの毛は、根元に照準を合わせて 1 回押すと取れる。
@@ -248,3 +250,53 @@ func _verify_grab_upgrade(main: Node3D, game_state: Node) -> void:
 		and HairFieldScript.count_drawn_hairs(field) == drawn_before,
 		"つまめる本数を 1 段強化すると 1 回の押下で 2 本取れる")
 	game_state.set_hand_upgrade_level(HandRulesScript.UPGRADE_GRAB_COUNT, 0)
+
+
+
+## 一番毛が多い床の峰の近くから、掃除ロボットで半分、次に全部を取る。
+func _verify_bulk_pick(main: Node3D, state: Node) -> void:
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var surface: MansionLayout.SurfaceDef = main.mansion_world.get_surface_def(0)
+	var layer: FloorFur = field.get_node("HairSurface_%s" % surface.surface_id).get_child(0)
+	var vertices: PackedVector3Array = layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var peak := Vector3.ZERO
+	for vertex: Vector3 in vertices:
+		if layer.height_at(vertex) > layer.height_at(peak):
+			peak = vertex
+	var before: float = layer.height_at(peak)
+	var volume: float = _mesh_volume(layer)
+	var initial: int = state.automation.get_initial_surface_hairs(surface.surface_id)
+	var left: int = field.get_surface_remaining_count(0)
+	var half := floori(initial * 0.5)
+	const Pick := preload("res://scripts/dev/floor_pile_pick.gd")
+	_check(Pick.robot_pick(main, 0, peak, left - half), "ロボットが床の残りをちょうど半分にする")
+	await _checker.process_frame
+	await _checker.process_frame
+	var drop := before - layer.height_at(peak)
+	var volume_ratio := _mesh_volume(layer) / volume
+	print("ロボット回収後の高低差 %.5f m、残り体積の割合 %.7f" % [drop, volume_ratio])
+	_check(drop >= 0.10 and absf(volume_ratio - float(half) / left) < 0.0001,
+		"半分取るとその峰が 10 cm 以上下がり、山の体積が床の残り本数の割合に一致する")
+	_check(Pick.robot_pick(main, 0, peak, half), "ロボットが床の最後の 1 本まで回収できる")
+	await _checker.process_frame
+	await _checker.process_frame
+	var flat: bool = true
+	for vertex: Vector3 in vertices:
+		if layer.height_at(vertex) != 0.0:
+			flat = false
+	_check(flat and not layer.visible, "取り切った床ではどの三角形の高さも 0 になり山が消える")
+
+
+## 描画メッシュの三角形の底面積と平均高さから体積 (m³) を独立に測る。
+static func _mesh_volume(layer: FloorFur) -> float:
+	var arrays: Array = layer.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var volume: float = 0.0
+	for i: int in range(0, indices.size(), 3):
+		var a: Vector3 = vertices[indices[i]]
+		var b: Vector3 = vertices[indices[i + 1]]
+		var c: Vector3 = vertices[indices[i + 2]]
+		var area: float = absf((b - a).cross(c - a).y) * 0.5
+		volume += area * (maxf(a.y, 0) + maxf(b.y, 0) + maxf(c.y, 0)) / 3.0
+	return volume

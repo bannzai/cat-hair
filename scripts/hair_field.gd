@@ -205,8 +205,10 @@ static func count_surface_groups(field: Node3D, surface_index: int) -> PackedInt
 ## field の表面 surface_index の埋もれた毛 (描いていない毛) から、色の系統 group の毛を最大 count 本消し、
 ## 消した本数を返す。描いている同じ色の毛が足りない時に、GameState と同じ本数を減らすために使う
 ## (掃除ロボットが取った毛・部屋ごとにかける道具)。公開の関数の数の上限に収めるため add_hair と同じく field を受け取る
-static func remove_buried_hairs(field: Node3D, surface_index: int, group: int, count: int) -> int:
-	return field._remove_buried(surface_index, group, count)
+static func remove_buried_hairs(
+	field: Node3D, surface_index: int, group: int, count: int, point: Vector3 = Vector3.INF
+) -> int:
+	return field._remove_buried(surface_index, group, count, point)
 
 
 ## field の全部の表面で 1 本ずつ描いている毛の本数の合計 (埋もれた毛を含めない。ふだんは draw_budget 以下だが、毛のある面が
@@ -362,7 +364,8 @@ func add_oriented_surface(
 ## 登録済みの表面へ、表面ごと・色の系統ごとに指定した本数の毛を配置し、配置できた本数を返す。
 ## counts_by_surface[i] は表面 i の HairColorGroup ごとの本数 (要素数 3)。足りない表面は 0 本にする
 func populate_with_group_counts(
-	counts_by_surface: Array[PackedInt32Array], seed_value: int = DEFAULT_SEED
+	counts_by_surface: Array[PackedInt32Array], seed_value: int = DEFAULT_SEED,
+	initial_totals: PackedInt32Array = PackedInt32Array()
 ) -> int:
 	clear()
 	if _surfaces.is_empty():
@@ -381,6 +384,9 @@ func populate_with_group_counts(
 		totals.append(float(surface_total))
 		total += surface_total
 	var drawn_by_surface: PackedInt32Array = _drawn_counts(totals, total)
+	if initial_totals.is_empty():
+		initial_totals = PackedInt32Array(Array(totals))
+	var initial_drawn := _drawn_counts(PackedFloat32Array(Array(initial_totals)), _sum(initial_totals))
 	# 0 本の時も表面ごとの枠を作る (毛を取り切った屋敷を開き直した後も、猫が落とした毛を add_hair で足せるようにする)
 	_prepare_shared_resources(_sum(drawn_by_surface))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -394,7 +400,7 @@ func populate_with_group_counts(
 		var drawn_groups: PackedInt32Array = (
 			group_counts
 			if drawn >= int(totals[surface_idx])
-			else allocate_counts(drawn, _to_weights(group_counts))
+			else allocate_counts(drawn, PackedFloat32Array(Array(group_counts)))
 		)
 		var groups: PackedInt32Array = PackedInt32Array()
 		var buried: PackedInt32Array = PackedInt32Array()
@@ -403,7 +409,8 @@ func populate_with_group_counts(
 				groups.append(group)
 			buried.append(group_counts[group] - drawn_groups[group])
 		_buckets.append(_create_surface_bucket(
-			surface_idx, _surfaces[surface_idx], groups.size(), rng, next_id, groups, buried
+			surface_idx, _surfaces[surface_idx], groups.size(), rng, next_id, groups, buried,
+			initial_totals[surface_idx], initial_drawn[surface_idx]
 		))
 		next_id += groups.size()
 	_remaining_count = total
@@ -425,7 +432,8 @@ func populate(total_count: int, seed_value: int = DEFAULT_SEED) -> int:
 	var actual_total: int = _sum(counts)
 	if actual_total <= 0:
 		return 0
-	var drawn_by_surface: PackedInt32Array = _drawn_counts(_to_weights(counts), actual_total)
+	var drawn_by_surface: PackedInt32Array = _drawn_counts(
+		PackedFloat32Array(Array(counts)), actual_total)
 
 	_prepare_shared_resources(_sum(drawn_by_surface))
 
@@ -444,7 +452,7 @@ func populate(total_count: int, seed_value: int = DEFAULT_SEED) -> int:
 		var drawn: int = drawn_by_surface[surface_idx]
 		_buckets.append(_create_surface_bucket(
 			surface_idx, _surfaces[surface_idx], drawn, rng, next_id, PackedInt32Array(),
-			allocate_counts(counts[surface_idx] - drawn, group_weights)
+			allocate_counts(counts[surface_idx] - drawn, group_weights), counts[surface_idx], drawn
 		))
 		next_id += drawn
 
@@ -463,6 +471,7 @@ func remove_hair(hair_id: int) -> bool:
 	var surface_index: int = _erase_drawn(hair_id)
 	_remaining_count -= 1
 	_draw_buried_hair(surface_index, plucked)
+	_change_floor_count(surface_index, plucked.origin, 1)
 	return true
 
 
@@ -530,7 +539,6 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	var spec: Dictionary = _surfaces[surface_index]
 	var fur: FloorFur = spec.get("fur")
 	if fur != null and fur.height_at(plucked.origin) > 0.0:
-		fur.pluck(plucked.origin, bucket)
 		spec = fur.refill_area(spec, plucked.origin)
 	var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, _refill_rng)
 	# 取った直後の跡に別の根元を出さない。極小の検証用の面でも上限回数で描き足す。
@@ -548,11 +556,10 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	buried[group] -= 1
 	bucket["buried"] = buried
 	_place_hair(surface_index, xform, pick_hair_color_in_group(_refill_rng, group))
-	_update_floor_fur(surface_index)
 
 
-## 表面 surface_index の埋もれた毛から系統 group の毛を最大 count 本消し、消した本数を返す (remove_buried_hairs の本体)
-func _remove_buried(surface_index: int, group: int, count: int) -> int:
+## 埋もれた毛を実際に取れた本数だけ、その回収位置の山から引く。
+func _remove_buried(surface_index: int, group: int, count: int, point: Vector3) -> int:
 	if (
 		surface_index < 0 or surface_index >= _buckets.size()
 		or group < 0 or group >= HairColorGroup.size()
@@ -564,7 +571,7 @@ func _remove_buried(surface_index: int, group: int, count: int) -> int:
 	buried[group] -= removed
 	bucket["buried"] = buried
 	_remaining_count -= removed
-	_update_floor_fur(surface_index)
+	_change_floor_count(surface_index, point, removed)
 	return removed
 
 
@@ -625,16 +632,17 @@ func _add_hair(
 			break
 	xform = FloorFur.drape(xform, spec.get("fur"))
 	var hair_id: int = _place_hair(surface_index, xform, pick_hair_color_in_group(rng, group))
-	_update_floor_fur(surface_index)
+	_change_floor_count(surface_index, xform.origin, -1)
 	_remaining_count += 1
 	return hair_id
 
 
-## 床から毛を取ったり猫が毛を落としたりしたとき、山の厚みを埋もれた本数と合わせる。
-func _update_floor_fur(surface_index: int) -> void:
+## 床から毛を取ったり猫が毛を落としたりしたとき、山の体積を床の残り本数と合わせる。
+func _change_floor_count(surface_index: int, point: Vector3, removed: int) -> void:
 	var fur: FloorFur = _surfaces[surface_index].get("fur")
 	if fur != null:
-		fur.update_buried(_sum(_buried_counts(surface_index)), _buckets[surface_index])
+		fur.change_count(
+			point, removed, get_surface_remaining_count(surface_index), _buckets[surface_index])
 
 
 ## 表面 surface_index の描いている毛の末尾に、xform と color の毛を 1 本描き、新しい毛 ID を返す (残り本数は変えない)。
@@ -880,14 +888,6 @@ static func _sum(values: PackedInt32Array) -> int:
 	return total
 
 
-## 整数の列を allocate_counts の重みの形にする
-static func _to_weights(values: PackedInt32Array) -> PackedFloat32Array:
-	var weights: PackedFloat32Array = PackedFloat32Array()
-	for value: int in values:
-		weights.append(float(value))
-	return weights
-
-
 ## 表面 spec の矩形のどこかに置く毛 1 本の Transform3D を乱数で決める (除外範囲に当たれば EXCLUSION_RETRY_LIMIT 回まで
 ## 置き直す)。乱数を引く順 (向き・X・持ち上げ・Z、置き直しは X・Z) を変えると同じ種で置く毛の位置が変わるため、順を文で固定する
 static func _random_hair_transform(
@@ -936,11 +936,14 @@ func _create_surface_bucket(
 	start_id: int,
 	groups: PackedInt32Array,
 	buried: PackedInt32Array,
+	initial_count: int,
+	initial_drawn: int,
 ) -> Dictionary:
 	var fur: FloorFur = null
-	if spec.get("floor_fur", false) and _sum(buried) > 0:
+	var remaining: int = count + _sum(buried)
+	if spec.get("floor_fur", false) and initial_count > initial_drawn:
 		fur = FloorFur.new()
-		fur.build(spec, _sum(buried))
+		fur.build(spec, initial_count, initial_count - initial_drawn, remaining)
 		spec["fur"] = fur
 	var multimesh: MultiMesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
