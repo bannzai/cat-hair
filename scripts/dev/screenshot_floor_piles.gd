@@ -33,7 +33,7 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 	var field: Node3D = world.get_hair_field()
 	var floor_surface: MansionLayout.SurfaceDef = layout.surfaces[0]
 	var count: int = 0
-	for goal: int in [0, 1, 30, 300]:
+	for goal: int in [0, 1, 100]:
 		while count < goal:
 			# 毎回同じ XZ で表面を測り直し、掘るにつれて狙う高さも下げる。
 			var hit: Dictionary = field.intersect_surfaces(point + Vector3.UP * 2, Vector3.DOWN, 2.1)

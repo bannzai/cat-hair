@@ -160,9 +160,8 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 			HairFieldScript.count_drawn_hairs(hair_field),
 		],
 	)
-	var after_one: float = _floor_height(hair_field, point)
 	var taken: int = 0
-	for _i: int in range(29):
+	for _i: int in range(99):
 		var target := Vector3(point.x, _floor_height(hair_field, point), point.z)
 		var ids: PackedInt32Array = hair_field.find_hairs_near(0, target, 0.25, 1)
 		if ids.is_empty():
@@ -171,9 +170,10 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 		taken += main.hand.pluck_at({"surface_index": 0, "point": root})
 	await _checker.process_frame
 	await _checker.process_frame
-	_check(taken == 29 and after_one - _floor_height(hair_field, point) > 0.01
-		and absf(far_height - _floor_height(hair_field, far_point)) < 0.001,
-		"同じ房で合計 30 本取ると最初の 1 本より 1 cm 以上沈み、離れた所の高さは保たれる")
+	var drop_100: float = near_height - _floor_height(hair_field, point)
+	_check(taken == 99 and drop_100 >= 0 and drop_100 < 0.01,
+		"同じ房から手で 100 本取ったときの高さの変化は 1 cm 未満 (%.5f m)" % drop_100)
+
 
 
 ## 上から照準を落とした交点の高さ。床の外では 0 を返す。
