@@ -27,6 +27,9 @@ var _volume_per_hair: float
 var _initial_count: int
 ## 次の描画までに同じ場所から取った体積。猫が落とした分は負。部屋全体の道具は格子外のキーを使う。
 var _cuts: Dictionary[Vector2i, float] = {}
+## 回収と補充の順序を保ち、いま描いている高さと可視状態を同時に切り替える。
+var _removing: bool
+var _remaining_after_cuts: int
 ## 頂点番号を高さの格子とそろえ、山肌を変えるときも同じ UV と三角形を使う。
 var _arrays: Array = []
 
@@ -140,15 +143,18 @@ func change_count(point: Vector3, removed: int, remaining: int, bucket: Dictiona
 	var represented: int = mini(remaining + removed, _initial_count) - mini(remaining, _initial_count)
 	if represented == 0 or _volume_per_hair == 0.0:
 		return
+	if not _cuts.is_empty() and _removing != (represented > 0):
+		_apply_cuts(bucket)
 	if _cuts.is_empty():
 		_apply_cuts.call_deferred(bucket)
+	_removing = represented > 0
+	_remaining_after_cuts = remaining
 	var cell: Vector2i = WHOLE_FLOOR
 	if point.is_finite():
 		var uv := (Vector2(point.x, point.z) - _bounds.position) / _bounds.size
 		cell = Vector2i((uv * Vector2(_grid - Vector2i.ONE)).round()).clamp(
 			Vector2i.ZERO, _grid - Vector2i.ONE)
 	_cuts[cell] = _cuts.get(cell, 0.0) + represented * _volume_per_hair
-	visible = remaining > 0
 
 
 ## 房が空になったら対象を広げ、他の房へ残りを配る。上限と床の間で体積を過不足なく動かす。
@@ -172,6 +178,7 @@ func _apply_cuts(bucket: Dictionary) -> void:
 				break
 			radius *= 2
 	_cuts.clear()
+	visible = _remaining_after_cuts > 0
 	if not visible:
 		_heights.fill(0.0)
 		dirty = grid_rect

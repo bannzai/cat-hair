@@ -126,10 +126,10 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 	var floor_def: MansionLayout.SurfaceDef = main.mansion_world.get_surface_def(0)
 	var layer: FloorFur = hair_field.get_node("HairSurface_%s" % floor_def.surface_id).get_child(0)
 	var floor_count: int = hair_field.get_surface_remaining_count(0)
-	for index: int in range(hair_field.get_surface_count()):
-		if main.mansion_world.get_surface_def(index).surface_type == MansionLayout.SURFACE_FLOOR:
-			_check(floor_count >= hair_field.get_surface_remaining_count(index),
-				"手で 100 本取る床は初期本数が最も多い")
+	var room_count: int = game_state.get_room_status(floor_def.room_id)["hair_count"]
+	for room: MansionLayout.RoomDef in game_state.current_layout.rooms:
+		_check(room_count >= int(game_state.get_room_status(room.room_id)["hair_count"]),
+			"手で 100 本取る部屋は初期本数が最も多い")
 	var near_height: float = layer.height_at(point)
 	var far_point: Vector3 = point + Vector3.RIGHT
 	var far_height: float = layer.height_at(far_point)

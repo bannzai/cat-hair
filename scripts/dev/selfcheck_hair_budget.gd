@@ -43,6 +43,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_nearest_after_swap()
 	suite._check_remove_refills_until_buried_runs_out()
 	await suite._check_floor_fur_after_cleaning()
+	await suite._check_picks_and_drops_in_one_frame()
 	suite._check_floor_fur_density_limits()
 	suite._check_plucked_spot_stays_clear()
 	suite._check_refill_on_tiny_surface()
@@ -99,6 +100,31 @@ func _check_floor_fur_after_cleaning() -> void:
 		"部屋全体から回収すると、毛の根元と傾きと照準が、同じ本数で再開した山に一致する")
 	field.free()
 	reloaded.free()
+
+
+## 同じ描画フレーム内で回収と猫の補充が交互に起き、初期本数に戻れば、山の体積も全て戻る。
+func _check_picks_and_drops_in_one_frame() -> void:
+	var field := _make_floor_with_buried(SATURATED_COUNT)
+	var fur: FloorFur = field.get_child(0).get_child(0)
+	var bucket: Dictionary = field._buckets[0]
+	var initial: int = field.get_surface_remaining_count(0)
+	var full: PackedVector3Array = fur.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var a := Vector3(-0.6, 0, -0.6)
+	var b := Vector3(0.6, 0, 0.6)
+	var c := Vector3(0.6, 0, -0.6)
+	fur.change_count(a, 100, initial - 100, bucket)
+	fur.change_count(b, -100, initial, bucket)
+	fur.change_count(c, 100, initial - 100, bucket)
+	fur.change_count(a, -100, initial, bucket)
+	await _checker.process_frame
+	await _checker.process_frame
+	var restored: PackedVector3Array = fur.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var same: bool = true
+	for i: int in range(full.size()):
+		if not is_equal_approx(restored[i].y, full[i].y):
+			same = false
+	_check(same, "別々の房で回収と補充が交互に起きても、初期本数なら全頂点が元の高さに戻る")
+	field.free()
 
 
 ## 層が床下に隠れる最少の本数と、層が最も厚くなる本数を超えた側で、毛の根元と照準の当たる高さを確かめる。
