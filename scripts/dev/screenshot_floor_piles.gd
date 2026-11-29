@@ -4,6 +4,8 @@ extends RefCounted
 
 ## 前後を比較できるよう立ち位置と見る方向を固定する。比較用の版でも同じ手順を使う。
 static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
+	# 直前の別シナリオで取った 1 本の通知を、新しい屋敷の撮影に残さない。
+	main.pluck_popup_label.hide()
 	var state: Node = main.get_game_state()
 	var layout: MansionLayout = state.current_layout
 	var player: FirstPersonPlayer = main.player

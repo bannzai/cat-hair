@@ -52,7 +52,7 @@ const EXCLUSION_RETRY_LIMIT: int = 64
 ## 表面の向きを変えない時の面の局所基底 (+Y が上向きの法線)
 const UPWARD_BASIS: Basis = Basis.IDENTITY
 ## 1 本ずつ描く毛の本数の既定の上限 (屋敷全体)。決めた計測は ADR 0002 の 2026-11-29 (issue #90) の追記
-const DEFAULT_DRAW_BUDGET: int = 360000
+const DEFAULT_DRAW_BUDGET: int = 300000
 ## 描き足しの乱数のシードを、配置の乱数のシードからずらす幅。同じシードだと描き足す毛が配置の最初の毛と同じ位置・色の
 ## 列をたどるため、別の列にする。populate の同じシードで描き足しも同じになればよく、1 で足りる
 const REFILL_SEED_OFFSET: int = 1
