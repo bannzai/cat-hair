@@ -64,11 +64,13 @@ const SIGN_FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
 ## 買取業者を立たせる所の、最初の部屋の西の壁からの距離 (m)
 const TRADER_WEST_OFFSET_M: float = 0.8
 ## 買取業者を立たせる所の、最初の部屋の南の壁 (屋敷の外に面した裏口の側) からの距離 (m)。
-## 床の毛を置かない壁際の帯 (MansionBuilder.FLOOR_HAIR_INSET_M の半分) に収め、真下の毛が取れなくならないようにする
 const TRADER_SOUTH_OFFSET_M: float = 0.22
 ## 買取業者の背の高さ (m。帽子を除く頭の上まで)。人の背の高さの見当で、札がプレイヤーの目線より少し上に来る高さ。
 ## _build_trader_body の各部の位置と大きさは、この背の高さの大人の体の釣り合いで置いた値
 const TRADER_HEIGHT_M: float = 1.6
+
+## 買取業者を狙える範囲と足元に毛を置かない範囲の半幅 (m)。
+const TRADER_HALF_SIZE := Vector2(0.28, 0.16)
 
 ## 屋敷全体で 1 本ずつ描く毛の本数の上限 (HairField.draw_budget に渡す。rebuild の前に変えると次の作り直しから効く。
 ## 計測で上限を変えて比べる scenebench が変える)
@@ -148,8 +150,8 @@ func rebuild(layout: MansionLayout, progress: BuildingProgress) -> void:
 	for obj: MansionLayout.ObjectDef in layout.objects:
 		_build_object_node(obj)
 
-	_build_hairs(layout, progress)
 	_build_trader(layout)
+	_build_hairs(layout, progress)
 
 
 ## 買取業者が立っている所 (足元) を返す。部屋が無い屋敷では原点
@@ -163,7 +165,8 @@ func intersect_trader(from: Vector3, direction: Vector3) -> Variant:
 		return null
 	# 帽子のてっぺんは頭より 5 mm 高いので、上に 1 cm の余裕を取る。
 	var bounds: AABB = AABB(
-		_trader.global_position + Vector3(-0.28, 0.0, -0.16), Vector3(0.56, TRADER_HEIGHT_M + 0.01, 0.32)
+		_trader.global_position - Vector3(TRADER_HALF_SIZE.x, 0.0, TRADER_HALF_SIZE.y),
+		Vector3(TRADER_HALF_SIZE.x * 2, TRADER_HEIGHT_M + 0.01, TRADER_HALF_SIZE.y * 2)
 	)
 	return bounds.intersects_ray(from, direction)
 
@@ -795,6 +798,8 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 		var exclusions: Array[Dictionary] = []
 		if surface.surface_type in FLOOR_LIKE_SURFACE_TYPES:
 			exclusions = _object_footprints_in_room(layout, surface)
+			if _trader != null and surface.room_id == layout.rooms[0].room_id:
+				exclusions.append({"inverse": _trader.transform.affine_inverse(), "half": TRADER_HALF_SIZE})
 		_hair_field.add_oriented_surface(
 			String(surface.surface_id),
 			surface.frame(),

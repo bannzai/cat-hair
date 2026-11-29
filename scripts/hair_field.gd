@@ -524,6 +524,10 @@ func _draw_buried_hair(surface_index: int, plucked_point: Vector3) -> void:
 	):
 		return
 	var spec: Dictionary = _surfaces[surface_index]
+	var fur: FloorFur = spec.get("fur")
+	if fur != null and fur.height_at(plucked_point) > 0.0:
+		fur.pluck(plucked_point, bucket)
+		spec = fur.refill_area(spec, plucked_point)
 	var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, _refill_rng)
 	# 取った直後の跡に別の根元を出さない。極小の検証用の面でも上限回数で描き足す。
 	for _attempt: int in range(EXCLUSION_RETRY_LIMIT):

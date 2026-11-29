@@ -5,7 +5,7 @@ extends MeshInstance3D
 ## 房の輪郭と家具の縁を表せる格子の間隔 (m)。1 辺 6 m の部屋で約 3,600 頂点。
 const SPACING: float = 0.1
 ## 厚い塊の高さの上限 (m)。床に入った毛は床の裏に隠れる。
-const MAX_HEIGHT: float = 0.14
+const MAX_HEIGHT: float = 0.84
 ## 1 m² にこの本数が埋もれているとき、毛が床全面を覆う。
 const FULL_DENSITY: float = 14000.0
 ## 毛を 1 本取るたびに全員の位置を更新せず、1 cm 分薄くなったときに山の形を更新する。
@@ -15,10 +15,14 @@ const DEPTH_STEP: float = 0.01
 var _bounds: Rect2
 ## 床を覆う格子の X 方向と Z 方向の頂点数。
 var _grid: Vector2i
-## 毛が最も厚い状態の各頂点の高さ (m)。同じ Z の頂点を X 順に並べている。
+## 全体を残り本数に応じて沈める前の各頂点の高さ (m)。同じ Z の頂点を X 順に並べている。
 var _heights: PackedFloat32Array
 ## 残り本数に応じて、最も厚い状態から毛の層を床の中へ沈めた距離 (m)。
 var _depth: float
+## 次の描画までに取られた毛による、格子頂点ごとの沈み量 (m)。
+var _cuts: Dictionary[int, float] = {}
+## 頂点番号を高さの格子とそろえ、山肌を変えるときも同じ UV と三角形を使う。
+var _arrays: Array = []
 
 
 ## 山の上では毛の根元を山肌に乗せて傾ける。ほかの面の毛はそのまま返す。
@@ -28,32 +32,34 @@ static func drape(strand: Transform3D, fur: FloorFur) -> Transform3D:
 	var h: float = fur.height_at(strand.origin)
 	if h <= 0:
 		return strand
-	strand.basis = fur._slope_at(strand.origin, h, fur._depth) * strand.basis
+	strand.basis = fur._slope_at(strand.origin, h, fur._depth, fur._heights) * strand.basis
 	strand.origin.y += h
 	return strand
 
 
 ## 露出している山肌の高さの差から、水平な床の法線を山の法線へ向ける回転を返す。
-func _slope_at(point: Vector3, height: float, depth: float) -> Basis:
+func _slope_at(point: Vector3, height: float, depth: float, heights: PackedFloat32Array) -> Basis:
 	if height <= 0.0:
 		return Basis.IDENTITY
 	var p: Vector2 = Vector2(point.x, point.z)
 	var step: float = SPACING * 0.1
-	var dx: float = maxf(_sample(p + Vector2.RIGHT * step) - depth, 0.0) - height
-	var dz: float = maxf(_sample(p + Vector2.DOWN * step) - depth, 0.0) - height
+	var dx: float = maxf(_sample(p + Vector2.RIGHT * step, heights) - depth, 0.0) - height
+	var dz: float = maxf(_sample(p + Vector2.DOWN * step, heights) - depth, 0.0) - height
 	return Basis(Quaternion(Vector3.UP, Vector3(-dx, step, -dz).normalized()))
 
 
-## 水平な床に残っている、1 本ずつは描かない毛の層を作る。家具と床端に近づくと塊は薄くなる。
+## 水平な床に残っている、1 本ずつは描かない毛の層を作る。家具の下では、層が家具の表面に出ないようにする。
 func build(spec: Dictionary, buried: int) -> void:
 	var frame: Transform3D = spec["transform"]
 	var corner: Vector2 = spec["rect_min"] + Vector2(frame.origin.x, frame.origin.z)
 	_bounds = Rect2(corner, spec["rect_max"] - spec["rect_min"])
 	_grid = Vector2i((_bounds.size / SPACING).ceil()) + Vector2i.ONE
-	var surface: SurfaceTool = SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var vertices := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
 	var noise: FastNoiseLite = FastNoiseLite.new()
-	noise.frequency = 0.85
+	noise.frequency = 0.58
 	noise.fractal_octaves = 2
 	_heights.resize(_grid.x * _grid.y)
 	for z: int in range(_grid.y):
@@ -61,28 +67,35 @@ func build(spec: Dictionary, buried: int) -> void:
 			var uv: Vector2 = Vector2(x, z) / Vector2(_grid - Vector2i.ONE)
 			var p: Vector2 = _bounds.position + uv * _bounds.size
 			var relief: float = noise.get_noise_2dv(p)
-			var edge: Vector2 = (_bounds.size * 0.5 - (p - _bounds.get_center()).abs())
-			var margin: float = minf(edge.x, edge.y)
+			var margin: float = INF
 			for footprint: Dictionary in spec["exclusions"]:
 				var local: Vector3 = footprint["inverse"] * Vector3(p.x, frame.origin.y, p.y)
 				var outside: Vector2 = Vector2(absf(local.x), absf(local.z)) - footprint["half"]
 				margin = minf(margin, maxf(outside.x, outside.y))
-			var mound: float = smoothstep(-0.18, 0.47, relief)
-			var mask: float = smoothstep(0.0, 0.18, margin)
-			var h: float = lerpf(-0.008, 0.023 + (MAX_HEIGHT - 0.023) * mound * mound, mask)
+			var mound: float = smoothstep(-0.32, 0.58, relief)
+			# 縁の格子は敷物の下に入る薄さにし、外では床板を覆ったまま山へつなぐ。
+			var h: float = 0.065 + (MAX_HEIGHT - 0.065) * mound * mound
+			h = minf(h, 0.006 + maxf(margin - SPACING * sqrt(2.0), 0.0) * 0.9)
 			_heights[z * _grid.x + x] = h
 			# 束ごとに毛並みの向きと色が少しずつ違う。隣り合う頂点の UV はつながったままにする。
-			surface.set_uv(p * 1.5 + Vector2(relief, noise.get_noise_2dv(p + Vector2(7, 9))) * 0.06)
+			uvs.append(p * 1.5 + Vector2(relief, noise.get_noise_2dv(p + Vector2(7, 9))) * 0.06)
 			var shade: float = clampf(0.83 + relief * 0.32, 0.65, 1.0)
-			surface.set_color(Color(shade, shade, shade, 1))
-			surface.add_vertex(Vector3(p.x, h, p.y))
+			colors.append(Color(shade, shade, shade, 1))
+			vertices.append(Vector3(p.x, h, p.y))
 	for z: int in range(_grid.y - 1):
 		for x: int in range(_grid.x - 1):
 			var i: int = z * _grid.x + x
 			for idx: int in [i, i + 1, i + _grid.x, i + 1, i + _grid.x + 1, i + _grid.x]:
-				surface.add_index(idx)
-	surface.generate_normals()
-	mesh = surface.commit()
+				indices.append(idx)
+	_arrays.resize(Mesh.ARRAY_MAX)
+	_arrays[Mesh.ARRAY_VERTEX] = vertices
+	var normals := PackedVector3Array()
+	normals.resize(vertices.size())
+	_arrays[Mesh.ARRAY_NORMAL] = normals
+	_arrays[Mesh.ARRAY_TEX_UV] = uvs
+	_arrays[Mesh.ARRAY_COLOR] = colors
+	_arrays[Mesh.ARRAY_INDEX] = indices
+	_update_mesh(Rect2i(Vector2i.ZERO, _grid))
 	var coat: StandardMaterial3D = StandardMaterial3D.new()
 	coat.albedo_texture = preload("res://assets/textures/floor_fur.png")
 	coat.vertex_color_use_as_albedo = true
@@ -103,17 +116,91 @@ func update_buried(buried: int, bucket: Dictionary) -> void:
 	_depth = next
 	position.y = -_depth
 	visible = _depth < MAX_HEIGHT
+	_redrape(bucket, _heights, old, _bounds)
+
+
+## 掘った所で露出する次の毛を、同じ房の範囲に置く。
+func refill_area(spec: Dictionary, point: Vector3) -> Dictionary:
+	var local: Vector3 = (spec["transform"] as Transform3D).affine_inverse() * point
+	var center := Vector2(local.x, local.z)
+	var nearby: Dictionary = spec.duplicate()
+	nearby["rect_min"] = (spec["rect_min"] as Vector2).max(center - Vector2.ONE * SPACING)
+	nearby["rect_max"] = (spec["rect_max"] as Vector2).min(center + Vector2.ONE * SPACING)
+	return nearby
+
+
+## 毛を取った場所を中心に、次の描画で沈める量を足す。同時に複数本取った時も面の更新は一度で済む。
+func pluck(point: Vector3, bucket: Dictionary) -> void:
+	if not visible or height_at(point) <= 0.0:
+		return
+	if _cuts.is_empty():
+		_apply_cuts.call_deferred(bucket)
+	var center: Vector2 = (Vector2(point.x, point.z) - _bounds.position) / _bounds.size
+	center *= Vector2(_grid - Vector2i.ONE)
+	var cell := Vector2i(center.round())
+	# 周囲約 30 cm の房が一緒に沈み、同じ所で数百本取るとひざ丈の山から床がのぞく。
+	for z: int in range(maxi(0, cell.y - 3), mini(_grid.y, cell.y + 4)):
+		for x: int in range(maxi(0, cell.x - 3), mini(_grid.x, cell.x + 4)):
+			var weight: float = 1.0 - smoothstep(0.0, 3.0, center.distance_to(Vector2(x, z)))
+			if weight > 0:
+				var i: int = z * _grid.x + x
+				_cuts[i] = _cuts.get(i, 0.0) + weight * 0.005
+
+
+## 山の頂点・法線と、その上の毛の姿勢を同じ高さに合わせる。
+func _apply_cuts(bucket: Dictionary) -> void:
+	var old_heights: PackedFloat32Array = _heights
+	var dirty := Rect2i()
+	for i: int in _cuts:
+		_heights[i] = maxf(-DEPTH_STEP, _heights[i] - _cuts[i])
+		@warning_ignore("integer_division")
+		var cell := Vector2i(i % _grid.x, i / _grid.x)
+		var area := Rect2i(cell, Vector2i.ONE)
+		dirty = area if dirty.size == Vector2i.ZERO else dirty.merge(area)
+	_cuts.clear()
+	var step: Vector2 = _bounds.size / Vector2(_grid - Vector2i.ONE)
+	dirty = dirty.grow(1).intersection(Rect2i(Vector2i.ZERO, _grid))
+	_update_mesh(dirty)
+	var area := Rect2(_bounds.position + Vector2(dirty.position) * step, Vector2(dirty.size) * step)
+	_redrape(bucket, old_heights, _depth, area.grow(SPACING))
+
+
+## 格子の変更範囲の頂点と法線を更新し、色・UV・面のつながりを保って描き直す。
+func _update_mesh(dirty: Rect2i) -> void:
+	var step: Vector2 = _bounds.size / Vector2(_grid - Vector2i.ONE)
+	var vertices: PackedVector3Array = _arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = _arrays[Mesh.ARRAY_NORMAL]
+	for z: int in range(dirty.position.y, dirty.end.y):
+		for x: int in range(dirty.position.x, dirty.end.x):
+			var i: int = z * _grid.x + x
+			vertices[i].y = _heights[i]
+			var dx: float = _heights[z * _grid.x + mini(x + 1, _grid.x - 1)]
+			dx -= _heights[z * _grid.x + maxi(x - 1, 0)]
+			var dz: float = _heights[mini(z + 1, _grid.y - 1) * _grid.x + x]
+			dz -= _heights[maxi(z - 1, 0) * _grid.x + x]
+			normals[i] = Vector3(-dx / (2.0 * step.x), 1.0, -dz / (2.0 * step.y)).normalized()
+	_arrays[Mesh.ARRAY_VERTEX] = vertices
+	_arrays[Mesh.ARRAY_NORMAL] = normals
+	var changed := ArrayMesh.new()
+	changed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)
+	mesh = changed
+
+
+## 高さまたは傾きの変わった格子に乗っている根元を、新しい山肌へ移す。
+func _redrape(bucket: Dictionary, old_heights: PackedFloat32Array, old: float, area: Rect2) -> void:
 	var transforms: Array[Transform3D] = bucket["transforms"]
 	var strands: MultiMesh = bucket["multimesh"]
 	for slot: int in range(strands.visible_instance_count):
 		var strand: Transform3D = transforms[slot]
-		var h: float = _sample(Vector2(strand.origin.x, strand.origin.z))
-		var old_height: float = maxf(h - old, 0.0)
-		var new_height: float = maxf(h - _depth, 0.0)
-		if old_height == new_height:
+		var p := Vector2(strand.origin.x, strand.origin.z)
+		if not area.has_point(p):
 			continue
-		var old_slope: Basis = _slope_at(strand.origin, old_height, old)
-		var new_slope: Basis = _slope_at(strand.origin, new_height, _depth)
+		var old_height: float = maxf(_sample(p, old_heights) - old, 0.0)
+		var new_height: float = height_at(strand.origin)
+		if old_height == 0 and new_height == 0:
+			continue
+		var old_slope: Basis = _slope_at(strand.origin, old_height, old, old_heights)
+		var new_slope: Basis = _slope_at(strand.origin, new_height, _depth, _heights)
 		strand.basis = new_slope * old_slope.transposed() * strand.basis
 		strand.origin.y += new_height - old_height
 		transforms[slot] = strand
@@ -122,7 +209,7 @@ func update_buried(buried: int, bucket: Dictionary) -> void:
 
 ## 指でつまむ毛を床から持ち上げる高さ (m)。層が床に埋まった所は 0。
 func height_at(point: Vector3) -> float:
-	return maxf(0.0, _sample(Vector2(point.x, point.z)) - _depth)
+	return maxf(0.0, _sample(Vector2(point.x, point.z), _heights) - _depth)
 
 
 ## 床への光線が最初に山に当たる距離。格子間隔の半分ずつ進み、交点を二分探索する。
@@ -154,18 +241,18 @@ func _depth_for(buried: int) -> float:
 
 
 ## 四角を描画と同じ対角線で 2 つに割り、各三角形の頂点から高さを内挿する。
-func _sample(p: Vector2) -> float:
+func _sample(p: Vector2, heights: PackedFloat32Array) -> float:
 	if not _bounds.has_point(p):
 		return 0.0
 	var grid_pos: Vector2 = (p - _bounds.position) / _bounds.size * Vector2(_grid - Vector2i.ONE)
 	var cell: Vector2i = Vector2i(grid_pos).clamp(Vector2i.ZERO, _grid - Vector2i(2, 2))
 	var t: Vector2 = grid_pos - Vector2(cell)
 	var i: int = cell.y * _grid.x + cell.x
-	var next_x_height: float = _heights[i + 1]
-	var next_z_height: float = _heights[i + _grid.x]
+	var next_x_height: float = heights[i + 1]
+	var next_z_height: float = heights[i + _grid.x]
 	if t.x + t.y <= 1.0:
-		return _heights[i] * (1.0 - t.x - t.y) + next_x_height * t.x + next_z_height * t.y
+		return heights[i] * (1.0 - t.x - t.y) + next_x_height * t.x + next_z_height * t.y
 	return (
-		_heights[i + _grid.x + 1] * (t.x + t.y - 1.0)
+		heights[i + _grid.x + 1] * (t.x + t.y - 1.0)
 		+ next_x_height * (1.0 - t.y) + next_z_height * (1.0 - t.x)
 	)
