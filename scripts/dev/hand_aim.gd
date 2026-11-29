@@ -75,8 +75,7 @@ static func _aim(
 				surface_idx, target["point"], radius, maxi(1, min_hairs)
 			)
 			if min_hairs <= 0 and near.size() == 1:
-				var picked: Vector3 = hair_field.get_hair_transform(near[0]).origin
-				if picked.y - surface.center.y >= min_height:
+				if hair_field.get_hair_transform(near[0]).origin.y - surface.center.y >= min_height:
 					return near[0]
 			if min_hairs > 0 and near.size() >= min_hairs:
 				return hair_id

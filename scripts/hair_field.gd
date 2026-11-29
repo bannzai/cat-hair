@@ -45,8 +45,7 @@ const WHITE_MIN_CHANNEL: float = 0.75
 const INVALID_SLOT: int = -1
 ## 存在しない毛 ID または範囲外スロットに対する番兵色 (透明黒。実在の毛は alpha=1.0 のため区別可能)
 const INVALID_COLOR: Color = Color(0.0, 0.0, 0.0, 0.0)
-## 除外範囲 (家具の下の床等) に当たった時に配置をやり直す上限回数。
-## 部屋の床の 6 割が家具で覆われていても 64 回とも外れる確率は 0.6^64 ≈ 6e-15 で、
+## 家具が床の 6 割を覆っても配置を 64 回やり直せば全て外れる確率は約 6e-15。
 ## 上限に達した時は最後の候補にそのまま置く (配置本数を SurfaceHair の本数と必ず一致させるため)
 const EXCLUSION_RETRY_LIMIT: int = 64
 ## 表面の向きを変えない時の面の局所基底 (+Y が上向きの法線)
@@ -84,6 +83,7 @@ var _free_head: int = 0
 var _remaining_count: int = 0
 ## 全表面で共有する 1 本の毛メッシュ
 var _hair_mesh: ArrayMesh = null
+## 各インスタンスを床の上に置くための毛メッシュの境界。
 var _hair_aabb: AABB = AABB()
 ## 全表面で共有する毛マテリアル
 var _hair_material: StandardMaterial3D = null

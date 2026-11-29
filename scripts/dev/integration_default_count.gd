@@ -110,13 +110,17 @@ func _verify_individual_piles(main: Node3D) -> void:
 			and (hit["point"] as Vector3).is_equal_approx(highest),
 			"真上から一番高い毛を狙うと、その下に重なる毛より先に根元に当たる")
 	var peaks: Array[Vector2i] = []
+	var separated: bool = false
 	for cell: Vector2i in heights:
 		if counts[cell] >= 100 and heights[cell].y - heights[cell].x >= 0.03:
 			for peak: Vector2i in peaks:
 				if peak.distance_squared_to(cell) >= 25:
-					return
+					separated = true
+					break
+			if separated:
+				break
 			peaks.append(cell)
-	_check(false, "玄関ホールに 1 m 以上離れて個々の毛が厚く重なった所が 2 か所ある")
+	_check(separated, "玄関ホールに 1 m 以上離れて個々の毛が厚く重なった所が 2 か所ある")
 
 
 ## E で塊の上の毛を 1 本取った後、その他の全 ID の位置・向きと本数を照合する。
@@ -141,10 +145,12 @@ func _verify_individual_pluck(main: Node3D, game_state: Node) -> void:
 		and game_state.get_total_remaining_hairs() == 99998
 		and main.remaining_hair_label.text.contains("99,998"),
 		"E で狙った毛が消え、描画本数と残数表示が 99,998 本になる")
+	var unchanged: bool = true
 	for id: int in survivors:
 		if not field.has_hair(id) or field.get_hair_transform(id) != survivors[id]:
-			_check(false, "つまんだ毛以外の全 ID が同じ場所と向きのまま残る")
-			return
+			unchanged = false
+			break
+	_check(unchanged, "つまんだ毛以外の全 ID が同じ場所と向きのまま残る")
 
 
 ## 既定の屋敷を最後まで掃除すると、どの面にも描画中の毛が残らないか。

@@ -2,8 +2,9 @@ class_name LooseHairPiles
 extends RefCounted
 ## 床の空いている場所に個々の毛を重ねるための塊の中心と半径。描画と取得の対象は個々の毛だけ。
 
-## 塊が接しない間隔と、家具・壁から空ける最大半径 (m)。
+## 6 m 幅の部屋を約 5 区画に分け、家具の間に床板が見える距離を残す (m)。
 const SPACING: float = 1.15
+## 大きい塊でも隣の区画や家具へ食い込まない半径 (m)。
 const MAX_RADIUS: float = 0.20
 ## 根元の近くを通る照準が手前の毛を拾う幅 (m)。
 const HIT_RADIUS: float = 0.012
@@ -46,10 +47,11 @@ func has_space() -> bool:
 	return not _centers.is_empty()
 
 
-## 斜面の下にも毛を積み、上の毛を取ると次の毛が現れる位置を返す。
+## 半径を均等に引いて中心ほど密にし、楕円の周辺に向かって低くなる塊にする。
+## 玄関の横からの撮影で、面積を均等にした配置では中心にも床板が透けた。
 func sample(rng: RandomNumberGenerator) -> Vector3:
 	var index: int = rng.rand_weighted(_weights)
-	var radial: float = sqrt(rng.randf())
+	var radial: float = rng.randf()
 	var angle: float = rng.randf_range(0.0, TAU)
 	var radius: float = _radii[index]
 	var point: Vector2 = _centers[index] + Vector2(cos(angle), 0.82 * sin(angle)) * radial * radius
@@ -73,16 +75,17 @@ static func first_root(bucket: Dictionary, eye: Vector3, dir: Vector3, reach: fl
 	var end: float = minf(reach, (floor_y - eye.y) / dir.y)
 	if start > end:
 		return Vector3.INF
-	var a := eye + dir * start
-	var b := eye + dir * end
-	var area := Rect2(Vector2(a.x, a.z), Vector2.ZERO).expand(Vector2(b.x, b.z)).abs()
+	var entry := eye + dir * start
+	var exit_point := eye + dir * end
+	var area := Rect2(Vector2(entry.x, entry.z), Vector2.ZERO)
+	area = area.expand(Vector2(exit_point.x, exit_point.z))
 	var transforms: Array[Transform3D] = bucket["transforms"]
 	var closest: Vector3 = Vector3.INF
 	var distance: float = reach
 	for slot: int in (bucket["nearby"] as HairNearby).slots_in(area.grow(HIT_RADIUS)):
 		var root: Vector3 = transforms[slot].origin
 		var along: float = (root - eye).dot(dir)
-		if along < 0.0 or along >= distance:
+		if along < 0.0 or along > distance:
 			continue
 		if root.distance_squared_to(eye + dir * along) <= HIT_RADIUS * HIT_RADIUS:
 			closest = root

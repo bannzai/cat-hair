@@ -39,6 +39,8 @@ var _checker: SceneTree = null
 static func run_all(checker: SceneTree) -> void:
 	var suite: RefCounted = load("res://scripts/dev/selfcheck_hair_budget.gd").new()
 	suite._checker = checker
+	suite._check_loose_pile_space()
+	suite._check_loose_root_hit()
 	suite._check_group_counts_over_budget()
 	suite._check_nearest_after_swap()
 	suite._check_remove_refills_until_buried_runs_out()
@@ -67,6 +69,46 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_robot_pick_takes_buried()
 	suite._check_drop_on_fully_drawn_surface()
 	suite._check_bench_budget_rules()
+
+
+## 同じ床に家具を置く前後で、塊の外周までの余白と、置ける場所がなくなる場合を確かめる。
+func _check_loose_pile_space() -> void:
+	var piles := LooseHairPiles.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 97
+	# 幅 2 m の家具の右隣に、根元なら置ける幅 10 cm の床を用意する。
+	var strip := {
+		"transform": Transform3D.IDENTITY, "rect_min": Vector2(1.02, -0.05),
+		"rect_max": Vector2(1.12, 0.05), "exclusions": []
+	}
+	piles.build(strip, 200, rng)
+	_check(piles.has_space(), "家具のない床には毛の塊を置ける")
+	var furniture := [{"inverse": Transform3D.IDENTITY, "half": Vector2.ONE}]
+	strip["exclusions"] = furniture
+	piles.build(strip, 200, rng)
+	_check(not piles.has_space(), "家具際に塊の半径分の余白がない床は、塊を置けない")
+	_check(not LooseHairPiles.is_excluded(Vector3(1.1, 0, 0), furniture)
+		and LooseHairPiles.is_excluded(Vector3(1.1, 0, 0), furniture, 0.2)
+		and not LooseHairPiles.is_excluded(Vector3(1.21, 0, 0), furniture, 0.2),
+		"家具から 10 cm で単独の毛は置けて、余白 20 cm の塊は 21 cm 離れると置ける")
+
+
+## 高さ 12.5 cm の根元を真上から狙い、手がちょうど届く距離と照準の幅の内外を確かめる。
+func _check_loose_root_hit() -> void:
+	var root := Vector3(0, 0.125, 0)
+	var eye := root + Vector3.UP
+	var transforms: Array[Transform3D] = [Transform3D(Basis.IDENTITY, root)]
+	var nearby := HairNearby.new()
+	nearby.put(0, root)
+	var bucket := {"transforms": transforms, "nearby": nearby}
+	_check(LooseHairPiles.first_root(bucket, eye, Vector3.DOWN, 1.0, 0) == root
+		and LooseHairPiles.first_root(bucket, eye, Vector3.DOWN, 0.999, 0) == Vector3.INF,
+		"1 m 先の根元は到達距離 1 m で拾え、1 mm 届かなければ拾えない")
+	_check(LooseHairPiles.first_root(bucket, eye + Vector3.RIGHT * 0.011,
+		Vector3.DOWN, 1.1, 0) == root
+		and LooseHairPiles.first_root(bucket, eye + Vector3.RIGHT * 0.013,
+			Vector3.DOWN, 1.1, 0) == Vector3.INF,
+		"根元から 11 mm の照準は当たり、13 mm の照準は外れる")
 
 
 ## 表面ごとの色の系統の本数の列を、populate_with_group_counts が受け取る型付きの配列にして返す

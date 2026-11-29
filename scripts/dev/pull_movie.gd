@@ -69,13 +69,24 @@ func _record_surface(main: Node3D, surface: StringName) -> bool:
 		return false
 	var before: int = main.get_game_state().get_total_remaining_hairs()
 	await process_frame
+	# 歩いて視線が変わると元の毛を別の毛が遮る。押す直前に見えている根元を記録する。
+	var hit: Dictionary = main.hand.aim_target()
+	if (hit.is_empty()
+			or main.mansion_world.get_surface_def(hit["surface_index"]).surface_type != surface):
+		push_error("歩いた後の照準が撮影対象の面から外れた")
+		return false
+	var radius: float = main.hand.HandRulesScript.grab_radius(surface, 0)
+	var ids: PackedInt32Array = field.find_hairs_near(hit["surface_index"], hit["point"], radius, 1)
+	if ids.is_empty() or field.get_hair_transform(ids[0]).origin.distance_to(target) > radius:
+		push_error("歩いた後の照準が狙った毛の周囲から外れた")
+		return false
 	_mark(surface, "before")
 	_mouse_button(true)
 	_mouse_button(false)
 	await process_frame
 	await process_frame
 	_mark(surface, "after")
-	if field.has_hair(hair) or main.get_game_state().get_total_remaining_hairs() != before - 1:
+	if field.has_hair(ids[0]) or main.get_game_state().get_total_remaining_hairs() != before - 1:
 		push_error("クリック 1 回で狙った毛が 1 本取れない")
 		return false
 	await create_timer(0.7).timeout

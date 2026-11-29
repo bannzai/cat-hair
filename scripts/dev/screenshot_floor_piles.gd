@@ -33,14 +33,32 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 	var center := _center(field, ids)
 	var camera := Camera3D.new()
 	main.add_child(camera)
-	camera.global_position = ViewPoint.clear_spot(
-		layout, layout.rooms[0], center, 0.4, center - layout.rooms[0].center) + Vector3.UP * 0.16
+	camera.global_position = _side_camera(layout, field, center)
 	camera.look_at(center)
 	camera.make_current()
 	var ok: bool = await _capture_removal(main, field, center, ids, snapshot)
 	camera.free()
 	player.get_camera().make_current()
 	return ok
+
+
+## 隣の塊も同じ方向に見える場所から見上げ、家具が背景を塞ぐ時は別の方向を試す。
+static func _side_camera(layout: MansionLayout, field: Node3D, center: Vector3) -> Vector3:
+	var room: MansionLayout.RoomDef = layout.rooms[0]
+	var preferred: Vector3 = center - room.center
+	var nearest: float = INF
+	for slot: int in range(field.get_surface_visible_instance_count(0)):
+		var id: int = field.get_hair_id_at_slot(0, slot)
+		var other: Vector3 = field.get_hair_transform(id).origin
+		var distance: float = center.distance_to(other)
+		if distance <= CLEAR_RADIUS_M or distance >= nearest:
+			continue
+		if ViewPoint._is_line_clear(layout, room.room_id, center, other):
+			var direction: Vector3 = (center - other).slide(Vector3.UP).normalized()
+			if ViewPoint._is_line_clear(layout, room.room_id, center + direction * 0.4, center):
+				preferred = direction
+				nearest = distance
+	return ViewPoint.clear_spot(layout, room, center, 0.4, preferred) + Vector3.UP * 0.14
 
 
 ## 床に置いた根元の座標から、床板を挟んでほかの塊から離れている小ぶりな塊を選ぶ。
