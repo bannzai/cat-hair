@@ -42,7 +42,8 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_group_counts_over_budget()
 	suite._check_nearest_after_swap()
 	suite._check_remove_refills_until_buried_runs_out()
-	suite._check_floor_fur_after_cleaning()
+	await suite._check_floor_fur_after_cleaning()
+	await suite._check_picks_and_drops_in_one_frame()
 	suite._check_floor_fur_density_limits()
 	suite._check_plucked_spot_stays_clear()
 	suite._check_refill_on_tiny_surface()
@@ -74,42 +75,56 @@ static func _counts(rows: Array) -> Array[PackedInt32Array]:
 
 
 ## 同じ種と描画枠で床の毛を置く。埋もれた本数だけを変えて、掃除の途中と再読み込みした時の形を比べる。
-static func _make_floor_with_buried(buried: int) -> Node3D:
+static func _make_floor_with_buried(buried: int, initial_buried: int = -1) -> Node3D:
 	var field := HairFieldScript.new()
 	field.draw_budget = 256
 	field.add_oriented_surface("floor", Transform3D.IDENTITY, FUR_FLOOR_SIZE, 1.0, [], true)
-	field.populate_with_group_counts(_counts([PackedInt32Array([field.draw_budget + buried, 0, 0])]))
+	field.populate_with_group_counts(_counts([PackedInt32Array([field.draw_budget + buried, 0, 0])]),
+		HairFieldScript.DEFAULT_SEED,
+		PackedInt32Array([field.draw_budget + initial_buried])
+		if initial_buried >= 0 else PackedInt32Array())
 	return field
 
 
-## 山の一部が床面より下がったとき、床に移った毛もまだ山に乗る毛も、同じ残り本数で置き直した形に一致するか。
+## 部屋全体にかける道具で半分掃除したとき、根元と照準が同じ残数のセーブから再開した形に一致するか。
 func _check_floor_fur_after_cleaning() -> void:
 	var field: Node3D = _make_floor_with_buried(SATURATED_COUNT)
 	var removed := floori(SATURATED_COUNT * 0.5)
-	var reloaded: Node3D = _make_floor_with_buried(SATURATED_COUNT - removed)
-	var bare: Node3D = _make_floor_with_buried(0)
+	var reloaded: Node3D = _make_floor_with_buried(SATURATED_COUNT - removed, SATURATED_COUNT)
+	var before: Transform3D = field.get_hair_transform(field.get_hair_id_at_slot(0, 0))
 	HairFieldScript.remove_buried_hairs(field, 0, HairFieldScript.HairColorGroup.WHITE, removed)
-	var flat_count: int = 0
-	var slope_count: int = 0
-	var flat_ok: bool = true
-	var slope_ok: bool = true
-	for slot: int in range(field.get_surface_visible_instance_count(0)):
-		var hair_id: int = field.get_hair_id_at_slot(0, slot)
-		var actual: Transform3D = field.get_hair_transform(hair_id)
-		var expected: Transform3D = reloaded.get_hair_transform(hair_id)
-		var flat: Transform3D = bare.get_hair_transform(hair_id)
-		if expected.is_equal_approx(flat):
-			flat_count += 1
-			flat_ok = flat_ok and actual.is_equal_approx(flat)
-			flat_ok = flat_ok and (actual * HairFieldScript.HAIR_TIP).y > 0.0
-		elif not expected.basis.is_equal_approx(flat.basis):
-			slope_count += 1
-			slope_ok = slope_ok and actual.is_equal_approx(expected)
-	_check(flat_count > 0 and flat_ok, "山から床に下りた毛は床の傾きに戻り、毛先が床の上にある")
-	_check(slope_count > 0 and slope_ok, "山に残った毛は掃除後の山肌に沿って傾く")
+	await _checker.process_frame
+	await _checker.process_frame
+	var after: Transform3D = field.get_hair_transform(field.get_hair_id_at_slot(0, 0))
+	_check(after.origin.y < before.origin.y and _same_floor_roots_and_hits(field, reloaded),
+		"部屋全体から回収すると、毛の根元と傾きと照準が、同じ本数で再開した山に一致する")
 	field.free()
 	reloaded.free()
-	bare.free()
+
+
+## 同じ描画フレーム内で回収と猫の補充が交互に起き、初期本数に戻れば、山の体積も全て戻る。
+func _check_picks_and_drops_in_one_frame() -> void:
+	var field := _make_floor_with_buried(SATURATED_COUNT)
+	var fur: FloorFur = field.get_child(0).get_child(0)
+	var bucket: Dictionary = field._buckets[0]
+	var initial: int = field.get_surface_remaining_count(0)
+	var full: PackedVector3Array = fur.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var first_pick := Vector3(-0.6, 0, -0.6)
+	var first_drop := Vector3(0.6, 0, 0.6)
+	var second_pick := Vector3(0.6, 0, -0.6)
+	fur.change_count(first_pick, 100, initial - 100, bucket)
+	fur.change_count(first_drop, -100, initial, bucket)
+	fur.change_count(second_pick, 100, initial - 100, bucket)
+	fur.change_count(first_pick, -100, initial, bucket)
+	await _checker.process_frame
+	await _checker.process_frame
+	var restored: PackedVector3Array = fur.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var same: bool = true
+	for i: int in range(full.size()):
+		if not is_equal_approx(restored[i].y, full[i].y):
+			same = false
+	_check(same, "別々の房で回収と補充が交互に起きても、初期本数なら全頂点が元の高さに戻る")
+	field.free()
 
 
 ## 層が床下に隠れる最少の本数と、層が最も厚くなる本数を超えた側で、毛の根元と照準の当たる高さを確かめる。

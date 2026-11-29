@@ -32,8 +32,9 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 	var world: MansionWorld = main.mansion_world
 	var field: Node3D = world.get_hair_field()
 	var floor_surface: MansionLayout.SurfaceDef = layout.surfaces[0]
+	var initial: int = field.get_surface_remaining_count(0)
 	var count: int = 0
-	for goal: int in [0, 1, 30, 300]:
+	for goal: int in [0, 1, 100]:
 		while count < goal:
 			# 毎回同じ XZ で表面を測り直し、掘るにつれて狙う高さも下げる。
 			var hit: Dictionary = field.intersect_surfaces(point + Vector3.UP * 2, Vector3.DOWN, 2.1)
@@ -50,5 +51,12 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 			if count % 10 == 0:
 				await tree.process_frame
 		if not await snapshot.call("tmp/screenshot-pile-pick-%d.png" % goal):
+			return false
+	for percent: int in [10, 50]:
+		var goal := floori(initial * percent / 100.0)
+		if not preload("res://scripts/dev/floor_pile_pick.gd").robot_pick(main, 0, point, goal - count):
+			return false
+		count = goal
+		if not await snapshot.call("tmp/screenshot-pile-robot-%d.png" % percent):
 			return false
 	return true

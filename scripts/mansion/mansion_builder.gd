@@ -195,7 +195,7 @@ static func build_initial_progress(
 	progress.building_id = BuildingProgressScript.BUILDING_MANSION
 	progress.elapsed_seconds = 0.0
 	progress.money = 0
-	progress.surface_hairs = _distribute_hairs(layout, safe_tuning.hair_count)
+	progress.surface_hairs = distribute_hairs(layout, safe_tuning.hair_count)
 	progress.hair_stocks = []
 	progress.owned_tools = []
 	progress.resident_moods = _build_initial_resident_moods(layout)
@@ -479,7 +479,7 @@ static func _configure_spawn(layout: MansionLayout, tuning: MansionTuning) -> vo
 
 
 ## 全表面へ毛を厳密に total_hair_count 本だけ決定論的に分配する
-static func _distribute_hairs(
+static func distribute_hairs(
 	layout: MansionLayout,
 	total_hair_count: int,
 ) -> Array[SurfaceHair]:

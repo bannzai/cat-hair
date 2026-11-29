@@ -248,7 +248,7 @@ static func remove_picked_hairs(
 		surface_index, near_point, INF, count, true, group
 	)
 	HairFieldScript.remove_buried_hairs(
-		hair_field, surface_index, group, count - picked_ids.size(),
+		hair_field, surface_index, group, count - picked_ids.size(), near_point,
 	)
 	for hair_id: int in picked_ids:
 		hair_field.remove_hair(hair_id)

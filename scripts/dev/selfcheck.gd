@@ -84,7 +84,7 @@ func _initialize() -> void:
 	SelfcheckBigTools.run_all(self)
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
-	SelfcheckHairBudget.run_all(self)
+	await SelfcheckHairBudget.run_all(self)
 	_finish()
 
 
