@@ -195,10 +195,12 @@ func _redrape(bucket: Dictionary, old_heights: PackedFloat32Array, old: float, a
 			continue
 		var old_height: float = maxf(_sample(p, old_heights) - old, 0.0)
 		var new_height: float = height_at(strand.origin)
-		if old_height == new_height:
+		if old_height == 0.0 and new_height == 0.0:
 			continue
 		var old_slope: Basis = _slope_at(strand.origin, old_height, old, old_heights)
 		var new_slope: Basis = _slope_at(strand.origin, new_height, _depth, _heights)
+		if old_height == new_height and old_slope.is_equal_approx(new_slope):
+			continue
 		strand.basis = new_slope * old_slope.transposed() * strand.basis
 		strand.origin.y += new_height - old_height
 		transforms[slot] = strand

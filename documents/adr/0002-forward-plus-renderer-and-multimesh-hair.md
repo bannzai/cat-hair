@@ -105,4 +105,4 @@ Apple M1 Max、Godot 4.7.2、Metal Forward+、1280 × 720。上限ごとに Godo
 
 追加で同じ計測スクリプトの時計を 1 フレームにつき 1/60 秒、計測を 180 フレームにして 300,000 本で確かめた。入室時の平均は 7.81 ms、ロボット 4 台の平均は 14.46 ms、中央値は 8.85 ms、最大は 305.99 ms だった。最大値の原因は未特定。
 
-再計測は `make scenebench` の `SCENEBENCH_DRAW_BUDGETS` に本数を 1 つずつ指定し、`WINDOWED_FLAGS` に `--audio-driver Dummy --rendering-driver metal --rendering-method forward_plus --resolution 1280x720 --windowed --disable-vsync --max-fps 500` を渡す。結果は `tmp/scenebench.json` の `enter.frame_ms` と `robots.frame_ms` で確認できる。
+再計測は `make scenebench` の `SCENEBENCH_DRAW_BUDGETS` に本数を 1 つずつ指定し、`WINDOWED_FLAGS` に `--audio-driver Dummy --rendering-driver metal --rendering-method forward_plus --resolution 1280x720 --windowed --disable-vsync --max-fps 500` を渡す。結果は `tmp/scenebench.json` の `results[].enter.frame_ms` と `results[].robots.frame_ms` で確認できる。

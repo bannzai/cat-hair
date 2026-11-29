@@ -538,6 +538,12 @@ func _draw_buried_hair(surface_index: int, plucked_point: Vector3) -> void:
 		if xform.origin.distance_squared_to(plucked_point) >= HAIR_LENGTH_M * HAIR_LENGTH_M:
 			break
 		xform = _random_hair_transform(spec, _hair_aabb, _refill_rng)
+	# 家具の隙間で房の範囲がほぼ埋まる時も、表面で見える本数を保つ。
+	if _is_excluded(xform.origin, spec["exclusions"]):
+		xform = _random_hair_transform(_surfaces[surface_index], _hair_aabb, _refill_rng)
+		if _is_excluded(xform.origin, spec["exclusions"]):
+			# 広い範囲でも置き場が見つからなければ、今まで毛が見えていた根元を使う。
+			xform.origin = plucked_point
 	var group: int = pick_buried_group(buried, _refill_rng)
 	buried[group] -= 1
 	bucket["buried"] = buried
