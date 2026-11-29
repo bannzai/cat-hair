@@ -40,6 +40,7 @@ static func run_all(checker: SceneTree) -> void:
 	var suite: RefCounted = load("res://scripts/dev/selfcheck_hair_budget.gd").new()
 	suite._checker = checker
 	suite._check_group_counts_over_budget()
+	suite._check_nearest_after_swap()
 	suite._check_remove_refills_until_buried_runs_out()
 	suite._check_floor_fur_after_cleaning()
 	suite._check_floor_fur_density_limits()
@@ -165,6 +166,36 @@ static func _make_field() -> Node3D:
 	var counts: Array[PackedInt32Array] = [PackedInt32Array([30, 30, 40]), PackedInt32Array([0, 0, 0])]
 	field.populate_with_group_counts(counts, 3)
 	return field
+
+
+## 末尾の毛が空きスロットへ移り、埋もれた毛も描き足された後の探索を全件の距離順と照合する。
+func _check_nearest_after_swap() -> void:
+	var field := HairFieldScript.new()
+	field.draw_budget = 48
+	field.add_oriented_surface("floor", Transform3D.IDENTITY, Vector2(6, 6), 1.0)
+	field.populate_with_group_counts(_counts([PackedInt32Array([40, 40, 40])]), 3)
+	field.remove_hair(field.get_hair_id_at_slot(0, 0))
+	var roots_match: bool = true
+	var distant := Vector3(10, 0, 10)
+	var sorted_white: Array[Vector2] = []
+	var white: int = HairFieldScript.HairColorGroup.WHITE
+	for slot: int in range(field.get_surface_visible_instance_count(0)):
+		var hair_id: int = field.get_hair_id_at_slot(0, slot)
+		var root: Vector3 = field.get_hair_transform(hair_id).origin
+		roots_match = roots_match and (
+			field.find_hairs_near(0, root, 0.0, 1) == PackedInt32Array([hair_id])
+		)
+		if HairFieldScript.classify_hair_color(field.get_hair_color(hair_id)) == white:
+			sorted_white.append(Vector2(root.distance_squared_to(distant), hair_id))
+	_check(roots_match, "スロットの入れ替え後も、根元ではそこにある 1 本を返す")
+	sorted_white.sort()
+	for count: int in [1, 8, 9]:
+		var expected := PackedInt32Array()
+		for i: int in range(count):
+			expected.append(int(sorted_white[i].y))
+		_check(field.find_hairs_near(0, distant, INF, count, true, white)
+			== expected, "近くに毛が無いときも白い毛 %d 本を距離順に返す" % count)
+	field.free()
 
 
 ## 上限を超える本数を色の系統ごとに置くと、描くのは上限までで、残り本数と系統ごとの本数は置いた本数のままか
