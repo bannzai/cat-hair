@@ -90,7 +90,9 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		var wall_x: float = room.center.x - room.size.x * 0.5 + MansionWorld.WALL_THICKNESS_M
 		var edge := Vector3(wall_x + 0.05, 2, room.center.z + 1.0)
 		var hit: Dictionary = field.intersect_surfaces(edge, Vector3.DOWN, 2.1)
-		_check(not hit.is_empty() and (hit["point"] as Vector3).y > 0,
+		_check(not hit.is_empty() and (hit["point"] as Vector3).y > 0
+			and layout.surfaces[hit["surface_index"]].room_id == room.room_id
+			and layout.surfaces[hit["surface_index"]].surface_type == MansionLayout.SURFACE_FLOOR,
 			"%s の壁の内面から 5 cm の床に毛が積もる" % room.display_name)
 		# 頂点そのものを測り、床から浮かせた個々の毛の根元の高さを山に加えない。
 		var layer: FloorFur = field.get_node("HairSurface_%s_floor" % room.room_id).get_child(0)
@@ -99,6 +101,9 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		for vertex: Vector3 in vertices:
 			if vertex.y > peak.y:
 				peak = vertex
+		var feet: Vector3 = main.automation._on_floor_fur(Vector3(peak.x, 0, peak.z))
+		_check(is_equal_approx(feet.y, peak.y + layer.position.y),
+			"%s の山頂を通る猫と掃除ロボットの足元が山肌と一致する" % room.display_name)
 		var second: float = 0.0
 		for vertex: Vector3 in vertices:
 			if Vector2(vertex.x - peak.x, vertex.z - peak.z).length() >= 1.5:
@@ -120,7 +125,7 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 	var near_height: float = _floor_height(hair_field, point)
 	var far_point: Vector3 = point + Vector3.RIGHT
 	var far_height: float = _floor_height(hair_field, far_point)
-	var neighbors: PackedInt32Array = hair_field.find_hairs_near(0, point, 0.22, 4)
+	var neighbors: PackedInt32Array = hair_field.find_hairs_near(0, point, 0.1, 4)
 	var witness: int = -1
 	for neighbor: int in neighbors:
 		if neighbor != aimed:
