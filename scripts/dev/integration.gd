@@ -791,15 +791,25 @@ func _verify_dev_panel_keys_and_rebuild(main: Node3D, game_state: Node) -> void:
 		"作り直し前の物ノード数が既定値と一致する",
 	)
 
-	# F3 キーで fps と 1 フレームの時間の表示が出て、もう一度押すと隠れる (歩く操作は止めない)
+	var slots: Control = main.look_hud.get_node("ToolSlots")
+	_check(
+		not slots.is_visible_in_tree() and not main.room_gauge_panel.is_visible_in_tree()
+		and main.tool_detail_label.is_visible_in_tree(),
+		"通常の屋敷では住人と道具の番号枠を隠し、持っている道具の説明を表示する",
+	)
 	await _press_physical_key(KEY_F3)
 	_check(
 		main.perf_overlay.visible and main.perf_overlay.text.contains("fps")
+		and slots.is_visible_in_tree() and main.room_gauge_panel.is_visible_in_tree()
 		and player.controls_enabled,
-		"F3 キー入力で fps と 1 フレームの時間の表示が出て、歩く操作は続けられる",
+		"F3 キー入力で住人・道具の番号枠・fps と 1 フレームの時間の表示が出て、歩く操作は続けられる",
 	)
 	await _press_physical_key(KEY_F3)
-	_check(not main.perf_overlay.visible, "F3 キーの再入力で fps と 1 フレームの時間の表示が隠れる")
+	_check(
+		not main.perf_overlay.visible and not slots.is_visible_in_tree()
+		and not main.room_gauge_panel.is_visible_in_tree(),
+		"もう一度 F3 を押すと住人・道具の番号枠・fps の表示が隠れる",
+	)
 
 	# F1 キーで開く → F1 キーで閉じるトグル分岐を検証
 	await _press_physical_key(KEY_F1)

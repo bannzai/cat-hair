@@ -149,10 +149,11 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 	await _checker._press_physical_key(_select_key(roller))
 	_check(
 		tools.get_selected_tool_id() == roller and not main.hand.enabled
+		and not main.look_hud.get_node("ToolSlots").is_visible_in_tree()
 		and main.look_hud.get_tool_slot_texts()[4] == "5 粘着ローラー"
 		and main.look_hud.get_selected_tool_slot_index() == 4
 		and main.tool_detail_label.text.contains("紙: 20 枚"),
-		"5 キーで粘着ローラーを選ぶと手の操作が止まり、5 番目の枠が選ばれ、紙の残りが出る",
+		"番号枠を隠したまま 5 キーで粘着ローラーを選ぶと手の操作が止まり、5 番目の枠が選ばれ、紙の残りが出る",
 	)
 
 	var result: Dictionary = await _use_on_floor(main, game_state)
@@ -407,6 +408,7 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 func _verify_cleaning_fee(main: Node3D, game_state: Node) -> void:
 	await _checker.process_frame
 	var room: MansionLayout.RoomDef = main.get_current_room()
+	await _checker._press_physical_key(KEY_F3)
 	_check(room != null and main.room_gauge_panel.visible, "部屋の中では部屋のゲージが出る")
 	if room == null:
 		return
@@ -537,9 +539,10 @@ func _verify_trader_range_and_room_gauge(main: Node3D) -> void:
 	await _checker.process_frame
 	await _checker.process_frame
 	_check(
-		main.get_current_room() == null and not main.room_gauge_panel.visible,
-		"どの部屋の床の上にもいない時は部屋のゲージを隠す",
+		main.perf_overlay.visible and main.get_current_room() == null and not main.room_gauge_panel.visible,
+		"F3 の表示中も、どの部屋の床の上にもいない時は部屋のゲージを隠す",
 	)
+	await _checker._press_physical_key(KEY_F3)
 
 
 ## 道具を使う・選ぶ・買う操作の端の入力: 狙いの先に毛の付く表面が無い時、道具を買う画面を開いている間の数字キー、
