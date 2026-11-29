@@ -50,8 +50,10 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_add_and_remove_buried()
 	suite._check_populate_over_budget_and_unlimited()
 	# 同じ残り 12 万本でも、保存版と開始時の本数で再開できるかが変わる。
-	suite._check_mansion_save(1, 120000, false, 9999999)
-	suite._check_mansion_save(1, 9999999, true, 120000)
+	suite._check_mansion_save(1, 120000, false, 99999)
+	suite._check_mansion_save(1, 9999999, false, 99999)
+	suite._check_mansion_save(2, 9999999, false, 99999)
+	suite._check_mansion_save(3, 9999999, true, 120000)
 	suite._check_mansion_save(1, 120001, true, 120000)
 	suite._check_mansion_save(2, 120000, true, 120000)
 	suite._check_budget_boundary()

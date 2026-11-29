@@ -127,11 +127,11 @@ func _check_project_settings() -> void:
 		"fps から 1 フレームの時間を出し、fps がまだ 0 の時は 0 にする",
 	)
 	_check_scenebench_summarize()
-	# 既定の毛の本数は issue #65 で決めた 9,999,999 本で、残り本数の表示では桁区切りで出る
+	# 既定の毛の本数は issue #97 で決めた 99,999 本で、残り本数の表示では桁区切りで出る
 	_check(
-		MansionTuningScript.DEFAULT_HAIR_COUNT == 9999999
-		and MainScript.format_hair_count(MansionTuningScript.DEFAULT_HAIR_COUNT) == "9,999,999",
-		"既定の毛の本数が 9,999,999 で、表示が「9,999,999」 (実際: %d)" % MansionTuningScript.DEFAULT_HAIR_COUNT,
+		MansionTuningScript.DEFAULT_HAIR_COUNT == 99999
+		and MainScript.format_hair_count(MansionTuningScript.DEFAULT_HAIR_COUNT) == "99,999",
+		"既定の毛の本数が 99,999 で、表示が「99,999」 (実際: %d)" % MansionTuningScript.DEFAULT_HAIR_COUNT,
 	)
 	var bus_layout: String = ProjectSettings.get_setting("audio/buses/default_bus_layout", "")
 	_check(
