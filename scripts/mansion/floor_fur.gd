@@ -188,14 +188,14 @@ func _update_mesh(dirty: Rect2i) -> void:
 func _redrape(bucket: Dictionary, old_heights: PackedFloat32Array, old: float, area: Rect2) -> void:
 	var transforms: Array[Transform3D] = bucket["transforms"]
 	var strands: MultiMesh = bucket["multimesh"]
-	for slot: int in range(strands.visible_instance_count):
+	for slot: int in (bucket["nearby"] as HairNearby).slots_in(area):
 		var strand: Transform3D = transforms[slot]
 		var p := Vector2(strand.origin.x, strand.origin.z)
 		if not area.has_point(p):
 			continue
 		var old_height: float = maxf(_sample(p, old_heights) - old, 0.0)
 		var new_height: float = height_at(strand.origin)
-		if old_height == 0 and new_height == 0:
+		if old_height == new_height:
 			continue
 		var old_slope: Basis = _slope_at(strand.origin, old_height, old, old_heights)
 		var new_slope: Basis = _slope_at(strand.origin, new_height, _depth, _heights)

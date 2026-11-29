@@ -476,9 +476,13 @@ func _erase_drawn(hair_id: int) -> int:
 	var hair_ids: PackedInt32Array = bucket["hair_ids"]
 	var last_slot: int = multimesh.visible_instance_count - 1
 
+	var nearby: HairNearby = bucket["nearby"]
+	var transforms: Array[Transform3D] = bucket["transforms"]
+	nearby.erase(slot, transforms[slot].origin)
 	if slot != last_slot:
+		nearby.erase(last_slot, transforms[last_slot].origin)
+		nearby.put(slot, transforms[last_slot].origin)
 		var last_id: int = hair_ids[last_slot]
-		var transforms: Array[Transform3D] = bucket["transforms"]
 		var colors: PackedColorArray = bucket["colors"]
 		var moved_transform: Transform3D = transforms[last_slot]
 		var moved_color: Color = colors[last_slot]
@@ -645,6 +649,7 @@ func _place_hair(surface_index: int, xform: Transform3D, color: Color) -> int:
 	hair_ids[slot] = hair_id
 	colors[slot] = color
 	(bucket["transforms"] as Array[Transform3D])[slot] = xform
+	(bucket["nearby"] as HairNearby).put(slot, xform.origin)
 	bucket["hair_ids"] = hair_ids
 	bucket["colors"] = colors
 	multimesh = bucket["multimesh"]
@@ -812,7 +817,7 @@ func find_hairs_near(
 ) -> PackedInt32Array:
 	if surface_index < 0 or surface_index >= _buckets.size() or max_count <= 0:
 		return PackedInt32Array()
-	return HairNearby.find(
+	return (_buckets[surface_index]["nearby"] as HairNearby).find(
 		_buckets[surface_index], point, radius, max_count, nearest_first, group, classify_hair_color
 	)
 
@@ -945,6 +950,7 @@ func _create_surface_bucket(
 	var colors: PackedColorArray = PackedColorArray()
 	colors.resize(count)
 
+	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot
 		hair_ids[slot] = hair_id
@@ -958,6 +964,7 @@ func _create_surface_bucket(
 			else pick_hair_color_in_group(rng, groups[slot])
 		)
 		transforms[slot] = xform
+		nearby.put(slot, xform.origin)
 		colors[slot] = color
 		multimesh.set_instance_transform(slot, xform)
 		multimesh.set_instance_color(slot, color)
@@ -979,4 +986,5 @@ func _create_surface_bucket(
 		"colors": colors,
 		"buried": buried,
 		"draw_cap": count,
+		"nearby": nearby,
 	}
