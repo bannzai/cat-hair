@@ -73,6 +73,29 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	)
 
 
+## 通常時と F3 の切り替え前後で、住人と道具の番号枠がプレイヤーに見えるかを確かめる
+static func verify_debug_hud(checker: SceneTree, main: Node3D) -> void:
+	var slots: Control = main.look_hud.get_node("ToolSlots")
+	checker._check(
+		not slots.is_visible_in_tree() and not main.room_gauge_panel.is_visible_in_tree()
+		and main.tool_detail_label.is_visible_in_tree(),
+		"通常の屋敷では住人と道具の番号枠を隠し、持っている道具の説明を表示する",
+	)
+	await checker._press_physical_key(KEY_F3)
+	checker._check(
+		main.perf_overlay.visible and main.perf_overlay.text.contains("fps")
+		and slots.is_visible_in_tree() and main.room_gauge_panel.is_visible_in_tree()
+		and main.player.controls_enabled,
+		"F3 キー入力で住人・道具の番号枠・fps と 1 フレームの時間の表示が出て、歩く操作は続けられる",
+	)
+	await checker._press_physical_key(KEY_F3)
+	checker._check(
+		not main.perf_overlay.visible and not slots.is_visible_in_tree()
+		and not main.room_gauge_panel.is_visible_in_tree(),
+		"もう一度 F3 を押すと住人・道具の番号枠・fps の表示が隠れる",
+	)
+
+
 ## 道具を選ぶキー (ToolController.SELECT_KEYS の、キーで選ぶ道具の並びの位置) を返す
 static func _select_key(tool_id: StringName) -> Key:
 	return ToolController.SELECT_KEYS[ToolCatalogScript.selectable_tool_ids().find(tool_id)]
@@ -149,10 +172,11 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 	await _checker._press_physical_key(_select_key(roller))
 	_check(
 		tools.get_selected_tool_id() == roller and not main.hand.enabled
+		and not main.look_hud.get_node("ToolSlots").is_visible_in_tree()
 		and main.look_hud.get_tool_slot_texts()[4] == "5 粘着ローラー"
 		and main.look_hud.get_selected_tool_slot_index() == 4
 		and main.tool_detail_label.text.contains("紙: 20 枚"),
-		"5 キーで粘着ローラーを選ぶと手の操作が止まり、5 番目の枠が選ばれ、紙の残りが出る",
+		"番号枠を隠したまま 5 キーで粘着ローラーを選ぶと手の操作が止まり、5 番目の枠が選ばれ、紙の残りが出る",
 	)
 
 	var result: Dictionary = await _use_on_floor(main, game_state)
@@ -407,6 +431,7 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 func _verify_cleaning_fee(main: Node3D, game_state: Node) -> void:
 	await _checker.process_frame
 	var room: MansionLayout.RoomDef = main.get_current_room()
+	await _checker._press_physical_key(KEY_F3)
 	_check(room != null and main.room_gauge_panel.visible, "部屋の中では部屋のゲージが出る")
 	if room == null:
 		return
@@ -537,9 +562,11 @@ func _verify_trader_range_and_room_gauge(main: Node3D) -> void:
 	await _checker.process_frame
 	await _checker.process_frame
 	_check(
-		main.get_current_room() == null and not main.room_gauge_panel.visible,
-		"どの部屋の床の上にもいない時は部屋のゲージを隠す",
+		main.perf_overlay.visible and main.get_current_room() == null
+		and not main.room_gauge_panel.visible,
+		"F3 の表示中も、どの部屋の床の上にもいない時は部屋のゲージを隠す",
 	)
+	await _checker._press_physical_key(KEY_F3)
 
 
 ## 道具を使う・選ぶ・買う操作の端の入力: 狙いの先に毛の付く表面が無い時、道具を買う画面を開いている間の数字キー、

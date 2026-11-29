@@ -102,6 +102,11 @@ func set_interaction_guide(can_pluck: bool, can_talk: bool) -> void:
 		_guide_label.text = "左クリック / E で毛を取る"
 
 
+## 所持金と操作案内はそのままに、道具の番号枠だけを出し入れする
+func set_tool_slots_visible(shown: bool) -> void:
+	_tool_row.visible = shown
+
+
 ## 道具の枠の数
 func get_tool_slot_count() -> int:
 	return _tool_row.get_child_count()
