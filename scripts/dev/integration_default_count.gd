@@ -1,8 +1,5 @@
 extends RefCounted
-## 既定の毛の本数 (9,999,999 本) で新しく始めた屋敷の入力統合テスト (scripts/dev/integration.gd から呼ぶ)。
-## 1 本ずつ描く毛は描く本数の上限 (HairField.DEFAULT_DRAW_BUDGET) までで、残りは埋もれた毛として数だけ持つ。
-## その屋敷で手で 1 本抜くと残り本数が 9,999,998 本になり、描いている毛の本数は埋もれた毛から描き足されて変わらないこと、
-## 粘着ローラーを床にかけると取れた本数だけ残り本数が減ることを確かめる (issue #65)。
+## 既定の屋敷で 1 本ずつ描く毛と、開発者設定で描画上限を超えた床の検証。
 
 ## 一度につまめる本数の強化。
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
@@ -12,6 +9,8 @@ const HandAim := preload("res://scripts/dev/hand_aim.gd")
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 毛の描画・管理 (描く本数の上限の既定値)
 const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 掃除ロボットの色別の回収処理を再生する。
+const PilePick := preload("res://scripts/dev/floor_pile_pick.gd")
 ## 道具を床にかける時の、粘着ローラーの半径の中に要る毛の本数 (取れる毛が出るだけの本数)
 const MIN_HAIRS_IN_RANGE: int = 2
 ## 取りこぼしの抽選の乱数のシード (結果を固定する)
@@ -33,11 +32,18 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	main.tools.set_rng_seed(TOOL_RNG_SEED)
 	await checker.process_frame
 	suite._verify_fresh_counts(main, game_state)
-	suite._verify_floor_piles(main, game_state.current_layout)
-	await suite._verify_hand_pluck(main, game_state)
+	suite._verify_individual_piles(main)
+	await suite._verify_individual_pluck(main, game_state)
 	await suite._verify_fabric_tap(main)
 	await suite._verify_roller_sweep(main, game_state)
 	await suite._verify_grab_upgrade(main, game_state)
+	suite._verify_empty_mansion(main, game_state)
+	var tuning := MansionTuning.new()
+	tuning.hair_count = 9999999
+	game_state.apply_tuning_and_rebuild(tuning, false)
+	await checker.process_frame
+	suite._verify_floor_piles(main, game_state.current_layout)
+	await suite._verify_layer_pluck(main, game_state)
 	await suite._verify_bulk_pick(main, game_state)
 	main.hand.allow_uncaptured_pluck = false
 	main.tools.allow_uncaptured_use = false
@@ -52,18 +58,16 @@ func _check(cond: bool, label: String) -> void:
 	_checker._check(cond, label)
 
 
-## 新しく始めた屋敷の残り本数が 9,999,999 本で、描いている毛は描く本数の上限までか。
-## 期待値は issue #65 の完了条件の本数 (9,999,999 と 9,999,998) を、実装の定数から取らずに書く
+## 残数・HUD・各面の描画本数は同じか。期待値は issue #97 の初期本数。
 func _verify_fresh_counts(main: Node3D, game_state: Node) -> void:
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
 	var drawn: int = HairFieldScript.count_drawn_hairs(hair_field)
-	_check(
-		game_state.get_total_remaining_hairs() == 9999999
-		and hair_field.get_remaining_count() == 9999999
-		and drawn > 0 and drawn <= HairFieldScript.DEFAULT_DRAW_BUDGET,
-		"既定の調整値で始めた屋敷は残り 9,999,999 本で、描いている毛は上限 %d 本まで (残り %d 本・描いている %d 本)"
-		% [HairFieldScript.DEFAULT_DRAW_BUDGET, game_state.get_total_remaining_hairs(), drawn],
-	)
+	_check(game_state.get_total_remaining_hairs() == 99999 and drawn == 99999
+		and hair_field.get_remaining_count() == 99999
+		and main.remaining_hair_label.text.contains("99,999"),
+		"既定の屋敷の残数・描画本数・HUD が 99,999 本で一致する (描画 %d 本)" % drawn)
+	for layer: MeshInstance3D in hair_field.find_children("*", "MeshInstance3D", true, false):
+		_check(not (layer is FloorFur and layer.is_visible_in_tree()), "床に山の面が見えない")
 
 	var floor_surface: MansionLayout.SurfaceDef = game_state.current_layout.surfaces[0]
 	var footprints: Array[Dictionary] = MansionWorld._object_footprints_in_room(
@@ -82,6 +86,76 @@ func _verify_fresh_counts(main: Node3D, game_state: Node) -> void:
 				if inverse.affine_inverse().origin.is_equal_approx(obj.position):
 					covers_floor = true
 			_check(not covers_floor, "壁掛けのスーツの真下には床の毛を置ける")
+
+
+## 玄関ホールに離れた塊が複数あるか。根元を 20 cm 四方ごとに数え、100 本以上重なり
+## 最下部と最上部に 3 cm 以上の差がある所を塊の候補にする。
+func _verify_individual_piles(main: Node3D) -> void:
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var counts: Dictionary[Vector2i, int] = {}
+	var heights: Dictionary[Vector2i, Vector2] = {}
+	var highest := Vector3(0, -INF, 0)
+	for slot: int in range(field.get_surface_visible_instance_count(0)):
+		var id: int = field.get_hair_id_at_slot(0, slot)
+		var point: Vector3 = field.get_hair_transform(id).origin
+		if point.y > highest.y:
+			highest = point
+		var cell := Vector2i((Vector2(point.x, point.z) / 0.2).floor())
+		var bounds: Vector2 = heights.get(cell, Vector2(point.y, point.y))
+		heights[cell] = Vector2(minf(bounds.x, point.y), maxf(bounds.y, point.y))
+		counts[cell] = counts.get(cell, 0) + 1
+	if highest.is_finite():
+		var hit: Dictionary = field.intersect_surfaces(highest + Vector3.UP * 0.5, Vector3.DOWN, 0.6)
+		_check(not hit.is_empty() and hit["surface_index"] == 0
+			and (hit["point"] as Vector3).is_equal_approx(highest),
+			"真上から一番高い毛を狙うと、その下に重なる毛より先に根元に当たる")
+	var peaks: Array[Vector2i] = []
+	for cell: Vector2i in heights:
+		if counts[cell] >= 100 and heights[cell].y - heights[cell].x >= 0.03:
+			for peak: Vector2i in peaks:
+				if peak.distance_squared_to(cell) >= 25:
+					return
+			peaks.append(cell)
+	_check(false, "玄関ホールに 1 m 以上離れて個々の毛が厚く重なった所が 2 か所ある")
+
+
+## E で塊の上の毛を 1 本取った後、その他の全 ID の位置・向きと本数を照合する。
+func _verify_individual_pluck(main: Node3D, game_state: Node) -> void:
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var aimed: int = await HandAim.aim_at_floor_pile(_checker, main, 0.03)
+	if aimed < 0:
+		_check(false, "手の届く床の塊の上に照準が合う")
+		return
+	var target: Dictionary = main.hand.aim_target()
+	_check(not target.is_empty() and (target["point"] as Vector3).y > 0.03,
+		"照準が床板より高い所にある実際の毛に当たる")
+	var survivors: Dictionary[int, Transform3D] = {}
+	for surface: int in range(field.get_surface_count()):
+		for slot: int in range(field.get_surface_visible_instance_count(surface)):
+			var id: int = field.get_hair_id_at_slot(surface, slot)
+			if id != aimed:
+				survivors[id] = field.get_hair_transform(id)
+	await _checker._press_physical_key(KEY_E)
+	_check(not field.has_hair(aimed)
+		and field.get_remaining_count() == 99998 and HairFieldScript.count_drawn_hairs(field) == 99998
+		and game_state.get_total_remaining_hairs() == 99998
+		and main.remaining_hair_label.text.contains("99,998"),
+		"E で狙った毛が消え、描画本数と残数表示が 99,998 本になる")
+	for id: int in survivors:
+		if not field.has_hair(id) or field.get_hair_transform(id) != survivors[id]:
+			_check(false, "つまんだ毛以外の全 ID が同じ場所と向きのまま残る")
+			return
+
+
+## 既定の屋敷を最後まで掃除すると、どの面にも描画中の毛が残らないか。
+func _verify_empty_mansion(main: Node3D, state: Node) -> void:
+	var field: Node3D = main.mansion_world.get_hair_field()
+	for index: int in range(field.get_surface_count()):
+		var count: int = field.get_surface_remaining_count(index)
+		var center: Vector3 = main.mansion_world.get_surface_def(index).center
+		_check(PilePick.robot_pick(main, index, center, count), "掃除ロボットが面の全色を取り切れる")
+	_check(state.get_total_remaining_hairs() == 0 and HairFieldScript.count_drawn_hairs(field) == 0
+		and field.get_remaining_count() == 0, "全部取り切ると屋敷の残数・描画本数が 0 になる")
 
 
 ## 実際に部屋を囲む壁から測り、2 部屋の床の厚みと山の高さを検査する。
@@ -115,11 +189,11 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 
 
 ## 手で 1 本抜くと残り本数が 9,999,998 本になり、描いている毛の本数は変わらないか
-func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
+func _verify_layer_pluck(main: Node3D, game_state: Node) -> void:
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
-	var aimed: int = await HandAim.aim_at_floor_pile(_checker, main)
+	var aimed: int = await HandAim.aim_at_floor_pile(_checker, main, 0.08)
 	if aimed < 0:
-		_check(false, "既定の屋敷で床の毛の山に照準を合わせて 1 本抜ける")
+		_check(false, "描画上限を超える屋敷で床の毛の山に照準を合わせて 1 本抜ける")
 		return
 	var drawn_before: int = HairFieldScript.count_drawn_hairs(hair_field)
 	var point: Vector3 = hair_field.get_hair_transform(aimed).origin
@@ -161,7 +235,7 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 		and hair_field.get_remaining_count() == 9999998
 		and not hair_field.has_hair(aimed)
 		and HairFieldScript.count_drawn_hairs(hair_field) == drawn_before,
-		"既定の本数の屋敷で手で 1 本抜くと残り 9,999,998 本になり、描いている毛は埋もれた毛から描き足されて %d 本のまま (実際: 残り %d 本・描いている %d 本)"
+		"描画上限を超える屋敷で手で 1 本抜くと残り 9,999,998 本になり、描いている毛は埋もれた毛から描き足されて %d 本のまま (実際: 残り %d 本・描いている %d 本)"
 		% [
 			drawn_before,
 			game_state.get_total_remaining_hairs(),
@@ -229,8 +303,8 @@ func _verify_roller_sweep(main: Node3D, game_state: Node) -> void:
 		removed > 0
 		and total_before - game_state.get_total_remaining_hairs() == removed
 		and field_before - hair_field.get_remaining_count() == removed
-		and HairFieldScript.count_drawn_hairs(hair_field) == drawn_before,
-		"既定の本数の屋敷で粘着ローラーを床にかけると、取れた %d 本だけ残り本数が減り、描いている毛は %d 本のまま (実際: 残り %d → %d 本)"
+		and HairFieldScript.count_drawn_hairs(hair_field) == drawn_before - removed,
+		"既定の本数の屋敷で粘着ローラーを床にかけると、取れた %d 本だけ残数と描画本数が減る (描画は元 %d 本、残り %d → %d 本)"
 		% [removed, drawn_before, total_before, game_state.get_total_remaining_hairs()],
 	)
 
@@ -247,7 +321,7 @@ func _verify_grab_upgrade(main: Node3D, game_state: Node) -> void:
 	await _checker._press_physical_key(KEY_E)
 	_check(aimed >= 0 and game_state.get_total_remaining_hairs() == before - 2
 		and field.get_remaining_count() == before - 2
-		and HairFieldScript.count_drawn_hairs(field) == drawn_before,
+		and HairFieldScript.count_drawn_hairs(field) == drawn_before - 2,
 		"つまめる本数を 1 段強化すると 1 回の押下で 2 本取れる")
 	game_state.set_hand_upgrade_level(HandRulesScript.UPGRADE_GRAB_COUNT, 0)
 
@@ -268,8 +342,7 @@ func _verify_bulk_pick(main: Node3D, state: Node) -> void:
 	var initial: int = state.automation.get_initial_surface_hairs(surface.surface_id)
 	var left: int = field.get_surface_remaining_count(0)
 	var half := floori(initial * 0.5)
-	const Pick := preload("res://scripts/dev/floor_pile_pick.gd")
-	_check(Pick.robot_pick(main, 0, peak, left - half), "ロボットが床の残りをちょうど半分にする")
+	_check(PilePick.robot_pick(main, 0, peak, left - half), "ロボットが床の残りをちょうど半分にする")
 	await _checker.process_frame
 	await _checker.process_frame
 	var drop := height_before_pick - layer.height_at(peak)
@@ -277,7 +350,7 @@ func _verify_bulk_pick(main: Node3D, state: Node) -> void:
 	print("ロボット回収後の高低差 %.5f m、残り体積の割合 %.7f" % [drop, volume_ratio])
 	_check(drop >= 0.10 and absf(volume_ratio - float(half) / left) < 0.0001,
 		"半分取るとその峰が 10 cm 以上下がり、山の体積が床の残り本数の割合に一致する")
-	_check(Pick.robot_pick(main, 0, peak, half), "ロボットが床の最後の 1 本まで回収できる")
+	_check(PilePick.robot_pick(main, 0, peak, half), "ロボットが床の最後の 1 本まで回収できる")
 	await _checker.process_frame
 	await _checker.process_frame
 	var flat: bool = true

@@ -7,9 +7,8 @@ extends Resource
 const MIN_HAIR_COUNT: int = 0
 ## PROJECT.md の「数百万本」を余裕をもって試せる上限 (1,000 万本)
 const MAX_HAIR_COUNT: int = 10000000
-## 既定の毛の本数。屋敷が毛で溢れていると数字で伝わる 9,999,999 本 (owner の指示。issue #65)。
-## 1 本ずつ描くのは HairField.draw_budget の本数までで、残りは埋もれた毛として数だけ持つ
-const DEFAULT_HAIR_COUNT: int = 9999999
+## すべての毛を個別に置き、取った分だけ床の塊が小さくなる初期本数 (issue #97)。
+const DEFAULT_HAIR_COUNT: int = 99999
 
 ## 探し物を置かない境界テストを許す最小値
 const MIN_FOUND_ITEM_COUNT: int = 0
