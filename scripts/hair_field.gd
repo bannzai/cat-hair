@@ -51,8 +51,8 @@ const INVALID_COLOR: Color = Color(0.0, 0.0, 0.0, 0.0)
 const EXCLUSION_RETRY_LIMIT: int = 64
 ## 表面の向きを変えない時の面の局所基底 (+Y が上向きの法線)
 const UPWARD_BASIS: Basis = Basis.IDENTITY
-## 1 本ずつ描く毛の本数の既定の上限 (屋敷全体)。決めた計測は ADR 0002 の 2026-11-27 (issue #65) の追記
-const DEFAULT_DRAW_BUDGET: int = 240000
+## 1 本ずつ描く毛の本数の既定の上限 (屋敷全体)。決めた計測は ADR 0002 の 2026-11-29 (issue #90) の追記
+const DEFAULT_DRAW_BUDGET: int = 300000
 ## 描き足しの乱数のシードを、配置の乱数のシードからずらす幅。同じシードだと描き足す毛が配置の最初の毛と同じ位置・色の
 ## 列をたどるため、別の列にする。populate の同じシードで描き足しも同じになればよく、1 で足りる
 const REFILL_SEED_OFFSET: int = 1
@@ -459,10 +459,10 @@ func remove_hair(hair_id: int) -> bool:
 		return false
 	if _id_to_slot[hair_id] < 0:
 		return false
-	var plucked_point: Vector3 = get_hair_transform(hair_id).origin
+	var plucked: Transform3D = get_hair_transform(hair_id)
 	var surface_index: int = _erase_drawn(hair_id)
 	_remaining_count -= 1
-	_draw_buried_hair(surface_index, plucked_point)
+	_draw_buried_hair(surface_index, plucked)
 	return true
 
 
@@ -476,9 +476,13 @@ func _erase_drawn(hair_id: int) -> int:
 	var hair_ids: PackedInt32Array = bucket["hair_ids"]
 	var last_slot: int = multimesh.visible_instance_count - 1
 
+	var nearby: HairNearby = bucket["nearby"]
+	var transforms: Array[Transform3D] = bucket["transforms"]
+	nearby.erase(slot, transforms[slot].origin)
 	if slot != last_slot:
+		nearby.erase(last_slot, transforms[last_slot].origin)
+		nearby.put(slot, transforms[last_slot].origin)
 		var last_id: int = hair_ids[last_slot]
-		var transforms: Array[Transform3D] = bucket["transforms"]
 		var colors: PackedColorArray = bucket["colors"]
 		var moved_transform: Transform3D = transforms[last_slot]
 		var moved_color: Color = colors[last_slot]
@@ -515,7 +519,7 @@ func _next_hair_id() -> int:
 
 ## 表面 surface_index に埋もれた毛があり、描いている本数が draw_cap より少なければ、埋もれた毛から 1 本
 ## (系統は埋もれた毛の本数に比例した抽選) を表面のどこかに描き足す。残り本数は変えない
-func _draw_buried_hair(surface_index: int, plucked_point: Vector3) -> void:
+func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	var bucket: Dictionary = _buckets[surface_index]
 	var buried: PackedInt32Array = bucket["buried"]
 	if (
@@ -524,12 +528,22 @@ func _draw_buried_hair(surface_index: int, plucked_point: Vector3) -> void:
 	):
 		return
 	var spec: Dictionary = _surfaces[surface_index]
+	var fur: FloorFur = spec.get("fur")
+	if fur != null and fur.height_at(plucked.origin) > 0.0:
+		fur.pluck(plucked.origin, bucket)
+		spec = fur.refill_area(spec, plucked.origin)
 	var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, _refill_rng)
 	# 取った直後の跡に別の根元を出さない。極小の検証用の面でも上限回数で描き足す。
 	for _attempt: int in range(EXCLUSION_RETRY_LIMIT):
-		if xform.origin.distance_squared_to(plucked_point) >= HAIR_LENGTH_M * HAIR_LENGTH_M:
+		if xform.origin.distance_squared_to(plucked.origin) >= HAIR_LENGTH_M * HAIR_LENGTH_M:
 			break
 		xform = _random_hair_transform(spec, _hair_aabb, _refill_rng)
+	# 家具の隙間で房の範囲がほぼ埋まる時も、表面で見える本数を保つ。
+	if _is_excluded(xform.origin, spec["exclusions"]):
+		xform = _random_hair_transform(_surfaces[surface_index], _hair_aabb, _refill_rng)
+		if _is_excluded(xform.origin, spec["exclusions"]):
+			# 広い範囲でも置き場が見つからなければ、今まで毛が見えていた根元を使う。
+			xform = plucked
 	var group: int = pick_buried_group(buried, _refill_rng)
 	buried[group] -= 1
 	bucket["buried"] = buried
@@ -641,6 +655,7 @@ func _place_hair(surface_index: int, xform: Transform3D, color: Color) -> int:
 	hair_ids[slot] = hair_id
 	colors[slot] = color
 	(bucket["transforms"] as Array[Transform3D])[slot] = xform
+	(bucket["nearby"] as HairNearby).put(slot, xform.origin)
 	bucket["hair_ids"] = hair_ids
 	bucket["colors"] = colors
 	multimesh = bucket["multimesh"]
@@ -803,27 +818,14 @@ func intersect_surfaces(from: Vector3, direction: Vector3, max_distance: float) 
 
 ## 根元が半径内にある毛を近い順に返す。順番が不要な時は、指定本数が見つかったところで探索を終える。
 func find_hairs_near(
-	surface_index: int, point: Vector3, radius: float, max_count: int, nearest_first: bool = true
+	surface_index: int, point: Vector3, radius: float, max_count: int,
+	nearest_first: bool = true, group: int = -1,
 ) -> PackedInt32Array:
-	var result: PackedInt32Array = PackedInt32Array()
 	if surface_index < 0 or surface_index >= _buckets.size() or max_count <= 0:
-		return result
-	var bucket: Dictionary = _buckets[surface_index]
-	var transforms: Array[Transform3D] = bucket["transforms"]
-	var hair_ids: PackedInt32Array = bucket["hair_ids"]
-	var candidates: Array[Vector2] = []
-	var radius_sq: float = radius * radius
-	for slot: int in range((bucket["multimesh"] as MultiMesh).visible_instance_count):
-		var dist_sq: float = transforms[slot].origin.distance_squared_to(point)
-		if dist_sq <= radius_sq:
-			candidates.append(Vector2(dist_sq, float(hair_ids[slot])))
-			if not nearest_first and candidates.size() == max_count:
-				break
-	if nearest_first:
-		candidates.sort()
-	for index: int in range(mini(max_count, candidates.size())):
-		result.append(int(candidates[index].y))
-	return result
+		return PackedInt32Array()
+	return (_buckets[surface_index]["nearby"] as HairNearby).find(
+		_buckets[surface_index], point, radius, max_count, nearest_first, group, classify_hair_color
+	)
 
 
 ## 共有メッシュ・マテリアルを用意し、毛 ID の逆引き配列を total 本分確保する
@@ -954,6 +956,7 @@ func _create_surface_bucket(
 	var colors: PackedColorArray = PackedColorArray()
 	colors.resize(count)
 
+	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot
 		hair_ids[slot] = hair_id
@@ -967,6 +970,7 @@ func _create_surface_bucket(
 			else pick_hair_color_in_group(rng, groups[slot])
 		)
 		transforms[slot] = xform
+		nearby.put(slot, xform.origin)
 		colors[slot] = color
 		multimesh.set_instance_transform(slot, xform)
 		multimesh.set_instance_color(slot, color)
@@ -988,4 +992,5 @@ func _create_surface_bucket(
 		"colors": colors,
 		"buried": buried,
 		"draw_cap": count,
+		"nearby": nearby,
 	}

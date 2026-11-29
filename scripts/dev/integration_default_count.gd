@@ -33,6 +33,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	main.tools.set_rng_seed(TOOL_RNG_SEED)
 	await checker.process_frame
 	suite._verify_fresh_counts(main, game_state)
+	suite._verify_floor_piles(main, game_state.current_layout)
 	await suite._verify_hand_pluck(main, game_state)
 	await suite._verify_fabric_tap(main)
 	await suite._verify_roller_sweep(main, game_state)
@@ -82,6 +83,36 @@ func _verify_fresh_counts(main: Node3D, game_state: Node) -> void:
 			_check(not covers_floor, "壁掛けのスーツの真下には床の毛を置ける")
 
 
+## 実際に部屋を囲む壁から測り、2 部屋の床の厚みと山の高さを検査する。
+func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
+	var field: Node3D = main.mansion_world.get_hair_field()
+	for room: MansionLayout.RoomDef in layout.rooms.slice(0, 2):
+		var wall_x: float = room.center.x - room.size.x * 0.5 + MansionWorld.WALL_THICKNESS_M
+		var edge := Vector3(wall_x + 0.05, 2, room.center.z + 1.0)
+		var hit: Dictionary = field.intersect_surfaces(edge, Vector3.DOWN, 2.1)
+		_check(not hit.is_empty() and (hit["point"] as Vector3).y > 0
+			and layout.surfaces[hit["surface_index"]].room_id == room.room_id
+			and layout.surfaces[hit["surface_index"]].surface_type == MansionLayout.SURFACE_FLOOR,
+			"%s の壁の内面から 5 cm の床に毛が積もる" % room.display_name)
+		# 頂点そのものを測り、床から浮かせた個々の毛の根元の高さを山に加えない。
+		var layer: FloorFur = field.get_node("HairSurface_%s_floor" % room.room_id).get_child(0)
+		var vertices: PackedVector3Array = layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var peak := Vector3.ZERO
+		for vertex: Vector3 in vertices:
+			if vertex.y > peak.y:
+				peak = vertex
+		var feet: Vector3 = main.automation._on_floor_fur(Vector3(peak.x, 0, peak.z))
+		_check(is_equal_approx(feet.y, peak.y + layer.position.y),
+			"%s の山頂を通る猫と掃除ロボットの足元が山肌と一致する" % room.display_name)
+		var second: float = 0.0
+		for vertex: Vector3 in vertices:
+			if Vector2(vertex.x - peak.x, vertex.z - peak.z).length() >= 1.5:
+				second = maxf(second, vertex.y + layer.position.y)
+		_check(peak.y + layer.position.y >= 0.4 and second >= 0.4,
+			"%s の床に 1.5 m 以上離れて高さ 0.4 m 以上の山がある (%.2f / %.2f m)"
+			% [room.display_name, peak.y + layer.position.y, second])
+
+
 ## 手で 1 本抜くと残り本数が 9,999,998 本になり、描いている毛の本数は変わらないか
 func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
@@ -90,7 +121,33 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 		_check(false, "既定の屋敷で床の毛の山に照準を合わせて 1 本抜ける")
 		return
 	var drawn_before: int = HairFieldScript.count_drawn_hairs(hair_field)
+	var point: Vector3 = hair_field.get_hair_transform(aimed).origin
+	var near_height: float = _floor_height(hair_field, point)
+	var far_point: Vector3 = point + Vector3.RIGHT
+	var far_height: float = _floor_height(hair_field, far_point)
+	var neighbors: PackedInt32Array = hair_field.find_hairs_near(0, point, 0.1, 4)
+	var witness: int = -1
+	for neighbor: int in neighbors:
+		if neighbor != aimed:
+			witness = neighbor
+			break
+	var before_root := Vector3.ZERO
+	var before_ground: float = 0.0
+	if witness >= 0:
+		before_root = hair_field.get_hair_transform(witness).origin
+		before_ground = _floor_height(hair_field, before_root)
 	await _checker._press_physical_key(KEY_E)
+	await _checker.process_frame
+	if witness >= 0:
+		var root_after: Vector3 = hair_field.get_hair_transform(witness).origin
+		var drop: float = before_ground - _floor_height(hair_field, before_root)
+		_check(drop > 0.001 and absf(before_root.y - root_after.y - drop) < 0.001,
+			"抜かなかった隣の毛も山肌と同じ距離だけ沈む")
+	else:
+		_check(false, "抜く毛の隣に山肌への追従を測れる毛がある")
+	_check(near_height - _floor_height(hair_field, point) >
+		far_height - _floor_height(hair_field, far_point) + 0.001,
+		"取った毛の根元の層が 1 m 離れた所より先に下がる")
 	_check(
 		game_state.get_total_remaining_hairs() == 9999998
 		and hair_field.get_remaining_count() == 9999998
@@ -103,6 +160,26 @@ func _verify_hand_pluck(main: Node3D, game_state: Node) -> void:
 			HairFieldScript.count_drawn_hairs(hair_field),
 		],
 	)
+	var after_one: float = _floor_height(hair_field, point)
+	var taken: int = 0
+	for _i: int in range(29):
+		var target := Vector3(point.x, _floor_height(hair_field, point), point.z)
+		var ids: PackedInt32Array = hair_field.find_hairs_near(0, target, 0.25, 1)
+		if ids.is_empty():
+			break
+		var root: Vector3 = hair_field.get_hair_transform(ids[0]).origin
+		taken += main.hand.pluck_at({"surface_index": 0, "point": root})
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(taken == 29 and after_one - _floor_height(hair_field, point) > 0.01
+		and absf(far_height - _floor_height(hair_field, far_point)) < 0.001,
+		"同じ房で合計 30 本取ると最初の 1 本より 1 cm 以上沈み、離れた所の高さは保たれる")
+
+
+## 上から照準を落とした交点の高さ。床の外では 0 を返す。
+static func _floor_height(field: Node3D, p: Vector3) -> float:
+	var hit: Dictionary = field.intersect_surfaces(Vector3(p.x, 2, p.z), Vector3.DOWN, 2.1)
+	return 0.0 if hit.is_empty() else (hit["point"] as Vector3).y
 
 
 ## 壁掛けの上着とソファの毛は、根元に照準を合わせて 1 回押すと取れる。

@@ -90,8 +90,6 @@ const SPAWN_BACK_OFFSET_RATIO: float = 0.36
 const MIN_SPAWN_BACK_OFFSET_M: float = 0.9
 ## プレイヤー初期スポーンを床面からわずかに浮かせて床衝突への食い込みを防ぐ高さ (m)
 const SPAWN_HEIGHT_M: float = 0.05
-## 床表面の毛を壁と巾木から離して内側へ収める両端合計の余白 (m)
-const FLOOR_HAIR_INSET_M: float = 0.6
 ## 極小部屋でも床表面の毛配置領域がゼロにならない最小幅 (m)
 const MIN_FLOOR_HAIR_EXTENT_M: float = 1.0
 ## 家具縮小時の水平フットプリント下限 (m。家具の形状が潰れない最小寸法)
@@ -241,8 +239,8 @@ static func _build_rooms(layout: MansionLayout, tuning: MansionTuning) -> void:
 		floor_surface.surface_type = MansionLayoutScript.SURFACE_FLOOR
 		floor_surface.center = Vector3(room.center.x, 0.0, room.center.z)
 		floor_surface.extents = Vector2(
-			maxf(MIN_FLOOR_HAIR_EXTENT_M, room_width - FLOOR_HAIR_INSET_M),
-			maxf(MIN_FLOOR_HAIR_EXTENT_M, room_width - FLOOR_HAIR_INSET_M),
+			maxf(MIN_FLOOR_HAIR_EXTENT_M, room_width - 2.0 * MansionWorld.WALL_THICKNESS_M),
+			maxf(MIN_FLOOR_HAIR_EXTENT_M, room_width - 2.0 * MansionWorld.WALL_THICKNESS_M),
 		)
 		floor_surface.hair_weight = FLOOR_HAIR_WEIGHT
 		layout.surfaces.append(floor_surface)

@@ -58,6 +58,8 @@ var _robots_root: Node3D = null
 var _cat_nodes: Dictionary = {}
 ## 面の id -> HairField の表面の添字 (layout.surfaces の並び)
 var _surface_index_by_id: Dictionary = {}
+## 猫と掃除ロボットの足元の高さを取る、今の屋敷の床の層。
+var _floor_layers: Array[FloorFur] = []
 ## 猫が落とした毛の置き方の乱数
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -87,6 +89,7 @@ func rebuild() -> void:
 		child.free()
 	_cat_nodes.clear()
 	_surface_index_by_id.clear()
+	_floor_layers.clear()
 	# 猫が落とした毛の置き方を、撮影と録画で毎回同じにする固定の種 (値に意味は無く、作った日付)
 	_rng.seed = 20261127
 	_cats_root = Node3D.new()
@@ -97,6 +100,11 @@ func rebuild() -> void:
 	add_child(_robots_root)
 	if _game_state == null or _game_state.current_layout == null:
 		return
+	var field: Node3D = _world.get_hair_field()
+	if field != null:
+		for node: Node in field.find_children("*", "MeshInstance3D", true, false):
+			if node is FloorFur:
+				_floor_layers.append(node)
 	var layout: MansionLayout = _game_state.current_layout
 	for surface_index: int in range(layout.surfaces.size()):
 		_surface_index_by_id[layout.surfaces[surface_index].surface_id] = surface_index
@@ -126,7 +134,7 @@ func update_positions() -> void:
 		var position_now: Vector3 = RouteClockScript.position_at(route, now)
 		var moved: Vector3 = position_now - cat.position
 		moved.y = 0.0
-		cat.position = position_now
+		cat.position = _on_floor_fur(position_now)
 		if moved.length() > TURN_MIN_MOVE_M:
 			cat.rotation.y = atan2(-moved.x, -moved.z)
 		var stop_index: int = RouteClockScript.stop_index_at(route, now)
@@ -149,9 +157,18 @@ func update_positions() -> void:
 		)
 		var robot_node: Node3D = _robots_root.get_child(robot_index)
 		robot_node.visible = not route["stops"].is_empty()
-		robot_node.position = RobotRulesScript.position_at(
+		var route_position: Vector3 = RobotRulesScript.position_at(
 			route, RobotRulesScript.robot_time(robot_index, now), room_sizes
 		)
+		robot_node.position = _on_floor_fur(route_position)
+
+
+## 通り道の水平位置は保ち、家具か山肌の高い方に足元を置く。
+func _on_floor_fur(point: Vector3) -> Vector3:
+	for fur: FloorFur in _floor_layers:
+		if fur.visible:
+			point.y = maxf(point.y, fur.height_at(point))
+	return point
 
 
 ## cat_id -> 猫の体の中心のワールド座標 (ブラシで狙う猫を決める)
@@ -224,19 +241,14 @@ static func remove_picked_hairs(
 	world: MansionWorld, surface_index: int, color_id: StringName, count: int, near_point: Vector3
 ) -> void:
 	var hair_field: Node3D = world.get_hair_field()
-	var picked_ids: PackedInt32Array = PackedInt32Array()
-	for hair_id: int in hair_field.find_hairs_near(
-		surface_index, near_point, INF, hair_field.get_surface_remaining_count(surface_index)
-	):
-		if picked_ids.size() >= count:
-			break
-		if world.get_hair_color_id(hair_id) == color_id:
-			picked_ids.append(hair_id)
+	var group: int = SurfaceHairScript.STANDARD_COLORS.find(color_id)
+	if group < 0:
+		return
+	var picked_ids: PackedInt32Array = hair_field.find_hairs_near(
+		surface_index, near_point, INF, count, true, group
+	)
 	HairFieldScript.remove_buried_hairs(
-		hair_field,
-		surface_index,
-		SurfaceHairScript.STANDARD_COLORS.find(color_id),
-		count - picked_ids.size(),
+		hair_field, surface_index, group, count - picked_ids.size(),
 	)
 	for hair_id: int in picked_ids:
 		hair_field.remove_hair(hair_id)
