@@ -109,18 +109,44 @@ func _verify_individual_piles(main: Node3D) -> void:
 		_check(not hit.is_empty() and hit["surface_index"] == 0
 			and (hit["point"] as Vector3).is_equal_approx(highest),
 			"真上から一番高い毛を狙うと、その下に重なる毛より先に根元に当たる")
-	var peaks: Array[Vector2i] = []
-	var separated: bool = false
+	var dense: Dictionary[Vector2i, bool] = {}
 	for cell: Vector2i in heights:
-		if counts[cell] >= 100 and heights[cell].y - heights[cell].x >= 0.03:
-			for peak: Vector2i in peaks:
-				if peak.distance_squared_to(cell) >= 25:
-					separated = true
-					break
-			if separated:
-				break
-			peaks.append(cell)
-	_check(separated, "玄関ホールに 1 m 以上離れて個々の毛が厚く重なった所が 2 か所ある")
+		dense[cell] = counts[cell] >= 100 and heights[cell].y - heights[cell].x >= 0.03
+	_check(_has_separate_piles(dense), "玄関ホールに 1 m 以上離れて個々の毛が厚く重なった所が 2 か所ある")
+	# 両端だけ厚い連続した山と、その中央に床板の見える切れ目がある場合を区別する。
+	var ridge: Dictionary[Vector2i, bool] = {}
+	for x: int in range(6):
+		ridge[Vector2i(x, 0)] = x == 0 or x == 5
+	_check(not _has_separate_piles(ridge), "細い毛の列でつながった両端は一つの塊")
+	ridge.erase(Vector2i(2, 0))
+	_check(_has_separate_piles(ridge), "間の床が空いている厚い両端は別の塊")
+
+
+## 毛のある区画を斜めも含めてつなぎ、別々の塊に属する厚い区画の間隔を確かめる。
+static func _has_separate_piles(dense: Dictionary[Vector2i, bool]) -> bool:
+	var visited: Dictionary[Vector2i, bool] = {}
+	var previous: Array[Vector2i] = []
+	for start: Vector2i in dense:
+		if visited.has(start):
+			continue
+		var pending: Array[Vector2i] = [start]
+		var peaks: Array[Vector2i] = []
+		visited[start] = true
+		while not pending.is_empty():
+			var cell: Vector2i = pending.pop_back()
+			if dense[cell]:
+				for peak: Vector2i in previous:
+					if peak.distance_squared_to(cell) >= 25:
+						return true
+				peaks.append(cell)
+			for x: int in range(-1, 2):
+				for y: int in range(-1, 2):
+					var next := cell + Vector2i(x, y)
+					if dense.has(next) and not visited.has(next):
+						visited[next] = true
+						pending.append(next)
+		previous.append_array(peaks)
+	return false
 
 
 ## E で塊の上の毛を 1 本取った後、その他の全 ID の位置・向きと本数を照合する。

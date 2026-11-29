@@ -1,11 +1,15 @@
 extends RefCounted
 ## 入室時の屋敷と、1 つの塊から毛を取っていく様子を同じ横からの画角で撮る。
 
+## 家具に遮られないカメラ位置を探す。
 const ViewPoint := preload("res://scripts/dev/view_point.gd")
+## 掃除ロボットによる色別の回収。
 const Pick := preload("res://scripts/dev/floor_pile_pick.gd")
 ## 隣の塊とは床が見える隙間があり、100 本取ると大きさを比べられる塊を撮る。
 const PICK_COUNT: int = 100
+## 最大半径 20 cm の塊を、根元の重心のずれを含めて囲む。
 const PILE_RADIUS_M: float = 0.28
+## 撮影する塊の外周からさらに 10 cm は別の毛がないことを確かめる。
 const CLEAR_RADIUS_M: float = 0.38
 
 

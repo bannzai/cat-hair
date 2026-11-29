@@ -11,8 +11,11 @@ const HIT_RADIUS: float = 0.012
 ## 根元の持ち上げを含めて、照準の候補を調べる高さの上限。
 const MAX_HEIGHT: float = MAX_RADIUS + 0.02
 
+## 家具を避けて床に置ける塊の中心。
 var _centers := PackedVector2Array()
+## 各中心へ毛を割り当てる抽選の重み。
 var _weights := PackedFloat32Array()
+## 割当本数に応じた底面の長半径 (m)。
 var _radii := PackedFloat32Array()
 
 
@@ -28,17 +31,19 @@ func build(spec: Dictionary, count: int, rng: RandomNumberGenerator) -> void:
 	var weight_sum: float = 0.0
 	for z: int in range(grid.y):
 		for x: int in range(grid.x):
+			# 区画の中央約 1/3 でずらし、隣り合う大きな塊にも床が見える隙間を残す。
 			var offset := Vector2(rng.randf_range(0.32, 0.68), rng.randf_range(0.32, 0.68))
 			var center: Vector2 = low + (Vector2(x, z) + offset) * step
 			var world: Vector3 = spec["transform"] * Vector3(center.x, 0, center.y)
 			if is_excluded(world, spec["exclusions"], MAX_RADIUS):
 				continue
 			_centers.append(center)
+			# 二乗した重みで最大 16 倍の差をつけ、100 本取ると形が変わる小さな塊も作る。
 			var weight: float = rng.randf_range(0.25, 1.0)
 			_weights.append(weight * weight)
 			weight_sum += weight * weight
 	for weight: float in _weights:
-		# 本数に比例した底面積にして、小さい塊でも床板を隠す密度を保つ。
+		# 半径は 600 本なら約 7 cm。100 本取った差と、根元の重なりを横から比べられる大きさ。
 		_radii.append(minf(MAX_RADIUS, sqrt(count * weight / weight_sum) * 0.0028))
 
 
@@ -54,6 +59,7 @@ func sample(rng: RandomNumberGenerator) -> Vector3:
 	var radial: float = rng.randf()
 	var angle: float = rng.randf_range(0.0, TAU)
 	var radius: float = _radii[index]
+	# 真円を避け、幅と高さを長半径の約 8 割にして、横からも毛の重なりが見えるようにする。
 	var point: Vector2 = _centers[index] + Vector2(cos(angle), 0.82 * sin(angle)) * radial * radius
 	return Vector3(point.x, rng.randf() * radius * 0.86 * (1.0 - radial * radial), point.y)
 
