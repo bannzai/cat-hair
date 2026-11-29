@@ -6,6 +6,8 @@ extends RefCounted
 const SPACING: float = 1.15
 ## 大きい塊でも隣の区画や家具へ食い込まない半径 (m)。
 const MAX_RADIUS: float = 0.20
+## 中心を区画の中央約 1/3 でずらす。端からこの割合を空け、狭い床の外に毛を置かない。
+const CELL_MARGIN: float = 0.32
 ## 根元の近くを通る照準が手前の毛を拾う幅 (m)。
 const HIT_RADIUS: float = 0.012
 ## 根元の持ち上げを含めて、照準の候補を調べる高さの上限。
@@ -31,8 +33,8 @@ func build(spec: Dictionary, count: int, rng: RandomNumberGenerator) -> void:
 	var weight_sum: float = 0.0
 	for z: int in range(grid.y):
 		for x: int in range(grid.x):
-			# 区画の中央約 1/3 でずらし、隣り合う大きな塊にも床が見える隙間を残す。
-			var offset := Vector2(rng.randf_range(0.32, 0.68), rng.randf_range(0.32, 0.68))
+			var offset := Vector2(rng.randf_range(CELL_MARGIN, 1.0 - CELL_MARGIN),
+				rng.randf_range(CELL_MARGIN, 1.0 - CELL_MARGIN))
 			var center: Vector2 = low + (Vector2(x, z) + offset) * step
 			var world: Vector3 = spec["transform"] * Vector3(center.x, 0, center.y)
 			if is_excluded(world, spec["exclusions"], MAX_RADIUS):
@@ -42,9 +44,10 @@ func build(spec: Dictionary, count: int, rng: RandomNumberGenerator) -> void:
 			var weight: float = rng.randf_range(0.25, 1.0)
 			_weights.append(weight * weight)
 			weight_sum += weight * weight
+	var radius_limit := minf(MAX_RADIUS, minf(step.x, step.y) * CELL_MARGIN)
 	for weight: float in _weights:
 		# 半径は 600 本なら約 7 cm。100 本取った差と、根元の重なりを横から比べられる大きさ。
-		_radii.append(minf(MAX_RADIUS, sqrt(count * weight / weight_sum) * 0.0028))
+		_radii.append(minf(radius_limit, sqrt(count * weight / weight_sum) * 0.0028))
 
 
 ## 空き場所のある床だけが塊を持つ。

@@ -83,6 +83,16 @@ func _check_loose_pile_space() -> void:
 	}
 	piles.build(strip, 200, rng)
 	_check(piles.has_space(), "家具のない床には毛の塊を置ける")
+	# 多数の毛を置くときも、塊の裾まで幅 10 cm の床に収まる。
+	piles.build(strip, 99999, rng)
+	var within_floor: bool = true
+	for _sample: int in range(1000):
+		var root := piles.sample(rng)
+		if (root.x < strip["rect_min"].x or root.x > strip["rect_max"].x
+				or root.z < strip["rect_min"].y or root.z > strip["rect_max"].y):
+			within_floor = false
+			break
+	_check(within_floor, "狭い床の塊も根元が床の外に出ない")
 	var furniture := [{"inverse": Transform3D.IDENTITY, "half": Vector2.ONE}]
 	strip["exclusions"] = furniture
 	piles.build(strip, 200, rng)
