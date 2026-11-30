@@ -50,8 +50,6 @@ static func _compare_modes(tree: SceneTree, main: Node3D, snapshot: Callable) ->
 			return "比較の選択画面の保存失敗"
 		main.dev_tuning_panel.comparison_mode.select(mode)
 		main.dev_tuning_panel.compare_button.pressed.emit()
-		await tree.physics_frame
-		await tree.process_frame
 		var session: Node = main.comparison
 		if session == null or session.mode != mode or session.remaining() != INITIAL_COUNTS[mode]:
 			return "方式 %d が所定の初期本数で始まらない" % mode
@@ -61,6 +59,7 @@ static func _compare_modes(tree: SceneTree, main: Node3D, snapshot: Callable) ->
 			return "方式 %d の初期視点がほかの方式と異なる" % mode
 		var view_fov := camera.fov
 		var error := await _verify_pick(tree, main, session, snapshot)
+		main.player.set_physics_process(true)
 		camera.fov = view_fov
 		if not error.is_empty():
 			return "方式 %d %s" % [mode, error]
@@ -68,12 +67,14 @@ static func _compare_modes(tree: SceneTree, main: Node3D, snapshot: Callable) ->
 
 
 ## 入力で狙った ID のみが消えること、隣の異色を含む全可視 ID の位置と在庫を照合する。
-static func _verify_pick(tree: SceneTree, main: Node3D, session: Node, snapshot: Callable) -> String:
+static func _verify_pick(tree: SceneTree, main: Node3D, session: Node,
+		snapshot: Callable) -> String:
 	var player: FirstPersonPlayer = main.player
 	var camera: Camera3D = player.get_camera()
-	var target: int = await _aim(tree, session, player)
+	var target: int = await _aim(tree, session, main)
 	if target < 0:
 		return "玄関に異色の隣の毛が見える照準を作れない"
+	player.set_physics_process(false)
 	var visible := _hairs(session)
 	var point: Vector3 = visible[target].origin
 	var expected_color := _color(session, target)
@@ -82,6 +83,11 @@ static func _verify_pick(tree: SceneTree, main: Node3D, session: Node, snapshot:
 		return "異色の隣の毛が見えない"
 	var neighbor_color := _color(session, neighbor)
 	var mounds_before := _mounds(tree)
+	var distant_before := {}
+	if session.mode == 3:
+		distant_before = await _visit_far(tree, player, point)
+		if distant_before.is_empty():
+			return "回収前に遠くから見える塊がない"
 	camera.fov = CLOSEUP_FOV
 	var position_before := camera.global_transform
 	if not await _shot(snapshot, "%d-before" % session.mode):
@@ -104,12 +110,14 @@ static func _verify_pick(tree: SceneTree, main: Node3D, session: Node, snapshot:
 	if session.mode == 2:
 		return await _sweep(tree, session, mounds_before, point, snapshot)
 	if session.mode == 3:
-		return await _round_trip(tree, player, session, point, visible, snapshot)
+		return await _round_trip(tree, player, session, point, visible, distant_before,
+			expected_color, snapshot)
 	return ""
 
 
 ## 玄関の実際に描いている毛から異なる色が隣り合う場所を選ぶ。床を遮る家具と別の毛に当たる候補は飛ばす。
-static func _aim(tree: SceneTree, session: Node, player: FirstPersonPlayer) -> int:
+static func _aim(tree: SceneTree, session: Node, main: Node3D) -> int:
+	var player: FirstPersonPlayer = main.player
 	var hairs := _hairs(session)
 	var camera := player.get_camera()
 	var origin := player.global_position
@@ -135,7 +143,7 @@ static func _aim(tree: SceneTree, session: Node, player: FirstPersonPlayer) -> i
 			player.look_at_point(_hairs(session)[hit].origin)
 			var confirmed: int = _individual_hit(session, camera) if session.field == null else (
 				session.field.aimed_id(camera.global_position, -camera.global_basis.z))
-			if confirmed == hit:
+			if confirmed == hit and not main.hand.is_view_blocked(_hairs(session)[hit].origin):
 				return hit
 		tried += 1
 		if tried >= 40:
@@ -286,34 +294,60 @@ static func _sweep(tree: SceneTree, session: Node, before: Dictionary, point: Ve
 	return "" if await _shot(snapshot, "2-swept") else "道具の跡の保存失敗"
 
 
-## 近くの毛が遠景で非表示になって塊が現れ、戻った後で個体と位置が一致するかを確認する。
+## 近景と遠景で位置を合わせて同じ塊の色別残量を照合し、戻った近景の全 ID を確認する。
 static func _round_trip(tree: SceneTree, player: FirstPersonPlayer, session: Node,
-		point: Vector3, visible: Dictionary, snapshot: Callable) -> String:
-	var start := player.global_position
-	var far := start + Vector3.RIGHT * 3.0
-	if far.x > 2.6:
-		far.x = start.x - 3.0
-	player.set_spawn(far, 0.0)
-	player.look_at_point(point)
-	await tree.process_frame
-	await tree.process_frame
+		point: Vector3, visible: Dictionary, before: Dictionary, color: StringName,
+		snapshot: Callable) -> String:
 	var field: Node = session.field
+	var start := player.global_position
+	await _move_far(tree, player, point)
 	for id: int in visible:
-		if (point.distance_to(visible[id].origin) <= 0.08 and field.visible_hairs.has(id)):
-			return "遠くから見ても回収地点に個体と塊が重なっている"
-	var near_point := false
-	for data: Array in _mounds(tree).values():
-		if (data[0] as Transform3D).origin.distance_to(point) <= 0.6:
-			near_point = true
-	if not near_point or not await _shot(snapshot, "3-far"):
-		return "離れたときの回収地点の塊が見えない"
-	player.set_spawn(start, 0.0)
-	player.look_at_point(point)
-	await tree.process_frame
-	await tree.process_frame
+		if point.distance_to(visible[id].origin) <= 0.08 and field.visible_hairs.has(id):
+			return "遠景に切り替わっても回収地点の個々の毛が見えている"
+	var after := _mounds(tree)
+	var delta := 0
+	for key: String in before:
+		if not after.has(key):
+			return "遠景の塊が手の回収で消えた"
+		var difference: int = before[key][1] - after[key][1]
+		if difference == 0:
+			continue
+		if (difference != 1 or not key.ends_with("/" + String(color))
+				or (after[key][0] as Transform3D).origin.distance_to(point) > 0.3):
+			return "遠景で減った位置・色・本数が手で回収した毛と異なる"
+		delta += difference
+	if after.size() != before.size() or delta != 1 or not await _shot(snapshot, "3-far"):
+		return "遠景の回収地点で、対応する色の塊だけが 1 本減らない"
+	await _stand_and_look(tree, player, start, point)
 	if field.visible_hairs != visible or session.remaining() != 9999999998:
 		return "距離の境界を往復すると個体が復活するか入れ替わる"
 	return ""
+
+
+## 手の回収の前に同じ遠景で色別残量を控え、元の照準に戻す。
+static func _visit_far(tree: SceneTree, player: FirstPersonPlayer, point: Vector3) -> Dictionary:
+	var start := player.global_position
+	await _move_far(tree, player, point)
+	var mounds := _mounds(tree)
+	await _stand_and_look(tree, player, start, point)
+	return mounds
+
+
+## 回収点から水平に 3 m 離れ、玄関の壁の内側から山のあった所を見る。
+static func _move_far(tree: SceneTree, player: FirstPersonPlayer, point: Vector3) -> void:
+	var far := player.global_position + Vector3.RIGHT * 3.0
+	if far.x > 2.6:
+		far.x -= 6.0
+	await _stand_and_look(tree, player, far, point)
+
+
+## 移動後のカメラに合わせた個体と塊が描き直されてから観察する。
+static func _stand_and_look(tree: SceneTree, player: FirstPersonPlayer, at: Vector3,
+		point: Vector3) -> void:
+	player.set_spawn(at, 0.0)
+	player.look_at_point(point)
+	await tree.process_frame
+	await tree.process_frame
 
 
 ## 実際のキーイベントを使い、押した状態がノードの処理に届いてから解放する。

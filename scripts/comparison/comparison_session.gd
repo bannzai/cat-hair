@@ -77,7 +77,7 @@ func start(new_mode: int) -> void:
 	if mode != 0:
 		field = FieldScript.new()
 		world.add_child(field)
-		field.player_body = _host.player
+		field.is_view_blocked = _host.hand.is_view_blocked
 		field.setup(mode, layout)
 	_host.look_room.apply(layout, world)
 	_host.player.set_spawn(layout.spawn_position, layout.spawn_yaw)

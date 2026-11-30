@@ -613,7 +613,9 @@ func _sync_controls() -> void:
 	var active: bool = _is_playing and _no_panel_open_except(null)
 	play_guide.set_suppressed(not _no_panel_open_except(null))
 	player.controls_enabled = active
-	hand.enabled = comparison == null and active and tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
+	hand.enabled = (
+		comparison == null and active and tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
+	)
 	tools.enabled = active and comparison == null
 
 
