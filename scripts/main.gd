@@ -206,6 +206,7 @@ func _ready() -> void:
 ## ツリー離脱時にシグナル接続と自前生成 GameState を片付ける
 func _exit_tree() -> void:
 	if comparison != null and is_instance_valid(mansion_world) and not mansion_world.get_parent():
+		_game_state.comparison_active = false
 		mansion_world.free()
 	if _game_state != null and is_instance_valid(_game_state):
 		if _game_state.state_changed.is_connected(_refresh_hud):

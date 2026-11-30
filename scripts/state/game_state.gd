@@ -51,6 +51,8 @@ const PURCHASE_ANDROID_PACK_EXCHANGE: StringName = &"android_pack_exchange"
 var save_path: String = SaveStorageScript.DEFAULT_SAVE_PATH
 ## 現在のセーブデータ (Single State of Truth)
 var save_data: SaveData = null
+## 比較用の屋敷を表示中は通常プレイの保存ファイルを終了時にも更新しない。
+var comparison_active: bool = false
 ## 現在の調整値から組み立てた屋敷レイアウト
 var current_layout: MansionLayout = null
 ## 起動時に有効なセーブデータを整合したまま読み込めたか
@@ -85,7 +87,7 @@ func _notification(what: int) -> void:
 	if (
 		what == NOTIFICATION_WM_CLOSE_REQUEST
 		and save_data != null
-		and not launched_with_cmdline_override
+		and not launched_with_cmdline_override and not comparison_active
 	):
 		save_current_state()
 
