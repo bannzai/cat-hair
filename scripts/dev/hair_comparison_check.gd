@@ -95,7 +95,7 @@ static func _verify_pick(tree: SceneTree, main: Node3D, session: Node,
 	if neighbor < 0:
 		return "異色の隣の毛が見えない"
 	var neighbor_color := _color(session, neighbor)
-	if (_drawn_color(session, target) != expected_color
+	if snapshot.is_valid() and (_drawn_color(session, target) != expected_color
 			or _drawn_color(session, neighbor) != neighbor_color):
 		return "描画された照準の毛と隣の毛が回収に使う色と異なる"
 	var mounds_before := _mounds(tree)
@@ -115,7 +115,8 @@ static func _verify_pick(tree: SceneTree, main: Node3D, session: Node,
 		if session.inventory.get(color, 0) != int(color == expected_color):
 			return "狙った色 %s の 1 本だけが在庫に入らなかった" % expected_color
 	visible.erase(target)
-	if visible != _hairs(session) or neighbor_color != _drawn_color(session, neighbor):
+	if visible != _hairs(session) or (snapshot.is_valid()
+			and neighbor_color != _drawn_color(session, neighbor)):
 		return "狙った個体以外の ID・位置・向き・隣の色が変わった"
 	if not camera.global_transform.is_equal_approx(position_before):
 		return "手で拾う前後でカメラが動いた"
@@ -199,10 +200,7 @@ static func _color(session: Node, id: int) -> StringName:
 
 
 ## 描画付きの実行では照準の ID と同じスロットの GPU 向けの色を読み、在庫への割当と別に確かめる。
-## headless の Dummy レンダラは MultiMesh の色情報を保持しない。
 static func _drawn_color(session: Node, id: int) -> StringName:
-	if DisplayServer.get_name() == "headless":
-		return _color(session, id)
 	var color: Color
 	if session.field == null:
 		var field: Node = session.world.get_hair_field()
@@ -291,8 +289,14 @@ static func _save_and_restore(tree: SceneTree, main: Node3D, session: Node,
 	await _key(tree, KEY_F9)
 	if field.inventory != stocks or field.remaining() != 0 or not field.visible_hairs.is_empty():
 		return "全回収状態と色別の 64 ビット在庫が F5/F9 で復元されない"
-	if field.restore({"picked": [-1], "swept": []}) or field.remaining() != 0:
-		return "負の ID が比較履歴を上書きした"
+	for invalid: Dictionary in [
+		{"picked": [-1], "swept": []}, {"picked": [ComparisonPopulation.TOTAL], "swept": []},
+		{"picked": [0.5], "swept": []}, {"picked": [large_id, large_id], "swept": []},
+		{"picked": [], "swept": [field.tuft_count()]}, {"picked": [], "swept": [0, 0]},
+		{"picked": [ComparisonPopulation.TOTAL - 1], "swept": [0]}, {"picked": 0, "swept": []}
+	]:
+		if field.restore(invalid) or field.inventory != stocks:
+			return "無効な比較履歴で保存済みの回収状態が変わった"
 	return ""
 
 

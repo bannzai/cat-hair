@@ -190,6 +190,6 @@ func restore(data: Dictionary) -> bool:
 	return true
 
 
-## JSON の整数値は読み込みで float になるため、端数のない範囲内の数も受け取る。
+## 比較記録に整数で保存した ID または区画番号が、屋敷の範囲にあるかを確かめる。
 static func _index_valid(value: Variant, limit: int) -> bool:
-	return (value is int or value is float) and value >= 0 and value < limit and value == int(value)
+	return value is int and value >= 0 and value < limit

@@ -107,6 +107,7 @@ func _forget(tuft: int) -> void:
 	node.free()
 
 
+## 新しい比較の描画を始める前に、展開していた全区画を外す。
 func _clear_view() -> void:
 	for tuft: int in _nodes.keys():
 		_forget(tuft)
