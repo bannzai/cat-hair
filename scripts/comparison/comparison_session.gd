@@ -34,7 +34,6 @@ func begin(host: Node) -> void:
 	_normal_position = host.player.global_position
 	_normal_forward = -host.player.get_camera().global_basis.z
 	host.remove_child(host.mansion_world)
-	host.get_game_state().comparison_active = true
 	host.automation.playing = false
 	host.automation.set_process(false)
 	host.automation.hide()
@@ -99,7 +98,6 @@ func finish() -> void:
 	_host.automation.playing = true
 	_host.automation.set_process(true)
 	_host.big_tools.show()
-	_host.get_game_state().comparison_active = false
 	_host.dev_tuning_panel.set_comparing(false)
 	for item: CanvasItem in _hidden:
 		item.show()

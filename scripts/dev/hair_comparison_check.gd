@@ -38,6 +38,19 @@ static func run(tree: SceneTree, main: Node3D, normal_path: String,
 	return error
 
 
+## 通常プレイの未保存分を残して比較を開始し、終了通知が通常の進行だけを書き出すか確かめる。
+static func close_during_comparison(tree: SceneTree, main: Node3D, normal_path: String) -> bool:
+	var state: Node = main.get_game_state()
+	state.save_data.building_progress.money += 1
+	var expected: Dictionary = state.save_data.to_dict()
+	await _key(tree, KEY_F1)
+	main.dev_tuning_panel.comparison_mode.select(1)
+	main.dev_tuning_panel.compare_button.pressed.emit()
+	state.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	var restored := SaveStorage.load_from_path(normal_path)
+	return main.comparison != null and restored != null and restored.to_dict() == expected
+
+
 ## ボタンから毎回新品の比較用の屋敷に入り、同じ玄関のカメラで始まることを確かめる。
 static func _compare_modes(tree: SceneTree, main: Node3D, snapshot: Callable) -> String:
 	var camera: Camera3D = main.player.get_camera()
