@@ -7,6 +7,10 @@ extends PanelContainer
 signal apply_requested(tuning: MansionTuning)
 ## 「閉じる」押下時にパネル終了要求を通知する
 signal close_requested
+## 選んだ描き方の比較を最初から始める。
+signal comparison_requested(mode: int)
+## 比較を終えて元の屋敷へ戻る。
+signal return_requested
 
 ## 開発者向け調整値データ型スクリプト
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
@@ -33,6 +37,13 @@ var apply_button: Button = null
 ## パネルを閉じるボタン
 var close_button: Button = null
 
+## 毛の描き方を選ぶ欄。
+var comparison_mode: OptionButton
+## 選んだ描き方を最初から試すボタン。
+var compare_button: Button
+## 比較中だけ表示する通常プレイへの復帰ボタン。
+var return_button: Button
+
 ## UI 構築済みフラグ (遅延構築の重複実行を防ぐ)
 var _built: bool = false
 
@@ -53,6 +64,14 @@ func load_from_tuning(tuning: MansionTuning) -> void:
 	room_size_spin.value = safe_tuning.room_size_m
 	object_count_spin.value = float(safe_tuning.object_count)
 	room_count_spin.value = float(safe_tuning.room_count)
+
+
+## 比較中は通常プレイの調整値を変更する操作を隠す。
+func set_comparing(active: bool) -> void:
+	_ensure_ui()
+	hair_count_spin.get_parent().visible = not active
+	apply_button.visible = not active
+	return_button.visible = active
 
 
 ## 現在の入力欄の値から MansionTuning を組み立てて返す
@@ -150,11 +169,30 @@ func _ensure_ui() -> void:
 		float(MansionTuningScript.DEFAULT_ROOM_COUNT),
 	)
 
+	var comparison_row := HBoxContainer.new()
+	content_box.add_child(comparison_row)
+	comparison_mode = OptionButton.new()
+	comparison_mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for caption: String in ComparisonSession.MODE_NAMES:
+		comparison_mode.add_item(caption)
+	comparison_row.add_child(comparison_mode)
+	compare_button = Button.new()
+	compare_button.text = "比較を始める"
+	compare_button.pressed.connect(
+		func() -> void: comparison_requested.emit(comparison_mode.selected))
+	comparison_row.add_child(compare_button)
+
 	var button_row: HBoxContainer = HBoxContainer.new()
 	button_row.name = "Buttons"
 	button_row.add_theme_constant_override("separation", 12)
 	button_row.alignment = BoxContainer.ALIGNMENT_END
 	content_box.add_child(button_row)
+
+	return_button = Button.new()
+	return_button.text = "通常プレイに戻る"
+	return_button.pressed.connect(func() -> void: return_requested.emit())
+	button_row.add_child(return_button)
+	return_button.hide()
 
 	close_button = Button.new()
 	close_button.name = "CloseButton"

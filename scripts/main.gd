@@ -70,6 +70,8 @@ var look_hud: LookPrototypeHud = null
 ## 操作の案内・マウスの捕捉の案内 (_ready で HUD の子に作る)
 var play_guide: PlayGuideHud = null
 
+## 開発者画面から開始した比較用の屋敷。通常プレイでは null。
+var comparison: ComparisonSession
 ## 狙った毛を手でつまんで抜く操作
 var hand: HandController = null
 ## 珍しい毛の図鑑の画面
@@ -167,6 +169,8 @@ func _ready() -> void:
 	settings_button.pressed.connect(_on_settings_pressed)
 	dev_tuning_panel.apply_requested.connect(_on_dev_tuning_applied)
 	dev_tuning_panel.close_requested.connect(close_dev_panel)
+	dev_tuning_panel.comparison_requested.connect(_start_comparison)
+	dev_tuning_panel.return_requested.connect(_finish_comparison)
 
 	look_room = LookPrototypeRoomScript.new()
 	look_room.name = "LookPrototypeRoom"
@@ -201,6 +205,9 @@ func _ready() -> void:
 
 ## ツリー離脱時にシグナル接続と自前生成 GameState を片付ける
 func _exit_tree() -> void:
+	if comparison != null and is_instance_valid(mansion_world) and not mansion_world.get_parent():
+		_game_state.comparison_active = false
+		mansion_world.free()
 	if _game_state != null and is_instance_valid(_game_state):
 		if _game_state.state_changed.is_connected(_refresh_hud):
 			_game_state.state_changed.disconnect(_refresh_hud)
@@ -216,6 +223,12 @@ func _exit_tree() -> void:
 ## F5 (手動セーブ)・F3 (開発者向け表示の出し入れ)・H (操作の案内の開閉。画面を開いていない時だけ) を処理する。
 ## 画面は 1 つずつしか開かない (開いている画面と別の画面のキーは何もしない)。F3 は画面を開いていても効く (画面を開いた時の重さも読めるように)
 func _unhandled_input(event: InputEvent) -> void:
+	if comparison != null:
+		if event.is_action_pressed("toggle_dev_panel"):
+			toggle_dev_panel()
+		elif not dev_tuning_panel.visible:
+			comparison.handle_input(event)
+		return
 	if event.is_action_pressed(HandController.ACTION_PLUCK):
 		if _can_talk_to_trader():
 			open_tool_shop()
@@ -413,6 +426,8 @@ func get_pluck_popup_text() -> String:
 
 ## プレイ中は遊んだ時間を進め (機嫌と掃除代)、今いる部屋のゲージを描き直し、「+N 本」の表示を残り時間に合わせて消す
 func _process(delta: float) -> void:
+	if comparison != null:
+		return
 	if _is_playing and _game_state != null:
 		if auto_advance_time:
 			_advance_play_time(delta)
@@ -522,7 +537,7 @@ func _rebuild_world_from_state() -> void:
 
 ## HUD の残り毛本数と在庫の表示を GameState の最新値へ同期する
 func _refresh_hud() -> void:
-	if _game_state == null or remaining_hair_label == null:
+	if comparison != null or _game_state == null or remaining_hair_label == null:
 		return
 	remaining_hair_label.text = (
 		"残り毛本数: %s 本" % format_hair_count(_game_state.get_total_remaining_hairs())
@@ -598,8 +613,8 @@ func _sync_controls() -> void:
 	var active: bool = _is_playing and _no_panel_open_except(null)
 	play_guide.set_suppressed(not _no_panel_open_except(null))
 	player.controls_enabled = active
-	hand.enabled = active and tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
-	tools.enabled = active
+	hand.enabled = comparison == null and active and tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
+	tools.enabled = active and comparison == null
 
 
 ## 画面の操作のためにマウスの捕捉を解く (headless ではマウスモードを変えない)
@@ -919,3 +934,24 @@ func _on_dev_tuning_applied(new_tuning: MansionTuning) -> void:
 	if _game_state != null:
 		_game_state.apply_tuning_and_rebuild(new_tuning, true)
 	close_dev_panel()
+
+
+## 通常の屋敷とその毛を保持したまま、選んだ比較用の屋敷を玄関から始める。
+func _start_comparison(mode: int) -> void:
+	if comparison == null:
+		comparison = ComparisonSession.new()
+		add_child(comparison)
+		comparison.begin(self)
+	comparison.start(mode)
+	close_dev_panel()
+
+
+## 開いた時の位置・視点・進行状態で通常の屋敷へ戻す。
+func _finish_comparison() -> void:
+	if comparison == null:
+		return
+	comparison.finish()
+	comparison.free()
+	comparison = null
+	close_dev_panel()
+	_refresh_hud()
