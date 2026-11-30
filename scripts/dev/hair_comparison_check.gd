@@ -303,6 +303,8 @@ static func _save_and_restore(tree: SceneTree, main: Node3D, session: Node,
 ## 手の回収で山の輪郭が変わらず、道具では照準に近い山の部分だけが消えるかを確かめる。
 static func _sweep(tree: SceneTree, session: Node, before: Dictionary, point: Vector3,
 		snapshot: Callable) -> String:
+	if not _mound_blocks_strand(tree, session.field):
+		return "山の手前の毛と、山に隠れた毛を区別できない"
 	var hand_after := _mounds(tree)
 	if hand_after.is_empty() or hand_after.size() != before.size():
 		return "手の回収で山の数が変わったか、山が表示されていない"
@@ -329,6 +331,25 @@ static func _sweep(tree: SceneTree, session: Node, before: Dictionary, point: Ve
 	if not changed_near or not neighbor:
 		return "道具で山に床の見える箇所ができて隣の山が残る状態を確認できない"
 	return "" if await _shot(snapshot, "2-swept") else "道具の跡の保存失敗"
+
+
+## 同じ照準で山の上の一本は選べ、山の中の一本は選べないことを、ほかの毛・家具から独立して試す。
+static func _mound_blocks_strand(tree: SceneTree, field: ComparisonField) -> bool:
+	var mound := tree.get_first_node_in_group("comparison_mound") as MeshInstance3D
+	if mound == null:
+		return false
+	var original := field.visible_hairs
+	var blocker := field.is_view_blocked
+	var eye := mound.global_position + Vector3.UP
+	field.is_view_blocked = Callable()
+	field.visible_hairs = {}
+	field.visible_hairs[0] = Transform3D(Basis.IDENTITY, mound.to_global(Vector3.UP * 1.5))
+	var above := field.aimed_id(eye, Vector3.DOWN)
+	field.visible_hairs[0].origin = mound.to_global(Vector3.UP * 0.25)
+	var inside := field.aimed_id(eye, Vector3.DOWN)
+	field.visible_hairs = original
+	field.is_view_blocked = blocker
+	return above == 0 and inside == -1
 
 
 ## 近景と遠景で位置を合わせて同じ塊の色別残量を照合し、戻った近景の全 ID を確認する。

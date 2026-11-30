@@ -29,6 +29,8 @@ var _hair_mesh := HairField.build_hair_mesh()
 var _hair_material := HairField.build_hair_material()
 var _strand_triangles := _hair_mesh.get_faces()
 var _mound_mesh := SphereMesh.new()
+var _mound_faces := PackedVector3Array()
+var _mound_bounds := AABB()
 var _mound_materials: Array[StandardMaterial3D] = []
 var _nodes: Dictionary[int, Node3D] = {}
 
@@ -43,6 +45,10 @@ func setup(mode: int, layout: MansionLayout) -> void:
 	_mound_mesh.radius = 1.0
 	_mound_mesh.radial_segments = 16
 	_mound_mesh.rings = 6
+	_mound_faces = _mound_mesh.get_faces()
+	_mound_bounds = AABB()
+	for vertex: Vector3 in _mound_faces:
+		_mound_bounds = _mound_bounds.expand(vertex)
 	_mound_materials.clear()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = HairField.DEFAULT_SEED
@@ -168,6 +174,7 @@ func _add_mound(root: Node3D, tuft: int, distant: bool) -> void:
 	mound.set_meta("color", SurfaceHair.STANDARD_COLORS[_population.color_index(tuft)])
 	mound.add_to_group("comparison_mound")
 	root.add_child(mound)
+	root.set_meta("mound", mound)
 
 
 ## 実際の毛の三角形に当たるうち最も手前の ID。先細りの根元には既存の手と同じ余白を持たせる。
@@ -175,7 +182,9 @@ func aimed_id(eye: Vector3, direction: Vector3) -> int:
 	var ray := direction.normalized()
 	var best: int = -1
 	var direct: int = -1
-	var nearest := HandController.REACH_M
+	var surface := _ground_point(eye, ray)
+	var limit := eye.distance_to(surface) if surface.is_finite() else HandController.REACH_M
+	var nearest := limit
 	var smallest_gap := LooseHairPiles.HIT_RADIUS * LooseHairPiles.HIT_RADIUS
 	for id: int in visible_hairs:
 		var strand := visible_hairs[id]
@@ -185,7 +194,7 @@ func aimed_id(eye: Vector3, direction: Vector3) -> int:
 		var gap := strand.origin.distance_squared_to(eye + ray * along)
 		if gap > HairField.HAIR_LENGTH_M * HairField.HAIR_LENGTH_M * 1.1:
 			continue
-		if gap < smallest_gap:
+		if gap < smallest_gap and along <= limit:
 			smallest_gap = gap
 			best = id
 		var inverse := strand.affine_inverse()
@@ -226,36 +235,44 @@ func pick(eye: Vector3, direction: Vector3, tool: bool) -> int:
 	return 1
 
 
-## 毛を拾った穴からも道具をかけられるよう、残った山肌または床との交点を使う。
+## 道具は照準にある毛・山・床のうち、最も近い位置にかける。
 func _tool_point(eye: Vector3, ray: Vector3, id: int) -> Vector3:
+	var point := _ground_point(eye, ray)
+	if id >= 0 and (not point.is_finite()
+			or eye.distance_squared_to(visible_hairs[id].origin) < eye.distance_squared_to(point)):
+		return visible_hairs[id].origin
+	return point
+
+
+## 手と道具の両方で、描画している山の表面を突き抜けずに照準を止める。
+func _ground_point(eye: Vector3, ray: Vector3) -> Vector3:
 	var nearest := HandController.REACH_M
 	var point := Vector3.INF
-	if id >= 0:
-		point = visible_hairs[id].origin
-		nearest = eye.distance_to(point)
 	if ray.y < 0.0:
 		var floor_distance := -eye.y / ray.y
 		if floor_distance >= 0.0 and floor_distance <= nearest:
 			point = eye + ray * floor_distance
 			nearest = floor_distance
+	if _mode == Mode.INDIVIDUAL:
+		return point
 	for tuft: int in _nodes:
-		var level := int(_nodes[tuft].get_meta("level"))
-		if level == Mode.INDIVIDUAL:
+		var root := _nodes[tuft]
+		if int(root.get_meta("level")) == Mode.INDIVIDUAL:
 			continue
-		var center := _population.centers[tuft]
-		var radii := Vector3(ComparisonPopulation.TUFT_RADIUS, _population.height(tuft),
-			ComparisonPopulation.TUFT_RADIUS)
-		var start := (eye - center) / radii
-		var velocity := ray / radii
-		var a := velocity.length_squared()
-		var b := start.dot(velocity)
-		var disc := b * b - a * (start.length_squared() - 1.0)
-		if disc < 0.0:
+		var mound: MeshInstance3D = root.get_meta("mound")
+		var local_eye := mound.to_local(eye)
+		var local_end := mound.to_local(eye + ray * nearest)
+		if _mound_bounds.intersects_segment(local_eye, local_end) == null:
 			continue
-		var distance := (-b - sqrt(disc)) / a
-		if distance >= 0.0 and distance <= nearest:
-			point = eye + ray * distance
-			nearest = distance
+		for i: int in range(0, _mound_faces.size(), 3):
+			var hit: Variant = Geometry3D.segment_intersects_triangle(local_eye, local_end,
+					_mound_faces[i], _mound_faces[i + 1], _mound_faces[i + 2])
+			if hit != null:
+				var world_hit := mound.to_global(hit)
+				var distance := eye.distance_to(world_hit)
+				if distance <= nearest:
+					point = world_hit
+					nearest = distance
 	return point
 
 
