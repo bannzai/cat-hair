@@ -82,6 +82,9 @@ static func _verify_pick(tree: SceneTree, main: Node3D, session: Node,
 	if neighbor < 0:
 		return "異色の隣の毛が見えない"
 	var neighbor_color := _color(session, neighbor)
+	if (_drawn_color(session, target) != expected_color
+			or _drawn_color(session, neighbor) != neighbor_color):
+		return "描画された照準の毛と隣の毛が回収に使う色と異なる"
 	var mounds_before := _mounds(tree)
 	var distant_before := {}
 	if session.mode == 3:
@@ -99,7 +102,7 @@ static func _verify_pick(tree: SceneTree, main: Node3D, session: Node,
 		if session.inventory.get(color, 0) != int(color == expected_color):
 			return "狙った色 %s の 1 本だけが在庫に入らなかった" % expected_color
 	visible.erase(target)
-	if visible != _hairs(session) or neighbor_color != _color(session, neighbor):
+	if visible != _hairs(session) or neighbor_color != _drawn_color(session, neighbor):
 		return "狙った個体以外の ID・位置・向き・隣の色が変わった"
 	if not camera.global_transform.is_equal_approx(position_before):
 		return "手で拾う前後でカメラが動いた"
@@ -175,14 +178,31 @@ static func _hairs(session: Node) -> Dictionary:
 	return result
 
 
-## 標準色は既存の毛では MultiMesh に設定してある色から読む。
+## 比較対象の個体に結び付いている在庫の色。
 static func _color(session: Node, id: int) -> StringName:
 	if session.field != null:
 		return session.field.color_of(id)
-	var field: Node = session.world.get_hair_field()
-	var color: Color = field.get_hair_color(id)
-	if DisplayServer.get_name() != "headless":
+	return session.world.get_hair_color_id(id)
+
+
+## 描画付きの実行では照準の ID と同じスロットの GPU 向けの色を読み、在庫への割当と別に確かめる。
+## headless の Dummy レンダラは MultiMesh の色情報を保持しない。
+static func _drawn_color(session: Node, id: int) -> StringName:
+	if DisplayServer.get_name() == "headless":
+		return _color(session, id)
+	var color: Color
+	if session.field == null:
+		var field: Node = session.world.get_hair_field()
 		color = field.get_multimesh_slot_color(0, field.get_hair_slot(id))
+	else:
+		for instance: MultiMeshInstance3D in session.field.find_children(
+				"*", "MultiMeshInstance3D", true, false):
+			var ids: PackedInt64Array = instance.get_parent().get_meta("ids")
+			var slot := ids.find(id)
+			if slot >= 0:
+				color = instance.multimesh.get_instance_color(slot)
+				return SurfaceHair.STANDARD_COLORS[HairField.classify_hair_color(color)]
+		return &""
 	return SurfaceHair.STANDARD_COLORS[HairField.classify_hair_color(color)]
 
 
