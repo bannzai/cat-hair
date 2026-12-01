@@ -46,7 +46,7 @@
 - 画面や状態を追加したら `scripts/dev/screenshot.gd` の `_capture_scenes()` に撮影を足し、入力で変わる振る舞いは `scripts/dev/integration.gd` に、純粋な計算は `scripts/dev/selfcheck.gd` に検証を足す
 - Godot の起動にはすべて `--log-file` を付ける (Makefile の `ENGINE_LOG`)。付けないと Godot が `user://` にログを書こうとし、書き込みを拒否するサンドボックスでは起動に失敗する
 - `--script` で動かす検証 (selfcheck / integration / screenshot と、以後足す target) には `--quit-after` の上限 (Makefile の `SCRIPT_FLAGS`) を付ける。検証スクリプトが実行時エラーで `quit()` に届かないと Godot が終わらず、CI の job が `timeout-minutes` まで待つため。上限で終わった時は exit code が 0 になるので、各 target は完了の行 (`selfcheck OK` 等) で失敗を検出する
-- ログは `tmp/*.log` に保存して全文を WARNING / ERROR 検査する (`tail` で切り詰めて判定しない)。検査は Godot のメッセージの行頭 (`ERROR:` / `WARNING:` / `SCRIPT ERROR:` / `SHADER ERROR:`。Makefile の `LOG_ERROR_PATTERN`) に絞ってあり、`print` の文に error / warning の語が入っても落ちない
+- ログは `tmp/*.log` に保存して全文を WARNING / ERROR 検査する (`tail` で切り詰めて判定しない)。検査は Godot のメッセージの行頭 (`ERROR:` / `WARNING:` / `SCRIPT ERROR:` / `SHADER ERROR:`。判定は `scripts/ci/check-godot-log.sh`) に絞ってあり、`print` の文に error / warning の語が入っても落ちない
 - スクリプト・素材を追加したら、Godot が生成する `.uid` / `.import` を commit する (`~/.claude/rules/coding-rules-godot-gdscript-and-project-layout.md`)。このマシンでは Godot を起動しないため、`.gd` を足したら `make uid` で `.uid` を作って同じ commit に入れ、`.gd` を改名・移動する時は `make uid` で作り直さずに `.gd.uid` も一緒に `git mv` し (識別子が変わると `uid://` での参照が切れるため)、push の前に `make check-generated` が通ることを確かめる。`.import` (素材の取り込みの設定) は手元では作れないため、素材を足した時は、CI の check-and-export が未 commit の `.import` を見つけて失敗し artifact `cat-hair-generated` に上げる。`gh run download <run ID> -n cat-hair-generated -D .` で取り出して (`assets/<名前>.<拡張子>.import` 等の位置にそのまま入る) commit し、push し直す
 - エクスポートには Godot 4.7 の export templates が要る。CI は `.github/actions/setup-godot` が tpz から必要なテンプレートだけを取り出してキャッシュする (キャッシュキーはテンプレートの一覧のハッシュ)
 
