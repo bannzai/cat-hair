@@ -68,6 +68,13 @@ static func _compare_modes(tree: SceneTree, main: Node3D, snapshot: Callable) ->
 			return "方式 %d が所定の初期本数で始まらない" % mode
 		if mode == 0:
 			initial_view = camera.global_transform
+			var perf_shown: bool = main.perf_overlay.visible
+			await _key(tree, KEY_F3)
+			if main.perf_overlay.visible == perf_shown:
+				return "比較中に F3 で計測値の表示を切り替えられない"
+			await _key(tree, KEY_F3)
+			if main.perf_overlay.visible != perf_shown:
+				return "比較中に F3 で計測値の表示を元に戻せない"
 		elif not camera.global_transform.is_equal_approx(initial_view):
 			return "方式 %d の初期視点がほかの方式と異なる" % mode
 		var view_fov := camera.fov

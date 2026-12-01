@@ -39,7 +39,7 @@ func begin(host: Node) -> void:
 	host.automation.hide()
 	host.big_tools.hide()
 	host.dev_tuning_panel.set_comparing(true)
-	for item: CanvasItem in [host.look_hud, host.play_guide, host.perf_overlay,
+	for item: CanvasItem in [host.look_hud, host.play_guide,
 			host.room_gauge_panel, host.tool_detail_label, host.tool_message_label]:
 		if item.visible:
 			_hidden.append(item)
@@ -101,6 +101,8 @@ func finish() -> void:
 	_host.dev_tuning_panel.set_comparing(false)
 	for item: CanvasItem in _hidden:
 		item.show()
+	# 計測値の表示は比較中も F3 で切り替えられるため、住人の表示と道具の番号枠を戻った時の状態に合わせる
+	_host.set_debug_hud_visible(_host.perf_overlay.visible)
 	_guide.free()
 	_host.crosshair.hide()
 

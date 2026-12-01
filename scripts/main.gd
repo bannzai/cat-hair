@@ -225,6 +225,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if comparison != null:
 		if event.is_action_pressed("toggle_dev_panel"):
 			toggle_dev_panel()
+		elif _is_key_press(event, TOGGLE_PERF_KEY):
+			perf_overlay.set_overlay_visible(not perf_overlay.visible)
 		elif not dev_tuning_panel.visible:
 			comparison.handle_input(event)
 		return
