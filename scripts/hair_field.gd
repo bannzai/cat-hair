@@ -45,8 +45,7 @@ const WHITE_MIN_CHANNEL: float = 0.75
 const INVALID_SLOT: int = -1
 ## 存在しない毛 ID または範囲外スロットに対する番兵色 (透明黒。実在の毛は alpha=1.0 のため区別可能)
 const INVALID_COLOR: Color = Color(0.0, 0.0, 0.0, 0.0)
-## 除外範囲 (家具の下の床等) に当たった時に配置をやり直す上限回数。
-## 部屋の床の 6 割が家具で覆われていても 64 回とも外れる確率は 0.6^64 ≈ 6e-15 で、
+## 家具が床の 6 割を覆っても配置を 64 回やり直せば全て外れる確率は約 6e-15。
 ## 上限に達した時は最後の候補にそのまま置く (配置本数を SurfaceHair の本数と必ず一致させるため)
 const EXCLUSION_RETRY_LIMIT: int = 64
 ## 表面の向きを変えない時の面の局所基底 (+Y が上向きの法線)
@@ -84,7 +83,7 @@ var _free_head: int = 0
 var _remaining_count: int = 0
 ## 全表面で共有する 1 本の毛メッシュ
 var _hair_mesh: ArrayMesh = null
-## _hair_mesh のローカル AABB (毛を面から持ち上げる高さの計算に使う。メッシュを作った時に 1 回だけ求める)
+## 各インスタンスを床の上に置くための毛メッシュの境界。
 var _hair_aabb: AABB = AABB()
 ## 全表面で共有する毛マテリアル
 var _hair_material: StandardMaterial3D = null
@@ -548,9 +547,9 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 			break
 		xform = _random_hair_transform(spec, _hair_aabb, _refill_rng)
 	# 家具の隙間で房の範囲がほぼ埋まる時も、表面で見える本数を保つ。
-	if _is_excluded(xform.origin, spec["exclusions"]):
+	if LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]):
 		xform = _random_hair_transform(_surfaces[surface_index], _hair_aabb, _refill_rng)
-		if _is_excluded(xform.origin, spec["exclusions"]):
+		if LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]):
 			# 広い範囲でも置き場が見つからなければ、今まで毛が見えていた根元を使う。
 			xform = plucked
 	var group: int = pick_buried_group(buried, _refill_rng)
@@ -629,7 +628,7 @@ func _add_hair(
 		local_xform.origin.x = clampf(local_point.x + cos(angle) * distance, rect_min.x, rect_max.x)
 		local_xform.origin.z = clampf(local_point.z + sin(angle) * distance, rect_min.y, rect_max.y)
 		xform = surface_transform * local_xform
-		if not _is_excluded(xform.origin, spec["exclusions"]):
+		if not LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]):
 			break
 	xform = FloorFur.drape(xform, spec.get("fur"))
 	var hair_id: int = _place_hair(surface_index, xform, pick_hair_color_in_group(rng, group))
@@ -822,7 +821,7 @@ func get_hair_color(hair_id: int) -> Color:
 
 ## 光線が最初に当たる毛の表面と距離を返す。
 func intersect_surfaces(from: Vector3, direction: Vector3, max_distance: float) -> Dictionary:
-	return SurfaceHit.nearest(_surfaces, from, direction, max_distance)
+	return SurfaceHit.nearest(_surfaces, _buckets, from, direction, max_distance)
 
 
 ## 根元が半径内にある毛を近い順に返す。順番が不要な時は、指定本数が見つかったところで探索を終える。
@@ -906,22 +905,12 @@ static func _random_hair_transform(
 	))
 	var xform: Transform3D = surface_transform * local_xform
 	var retries: int = 0
-	while retries < EXCLUSION_RETRY_LIMIT and _is_excluded(xform.origin, exclusions):
+	while retries < EXCLUSION_RETRY_LIMIT and LooseHairPiles.is_excluded(xform.origin, exclusions):
 		local_xform.origin.x = rng.randf_range(rect_min.x, rect_max.x)
 		local_xform.origin.z = rng.randf_range(rect_min.y, rect_max.y)
 		xform = surface_transform * local_xform
 		retries += 1
 	return FloorFur.drape(xform, spec.get("fur"))
-
-
-## 表面の局所 XZ 上の点がワールド座標で除外範囲のどれかに入るか
-static func _is_excluded(world_point: Vector3, exclusions: Array) -> bool:
-	for exclusion: Dictionary in exclusions:
-		var local: Vector3 = (exclusion["inverse"] as Transform3D) * world_point
-		var half: Vector2 = exclusion["half"]
-		if absf(local.x) <= half.x and absf(local.z) <= half.y:
-			return true
-	return false
 
 
 ## 1 表面分の MultiMeshInstance3D とバケットを生成し、乱数シードに従って count 本の毛を描く。
@@ -960,6 +949,9 @@ func _create_surface_bucket(
 	var colors: PackedColorArray = PackedColorArray()
 	colors.resize(count)
 
+	var piles := LooseHairPiles.new()
+	if spec.get("floor_fur", false) and fur == null and count > 0:
+		piles.build(spec, count, rng)
 	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot
@@ -967,7 +959,14 @@ func _create_surface_bucket(
 		_id_to_surface[hair_id] = surface_idx
 		_id_to_slot[hair_id] = slot
 
-		var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, rng)
+		var xform: Transform3D
+		if piles.has_space():
+			var basis: Basis = random_hair_basis(rng)
+			var point: Vector3 = piles.sample(rng)
+			point.y += hair_lift(basis, _hair_aabb, rng)
+			xform = spec["transform"] * Transform3D(basis, point)
+		else:
+			xform = _random_hair_transform(spec, _hair_aabb, rng)
 		var color: Color = (
 			pick_hair_color(rng)
 			if groups.is_empty()
@@ -997,4 +996,5 @@ func _create_surface_bucket(
 		"buried": buried,
 		"draw_cap": count,
 		"nearby": nearby,
+		"piled": piles.has_space(),
 	}

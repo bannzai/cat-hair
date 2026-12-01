@@ -12,17 +12,17 @@ const MAX_CANDIDATES: int = 40
 
 
 ## 床の毛を順に試し、プレイヤーをその毛から部屋の中心の向きへ STAND_DISTANCE_M 離れた所に立たせて目線を向ける。
-## 画面中央の狙い (hand.aim_target) がその毛の表面に当たり、その毛をつまめる時、その毛の ID を返す。見つからなければ -1
+## 画面中央の狙い (hand.aim_target) がその毛の表面に当たり、つまめる毛がある時、最も近い毛の ID を返す。見つからなければ -1
 static func aim_at_floor_hair(tree: SceneTree, main: Node3D) -> int:
 	return await _aim(tree, main, MansionLayout.SURFACE_FLOOR,
 		HandRulesScript.grab_radius(MansionLayout.SURFACE_FLOOR, 0), 0, false)
 
 
-## 床面から 8 cm 以上積もった毛の山で、表面にある 1 本に照準を合わせる。
-static func aim_at_floor_pile(tree: SceneTree, main: Node3D) -> int:
+## 検証する高さまで積もった床の毛のうち、照準から取れる 1 本を返す。
+static func aim_at_floor_pile(tree: SceneTree, main: Node3D, min_height: float) -> int:
 	return await _aim(
 		tree, main, MansionLayout.SURFACE_FLOOR,
-		HandRulesScript.grab_radius(MansionLayout.SURFACE_FLOOR, 0), 0, true, 0.08)
+		HandRulesScript.grab_radius(MansionLayout.SURFACE_FLOOR, 0), 0, true, min_height)
 
 
 ## aim_at_floor_hair と同じ順に床の毛を試し、狙いの点から radius の中に毛が min_hairs 本以上ある所で止める
@@ -36,7 +36,7 @@ static func aim_at_first_room_hair(tree: SceneTree, main: Node3D, surface_type: 
 	return await _aim(tree, main, surface_type, HandRulesScript.grab_radius(surface_type, 0), 0, true)
 
 
-## 毛を順に試して目線を向ける。min_hairs が 0 の時は試した毛そのものをつまめる所、
+## 毛を順に試して目線を向ける。min_hairs が 0 の時は狙った表面の手前の 1 本をつまめる所、
 ## 1 以上の時は radius の中に毛が min_hairs 本以上ある所で止め、試した毛の ID を返す (見つからなければ -1)
 static func _aim(
 	tree: SceneTree, main: Node3D, surface_type: StringName, radius: float,
@@ -74,8 +74,9 @@ static func _aim(
 			var near: PackedInt32Array = hair_field.find_hairs_near(
 				surface_idx, target["point"], radius, maxi(1, min_hairs)
 			)
-			if min_hairs <= 0 and near.size() == 1 and near[0] == hair_id:
-				return hair_id
+			if min_hairs <= 0 and near.size() == 1:
+				if hair_field.get_hair_transform(near[0]).origin.y - surface.center.y >= min_height:
+					return near[0]
 			if min_hairs > 0 and near.size() >= min_hairs:
 				return hair_id
 	return -1

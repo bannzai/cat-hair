@@ -39,6 +39,8 @@ var _checker: SceneTree = null
 static func run_all(checker: SceneTree) -> void:
 	var suite: RefCounted = load("res://scripts/dev/selfcheck_hair_budget.gd").new()
 	suite._checker = checker
+	suite._check_loose_pile_space()
+	suite._check_loose_root_hit()
 	suite._check_group_counts_over_budget()
 	suite._check_nearest_after_swap()
 	suite._check_remove_refills_until_buried_runs_out()
@@ -50,8 +52,10 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_add_and_remove_buried()
 	suite._check_populate_over_budget_and_unlimited()
 	# 同じ残り 12 万本でも、保存版と開始時の本数で再開できるかが変わる。
-	suite._check_mansion_save(1, 120000, false, 9999999)
-	suite._check_mansion_save(1, 9999999, true, 120000)
+	suite._check_mansion_save(1, 120000, false, 99999)
+	suite._check_mansion_save(1, 9999999, false, 99999)
+	suite._check_mansion_save(2, 9999999, false, 99999)
+	suite._check_mansion_save(3, 9999999, true, 120000)
 	suite._check_mansion_save(1, 120001, true, 120000)
 	suite._check_mansion_save(2, 120000, true, 120000)
 	suite._check_budget_boundary()
@@ -67,6 +71,56 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_bench_budget_rules()
 
 
+## 同じ床に家具を置く前後で、塊の外周までの余白と、置ける場所がなくなる場合を確かめる。
+func _check_loose_pile_space() -> void:
+	var piles := LooseHairPiles.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 97
+	# 幅 2 m の家具の右隣に、根元なら置ける幅 10 cm の床を用意する。
+	var strip := {
+		"transform": Transform3D.IDENTITY, "rect_min": Vector2(1.02, -0.05),
+		"rect_max": Vector2(1.12, 0.05), "exclusions": []
+	}
+	piles.build(strip, 200, rng)
+	_check(piles.has_space(), "家具のない床には毛の塊を置ける")
+	# 多数の毛を置くときも、塊の裾まで幅 10 cm の床に収まる。
+	piles.build(strip, 99999, rng)
+	var within_floor: bool = true
+	for _sample: int in range(1000):
+		var root := piles.sample(rng)
+		if (root.x < strip["rect_min"].x or root.x > strip["rect_max"].x
+				or root.z < strip["rect_min"].y or root.z > strip["rect_max"].y):
+			within_floor = false
+			break
+	_check(within_floor, "狭い床の塊も根元が床の外に出ない")
+	var furniture := [{"inverse": Transform3D.IDENTITY, "half": Vector2.ONE}]
+	strip["exclusions"] = furniture
+	piles.build(strip, 200, rng)
+	_check(not piles.has_space(), "家具際に塊の半径分の余白がない床は、塊を置けない")
+	_check(not LooseHairPiles.is_excluded(Vector3(1.1, 0, 0), furniture)
+		and LooseHairPiles.is_excluded(Vector3(1.1, 0, 0), furniture, 0.2)
+		and not LooseHairPiles.is_excluded(Vector3(1.21, 0, 0), furniture, 0.2),
+		"家具から 10 cm で単独の毛は置けて、余白 20 cm の塊は 21 cm 離れると置ける")
+
+
+## 高さ 12.5 cm の根元を真上から狙い、手がちょうど届く距離と照準の幅の内外を確かめる。
+func _check_loose_root_hit() -> void:
+	var root := Vector3(0, 0.125, 0)
+	var eye := root + Vector3.UP
+	var transforms: Array[Transform3D] = [Transform3D(Basis.IDENTITY, root)]
+	var nearby := HairNearby.new()
+	nearby.put(0, root)
+	var bucket := {"transforms": transforms, "nearby": nearby}
+	_check(LooseHairPiles.first_root(bucket, eye, Vector3.DOWN, 1.0, 0) == root
+		and LooseHairPiles.first_root(bucket, eye, Vector3.DOWN, 0.999, 0) == Vector3.INF,
+		"1 m 先の根元は到達距離 1 m で拾え、1 mm 届かなければ拾えない")
+	_check(LooseHairPiles.first_root(bucket, eye + Vector3.RIGHT * 0.011,
+		Vector3.DOWN, 1.1, 0) == root
+		and LooseHairPiles.first_root(bucket, eye + Vector3.RIGHT * 0.013,
+			Vector3.DOWN, 1.1, 0) == Vector3.INF,
+		"根元から 11 mm の照準は当たり、13 mm の照準は外れる")
+
+
 ## 表面ごとの色の系統の本数の列を、populate_with_group_counts が受け取る型付きの配列にして返す
 static func _counts(rows: Array) -> Array[PackedInt32Array]:
 	var typed: Array[PackedInt32Array] = []
@@ -75,10 +129,12 @@ static func _counts(rows: Array) -> Array[PackedInt32Array]:
 
 
 ## 同じ種と描画枠で床の毛を置く。埋もれた本数だけを変えて、掃除の途中と再読み込みした時の形を比べる。
-static func _make_floor_with_buried(buried: int, initial_buried: int = -1) -> Node3D:
+static func _make_floor_with_buried(
+	buried: int, initial_buried: int = -1, floor_fur: bool = true
+) -> Node3D:
 	var field := HairFieldScript.new()
 	field.draw_budget = 256
-	field.add_oriented_surface("floor", Transform3D.IDENTITY, FUR_FLOOR_SIZE, 1.0, [], true)
+	field.add_oriented_surface("floor", Transform3D.IDENTITY, FUR_FLOOR_SIZE, 1.0, [], floor_fur)
 	field.populate_with_group_counts(_counts([PackedInt32Array([field.draw_budget + buried, 0, 0])]),
 		HairFieldScript.DEFAULT_SEED,
 		PackedInt32Array([field.draw_budget + initial_buried])
@@ -129,7 +185,7 @@ func _check_picks_and_drops_in_one_frame() -> void:
 
 ## 層が床下に隠れる最少の本数と、層が最も厚くなる本数を超えた側で、毛の根元と照準の当たる高さを確かめる。
 func _check_floor_fur_density_limits() -> void:
-	var bare: Node3D = _make_floor_with_buried(0)
+	var bare: Node3D = _make_floor_with_buried(0, -1, false)
 	var one: Node3D = _make_floor_with_buried(1)
 	var layer: FloorFur = one.get_child(0).get_child(0) as FloorFur
 	_check(layer != null and not layer.visible and _same_floor_roots_and_hits(one, bare),

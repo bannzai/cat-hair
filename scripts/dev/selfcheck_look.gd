@@ -176,6 +176,12 @@ func _check_automation_props() -> void:
 	world.rebuild(layout, MansionBuilderScript.build_initial_progress(layout, tuning))
 	look_room.apply(layout, world)
 	var hair_field: Node3D = world.get_hair_field()
+	# 塊の位置に依存せず、走行区間の左右の境界を挟む根元を用意する。
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19
+	for x: float in [-2.75, -2.45, 1.2]:
+		preload("res://scripts/hair_field.gd").add_hair(
+			hair_field, 0, Vector3(x, 0, 0), 0.0, 0, rng)
 	# 消す前の全部の毛の ID と根元 (消すと同じ表面の毛の位置が入れ替わるため、ID で控える)
 	var origins: Dictionary = {}
 	for surface_index: int in range(hair_field.get_surface_count()):
