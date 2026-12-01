@@ -91,6 +91,8 @@ func _verify_hair_book_blocks_and_shows(main: Node3D, game_state: Node) -> void:
 	)
 
 	# 図鑑に載った珍しい毛が、次に開いた図鑑に名前で出る
+	# 直前の入力テストで偶然見つけた種類を除き、未発見から 1 種類に変わる状態を用意する。
+	game_state.save_data.found_rare_hair_ids.clear()
 	var first_surface: SurfaceHair = game_state.save_data.building_progress.surface_hairs[0]
 	var color_id: StringName = SurfaceHairScript.COLOR_WHITE
 	for candidate: StringName in SurfaceHairScript.STANDARD_COLORS:
