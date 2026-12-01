@@ -53,6 +53,20 @@ expect "--windowed でも IMK の行と別の SCRIPT ERROR が混ざると止ま
 expect "--windowed を付けないと V-Sync の行は止まる" 1 "$vsync_line"
 expect "--windowed を付けないと IMK の行は止まる" 1 "$imk_line"
 
+# NUL を含むログ (GNU grep がバイナリと判定する) でも ERROR: の行で止まることを確かめる。bash の変数は NUL を
+# 持てないため、expect を使わず printf でログを直に書く
+for option in "" --windowed; do
+  printf 'cat-hair boot\nERROR: Condition "p_null" is true.\n\000\n' > "$work/nul.log"
+  bash "$target" ${option:+"$option"} "$work/nul.log" > /dev/null 2>&1
+  actual=$?
+  if [ "$actual" -eq 1 ]; then
+    echo "PASS: NUL を含むログでも ERROR: の行は止まる (${option:-オプションなし})"
+  else
+    echo "FAIL: NUL を含むログでも ERROR: の行は止まる (${option:-オプションなし}) (期待 exit=1 実際 exit=$actual)"
+    failed=1
+  fi
+done
+
 bash "$target" "$work/missing.log" > /dev/null 2>&1
 actual=$?
 if [ "$actual" -eq 1 ]; then
