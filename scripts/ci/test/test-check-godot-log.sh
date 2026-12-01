@@ -67,6 +67,17 @@ for option in "" --windowed; do
   fi
 done
 
+# grep がログを読めずに失敗した時 (ディレクトリを渡した時。-r の判定は通る) も、検査を通さないことを確かめる
+mkdir -p "$work/log-dir"
+bash "$target" "$work/log-dir" > /dev/null 2>&1
+actual=$?
+if [ "$actual" -eq 1 ]; then
+  echo "PASS: ディレクトリを渡すと失敗する"
+else
+  echo "FAIL: ディレクトリを渡すと失敗する (期待 exit=1 実際 exit=$actual)"
+  failed=1
+fi
+
 bash "$target" "$work/missing.log" > /dev/null 2>&1
 actual=$?
 if [ "$actual" -eq 1 ]; then
