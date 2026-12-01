@@ -25,6 +25,11 @@ fi
 # warning の語があっても落ちない。続く「   at: ...」の行は対象外 (本体の行で検出できる)
 # -a: NUL や不正な UTF-8 を含むログを GNU grep がバイナリと判定すると、一致した行を出さないため、テキストとして読む
 found=$(grep -a -E '^(SCRIPT |SHADER )?(ERROR|WARNING):' "$log")
+# grep は一致が無いと 1、ログを読めないと 2 以上で終わる。読めなかった時に一致なしとして通さない
+if [ $? -ge 2 ]; then
+  echo "ログを検査できません: $log" >&2
+  exit 1
+fi
 
 # 描画付き起動でだけ出る、描画に影響しない OS / ドライバ由来の行
 # (llvmpipe は V-Sync を設定できない WARNING を毎回 1 件出す。macOS は入力メソッドの mach port のエラーを稀に出す)
