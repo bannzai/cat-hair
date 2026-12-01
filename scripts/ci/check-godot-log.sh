@@ -23,12 +23,13 @@ fi
 # SHADER ERROR。push_error は ERROR、GDScript の実行時エラーは SCRIPT ERROR)。stdout が端末でない時は色コードが
 # 付かない (drivers/unix/os_unix.cpp の UnixTerminalLogger)。行頭で絞るため、print の文に error /
 # warning の語があっても落ちない。続く「   at: ...」の行は対象外 (本体の行で検出できる)
-found=$(grep -E '^(SCRIPT |SHADER )?(ERROR|WARNING):' "$log")
+# -a: NUL や不正な UTF-8 を含むログを GNU grep がバイナリと判定すると、一致した行を出さないため、テキストとして読む
+found=$(grep -a -E '^(SCRIPT |SHADER )?(ERROR|WARNING):' "$log")
 
 # 描画付き起動でだけ出る、描画に影響しない OS / ドライバ由来の行
 # (llvmpipe は V-Sync を設定できない WARNING を毎回 1 件出す。macOS は入力メソッドの mach port のエラーを稀に出す)
 if [ "$windowed" -eq 1 ]; then
-  found=$(printf '%s\n' "$found" | grep -v -e 'Could not set V-Sync mode' -e 'IMKCFRunLoopWakeUpReliable')
+  found=$(printf '%s\n' "$found" | grep -a -v -e 'Could not set V-Sync mode' -e 'IMKCFRunLoopWakeUpReliable')
 fi
 
 if [ -n "$found" ]; then
