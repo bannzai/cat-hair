@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 # ランナーは ubuntu-24.04 に固定する。撮影・録画の job は apt のパッケージ名と、Mesa llvmpipe が出す WARNING の文言
-# (Makefile の WINDOWED_LOG_NOISE) に依存するため、イメージを上げる時は別の PR で確かめる
+# (scripts/ci/check-godot-log.sh の --windowed) に依存するため、イメージを上げる時は別の PR で確かめる
 jobs:
   lint:
     runs-on: ubuntu-24.04
@@ -25,6 +25,7 @@ jobs:
         run: make lint
       - name: Test CI scripts
         run: |
+          bash scripts/ci/test/test-check-godot-log.sh
           bash scripts/ci/test/test-check-human-verification.sh
           bash scripts/ci/test/test-list-uncommitted-generated.sh
           bash scripts/ci/test/test-missing-uid.sh
