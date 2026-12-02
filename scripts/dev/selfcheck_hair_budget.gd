@@ -222,8 +222,8 @@ static func _same_floor_roots_and_hits(actual: Node3D, expected: Node3D) -> bool
 
 
 ## 検証結果を selfcheck 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 2 面 (毛の本数 0 の面を含む) の field を作り、白 30・黒 30・三毛 40 本を 1 面目に置く (上限 SMALL_BUDGET)

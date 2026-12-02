@@ -61,8 +61,8 @@ static func run_all(checker: SceneTree) -> void:
 
 
 ## 検証結果を親の selfcheck へ委譲して記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 既定の調整値で屋敷を組み立てた時、すべての要素数が調整値と一致し表面種別が揃うか

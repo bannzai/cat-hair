@@ -9,7 +9,7 @@ const HeadlessCheck := preload("res://scripts/dev/headless_check.gd")
 ## 床・布・買取業者に対する入力と撮影。
 const ScreenshotInteractions := preload("res://scripts/dev/screenshot_interactions.gd")
 ## 撮影するメインシーン
-const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const MAIN_SCENE: PackedScene = preload(HeadlessCheck.MAIN_SCENE_PATH)
 ## メインシーンのノードパス定数参照用
 const MainScript := preload("res://scripts/main.gd")
 ## 音声管理ノード (AUDIO_RELEASE_TIME_SEC の単一の正と型解決用)

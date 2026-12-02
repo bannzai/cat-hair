@@ -3,6 +3,11 @@ extends SceneTree
 ## 検証の失敗の記録と、結果を exit code と完了の行で返す終わり方を持つ。
 ## release ビルドでは assert が消えるため、assert ではなく _check() と _finish() で結果を返す。
 
+## ゲームのメインシーンのパス。プロジェクト設定 application/run/main_scene に入っているべき値で、検証・撮影・計測の
+## スクリプトはこの値でメインシーンを読む
+const MAIN_SCENE_PATH: String = "res://scenes/main.tscn"
+## 毛の描画の試作シーンのパス。検証・計測のスクリプトはこの値で試作シーンを読む
+const HAIR_PROTOTYPE_SCENE_PATH: String = "res://scenes/hair_prototype.tscn"
 ## 音声解放待ち時間と AudioManager 解決の単一の正
 const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 ## 状態管理 autoload スクリプト (検証用 GameState 準備ヘルパーで使用)
@@ -80,10 +85,10 @@ func press_and_release_use() -> void:
 	await process_frame
 
 
-## cond が false なら label を ERROR として出し、失敗として記録する。
+## condition が false なら label を ERROR として出し、失敗として記録する。
 ## ERROR の行頭には実行した検証のスクリプトの名前 (selfcheck / integration) を付ける
-func _check(cond: bool, label: String) -> void:
-	if not cond:
+func _check(condition: bool, label: String) -> void:
+	if not condition:
 		push_error("%s FAIL: %s" % [_script_name(), label])
 		failed = true
 

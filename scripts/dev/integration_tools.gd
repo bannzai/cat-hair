@@ -102,8 +102,8 @@ static func _select_key(tool_id: StringName) -> Key:
 
 
 ## 検証結果を integration 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 持っていない道具のキーでは選べず、T キーで道具を買う画面が開閉し、開いている間は操作が止まり他の画面が開かないか

@@ -41,8 +41,8 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 
 
 ## 検証結果を integration 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 屋敷に猫が 3 匹いて、時計を進めると通り道の位置へ動き、プレイ中は時計がフレームごとに進むか

@@ -58,8 +58,8 @@ func _check_mouse_hint() -> void:
 
 
 ## 検証結果を selfcheck 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 同じずれで床の毛を取れても布では取りにくく、器用さを上げると狙える範囲が広がる。

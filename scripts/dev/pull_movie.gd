@@ -8,7 +8,7 @@ const HeadlessCheck := preload("res://scripts/dev/headless_check.gd")
 ## 録画専用データの作成前と終了後に使う。
 const SaveStorageScript := preload("res://scripts/state/save_storage.gd")
 ## 通常起動と同じ屋敷を操作する。
-const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const MAIN_SCENE: PackedScene = preload(HeadlessCheck.MAIN_SCENE_PATH)
 ## 普段のプレイと独立した録画用のセーブ先。
 const SAVE_PATH: String = "user://pull_movie_save_data.json"
 ## 普段の音量設定を使わずに撮るための設定先。

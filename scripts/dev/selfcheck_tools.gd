@@ -59,8 +59,8 @@ static func run_all(checker: SceneTree) -> void:
 
 
 ## 検証結果を selfcheck 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 道具が手を含めて 13 (手に持つ 8 つと大型の 5 つ) あり、id が重ならず、消耗品と探し物を傷める道具が想定どおりか

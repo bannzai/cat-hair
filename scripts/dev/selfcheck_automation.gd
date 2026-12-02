@@ -54,8 +54,8 @@ static func run_all(checker: SceneTree) -> void:
 
 
 ## 判定を selfcheck 本体に記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 描くメッシュの端から、尻尾の付け根が頭の反対の側の胴に接し、先が背後に向くことを確かめる。

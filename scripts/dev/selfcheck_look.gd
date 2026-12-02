@@ -570,5 +570,5 @@ func _meshes_under(node: Node) -> Array[MeshInstance3D]:
 
 
 ## selfcheck の判定に結果を渡す
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)

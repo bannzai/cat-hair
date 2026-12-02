@@ -61,8 +61,8 @@ static func run_all(checker: SceneTree) -> void:
 
 
 ## 検証結果を selfcheck 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 大型の道具 5 つが表にあり、キーで選ぶのは吸引車 (9) と粘着シート (0) だけで、探し物を傷めるのは吸引車、並べられるのは加工機か
