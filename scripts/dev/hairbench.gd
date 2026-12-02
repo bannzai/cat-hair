@@ -126,7 +126,7 @@ static func evaluate_single_remove(
 	before_count: int,
 	after_count: int,
 	still_exists: bool,
-	multimesh_synced: bool = true
+	multimesh_synced: bool
 ) -> bool:
 	return removed and after_count == before_count - 1 and not still_exists and multimesh_synced
 
