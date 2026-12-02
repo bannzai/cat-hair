@@ -167,11 +167,9 @@ func _check_picks_and_drops_in_one_frame() -> void:
 	var initial: int = field.get_surface_remaining_count(0)
 	var full: PackedVector3Array = fur.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var first_pick := Vector3(-0.6, 0, -0.6)
-	var first_drop := Vector3(0.6, 0, 0.6)
-	var second_pick := Vector3(0.6, 0, -0.6)
 	fur.change_count(first_pick, 100, initial - 100, bucket)
-	fur.change_count(first_drop, -100, initial, bucket)
-	fur.change_count(second_pick, 100, initial - 100, bucket)
+	fur.change_count(Vector3(0.6, 0, 0.6), -100, initial, bucket)
+	fur.change_count(Vector3(0.6, 0, -0.6), 100, initial - 100, bucket)
 	fur.change_count(first_pick, -100, initial, bucket)
 	await _checker.process_frame
 	await _checker.process_frame

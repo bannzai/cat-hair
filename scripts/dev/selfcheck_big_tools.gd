@@ -153,7 +153,6 @@ func _check_room_tool_miss_ratio() -> void:
 ## 加工した物の売値が段階ごとに上がり、色を分けた物 > 混ぜた物 > 毛のまま の順で、どの色でも毛のままより高いか
 func _check_unit_prices() -> void:
 	var white: StringName = SurfaceHairScript.COLOR_WHITE
-	var calico: StringName = SurfaceHairScript.COLOR_CALICO
 	var mixed: StringName = HairStockScript.COLOR_MIXED
 	_check(
 		ProcessingRulesScript.unit_price(HairStockScript.FORM_RAW, white, &"") == 1
@@ -163,7 +162,9 @@ func _check_unit_prices() -> void:
 		"白の売値は 毛 1 円・毛玉 (20 本) 30 円・フェルト (100 本) 200 円・人形 (400 本) 1200 円",
 	)
 	_check(
-		ProcessingRulesScript.unit_price(HairStockScript.FORM_BALL, calico, &"") == 60
+		ProcessingRulesScript.unit_price(
+			HairStockScript.FORM_BALL, SurfaceHairScript.COLOR_CALICO, &""
+		) == 60
 		and ProcessingRulesScript.unit_price(HairStockScript.FORM_BALL, mixed, &"") == 24
 		and ProcessingRulesScript.unit_price(HairStockScript.FORM_DOLL, mixed, &"") == 960,
 		"三毛の毛玉 60 円、白と黒を混ぜた毛玉 24 円・人形 960 円",
