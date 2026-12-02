@@ -9,7 +9,7 @@ extends "res://scripts/dev/headless_check.gd"
 ## 動かして確かめるメインシーン
 const MAIN_SCENE: PackedScene = preload(MAIN_SCENE_PATH)
 ## 毛の描画の試作シーン
-const HAIR_PROTOTYPE_SCENE: PackedScene = preload("res://scenes/hair_prototype.tscn")
+const HAIR_PROTOTYPE_SCENE: PackedScene = preload(HAIR_PROTOTYPE_SCENE_PATH)
 ## メインシーンのノードパス定数参照用
 const MainScript := preload("res://scripts/main.gd")
 ## 音声カタログ

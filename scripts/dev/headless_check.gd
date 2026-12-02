@@ -6,6 +6,8 @@ extends SceneTree
 ## ゲームのメインシーンのパス。プロジェクト設定 application/run/main_scene に入っているべき値で、検証・撮影・計測の
 ## スクリプトはこの値でメインシーンを読む
 const MAIN_SCENE_PATH: String = "res://scenes/main.tscn"
+## 毛の描画の試作シーンのパス。検証・計測のスクリプトはこの値で試作シーンを読む
+const HAIR_PROTOTYPE_SCENE_PATH: String = "res://scenes/hair_prototype.tscn"
 ## 音声解放待ち時間と AudioManager 解決の単一の正
 const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 ## 状態管理 autoload スクリプト (検証用 GameState 準備ヘルパーで使用)

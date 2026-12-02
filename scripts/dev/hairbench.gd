@@ -8,8 +8,10 @@ extends SceneTree
 const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 ## 番兵値 (INVALID_SLOT / INVALID_COLOR) を SSOT として参照する HairField
 const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 試作シーンのパス (HAIR_PROTOTYPE_SCENE_PATH) の単一の正
+const HeadlessCheck := preload("res://scripts/dev/headless_check.gd")
 ## 計測対象の試作シーン
-const HAIR_PROTOTYPE_SCENE: PackedScene = preload("res://scenes/hair_prototype.tscn")
+const HAIR_PROTOTYPE_SCENE: PackedScene = preload(HeadlessCheck.HAIR_PROTOTYPE_SCENE_PATH)
 
 ## 全部の毛を 1 本ずつ描いて計る本数の上限。これ以下の本数は描く本数の上限を外して全部描き (issue #6 要件の
 ## 1,000〜1,000,000 本の描画の可否)、超える本数は屋敷と同じ既定の上限 (HairField.DEFAULT_DRAW_BUDGET) で描く
