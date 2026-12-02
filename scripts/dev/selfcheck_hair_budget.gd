@@ -58,6 +58,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_mansion_save(3, 9999999, true, 120000)
 	suite._check_mansion_save(1, 120001, true, 120000)
 	suite._check_mansion_save(2, 120000, true, 120000)
+	suite._check_vacuum_pack_in_old_save()
 	suite._check_budget_boundary()
 	suite._check_every_surface_with_hairs_is_drawn()
 	suite._check_hair_ids_are_reused()
@@ -612,14 +613,9 @@ func _check_mansion_save(version: int, initial: int, resumes: bool, expected: in
 	saved["schema_version"] = version
 	saved["tuning"]["hair_count"] = initial
 	previous.free()
-	var file: FileAccess = FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
-	_check(file != null, "保存ファイルを作れる")
-	if file == null:
+	var state: Node = _load_written_save(saved)
+	if state == null:
 		return
-	_check(file.store_string(JSON.stringify(saved)), "12 万本残った屋敷を保存できる")
-	file.close()
-	var state: Node = GameStateScript.new()
-	state.initialize_from_storage(TEST_SAVE_PATH)
 	_check(
 		state.loaded_from_save == resumes and state.get_total_remaining_hairs() == expected
 		and state.save_data.schema_version == SaveData.SCHEMA_VERSION,
@@ -629,6 +625,73 @@ func _check_mansion_save(version: int, initial: int, resumes: bool, expected: in
 	)
 	state.free()
 	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+
+
+## 保存データの辞書 saved を TEST_SAVE_PATH に書き、実際の起動経路で読み込んだ GameState を返す。書けない時は null
+func _load_written_save(saved: Dictionary) -> Node:
+	var file: FileAccess = FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+	_check(file != null, "保存ファイルを作れる")
+	if file == null:
+		return null
+	_check(file.store_string(JSON.stringify(saved)), "保存データを書ける")
+	file.close()
+	var state: Node = GameStateScript.new()
+	state.initialize_from_storage(TEST_SAVE_PATH)
+	return state
+
+
+## パックを足す前 (保存版 3) の保存データの掃除機は、消耗品の残りを 0 で保存していた。読み込むとパックの空きが
+## 買った時の 25 回で始まり、そのまま吸えるか。粘着ローラーの紙・残りが 0 でない掃除機・今の版の一杯のパックは変えないか
+func _check_vacuum_pack_in_old_save() -> void:
+	var vacuum: StringName = ToolCatalogScript.TOOL_VACUUM
+	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
+	var old_state: Node = _load_saved_tools(3, {vacuum: 0, roller: 0})
+	var surface: SurfaceHair = null
+	for candidate: SurfaceHair in old_state.save_data.building_progress.surface_hairs:
+		if candidate.count_for_color(SurfaceHairScript.COLOR_WHITE) > 0:
+			surface = candidate
+			break
+	_check(
+		old_state.loaded_from_save
+		and old_state.find_owned_tool(vacuum).consumable_count == 25
+		and old_state.apply_tool_sweep(
+			vacuum, {surface.surface_id: {SurfaceHairScript.COLOR_WHITE: 1}}
+		) == 1
+		and old_state.find_owned_tool(vacuum).consumable_count == 24,
+		"保存版 3 で残り 0 の掃除機は、読み込むとパックの空きが 25 回で始まり、1 回吸うと毛が 1 本取れて 24 回になる",
+	)
+	_check(
+		old_state.find_owned_tool(roller).consumable_count == 0,
+		"保存版 3 で紙が 0 枚の粘着ローラーは、読み込んでも 0 枚のまま",
+	)
+	old_state.free()
+	var partly_used: Node = _load_saved_tools(3, {vacuum: 7})
+	_check(
+		partly_used.loaded_from_save and partly_used.find_owned_tool(vacuum).consumable_count == 7,
+		"保存版 3 で残り 7 回の掃除機 (パックを足した後に保存した物) は、読み込んでも 7 回のまま",
+	)
+	partly_used.free()
+	var current: Node = _load_saved_tools(SaveData.SCHEMA_VERSION, {vacuum: 0})
+	_check(
+		current.loaded_from_save and current.find_owned_tool(vacuum).consumable_count == 0,
+		"今の保存版で残り 0 (パックが一杯) の掃除機は、読み込んでも一杯のまま",
+	)
+	current.free()
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+
+
+## 道具 (tool_id -> 消耗品の残り) を持った 6000 本の屋敷を保存版 version で保存し、実際の起動経路で読み込んだ GameState を返す
+func _load_saved_tools(version: int, consumables_by_tool: Dictionary) -> Node:
+	var previous: Node = _make_budget_state(6000)
+	for tool_key: Variant in consumables_by_tool.keys():
+		var owned: OwnedTool = OwnedTool.new()
+		owned.tool_id = StringName(tool_key)
+		owned.consumable_count = int(consumables_by_tool[tool_key])
+		previous.save_data.building_progress.owned_tools.append(owned)
+	var saved: Dictionary = previous.save_data.to_dict()
+	saved["schema_version"] = version
+	previous.free()
+	return _load_written_save(saved)
 
 
 ## state の屋敷を、描く本数の上限 WORLD_BUDGET で組んだ MansionWorld を返す
