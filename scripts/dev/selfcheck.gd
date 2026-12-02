@@ -6,8 +6,6 @@ extends "res://scripts/dev/headless_check.gd"
 ## 自動テストプレイの bot の方針の検証は scripts/dev/selfcheck_playtest_bot.gd に分割して実行する。
 ## 実行方法は AGENTS.md「検証方法」を参照。
 
-## プロジェクト設定のメインシーンに入っているべきパス
-const MAIN_SCENE_PATH: String = "res://scenes/main.tscn"
 ## 毛の描画の試作シーンのパス
 const HAIR_PROTOTYPE_SCENE_PATH: String = "res://scenes/hair_prototype.tscn"
 ## プロジェクト設定の名前に入っているべき値 (ゲームの題名)

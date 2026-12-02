@@ -64,8 +64,8 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 
 
 ## 検証結果を integration 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 道具を買う画面で tool_id の買うボタンを押す。買えたら true
