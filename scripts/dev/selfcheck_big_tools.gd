@@ -153,7 +153,6 @@ func _check_room_tool_miss_ratio() -> void:
 ## 加工した物の売値が段階ごとに上がり、色を分けた物 > 混ぜた物 > 毛のまま の順で、どの色でも毛のままより高いか
 func _check_unit_prices() -> void:
 	var white: StringName = SurfaceHairScript.COLOR_WHITE
-	var calico: StringName = SurfaceHairScript.COLOR_CALICO
 	var mixed: StringName = HairStockScript.COLOR_MIXED
 	_check(
 		ProcessingRulesScript.unit_price(HairStockScript.FORM_RAW, white, &"") == 1
@@ -163,7 +162,9 @@ func _check_unit_prices() -> void:
 		"白の売値は 毛 1 円・毛玉 (20 本) 30 円・フェルト (100 本) 200 円・人形 (400 本) 1200 円",
 	)
 	_check(
-		ProcessingRulesScript.unit_price(HairStockScript.FORM_BALL, calico, &"") == 60
+		ProcessingRulesScript.unit_price(
+			HairStockScript.FORM_BALL, SurfaceHairScript.COLOR_CALICO, &""
+		) == 60
 		and ProcessingRulesScript.unit_price(HairStockScript.FORM_BALL, mixed, &"") == 24
 		and ProcessingRulesScript.unit_price(HairStockScript.FORM_DOLL, mixed, &"") == 960,
 		"三毛の毛玉 60 円、白と黒を混ぜた毛玉 24 円・人形 960 円",
@@ -294,12 +295,11 @@ func _check_process_once() -> void:
 		"同じ在庫を、毛のまま < 混ぜて加工 < 色を分けて加工 の順に高く売れる (実際: %d / %d / %d 円)"
 		% [raw_value, mixed_value, sorted_value],
 	)
-	var none: Array[HairStock] = ProcessingRulesScript.process_once(stocks, 0)
 	var too_few: Array[HairStock] = ProcessingRulesScript.process_once(
 		[SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_RAW, 19)], 3
 	)
 	_check(
-		ProcessingRulesScript.stock_value(none) == raw_value
+		ProcessingRulesScript.stock_value(ProcessingRulesScript.process_once(stocks, 0)) == raw_value
 		and _count(too_few, HairStockScript.FORM_RAW, white) == 19
 		and _count(too_few, HairStockScript.FORM_BALL, white) == 0,
 		"加工機 0 台では何も変わらず、毛玉 1 個 (20 本) に足りない毛は加工しない",
@@ -337,11 +337,10 @@ func _check_haul_plan() -> void:
 		"ダンプカーは 1 回 5000 本分まで積み、毛 3000 本と人形 5 体 (2000 本分) で満杯、黒の毛は次の回 (実際: %s)"
 		% str(plan),
 	)
-	var small: Dictionary = ProcessingRulesScript.haul_plan(
-		[SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_DOLL, 3)], 399
-	)
 	_check(
-		small.is_empty()
+		ProcessingRulesScript.haul_plan(
+			[SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_DOLL, 3)], 399
+		).is_empty()
 		and ProcessingRulesScript.haul_plan(stocks, 0).is_empty()
 		and ProcessingRulesScript.haul_plan([], 5000).is_empty(),
 		"人形 1 体 (400 本分) は 399 本分の空きには積まず、積める量 0 と在庫が空の時は何も積まない",
@@ -821,9 +820,8 @@ func _check_vacuum_pack_in_game_state() -> void:
 		"アンドロイドを持っていても、パックがまだ一杯でない時は交換しない",
 	)
 	owned.consumable_count = 0
-	var exchanged: bool = state.purchase(exchange, vacuum)
 	_check(
-		exchanged and owned.consumable_count == 25 and state.get_money() == 970,
+		state.purchase(exchange, vacuum) and owned.consumable_count == 25 and state.get_money() == 970,
 		"アンドロイドを持っていてパックが一杯の時は、アンドロイドが 30 円で交換し、空きが 25 回に戻る",
 	)
 	state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_LINT_ROLLER)

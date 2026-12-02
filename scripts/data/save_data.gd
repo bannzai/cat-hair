@@ -8,9 +8,12 @@ const BuildingRecordScript := preload("res://scripts/data/building_record.gd")
 const BuildingProgressScript := preload("res://scripts/data/building_progress.gd")
 ## 開発者向け調整値データ型スクリプト
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
+## 手に持って使う道具の定義 (掃除機のパックの買った時の回数を使う)
+const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 
-## 保存版。以前の既定本数と、現在の開発者向け調整で指定した同じ本数を区別する。
-const SCHEMA_VERSION: int = 3
+## 保存版。以前の既定本数と、現在の開発者向け調整で指定した同じ本数を区別し、版 4 からは掃除機の消耗品の残りの 0 を
+## パックが一杯と読む (版 3 までの掃除機は消耗品が無く、残りを 0 で保存していた)。
+const SCHEMA_VERSION: int = 4
 ## 描画本数に上限を設ける前、版 1 で新規の屋敷に保存していた初期本数。
 const LEGACY_DEFAULT_HAIR_COUNT: int = 120000
 ## 山の面を使っていた旧版の屋敷の初期本数。
@@ -64,7 +67,7 @@ static func from_dict(raw_save_dict: Variant) -> SaveData:
 	var raw_version: Variant = save_dict.get("schema_version")
 	if not (raw_version is int or raw_version is float):
 		return null
-	if float(raw_version) not in [1.0, 2.0, float(SCHEMA_VERSION)]:
+	if float(raw_version) not in [1.0, 2.0, 3.0, float(SCHEMA_VERSION)]:
 		return null
 	var parsed_progress: BuildingProgress = BuildingProgressScript.from_dict(
 		save_dict.get("building_progress")
@@ -79,6 +82,8 @@ static func from_dict(raw_save_dict: Variant) -> SaveData:
 		return null
 	if float(raw_version) < 3.0 and parsed_tuning.hair_count == LAYERED_DEFAULT_HAIR_COUNT:
 		return null
+	if float(raw_version) < 4.0:
+		_refill_vacuum_packs_saved_without_pack(parsed_progress)
 	var save_data: SaveData = SaveData.new()
 	save_data.schema_version = SCHEMA_VERSION
 	save_data.building_progress = parsed_progress
@@ -90,6 +95,17 @@ static func from_dict(raw_save_dict: Variant) -> SaveData:
 	if not _load_building_records(save_dict.get("building_records"), save_data):
 		return null
 	return save_data
+
+
+## 版 3 までの保存データで残りが 0 の掃除機を、買った時のパックの空き (ToolCatalog の initial_consumables) にする。
+## パックを足す前の掃除機は残りを 0 で保存していて、そのまま読むとパックが一杯で使えなくなるため。
+## 残りが 0 でない掃除機 (パックを足した後に保存した物) と、ほかの道具の消耗品は変えない
+static func _refill_vacuum_packs_saved_without_pack(target_progress: BuildingProgress) -> void:
+	for owned: OwnedTool in target_progress.owned_tools:
+		if owned.tool_id == ToolCatalogScript.TOOL_VACUUM and owned.consumable_count <= 0:
+			owned.consumable_count = int(
+				ToolCatalogScript.find_tool(ToolCatalogScript.TOOL_VACUUM)["initial_consumables"]
+			)
 
 
 ## 手の強化レベル辞書を復元して target_save へ格納する。型が不正なら false
