@@ -471,7 +471,7 @@ func remove_hair(hair_id: int) -> bool:
 
 
 ## 描いている毛 hair_id (描いていることを確かめ済み) を末尾の毛との swap-remove で描かなくし、その表面の添字を返す。
-## 残り本数と埋もれた毛は変えない
+## 埋もれた毛の本数は変えない (残り本数は描いている毛が減る分だけ 1 減る)
 func _erase_drawn(hair_id: int) -> int:
 	var slot: int = _id_to_slot[hair_id]
 	var surface_index: int = _id_to_surface[hair_id]
@@ -638,7 +638,7 @@ func _change_floor_count(surface_index: int, point: Vector3, removed: int) -> vo
 			point, removed, get_surface_remaining_count(surface_index), _buckets[surface_index])
 
 
-## 表面 surface_index の描いている毛の末尾に、xform と color の毛を 1 本描き、新しい毛 ID を返す (残り本数は変えない)。
+## 表面 surface_index の描いている毛の末尾に、xform と color の毛を 1 本描き、新しい毛 ID を返す (埋もれた毛の本数は変えない)。
 ## MultiMesh の枠が足りない時は枠を倍に広げて、CPU 側の配列から今の毛を置き直す
 func _place_hair(surface_index: int, xform: Transform3D, color: Color) -> int:
 	var bucket: Dictionary = _buckets[surface_index]
