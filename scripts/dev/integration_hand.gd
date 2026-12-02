@@ -13,6 +13,16 @@ const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 ## メインシーンのスクリプト (本数の表示の書式を使う)
 const MainScript := preload("res://scripts/main.gd")
+## 屋敷ビルダーロジックスクリプト (物の種類の並び)
+const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
+## モデル (または自作の形) に置き換えた、毛の面を持つ物の種別 (カーペットは床の上の板で形を変えていないため外す)
+const MODEL_OBJECT_KINDS: Array[StringName] = [
+	MansionLayout.OBJECT_SOFA,
+	MansionLayout.OBJECT_TABLE,
+	MansionLayout.OBJECT_SIDEBOARD,
+	MansionLayout.OBJECT_KNIT_CHAIR,
+	MansionLayout.OBJECT_SUIT_RACK,
+]
 
 ## 検証結果を記録する integration の SceneTree 参照
 var _checker: SceneTree = null
@@ -34,6 +44,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_capture_gate(main, game_state)
 	await suite._verify_rare_hair_from_pluck(main, game_state)
 	await suite._verify_hand_upgrade_twice(main, game_state)
+	await suite._verify_pluck_on_model_surfaces(main, game_state)
 	main.hand.allow_uncaptured_pluck = false
 	Input.action_release(HandController.ACTION_PLUCK)
 	await checker.process_frame
@@ -431,3 +442,69 @@ static func _rare_stock_count(game_state: Node, rare_hair_id: StringName) -> int
 		if stock.rare_hair_id == rare_hair_id:
 			total += stock.count
 	return total
+
+
+## 既製のモデルに置き換えた家具 (ソファの座面・机とサイドボードの天面・椅子に掛けたニット) とスーツの前面の毛を、
+## 画面中央で狙って 1 回押すと 1 本取れるか (モデルや衝突体が毛の面を手前から遮らないこと)。
+## 4 種類すべての物が並ぶ屋敷 (1 部屋に物 6 個。MansionBuilder.OBJECT_PRESETS の 6 種類が 1 つずつ並ぶ) に一時的に
+## 作り直して確かめ、終わったら元の調整値の屋敷に戻す (保存はしない)
+func _verify_pluck_on_model_surfaces(main: Node3D, game_state: Node) -> void:
+	var original_tuning: MansionTuning = game_state.get_tuning()
+	var all_kinds_tuning: MansionTuning = original_tuning.clamped()
+	all_kinds_tuning.room_count = 1
+	all_kinds_tuning.object_count = MansionBuilderScript.OBJECT_PRESETS.size()
+	game_state.apply_tuning_and_rebuild(all_kinds_tuning, false)
+	await _checker.process_frame
+	var world: MansionWorld = main.mansion_world
+	# 確かめる物は、毛の面からではなく屋敷に置いた物から決める (モデルに置き換えて面が無くなった時に、
+	# 「置かれていない物」として飛ばさず落とすため)。机とサイドボードは同じ種類の面のため、物ごとに確かめる
+	var model_objects: Array[MansionLayout.ObjectDef] = []
+	var surface_types: Dictionary = {}
+	for obj: MansionLayout.ObjectDef in game_state.current_layout.objects:
+		if MODEL_OBJECT_KINDS.has(obj.object_kind):
+			model_objects.append(obj)
+			surface_types[obj.surface_type] = true
+	_check(
+		surface_types.size() == 4 and model_objects.size() == 5,
+		(
+			"物 6 個の 1 部屋の屋敷に、ソファ・机・サイドボード・ニットの椅子・スーツのラックの 5 個が並び、"
+			+ "面は 4 種類 (物 %d 個・面 %d 種類)"
+		) % [model_objects.size(), surface_types.size()],
+	)
+	for obj: MansionLayout.ObjectDef in model_objects:
+		var aimed_id: int = await HandAim.aim_at_surface_hair(
+			_checker, main, _object_surface_indices(world, obj)
+		)
+		_check(aimed_id >= 0, "「%s」の面の毛を、手の届く所から画面中央で狙える" % obj.object_kind)
+		if aimed_id < 0:
+			continue
+		var before_total: int = game_state.get_total_remaining_hairs()
+		_send_key(true)
+		_send_key(false)
+		await _checker.process_frame
+		_check(
+			not world.get_hair_field().has_hair(aimed_id)
+			and game_state.get_total_remaining_hairs() == before_total - 1,
+			"「%s」の面の毛を狙って 1 回押すと、狙った 1 本が取れて残り本数が 1 減る" % obj.object_kind,
+		)
+	game_state.apply_tuning_and_rebuild(original_tuning, false)
+	await _checker.process_frame
+
+
+## 物 obj の毛の面 (その物の種類の面のうち、面の中心が物の床の上の範囲に入るもの) の番号を返す
+static func _object_surface_indices(
+	world: MansionWorld, obj: MansionLayout.ObjectDef
+) -> Array[int]:
+	var indices: Array[int] = []
+	# 物の床の上の範囲は、回転しても収まるよう幅と奥行の大きい方の半分を半径にした円で見る
+	var reach: float = maxf(obj.size.x, obj.size.z) * 0.5
+	for surface_idx: int in range(world.get_hair_field().get_surface_count()):
+		var surface: MansionLayout.SurfaceDef = world.get_surface_def(surface_idx)
+		if (
+			surface != null
+			and surface.surface_type == obj.surface_type
+			and Vector2(surface.center.x - obj.position.x, surface.center.z - obj.position.z).length()
+			<= reach
+		):
+			indices.append(surface_idx)
+	return indices
