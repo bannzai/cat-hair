@@ -925,10 +925,9 @@ func _create_surface_bucket(
 	initial_drawn: int,
 ) -> Dictionary:
 	var fur: FloorFur = null
-	var remaining: int = count + _sum(buried)
 	if spec.get("floor_fur", false) and initial_count > initial_drawn:
 		fur = FloorFur.new()
-		fur.build(spec, initial_count, initial_count - initial_drawn, remaining)
+		fur.build(spec, initial_count, initial_count - initial_drawn, count + _sum(buried))
 		spec["fur"] = fur
 	var multimesh: MultiMesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
