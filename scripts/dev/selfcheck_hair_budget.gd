@@ -152,9 +152,11 @@ func _check_floor_fur_after_cleaning() -> void:
 	HairFieldScript.remove_buried_hairs(field, 0, HairFieldScript.HairColorGroup.WHITE, removed)
 	await _checker.process_frame
 	await _checker.process_frame
-	var after: Transform3D = field.get_hair_transform(field.get_hair_id_at_slot(0, 0))
-	_check(after.origin.y < before.origin.y and _same_floor_roots_and_hits(field, reloaded),
-		"部屋全体から回収すると、毛の根元と傾きと照準が、同じ本数で再開した山に一致する")
+	_check(
+		field.get_hair_transform(field.get_hair_id_at_slot(0, 0)).origin.y < before.origin.y
+		and _same_floor_roots_and_hits(field, reloaded),
+		"部屋全体から回収すると、毛の根元と傾きと照準が、同じ本数で再開した山に一致する",
+	)
 	field.free()
 	reloaded.free()
 
@@ -326,9 +328,9 @@ func _check_plucked_spot_stays_clear() -> void:
 		var id: int = field.get_hair_id_at_slot(0, 0)
 		var root: Vector3 = field.get_hair_transform(id).origin
 		field.remove_hair(id)
-		var next_id: int = field.get_hair_id_at_slot(0, 0)
-		var next: Vector3 = field.get_hair_transform(next_id).origin
-		if root.distance_to(next) < HairFieldScript.HAIR_LENGTH_M:
+		if root.distance_to(
+			field.get_hair_transform(field.get_hair_id_at_slot(0, 0)).origin
+		) < HairFieldScript.HAIR_LENGTH_M:
 			clear = false
 	_check(clear, "抜いた位置から毛 1 本の長さの範囲には、次の毛の根元を描き足さない")
 	field.free()
