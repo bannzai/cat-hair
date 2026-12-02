@@ -133,7 +133,7 @@ func _build_room_geometry() -> void:
 		room, "SofaSeat", Vector3(SOFA_SEAT_WIDTH_M, SOFA_SEAT_HEIGHT_M, SOFA_SEAT_DEPTH_M),
 		Vector3(0.0, SOFA_SEAT_Y_M - SOFA_SEAT_HEIGHT_M * 0.5, SOFA_SEAT_Z_M), sofa_material
 	)
-	# 背もたれ (高さ 58 cm・厚み 20 cm、座面奥端に接して配置)。
+	# 背もたれ (高さ 58 cm・厚み 20 cm、座面の奥端に 4 cm 重ねて配置)。
 	# Y の +0.22 は下端を座面の上面より 7 cm 下 (クッションの中) に入れ、上端を床から 95 cm にするため。
 	# Z の -0.06 は前面を座面の奥端より 4 cm 前に出し、座面との継ぎ目に隙間を見せないため
 	_add_box(
