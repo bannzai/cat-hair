@@ -143,7 +143,7 @@ func _build_room_geometry() -> void:
 	)
 	# 両肘掛け (幅 20 cm・高さ 42 cm・奥行 90 cm、座面の左右外側に配置)。
 	# Y の 0.41 は下端を座面の底 (床から 20 cm) に揃え、上端を座面より 18 cm 高くするため。
-	# Z の -0.06 は座面の中心から 6 cm 奥へずらし、前端を座面の前端より 1 cm 前に、後端を背もたれの中に収めるため
+	# Z の -0.06 は座面の中心から 6 cm 奥へずらし、前端を座面の前端より 1 cm 前に、後端を背もたれの背面より 3 cm 手前で止めるため
 	var arm_x: float = SOFA_SEAT_WIDTH_M * 0.5 + 0.10
 	_add_box(
 		room, "SofaArmLeft", Vector3(0.20, 0.42, 0.90),
@@ -157,7 +157,7 @@ func _build_room_geometry() -> void:
 	# ソファの脚 4 本 (高さ 20 cm で座面底面 y=0.20 を床 y=0.0 で支える)。
 	# X の +0.07 は幅 8 cm の脚を肘掛けの真下 (座面の端から 3〜11 cm 外) に置くため。
 	# 前脚の Z の -0.08 は前面を座面の前端から 4 cm 内に引き、正面から脚が目立ちすぎないようにするため。
-	# 後脚の Z の -0.04 は脚を背もたれの真下 (座面の奥端から 0〜8 cm 奥) に置くため
+	# 後脚の Z の -0.04 は脚を背もたれの厚みの範囲 (座面の奥端から 0〜8 cm 奥) に入れ、肘掛けの後ろ寄りの真下に置くため
 	var leg_x: float = SOFA_SEAT_WIDTH_M * 0.5 + 0.07
 	var leg_front_z: float = SOFA_SEAT_Z_M + SOFA_SEAT_DEPTH_M * 0.5 - 0.08
 	var leg_back_z: float = SOFA_SEAT_Z_M - SOFA_SEAT_DEPTH_M * 0.5 - 0.04
