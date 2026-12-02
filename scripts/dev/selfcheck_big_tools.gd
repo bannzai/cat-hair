@@ -294,12 +294,11 @@ func _check_process_once() -> void:
 		"同じ在庫を、毛のまま < 混ぜて加工 < 色を分けて加工 の順に高く売れる (実際: %d / %d / %d 円)"
 		% [raw_value, mixed_value, sorted_value],
 	)
-	var none: Array[HairStock] = ProcessingRulesScript.process_once(stocks, 0)
 	var too_few: Array[HairStock] = ProcessingRulesScript.process_once(
 		[SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_RAW, 19)], 3
 	)
 	_check(
-		ProcessingRulesScript.stock_value(none) == raw_value
+		ProcessingRulesScript.stock_value(ProcessingRulesScript.process_once(stocks, 0)) == raw_value
 		and _count(too_few, HairStockScript.FORM_RAW, white) == 19
 		and _count(too_few, HairStockScript.FORM_BALL, white) == 0,
 		"加工機 0 台では何も変わらず、毛玉 1 個 (20 本) に足りない毛は加工しない",
@@ -337,11 +336,10 @@ func _check_haul_plan() -> void:
 		"ダンプカーは 1 回 5000 本分まで積み、毛 3000 本と人形 5 体 (2000 本分) で満杯、黒の毛は次の回 (実際: %s)"
 		% str(plan),
 	)
-	var small: Dictionary = ProcessingRulesScript.haul_plan(
-		[SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_DOLL, 3)], 399
-	)
 	_check(
-		small.is_empty()
+		ProcessingRulesScript.haul_plan(
+			[SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_DOLL, 3)], 399
+		).is_empty()
 		and ProcessingRulesScript.haul_plan(stocks, 0).is_empty()
 		and ProcessingRulesScript.haul_plan([], 5000).is_empty(),
 		"人形 1 体 (400 本分) は 399 本分の空きには積まず、積める量 0 と在庫が空の時は何も積まない",
@@ -821,9 +819,8 @@ func _check_vacuum_pack_in_game_state() -> void:
 		"アンドロイドを持っていても、パックがまだ一杯でない時は交換しない",
 	)
 	owned.consumable_count = 0
-	var exchanged: bool = state.purchase(exchange, vacuum)
 	_check(
-		exchanged and owned.consumable_count == 25 and state.get_money() == 970,
+		state.purchase(exchange, vacuum) and owned.consumable_count == 25 and state.get_money() == 970,
 		"アンドロイドを持っていてパックが一杯の時は、アンドロイドが 30 円で交換し、空きが 25 回に戻る",
 	)
 	state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_LINT_ROLLER)
