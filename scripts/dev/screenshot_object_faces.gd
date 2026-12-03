@@ -14,6 +14,8 @@ const BACK_VIEW_DIRECTION: Vector3 = Vector3(0.35, 0.55, -1.0)
 const VIEW_DISTANCE_RATIO: float = 1.1
 ## カメラの距離に足す余白 (m)。小さい物 (足のせ台) でも近づきすぎない
 const VIEW_DISTANCE_MARGIN_M: float = 0.45
+## カメラを部屋の壁から離す距離 (m)。壁の厚みの半分 0.07 m より離し、壁の面を写さない
+const CAMERA_WALL_MARGIN_M: float = 0.2
 
 
 ## 物の種類ごとの斜め上の画面・ソファの背面の画面・壁に掛けた上着の正面の画面を撮る。撮れたら true
@@ -29,13 +31,13 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 		if not ok or shot_kinds.has(obj.object_kind) or obj.wall_mounted:
 			continue
 		shot_kinds[obj.object_kind] = true
-		ok = await _shoot(tree, camera, obj, DIAGONAL_VIEW_DIRECTION, snapshot,
+		ok = await _shoot(tree, layout, camera, obj, DIAGONAL_VIEW_DIRECTION, snapshot,
 			"tmp/screenshot-object-%s.png" % String(obj.object_kind))
 	for obj: MansionLayout.ObjectDef in layout.objects:
 		if not ok:
 			break
 		if obj.wall_mounted:
-			ok = await _shoot(tree, camera, obj, Vector3(0.25, 0.1, 1.0), snapshot,
+			ok = await _shoot(tree, layout, camera, obj, Vector3(0.25, 0.1, 1.0), snapshot,
 				"tmp/screenshot-object-wall-suit.png")
 	var sofa_back: MansionLayout.ObjectDef = _object_with_face(
 		layout, MansionLayoutScript.OBJECT_SOFA, &"back_rear"
@@ -44,28 +46,40 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 		push_error("背面の毛の面があるソファが屋敷に無い")
 		ok = false
 	if ok:
-		ok = await _shoot(tree, camera, sofa_back, BACK_VIEW_DIRECTION, snapshot,
+		ok = await _shoot(tree, layout, camera, sofa_back, BACK_VIEW_DIRECTION, snapshot,
 			"tmp/screenshot-object-sofa-back.png")
 	camera.free()
 	main.player.get_camera().make_current()
 	return ok
 
 
-## 物 obj を、物の局所座標の向き view_direction から見た画面を path に撮る。撮れたら true
+## 屋敷 layout の物 obj を、物の局所座標の向き view_direction から見た画面を path に撮る。撮れたら true
 static func _shoot(
 	tree: SceneTree,
+	layout: MansionLayout,
 	camera: Camera3D,
 	obj: MansionLayout.ObjectDef,
 	view_direction: Vector3,
 	snapshot: Callable,
 	path: String,
 ) -> bool:
+	var room: MansionLayout.RoomDef = null
+	for candidate: MansionLayout.RoomDef in layout.rooms:
+		if candidate.room_id == obj.room_id:
+			room = candidate
 	var object_basis: Basis = Basis(Vector3.UP, obj.rotation_y)
 	var target: Vector3 = obj.position + Vector3(0.0, obj.size.y * 0.55, 0.0)
 	var distance: float = (
 		maxf(obj.size.x, maxf(obj.size.y, obj.size.z)) * VIEW_DISTANCE_RATIO + VIEW_DISTANCE_MARGIN_M
 	)
-	camera.global_position = target + object_basis * view_direction.normalized() * distance
+	var camera_position: Vector3 = target + object_basis * view_direction.normalized() * distance
+	# 物の背面が壁の近くにある時も壁の外から撮らないよう、カメラを部屋の内側に収める
+	var inner_half: Vector3 = room.size * 0.5 - Vector3.ONE * CAMERA_WALL_MARGIN_M
+	camera.global_position = Vector3(
+		clampf(camera_position.x, room.center.x - inner_half.x, room.center.x + inner_half.x),
+		camera_position.y,
+		clampf(camera_position.z, room.center.z - inner_half.z, room.center.z + inner_half.z),
+	)
 	camera.look_at(target)
 	await tree.process_frame
 	return await snapshot.call(path)
