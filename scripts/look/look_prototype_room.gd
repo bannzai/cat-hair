@@ -515,6 +515,10 @@ static func add_robot_body(robot: Node3D) -> void:
 	body_material.clearcoat_roughness = 0.2
 	# 緩衝材と床との隙間: 光をほぼ返さない黒いゴム
 	var rubber_material: StandardMaterial3D = make_material(Color(0.03, 0.03, 0.03), 0.95)
+	# 床との隙間・本体・上蓋は下から隙間なく積み、上蓋の上端を ROBOT_HEIGHT_M にそろえる (各部の高さと中心の比率は
+	# この条件から決めた)。床との隙間の黒い縁は本体より内側に引っ込めて本体の下の影に見せ、上蓋は本体より一回り小さく
+	# して蓋の段差を見せる。センサーは上蓋から少し突き出す小さな突起にして後ろ寄りに置く。緩衝材は外側の面を本体の
+	# 前の縁にそろえ、前の弧を覆う幅にする
 	_add_cylinder(
 		robot, "Skirt", ROBOT_RADIUS_M * 0.94, ROBOT_HEIGHT_M * 0.12,
 		Vector3(0.0, ROBOT_HEIGHT_M * 0.06, 0.0), rubber_material,
@@ -621,7 +625,13 @@ func _ensure_materials() -> void:
 	# 天井: 漆喰のわずかに暖かい白。灯りを照り返さないよう粗さを高くする
 	_materials[&"ceiling"] = make_material(Color(0.82, 0.81, 0.78), 0.95)
 	# カーペット・ニット・スーツは写真の布の素材 (形は既製のモデルが無いため基本の形)。色の掛け合わせは写真の色を
-	# 部屋の色に寄せる割合で、カーペットは臙脂、ニットはからし色、スーツは紺に寄せる (猫の毛が付くと目立つ色を保つ)
+	# 部屋の色に寄せる割合で、カーペットは臙脂、ニットはからし色、スーツは紺に寄せる (猫の毛が付くと目立つ色を保つ)。
+	# 写真の平均の色 (sRGB の値。測り方は
+	# `magick <diff の jpg> -resize 1x1! -format "%[fx:r] %[fx:g] %[fx:b]" info:`) は
+	# カーペット (0.21, 0.18, 0.14)・ニット (0.33, 0.30, 0.25)・スーツ (0.47, 0.46, 0.44) で、どれも赤・緑・青の差が
+	# 小さい茶灰のため、寄せる色の成分を残し、ほかの成分を下げる。スーツは写真がほかより明るいため、全体も下げる。
+	# 粗さは布が光をほぼ散らす値で、毛足の長いカーペットとニットより、織りの詰まったスーツの生地をわずかに低くして
+	# 生地の照りを残す
 	_materials[&"carpet"] = _make_photo_material(
 		CARPET_ALBEDO, CARPET_NORMAL, Color(0.95, 0.55, 0.55), 0.98, CARPET_REPEAT_M
 	)
