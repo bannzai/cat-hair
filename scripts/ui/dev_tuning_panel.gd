@@ -14,6 +14,8 @@ signal return_requested
 
 ## 開発者向け調整値データ型スクリプト
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
+## 毛の見た目の候補と今選んでいる見た目
+const HairLook := preload("res://scripts/hair_look.gd")
 
 ## 毛の本数 SpinBox の矢印ボタン増減幅 (千〜万単位を調整しやすい 100 本刻み。step は 1 で任意整数を保持)
 const HAIR_COUNT_ARROW_STEP: float = 100.0
@@ -37,6 +39,8 @@ var apply_button: Button = null
 ## パネルを閉じるボタン
 var close_button: Button = null
 
+## 毛の見た目を選ぶ欄。選ぶとその場で屋敷・比較の毛と床の毛の山が置き換わる (屋敷は作り直さない)
+var hair_look_option: OptionButton
 ## 毛の描き方を選ぶ欄。
 var comparison_mode: OptionButton
 ## 選んだ描き方を最初から試すボタン。
@@ -86,7 +90,7 @@ func build_tuning_from_inputs() -> MansionTuning:
 	return tuning.clamped()
 
 
-## パネルの背景・見出し・5 項目の入力欄・操作ボタンを 1 度だけ生成する
+## パネルの背景・見出し・5 項目の入力欄・毛の見た目の欄・操作ボタンを 1 度だけ生成する
 func _ensure_ui() -> void:
 	if _built:
 		return
@@ -168,6 +172,23 @@ func _ensure_ui() -> void:
 		1.0,
 		float(MansionTuningScript.DEFAULT_ROOM_COUNT),
 	)
+
+	var look_row := HBoxContainer.new()
+	look_row.name = "HairLookRow"
+	look_row.add_theme_constant_override("separation", 18)
+	content_box.add_child(look_row)
+	var look_label := Label.new()
+	look_label.text = "毛の見た目"
+	look_row.add_child(look_label)
+	hair_look_option = OptionButton.new()
+	hair_look_option.name = "HairLookOption"
+	hair_look_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for caption: String in HairLook.LOOK_NAMES:
+		hair_look_option.add_item(caption)
+	hair_look_option.select(HairLook.LOOK_IDS.find(HairLook.current))
+	hair_look_option.item_selected.connect(
+		func(index: int) -> void: HairLook.select(get_tree(), HairLook.LOOK_IDS[index]))
+	look_row.add_child(hair_look_option)
 
 	var comparison_row := HBoxContainer.new()
 	content_box.add_child(comparison_row)

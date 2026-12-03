@@ -68,10 +68,44 @@ layout_mode = 2
 button_pressed = true
 text = "BGM"
 
+[node name="BGMVolumeRow" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BGMVolumeLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/BGMVolumeRow"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "BGM の大きさ"
+
+[node name="BGMVolumeSlider" type="HSlider" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/BGMVolumeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 1.0
+
 [node name="SFXToggle" type="CheckButton" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 layout_mode = 2
 button_pressed = true
 text = "効果音"
+
+[node name="SFXVolumeRow" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="SFXVolumeLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SFXVolumeRow"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+text = "効果音の大きさ"
+
+[node name="SFXVolumeSlider" type="HSlider" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SFXVolumeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 1.0
+step = 0.05
+value = 1.0
 
 [node name="SaveErrorLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 visible = false
