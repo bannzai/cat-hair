@@ -570,6 +570,9 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_suit,
 			true,
 		)
+		# 肩は上着の上端 (物の高さの 0.89) のすぐ下の 0.88 を中心に、上着の幅 (0.72) より広い物の幅の 86% で左右に
+		# 張り出させ、肩パッドの入った上着の形に見せる。厚さ 12 cm は肩パッドの見える厚み。奥行は上着の奥行 (0.55) より
+		# 浅い 0.42 にし、肩の前の面を前身頃 (毛の面) より奥に収めて前の毛を遮らない
 		_add_static_box(
 			object_root,
 			"SuitShoulders",
