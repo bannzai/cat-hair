@@ -22,6 +22,16 @@ const MODEL_OBJECT_KINDS: Array[StringName] = [
 	MansionLayout.OBJECT_SIDEBOARD,
 	MansionLayout.OBJECT_KNIT_CHAIR,
 	MansionLayout.OBJECT_SUIT_RACK,
+	MansionLayout.OBJECT_ARMCHAIR,
+	MansionLayout.OBJECT_FOOTSTOOL,
+	MansionLayout.OBJECT_DAYBED,
+	MansionLayout.OBJECT_CHEST,
+]
+## 縦の面の毛を手で取れるかを確かめる面 (物の種類と、MansionBuilder.object_local_faces の面の名前)。
+## issue #123 の完了条件が名指しした、ソファの背面と椅子の背もたれ
+const VERTICAL_FACE_TARGETS: Array[Array] = [
+	[MansionLayout.OBJECT_SOFA, &"back_rear"],
+	[MansionLayout.OBJECT_KNIT_CHAIR, &"back_front"],
 ]
 
 ## 検証結果を記録する integration の SceneTree 参照
@@ -446,7 +456,7 @@ static func _rare_stock_count(game_state: Node, rare_hair_id: StringName) -> int
 
 ## 既製のモデルに置き換えた家具 (ソファの座面・机とサイドボードの天面・椅子に掛けたニット) とスーツの前面の毛を、
 ## 画面中央で狙って 1 回押すと 1 本取れるか (モデルや衝突体が毛の面を手前から遮らないこと)。
-## 4 種類すべての物が並ぶ屋敷 (1 部屋に物 6 個。MansionBuilder.OBJECT_PRESETS の 6 種類が 1 つずつ並ぶ) に一時的に
+## 4 種類すべての面と物が並ぶ屋敷 (1 部屋に、MansionBuilder.OBJECT_PRESETS の種類の物が 1 つずつ並ぶ) に一時的に
 ## 作り直して確かめ、終わったら元の調整値の屋敷に戻す (保存はしない)
 func _verify_pluck_on_model_surfaces(main: Node3D, game_state: Node) -> void:
 	var original_tuning: MansionTuning = game_state.get_tuning()
@@ -465,11 +475,11 @@ func _verify_pluck_on_model_surfaces(main: Node3D, game_state: Node) -> void:
 			model_objects.append(obj)
 			surface_types[obj.surface_type] = true
 	_check(
-		surface_types.size() == 4 and model_objects.size() == 5,
+		surface_types.size() == 4 and model_objects.size() == MODEL_OBJECT_KINDS.size(),
 		(
-			"物 6 個の 1 部屋の屋敷に、ソファ・机・サイドボード・ニットの椅子・スーツのラックの 5 個が並び、"
-			+ "面は 4 種類 (物 %d 個・面 %d 種類)"
-		) % [model_objects.size(), surface_types.size()],
+			"物 %d 個の 1 部屋の屋敷に、モデルで描く物 (ソファ・机・サイドボード・ニットの椅子・スーツのラック・"
+			+ "肘掛け椅子・足のせ台・寝椅子・たんす) が 1 つずつ並び、面は 4 種類 (物 %d 個・面 %d 種類)"
+		) % [all_kinds_tuning.object_count, model_objects.size(), surface_types.size()],
 	)
 	for obj: MansionLayout.ObjectDef in model_objects:
 		var aimed_id: int = await HandAim.aim_at_surface_hair(
@@ -487,8 +497,42 @@ func _verify_pluck_on_model_surfaces(main: Node3D, game_state: Node) -> void:
 			and game_state.get_total_remaining_hairs() == before_total - 1,
 			"「%s」の面の毛を狙って 1 回押すと、狙った 1 本が取れて残り本数が 1 減る" % obj.object_kind,
 		)
+	await _verify_pluck_on_vertical_faces(main, game_state)
 	game_state.apply_tuning_and_rebuild(original_tuning, false)
 	await _checker.process_frame
+
+
+## VERTICAL_FACE_TARGETS の縦の面 (ソファの背面・椅子の背もたれ) の毛を、画面中央で狙って 1 回押すと 1 本取れ、
+## 残り本数が 1 減るか (面が衝突体の内側に入って手で選べないと、残り本数が 0 にならない)
+func _verify_pluck_on_vertical_faces(main: Node3D, game_state: Node) -> void:
+	var world: MansionWorld = main.mansion_world
+	for target: Array in VERTICAL_FACE_TARGETS:
+		var indices: Array[int] = []
+		for obj: MansionLayout.ObjectDef in game_state.current_layout.objects:
+			if obj.object_kind != target[0]:
+				continue
+			var surface_id: StringName = MansionBuilderScript.object_face_surface_id(
+				obj.object_id, target[1]
+			)
+			for index: int in range(game_state.current_layout.surfaces.size()):
+				if game_state.current_layout.surfaces[index].surface_id == surface_id:
+					indices.append(index)
+		_check(not indices.is_empty(), "「%s」の「%s」の面が屋敷にある" % [target[0], target[1]])
+		if indices.is_empty():
+			continue
+		var aimed_id: int = await HandAim.aim_at_surface_hair(_checker, main, indices)
+		_check(aimed_id >= 0, "「%s」の「%s」の毛を、手の届く所から画面中央で狙える" % [target[0], target[1]])
+		if aimed_id < 0:
+			continue
+		var before_total: int = game_state.get_total_remaining_hairs()
+		_send_key(true)
+		_send_key(false)
+		await _checker.process_frame
+		_check(
+			not world.get_hair_field().has_hair(aimed_id)
+			and game_state.get_total_remaining_hairs() == before_total - 1,
+			"「%s」の「%s」の毛を狙って 1 回押すと、狙った 1 本が取れて残り本数が 1 減る" % [target[0], target[1]],
+		)
 
 
 ## 物 obj の毛の面 (その物の種類の面のうち、面の中心が物の床の上の範囲に入るもの) の番号を返す
