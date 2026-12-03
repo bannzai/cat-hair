@@ -6,6 +6,8 @@ extends RefCounted
 const AudioSettings := preload("res://scripts/audio/audio_settings.gd")
 ## バス名の定数を持つ音声カタログ
 const AudioCatalog := preload("res://scripts/audio/audio_catalog.gd")
+## バス名で設定を変える AudioManager
+const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 ## 検証で書く一時の設定ファイル
 const TEST_PATH: String = "res://tmp/selfcheck-audio-volume.cfg"
 ## dB の比較の許容差
@@ -22,6 +24,8 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_persistence()
 	suite._check_legacy_and_invalid_files()
 	suite._check_bus_volume()
+	suite._check_non_finite_volume()
+	suite._check_unknown_bus_name()
 
 
 ## 検証結果を selfcheck に記録する
@@ -160,3 +164,39 @@ func _write(path: String, content: String) -> void:
 	if file != null:
 		file.store_string(content)
 		file.close()
+
+
+## 保存ファイルの大きさが NaN・正負の無限大でも、既定の 1.0 として読むか (clampf に渡すと NaN が残るため)
+func _check_non_finite_volume() -> void:
+	for raw: float in [NAN, INF, -INF]:
+		_check(
+			AudioSettings.parse_volume(raw) == AudioSettings.DEFAULT_VOLUME,
+			"大きさの値 %s は既定の 1.0 として読む (実際: %s)" % [raw, AudioSettings.parse_volume(raw)],
+		)
+
+
+## BGM・SFX 以外のバス名を渡すと、設定を変えずに ERR_INVALID_PARAMETER を返し、読む側は false と既定の大きさを返すか
+func _check_unknown_bus_name() -> void:
+	var manager: AudioManagerScript = AudioManagerScript.new()
+	manager.settings_path = ProjectSettings.globalize_path(TEST_PATH)
+	_check(
+		manager.set_bus_volume(&"Master", 0.2) == ERR_INVALID_PARAMETER
+		and manager.set_bus_enabled(&"Master", false) == ERR_INVALID_PARAMETER,
+		"BGM・SFX 以外のバス名の大きさ・オン・オフを変えようとすると ERR_INVALID_PARAMETER を返す",
+	)
+	_check(
+		manager.get_bus_volume(AudioCatalog.BUS_BGM) == AudioSettings.DEFAULT_VOLUME
+		and manager.get_bus_volume(AudioCatalog.BUS_SFX) == AudioSettings.DEFAULT_VOLUME
+		and manager.is_bus_enabled(AudioCatalog.BUS_BGM) and manager.is_bus_enabled(AudioCatalog.BUS_SFX),
+		"BGM・SFX 以外のバス名を渡しても BGM・効果音の大きさとオン・オフは変わらない",
+	)
+	_check(
+		not FileAccess.file_exists(manager.settings_path),
+		"BGM・SFX 以外のバス名を渡しても設定ファイルを書かない",
+	)
+	_check(
+		not manager.is_bus_enabled(&"Master")
+		and manager.get_bus_volume(&"Master") == AudioSettings.DEFAULT_VOLUME,
+		"BGM・SFX 以外のバス名のオン・オフは false、大きさは既定の 1.0 を返す",
+	)
+	manager.free()

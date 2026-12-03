@@ -34,8 +34,9 @@ const HAIR_BASE_WIDTH_M: float = 0.0028
 const RIBBON_START_Z: float = 0.0006
 ## ふわっとした毛束の 1 本の板の半幅 (m)。今までの見た目の境界の幅 (約 8.9 mm) に収まる幅
 const WISP_HALF_WIDTH_M: float = 0.004
-## ふわっとした毛束の板の中心の x (m)。今までの見た目の境界の幅の中央
-const WISP_CENTER_X: float = 0.0031
+## 今までの見た目の境界の幅 (x が -1.35〜7.56 mm) の中央の x (m)。ふわっとした毛束の板と、くるんと曲がる毛の
+## 波の中心をここに置き、横へ振れても境界の内側に収まるようにする
+const BOX_CENTER_X: float = 0.0031
 ## ふわっとした毛束の先端の高さ (m)。根元を床に付け、先を少し浮かせて空気を含んで見せる
 const WISP_TIP_HEIGHT_M: float = 0.004
 
@@ -52,8 +53,14 @@ static func is_look(look_id: StringName) -> bool:
 static func build_mesh(look_id: StringName) -> ArrayMesh:
 	match look_id:
 		LOOK_SOFT:
+			# 根元の半幅 0.9 mm は今までの見た目 (1.4 mm) より細く、1280x720 で 1 m 先から 1〜2 px に見える太さ。
+			# 横へ 5.5 mm・高さ 4.5 mm の弧は、今までの見た目の中ほどの膨らみ (6.5 mm・5.2 mm) を少し抑えた、
+			# 寝た毛のしなり。3 セグメントは弧が折れ線に見えない最少の数 (今までの 2 セグメントより 1 つ多い)
 			return _ribbon(3, 0.0055, 0.0045, 0.0, 0.0009)
 		LOOK_CURL:
+			# 5 セグメントは S 字の 1 往復が角張らずに見える最少の数 (山と谷に 2 点ずつ)。振れ幅 3.0 mm は、
+			# 波の中心を BOX_CENTER_X に置いた時に今までの見た目の境界の幅に収まる大きさ。半幅 1.1 mm は、
+			# 縮れた毛が細い見た目と見分けられるよう少し太くした値
 			return _ribbon(5, 0.0030, 0.0040, 1.0, 0.0011)
 		LOOK_WISP:
 			return _wisp_card()
@@ -69,7 +76,10 @@ static func build_material(look_id: StringName) -> StandardMaterial3D:
 	# 獣毛の控えめな艶 (完全マット 1.0 を避け、鏡面ギラつきを抑える 0.72)
 	material.roughness = 0.72
 	if look_id == LOOK_SOFT or look_id == LOOK_CURL or look_id == LOOK_WISP:
-		# 細い毛は光を透かして縁が明るく見えるため、縁を明るくして柔らかさを出し、艶を少し上げる
+		# 細い毛は光を透かして縁が明るく見えるため、縁を明るくして柔らかさを出し、艶を少し上げる。
+		# rim 0.5 は Godot の既定 1.0 の半分で、縁の光で毛の色が白く飛ばないよう抑えた。rim_tint 0.6 は既定 0.5 より
+		# 縁の光を毛の色に寄せる側。どちらも見比べのための仮の値で、CI の撮影 (screenshot-look-*) で白飛びが無いことを見た
+		# (値を振って比べてはいない)
 		material.roughness = 0.6
 		material.rim_enabled = true
 		material.rim = 0.5
@@ -77,6 +87,8 @@ static func build_material(look_id: StringName) -> StandardMaterial3D:
 	if look_id == LOOK_WISP:
 		material.albedo_texture = preload("res://assets/textures/hair_wisp_card.png")
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		# 絵の毛の縁の半透明の画素を残し、毛の間の透明な所を抜く閾値。細い毛の縁が欠けにくいよう既定の 0.5 より
+		# 下げた仮の値 (値を振って比べてはいない)
 		material.alpha_scissor_threshold = 0.35
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return material
@@ -139,7 +151,8 @@ static func _classic_mesh() -> ArrayMesh:
 
 
 ## 根元から先端へ segments 本の線分でつないだ中心線に沿って先細りの帯を張った毛のメッシュを作る。
-## 中心線は、横へ sway (m) の弧 (wave が 0) か S 字の波 (wave が 1 で 1 往復) を描き、高さ lift (m) の山なりに浮く。
+## 中心線は、x = 0 から横へ sway (m) の弧 (wave が 0) か、BOX_CENTER_X を中心に振れ幅 sway の S 字の波
+## (wave が 1 で 1 往復) を描き、高さ lift (m) の山なりに浮く。
 ## 根元の半幅は half_width (m) で、先端は 1 点に細る。頂点は segments × 2 + 1、三角形は segments × 2 − 1
 static func _ribbon(
 	segments: int, sway: float, lift: float, wave: float, half_width: float
@@ -147,9 +160,10 @@ static func _ribbon(
 	var centers: PackedVector3Array = PackedVector3Array()
 	for i: int in range(segments + 1):
 		var t: float = float(i) / segments
+		# 弧は先端の手前 (長さの 90%) で横の振れが戻り切らず、先がわずかに外を向く寝た毛の形にする
 		var side: float = (
 			sway * sin(PI * t * 0.9) if wave == 0.0
-			else WISP_CENTER_X + sway * sin(TAU * wave * t)
+			else BOX_CENTER_X + sway * sin(TAU * wave * t)
 		)
 		var z: float = RIBBON_START_Z + (HAIR_LENGTH_M - RIBBON_START_Z) * t
 		centers.append(Vector3(side, lift * sin(PI * t), z))
@@ -158,6 +172,7 @@ static func _ribbon(
 	for i: int in range(segments):
 		var along: Vector3 = centers[i + 1] - centers[maxi(i - 1, 0)]
 		var right: Vector3 = Vector3(along.x, 0.0, along.z).cross(Vector3.UP).normalized()
+		# 根元から先端の手前の点までで幅を 85% 細らせ、先端の 1 点へつなぐ (generate_fur_textures.py の毛の絵と同じ細り方)
 		var width: float = half_width * (1.0 - 0.85 * float(i) / segments)
 		vertices.append(centers[i] - right * width)
 		vertices.append(centers[i] + right * width)
@@ -173,8 +188,8 @@ static func _ribbon(
 ## ふわっとした毛束の 1 本: 細い毛を扇形に描いた絵 (hair_wisp_card.png) を貼る 4 頂点・2 三角形の板。
 ## 絵の下端 (根元) を床に付け、上端 (先端) を WISP_TIP_HEIGHT_M 浮かせる
 static func _wisp_card() -> ArrayMesh:
-	var x0: float = WISP_CENTER_X - WISP_HALF_WIDTH_M
-	var x1: float = WISP_CENTER_X + WISP_HALF_WIDTH_M
+	var x0: float = BOX_CENTER_X - WISP_HALF_WIDTH_M
+	var x1: float = BOX_CENTER_X + WISP_HALF_WIDTH_M
 	var vertices: PackedVector3Array = PackedVector3Array([
 		Vector3(x0, 0.0, RIBBON_START_Z),
 		Vector3(x1, 0.0, RIBBON_START_Z),
