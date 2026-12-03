@@ -78,7 +78,10 @@ var _free_head: int = 0
 ## 全表面で共有する 1 本の毛メッシュ
 var _hair_mesh: ArrayMesh = null
 ## 各インスタンスを床の上に置くための毛メッシュの境界。
-var _hair_aabb: AABB = AABB()
+## 置く高さは見た目によらず今までの見た目の境界で決め、見た目を切り替えても毛の位置を変えない
+## (どの見た目も、この境界の内側に収まる形にしてある。selfcheck_hair_look.gd の _check_shapes_fit_placement_box)。
+## 見た目を先に選んでから毛を置いても境界が空にならないよう、作った時に決める
+var _hair_aabb: AABB = compute_mesh_aabb(HairLook.build_mesh(HairLook.LOOK_CLASSIC))
 ## 全表面で共有する毛マテリアル
 var _hair_material: StandardMaterial3D = null
 ## _hair_mesh・_hair_material を作った見た目の id (HairLook)
@@ -793,9 +796,6 @@ func find_hairs_near(
 ## 共有メッシュ・マテリアルを用意し、毛 ID の逆引き配列を total 本分確保する
 func _prepare_shared_resources(total: int) -> void:
 	if _hair_mesh == null:
-		# 置く高さは見た目によらず今までの見た目の境界で決め、見た目を切り替えても毛の位置を変えない
-		# (どの見た目も、この境界の内側に収まる形にしてある。selfcheck の _check_hair_looks)
-		_hair_aabb = compute_mesh_aabb(HairLook.build_mesh(HairLook.LOOK_CLASSIC))
 		_use_look()
 	_id_to_surface.resize(total)
 	_id_to_slot.resize(total)
