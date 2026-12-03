@@ -199,7 +199,9 @@ const OBJECT_PRESETS: Array[Dictionary] = [
 		"weight": 1.0,
 	},
 	# 以下の 4 つ (issue #122 で足した物) の size は Poly Haven のモデルの実寸。weight は、布張りの椅子をニット椅子 (1.4)、
-	# 革の足のせ台と引き出しのたんすを木の机 (1.0)、布団を掛けた寝椅子を座面の広いソファ (1.8) より小さい 1.6 にそろえた
+	# 革の足のせ台と引き出しのたんすを木の机 (1.0)、布団を掛けた寝椅子を座面の広いソファ (1.8) より小さい 1.6 にそろえた。
+	# 並びは、既定の 4 部屋 16 個で一覧の先頭 (絨毯とソファ) が 3 部屋目にも入るため、3 部屋目の残りの 2 つを軽い
+	# 足のせ台とたんすにし、玄関 (手で取る最初の部屋) の本数が最も多いままになる順にした
 	{
 		"kind": MansionLayoutScript.OBJECT_ARMCHAIR,
 		"surface_type": MansionLayoutScript.SURFACE_SOFA,
@@ -207,16 +209,16 @@ const OBJECT_PRESETS: Array[Dictionary] = [
 		"weight": 1.4,
 	},
 	{
-		"kind": MansionLayoutScript.OBJECT_FOOTSTOOL,
-		"surface_type": MansionLayoutScript.SURFACE_SOFA,
-		"size": Vector3(0.88, 0.62, 0.62),
-		"weight": 1.0,
-	},
-	{
 		"kind": MansionLayoutScript.OBJECT_DAYBED,
 		"surface_type": MansionLayoutScript.SURFACE_KNIT,
 		"size": Vector3(1.97, 1.13, 0.85),
 		"weight": 1.6,
+	},
+	{
+		"kind": MansionLayoutScript.OBJECT_FOOTSTOOL,
+		"surface_type": MansionLayoutScript.SURFACE_SOFA,
+		"size": Vector3(0.88, 0.62, 0.62),
+		"weight": 1.0,
 	},
 	{
 		"kind": MansionLayoutScript.OBJECT_CHEST,
