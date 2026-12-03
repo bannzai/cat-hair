@@ -438,7 +438,11 @@ static func _add_object_surfaces(
 				maxf(MIN_SURFACE_EXTENT_M, surface.extents.x),
 				maxf(MIN_SURFACE_EXTENT_M, surface.extents.y),
 			)
-		elif ObjectFaceRules.faces_wall(room, surface):
+		elif (
+			ObjectFaceRules.faces_wall(room, surface)
+			or (obj.wall_mounted and (local_face["basis"] as Basis).y.z < -0.5)
+		):
+			# 壁に掛けた物の後ろ向きの面は、壁との間が空いていても見えず手が届かない
 			continue
 		surfaces.append(surface)
 	var densities: Array[float] = ObjectFaceRules.face_densities(surfaces, object_weight)

@@ -149,8 +149,9 @@ func _check_no_wall_or_bottom_faces() -> void:
 				room = candidate
 		for surface: MansionLayout.SurfaceDef in _object_surfaces(layout, obj):
 			var primary: bool = surface.surface_id == MansionBuilderScript.object_surface_id(obj.object_id)
+			# 法線が真下から 45 度以内の面を、床に接する底の面とみなす (後ろに傾いた背もたれの後ろの面は少し下を向く)
 			if (
-				surface.basis.y.y < -0.1
+				surface.basis.y.y < -0.7
 				or (not primary and ObjectFaceRules.faces_wall(room, surface))
 			):
 				bad_faces.append(String(surface.surface_id))
