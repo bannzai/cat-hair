@@ -12,6 +12,9 @@ const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
 const FurnitureModels := preload("res://scripts/mansion/furniture_models.gd")
 ## 長さを同じとみなす誤差 (m)。モデルを合わせる寸法 (cm 単位) より十分小さく、浮動小数の丸めより大きい値
 const POSITION_TOLERANCE_M: float = 0.001
+## 買取業者の体の中心と立つ位置の水平のずれの許容 (m)。立った人の体は腕や靴で左右前後に非対称なため、
+## 人の肩幅の 1/4 ほどの 0.1 m まで許す
+const TRADER_BODY_CENTER_TOLERANCE_M: float = 0.1
 ## 自動化で走る掃除ロボットを作るスクリプト
 const AutomationControllerScript := preload("res://scripts/automation/automation_controller.gd")
 ## 買取業者のモデル (顔・頭・耳・口・目の材質に写真のテクスチャが残っていないかを確かめる)
@@ -176,9 +179,9 @@ func _check_trader_body() -> void:
 			"買取業者の足元は立つ位置の原点 (床の高さ) にあり、頭の上端は背の高さ 1.6 m にある (下端 %.4f・上端 %.4f)"
 			% [bounds.position.y, bounds.end.y],
 		)
-		# 立った人の体は腕や靴で左右前後に非対称なため、中心のずれは人の肩幅の 1/4 ほどの 0.1 m まで許す
 		_check(
-			absf(bounds.get_center().x) < 0.1 and absf(bounds.get_center().z) < 0.1,
+			absf(bounds.get_center().x) < TRADER_BODY_CENTER_TOLERANCE_M
+			and absf(bounds.get_center().z) < TRADER_BODY_CENTER_TOLERANCE_M,
 			"買取業者の体の中心は、立つ位置の真上にある",
 		)
 		# モデルは glTF の +Z に顔を向ける。体の +Z が立つ位置の局所の -Z (部屋の中・札と同じ向き) を向いているか。
