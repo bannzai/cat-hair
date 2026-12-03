@@ -69,7 +69,6 @@ func _initialize() -> void:
 	_check_hair_prototype_loads()
 	_check_hair_allocate_counts()
 	_check_hair_mesh_shape()
-	SelfcheckHairLook.run_all(self)
 	_check_hair_color_variety()
 	_check_hair_field_populate_and_remove()
 	_check_hairbench_helpers()
@@ -89,6 +88,7 @@ func _initialize() -> void:
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
 	await SelfcheckHairBudget.run_all(self)
+	await SelfcheckHairLook.run_all(self)
 	_finish()
 
 

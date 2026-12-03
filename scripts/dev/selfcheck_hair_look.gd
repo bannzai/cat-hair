@@ -11,7 +11,8 @@ const HairFieldScript := preload("res://scripts/hair_field.gd")
 var _checker: SceneTree = null
 
 
-## 見た目の検証をすべて実行し、今の見た目を検証の前の値に戻す
+## 見た目の検証をすべて実行し、今の見た目を検証の前の値に戻す。
+## 選び直しの検証はノードを tree に入れて group で呼ぶため、tree の root が動き出す 1 フレーム後に行う
 static func run_all(checker: SceneTree) -> void:
 	var suite: RefCounted = load("res://scripts/dev/selfcheck_hair_look.gd").new()
 	suite._checker = checker
@@ -20,6 +21,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_shapes_fit_placement_box()
 	suite._check_materials_and_textures()
 	suite._check_placed_hairs_stay_above_surface()
+	await checker.process_frame
 	suite._check_select_swaps_drawn_hairs(checker)
 	HairLook.current = before
 
@@ -136,6 +138,7 @@ func _check_select_swaps_drawn_hairs(tree: SceneTree) -> void:
 	var field: Node3D = HairFieldScript.new()
 	field.add_surface("floor", Vector3(-1.0, 0.0, -1.0), Vector3(1.0, 0.0, 1.0), 0.7)
 	tree.root.add_child(field)
+	_check(field.is_inside_tree(), "選び直しの検証に使う毛の配置が tree に入っている")
 	field.populate(20, 777)
 	var before_xform: Transform3D = field.get_hair_transform(5)
 	var before_count: int = field.get_remaining_count()
