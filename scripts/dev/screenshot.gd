@@ -127,6 +127,8 @@ func _capture_scenes() -> bool:
 		ok = await _capture_look_prototype(main, game_state)
 	if ok:
 		game_state.apply_tuning_and_rebuild(MansionTuningScript.new(), false)
+		ok = await preload("res://scripts/dev/screenshot_hair_looks.gd").capture(self, main, _capture)
+	if ok:
 		ok = await preload("res://scripts/dev/screenshot_floor_piles.gd").capture(self, main, _capture)
 	if ok:
 		ok = await preload("res://scripts/dev/screenshot_object_faces.gd").capture(self, main, _capture)

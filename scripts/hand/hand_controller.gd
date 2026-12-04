@@ -7,8 +7,8 @@ signal hairs_plucked(count: int, rare_ids: Array[StringName], new_rare_ids: Arra
 
 ## 手の強化と珍しい毛の抽選。
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
-## 拾った毛にも屋敷と同じ形と材質を使う。
-const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 毛の見た目の候補と今選んでいる見た目 (拾った毛にも屋敷と同じ形と材質を使う)
+const HairLook := preload("res://scripts/hair_look.gd")
 ## 毛が取れた時と空振りした時の効果音。
 const AudioCatalog := preload("res://scripts/audio/audio_catalog.gd")
 ## 屋敷で鳴る効果音の再生先。
@@ -59,11 +59,24 @@ func setup(
 		return
 	_plucked = MeshInstance3D.new()
 	_plucked.name = "PluckedHair"
-	_plucked.mesh = HairFieldScript.build_hair_mesh()
-	_plucked.material_override = HairFieldScript.build_hair_material()
+	add_to_group(HairLook.GROUP)
+	apply_hair_look()
 	_plucked.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_plucked.hide()
 	_camera.add_child(_plucked)
+
+
+## 拾った毛の表示を HairLook.current の見た目に置き換える。色 (albedo_color) は次に取った時に付け直す
+func apply_hair_look() -> void:
+	if _plucked == null:
+		return
+	var color: Color = Color.WHITE
+	if _plucked.material_override is StandardMaterial3D:
+		color = (_plucked.material_override as StandardMaterial3D).albedo_color
+	_plucked.mesh = HairLook.build_mesh(HairLook.current)
+	var material: StandardMaterial3D = HairLook.build_material(HairLook.current)
+	material.albedo_color = color
+	_plucked.material_override = material
 
 
 ## 照準にある毛を取り、空振りでは前に取った毛を隠して短い音を鳴らす。

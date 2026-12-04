@@ -6,6 +6,8 @@ extends Node3D
 enum Mode { BASELINE, INDIVIDUAL, MOUND, DISTANCE }
 
 const HairField := preload("res://scripts/hair_field.gd")
+## 毛の見た目の候補と今選んでいる見た目
+const HairLook := preload("res://scripts/hair_look.gd")
 ## 手元では一本を見分け、玄関の反対側からは塊を見られる水平距離 (m)。
 const NEAR_DISTANCE: float = 1.8
 ## 隣室まで見える範囲の床だけを展開する水平距離 (m)。
@@ -25,8 +27,8 @@ var inventory: Dictionary:
 var _population := ComparisonPopulation.new()
 var _mode: int
 var _view := Vector3.INF
-var _hair_mesh := HairField.build_hair_mesh()
-var _hair_material := HairField.build_hair_material()
+var _hair_mesh := HairLook.build_mesh(HairLook.current)
+var _hair_material := HairLook.build_material(HairLook.current)
 var _strand_triangles := _hair_mesh.get_faces()
 var _mound_mesh := SphereMesh.new()
 var _mound_faces := PackedVector3Array()
@@ -55,10 +57,29 @@ func setup(mode: int, layout: MansionLayout) -> void:
 	for group: int in SurfaceHair.STANDARD_COLORS.size():
 		var material := StandardMaterial3D.new()
 		material.albedo_color = HairField.pick_hair_color_in_group(rng, group)
-		material.albedo_texture = preload("res://assets/textures/floor_fur.png")
+		material.albedo_texture = HairLook.floor_texture(HairLook.current)
 		material.roughness = 1.0
 		_mound_materials.append(material)
 	_view = Vector3.INF
+
+
+## 見た目を選び直した時に置き換えてもらうグループに入る。
+func _enter_tree() -> void:
+	add_to_group(HairLook.GROUP)
+
+
+## 一本ずつの毛・照準に使う三角形・山の絵を HairLook.current の見た目に置き換え、展開中の区画を描き直す。
+func apply_hair_look() -> void:
+	_hair_mesh = HairLook.build_mesh(HairLook.current)
+	_hair_material = HairLook.build_material(HairLook.current)
+	_strand_triangles = _hair_mesh.get_faces()
+	for material: StandardMaterial3D in _mound_materials:
+		material.albedo_texture = HairLook.floor_texture(HairLook.current)
+	_clear_view()
+	var eye := _view
+	_view = Vector3.INF
+	if eye != Vector3.INF:
+		update_view(eye)
 
 
 ## 屋敷の初期本数から取り去った本数を引く。
@@ -192,7 +213,7 @@ func aimed_id(eye: Vector3, direction: Vector3) -> int:
 		if along < 0.0 or along > HandController.REACH_M:
 			continue
 		var gap := strand.origin.distance_squared_to(eye + ray * along)
-		if gap > HairField.HAIR_LENGTH_M * HairField.HAIR_LENGTH_M * 1.1:
+		if gap > HairLook.HAIR_LENGTH_M * HairLook.HAIR_LENGTH_M * 1.1:
 			continue
 		if gap < smallest_gap and along <= limit:
 			smallest_gap = gap
@@ -279,7 +300,7 @@ func _ground_point(eye: Vector3, ray: Vector3) -> Vector3:
 ## 掃除範囲の内側の区画だけを空にし、同じ場所の地肌が見えるようにする。
 func _sweep(point: Vector3) -> int:
 	var count := 0
-	var reach := SWEEP_RADIUS - ComparisonPopulation.TUFT_RADIUS - HairField.HAIR_LENGTH_M
+	var reach := SWEEP_RADIUS - ComparisonPopulation.TUFT_RADIUS - HairLook.HAIR_LENGTH_M
 	for tuft: int in _nodes.keys():
 		var delta := _population.centers[tuft] - point
 		if Vector2(delta.x, delta.z).length() <= reach:

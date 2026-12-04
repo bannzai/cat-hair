@@ -5,6 +5,8 @@ extends RefCounted
 
 ## 毛を 1 本ずつ持って描くノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 毛の見た目の候補 (毛 1 本の長さ)
+const HairLook := preload("res://scripts/hair_look.gd")
 ## JSON 保存ストレージスクリプト (一時セーブファイルの後片付けに使う)
 const SaveStorageScript := preload("res://scripts/state/save_storage.gd")
 ## 状態管理 autoload スクリプト
@@ -330,7 +332,7 @@ func _check_plucked_spot_stays_clear() -> void:
 		field.remove_hair(id)
 		if root.distance_to(
 			field.get_hair_transform(field.get_hair_id_at_slot(0, 0)).origin
-		) < HairFieldScript.HAIR_LENGTH_M:
+		) < HairLook.HAIR_LENGTH_M:
 			clear = false
 	_check(clear, "抜いた位置から毛 1 本の長さの範囲には、次の毛の根元を描き足さない")
 	field.free()
@@ -341,7 +343,7 @@ func _check_refill_on_tiny_surface() -> void:
 	var field: Node3D = HairFieldScript.new()
 	field.draw_budget = 1
 	field.add_oriented_surface("seat", Transform3D.IDENTITY,
-		Vector2.ONE * HairFieldScript.HAIR_LENGTH_M * 0.01, 1.0)
+		Vector2.ONE * HairLook.HAIR_LENGTH_M * 0.01, 1.0)
 	field.populate(2)
 	field.remove_hair(field.get_hair_id_at_slot(0, 0))
 	_check(field.get_surface_visible_instance_count(0) == 1

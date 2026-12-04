@@ -4,6 +4,8 @@ extends RefCounted
 ## 買う値段 (price) は自動テストプレイ (make simulate。issue #13) の結果で、最初に書いた値の 5 倍にし、手で取る段階を
 ## 10〜15 分にするため最初に買うピンセットだけ最初の値の約 8 倍にした。屋敷の毛が 120,000 本に増えて全員ご機嫌までが
 ## 短くなったため、手で取る段階の後に買う掃除機・粘着シート・吸引車はさらに 3 倍にした (DIRECTION.md「決めたこと」)。
+## ピンセットの 1 回で触れる本数と取りこぼしは、買った直後 (レベル 1) に床・カーペット・ニットのどれでも
+## 1 回で手 (強化前 1 本) の 5 倍以上を取り、ガムテープを超えない値 (7 本・15%) にした (issue #120)。
 ## 消耗品の値段 (refill_price) とほかの値は、触れる版の感想を取るための仮の値のまま
 ## (消耗品は 1 回で取れる毛の売値と釣り合わせてあり、上げると道具を使うほど損になるため変えない)。
 ## 掃除ロボットは issue #11 が足す。
@@ -111,8 +113,8 @@ const TOOLS: Array[Dictionary] = [
 		"kind": KIND_SWEEP,
 		"price": 250,
 		"radius_m": 0.12,
-		"max_hairs": 4,
-		"base_miss_ratio": 0.3,
+		"max_hairs": 7,
+		"base_miss_ratio": 0.15,
 		"good": [MansionLayoutScript.SURFACE_KNIT, MansionLayoutScript.SURFACE_CARPET],
 		"bad": [MansionLayoutScript.SURFACE_FLOOR],
 		"consumable_name": "",

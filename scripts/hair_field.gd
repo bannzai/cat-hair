@@ -18,17 +18,13 @@ enum HairColorGroup {
 }
 
 const SurfaceHit := preload("res://scripts/hair_surface_hit.gd")
+## 毛の見た目の候補と今選んでいる見た目
+const HairLook := preload("res://scripts/hair_look.gd")
 
 ## 再現性のある配置に使う既定シード (試作決定日 2026-11-26 を採用し実行ごとにぶれない配置にする)
 const DEFAULT_SEED: int = 20261126
 ## 表面との Z ファイトを防ぐ浮き量 (m。床・ソファのメッシュ面から 1.2 mm 浮かせる)
 const SURFACE_LIFT_M: float = 0.0012
-## 1 本の毛の基準長 (m。猫の一般的な抜け毛 4〜5 cm を写実寄りスケールで再現)
-const HAIR_LENGTH_M: float = 0.048
-## 描画する毛の先端のローカル座標
-const HAIR_TIP: Vector3 = Vector3(0.0042, 0.0018, HAIR_LENGTH_M)
-## 1 本の毛の根元幅 (m。1280x720 でカメラから約 1 m の距離で 2〜3 px になり視認できる太さ)
-const HAIR_BASE_WIDTH_M: float = 0.0028
 ## 白系統の累積確率境界 (白 34% / 黒 33% / 三毛 33% のほぼ均等 3 分割にする)
 const COLOR_WHITE_THRESHOLD: float = 0.34
 ## 黒系統の累積確率境界 (0.34〜0.67 の 33% を黒系統に割り当てる)
@@ -82,9 +78,39 @@ var _free_head: int = 0
 ## 全表面で共有する 1 本の毛メッシュ
 var _hair_mesh: ArrayMesh = null
 ## 各インスタンスを床の上に置くための毛メッシュの境界。
-var _hair_aabb: AABB = AABB()
+## 置く高さは見た目によらず今までの見た目の境界で決め、見た目を切り替えても毛の位置を変えない
+## (どの見た目も、この境界の内側に収まる形にしてある。selfcheck_hair_look.gd の _check_shapes_fit_placement_box)。
+## 見た目を先に選んでから毛を置いても境界が空にならないよう、作った時に決める
+var _hair_aabb: AABB = compute_mesh_aabb(HairLook.build_mesh(HairLook.LOOK_CLASSIC))
 ## 全表面で共有する毛マテリアル
 var _hair_material: StandardMaterial3D = null
+## _hair_mesh・_hair_material を作った見た目の id (HairLook)
+var _look: StringName = &""
+
+
+## 見た目を選び直した時に置き換えてもらうグループに入り、外れていた間に選び直された見た目に追いつく
+func _enter_tree() -> void:
+	add_to_group(HairLook.GROUP)
+	if _hair_mesh != null and _look != HairLook.current:
+		apply_hair_look()
+
+
+## 描いている毛と床の毛の山を HairLook.current の見た目に置き換える。毛の本数・位置・色は変えない
+func apply_hair_look() -> void:
+	_use_look()
+	for bucket: Dictionary in _buckets:
+		(bucket["multimesh"] as MultiMesh).mesh = _hair_mesh
+		(bucket["instance"] as MultiMeshInstance3D).material_override = _hair_material
+	for spec: Dictionary in _surfaces:
+		if spec.get("fur") != null:
+			(spec["fur"] as FloorFur).apply_hair_look()
+
+
+## HairLook.current の見た目の共有メッシュとマテリアルを作る
+func _use_look() -> void:
+	_look = HairLook.current
+	_hair_mesh = HairLook.build_mesh(_look)
+	_hair_material = HairLook.build_material(_look)
 
 
 ## 総本数を表面ごとの重みに応じて整数配分する (合計は必ず total_count と一致)。
@@ -231,70 +257,6 @@ static func pick_buried_group(counts: PackedInt32Array, rng: RandomNumberGenerat
 		roll -= counts[group]
 		group += 1
 	return group
-
-
-## 1 本の猫の毛のメッシュ (2 セグメント・5 頂点・3 三角形の細い曲がった先細り形状) を作る。
-## 3 セグメント・5 三角形だった形から真ん中の点を抜き、毛 1 本の三角形を 4 割減らした
-## (issue #56 の CI の計測で、毛 24 万本の部屋に入った直後の 1 フレームが 411 ms から 353 ms に減った)
-static func build_hair_mesh() -> ArrayMesh:
-	# 根元 (p0) から先端 (p2) へ弧を描く制御点 (直線ではなく曲がった抜け毛として 1 本ずつ視認でき、先端は床近くへ
-	# 戻る形状)。中ほどの p1 は、3 セグメントの時の 2 つの中間点 (長さの 35%・70% で横 4.5/8.0 mm・高さ 4.2/5.6 mm)
-	# のあいだで弧の膨らみが減らないよう、長さの 50% で両者の平均よりわずかに外側に置き、根元と先端は前と同じにした
-	var p0: Vector3 = Vector3(0.0, 0.0, 0.0)
-	var p1: Vector3 = Vector3(0.0065, 0.0052, HAIR_LENGTH_M * 0.5)
-	var p2: Vector3 = HAIR_TIP
-
-	# 先細りの幅。中ほどの幅は、3 セグメントの時の 1/3 (0.44)・2/3 (0.30) の幅の平均に近い値にし、
-	# 長さの 50% での太さを前の形と揃えた
-	var w0: float = HAIR_BASE_WIDTH_M * 0.5
-	var w1: float = HAIR_BASE_WIDTH_M * 0.38
-
-	var right0: Vector3 = (p1 - p0).cross(Vector3.UP).normalized()
-	var right1: Vector3 = (p2 - p0).cross(Vector3.UP).normalized()
-
-	var vertices: PackedVector3Array = PackedVector3Array([
-		p0 - right0 * w0,
-		p0 + right0 * w0,
-		p1 - right1 * w1,
-		p1 + right1 * w1,
-		p2,
-	])
-
-	var normal_up: Vector3 = Vector3(0.0, 1.0, 0.0)
-	var normals: PackedVector3Array = PackedVector3Array([
-		normal_up,
-		normal_up,
-		normal_up,
-		normal_up,
-		normal_up,
-	])
-
-	var indices: PackedInt32Array = PackedInt32Array([
-		0, 1, 2,
-		1, 3, 2,
-		2, 3, 4,
-	])
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
-
-	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
-
-
-## MultiMesh のインスタンス色をそのまま描画する両面マテリアルを作る
-static func build_hair_material() -> StandardMaterial3D:
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# 獣毛の控えめな艶 (完全マット 1.0 を避け、鏡面ギラつきを抑える 0.72)
-	material.roughness = 0.72
-	material.metallic = 0.0
-	return material
 
 
 ## ArrayMesh の頂点配列から直接ローカル AABB を計算する (headless の Dummy レンダラでも確実に動作)
@@ -538,7 +500,7 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, _refill_rng)
 	# 取った直後の跡に別の根元を出さない。極小の検証用の面でも上限回数で描き足す。
 	for _attempt: int in range(EXCLUSION_RETRY_LIMIT):
-		if xform.origin.distance_squared_to(plucked.origin) >= HAIR_LENGTH_M * HAIR_LENGTH_M:
+		if xform.origin.distance_to(plucked.origin) >= HairLook.HAIR_LENGTH_M:
 			break
 		xform = _random_hair_transform(spec, _hair_aabb, _refill_rng)
 	# 家具の隙間で房の範囲がほぼ埋まる時も、表面で見える本数を保つ。
@@ -834,10 +796,7 @@ func find_hairs_near(
 ## 共有メッシュ・マテリアルを用意し、毛 ID の逆引き配列を total 本分確保する
 func _prepare_shared_resources(total: int) -> void:
 	if _hair_mesh == null:
-		_hair_mesh = build_hair_mesh()
-		_hair_aabb = compute_mesh_aabb(_hair_mesh)
-	if _hair_material == null:
-		_hair_material = build_hair_material()
+		_use_look()
 	_id_to_surface.resize(total)
 	_id_to_slot.resize(total)
 

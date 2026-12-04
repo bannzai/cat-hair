@@ -2,6 +2,8 @@ extends SceneTree
 ## 毛の描画のベンチマーク (描画付きで起動)。
 ## 本数を変えながら 1 部屋に毛を配置し、本数ごとの配置時間・1 フレームの描画時間・
 ## 1 本削除の可否・画面 PNG と輝度統計を JSON (既定 tmp/hairbench.json) に書き出す。
+## 続けて毛の見た目の候補ごとに LOOK_COUNT 本を同じ手順で測り、JSON の looks と hairbench-look-<id>-<本数>.png に書く
+## (同じ実行の中で比べ、ランナーの違いで描画時間がぶれないようにする。issue #121)。
 ## すべての本数を終えたら「hairbench OK」を出して quit(0) する。
 
 ## 音の解放を待つ時間 (AUDIO_RELEASE_TIME_SEC) の単一の正
@@ -12,6 +14,10 @@ const HairFieldScript := preload("res://scripts/hair_field.gd")
 const HeadlessCheck := preload("res://scripts/dev/headless_check.gd")
 ## 計測対象の試作シーン
 const HAIR_PROTOTYPE_SCENE: PackedScene = preload(HeadlessCheck.HAIR_PROTOTYPE_SCENE_PATH)
+## 毛の見た目の候補と今選んでいる見た目
+const HairLook := preload("res://scripts/hair_look.gd")
+## 見た目の候補ごとに測る本数 (DIRECTION.md「判定基準」の、CI で描けることを保つ 10 万本)
+const LOOK_COUNT: int = 100000
 
 ## 全部の毛を 1 本ずつ描いて計る本数の上限。これ以下の本数は描く本数の上限を外して全部描き (issue #6 要件の
 ## 1,000〜1,000,000 本の描画の可否)、超える本数は屋敷と同じ既定の上限 (HairField.DEFAULT_DRAW_BUDGET) で描く
@@ -186,12 +192,23 @@ func _run() -> void:
 	report["results"] = results
 
 	var failed: bool = false
-	for idx: int in range(counts.size()):
-		var target_count: int = counts[idx]
+	var steps: Array[Dictionary] = []
+	for target_count: int in counts:
+		steps.append({"count": target_count, "look": HairLook.current, "list": results, "tag": ""})
+	var looks: Array[Dictionary] = []
+	report["looks"] = looks
+	var default_look: StringName = HairLook.current
+	for look_id: StringName in HairLook.LOOK_IDS:
+		steps.append({"count": LOOK_COUNT, "look": look_id, "list": looks, "tag": "look-%s-" % look_id})
+	for idx: int in range(steps.size()):
+		var step: Dictionary = steps[idx]
+		var target_count: int = int(step["count"])
+		HairLook.select(self, step["look"])
 		var entry: Dictionary = await _measure_count(
-			prototype, target_count, idx == 0, png_dir, png_prefix
+			prototype, target_count, idx == 0, png_dir, png_prefix + "-" + String(step["tag"])
 		)
-		results.append(entry)
+		entry["look"] = String(step["look"])
+		(step["list"] as Array[Dictionary]).append(entry)
 		var json_written: bool = write_json(json_path, report)
 		if not json_written:
 			failed = true
@@ -199,7 +216,7 @@ func _run() -> void:
 		print(
 			(
 				"hairbench count=%d drawn=%d rendered=%s setup_ms=%.2f frame_ms_avg=%.2f mean_lum=%.3f"
-				+ " remove_ok=%s"
+				+ " remove_ok=%s look=%s"
 			)
 			% [
 				target_count,
@@ -209,12 +226,14 @@ func _run() -> void:
 				float(entry["frame_ms_avg"]),
 				float(entry["mean_luminance"]),
 				str(entry["single_remove_ok"]),
+				String(step["look"]),
 			]
 		)
 		if should_abort_step(json_written, bool(entry["rendered"])):
 			failed = true
 			break
 
+	HairLook.select(self, default_look)
 	root.remove_child(prototype)
 	prototype.free()
 	await create_timer(AudioManagerScript.AUDIO_RELEASE_TIME_SEC).timeout
@@ -255,7 +274,7 @@ func _measure_count(
 		target_frames = select_measure_frame_target(frame_idx, elapsed_ms, target_frames)
 		frame_idx += 1
 
-	var png_path: String = "%s/%s-%d.png" % [png_dir, png_prefix, target_count]
+	var png_path: String = "%s/%s%d.png" % [png_dir, png_prefix, target_count]
 	var image: Image = root.get_viewport().get_texture().get_image()
 	var save_status: Error = image.save_png(png_path) if image != null else ERR_UNAVAILABLE
 	var lum_stats: Dictionary = sample_luminance(image)
