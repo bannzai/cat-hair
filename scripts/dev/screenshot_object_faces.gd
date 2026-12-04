@@ -67,12 +67,13 @@ static func _shoot(
 	for candidate: MansionLayout.RoomDef in layout.rooms:
 		if candidate.room_id == obj.room_id:
 			room = candidate
-	var object_basis: Basis = Basis(Vector3.UP, obj.rotation_y)
 	var target: Vector3 = obj.position + Vector3(0.0, obj.size.y * 0.55, 0.0)
 	var distance: float = (
 		maxf(obj.size.x, maxf(obj.size.y, obj.size.z)) * VIEW_DISTANCE_RATIO + VIEW_DISTANCE_MARGIN_M
 	)
-	var camera_position: Vector3 = target + object_basis * view_direction.normalized() * distance
+	var camera_position: Vector3 = (
+		target + Basis(Vector3.UP, obj.rotation_y) * view_direction.normalized() * distance
+	)
 	# 物の背面が壁の近くにある時も壁の外から撮らないよう、カメラを部屋の内側に収める
 	var inner_half: Vector3 = room.size * 0.5 - Vector3.ONE * CAMERA_WALL_MARGIN_M
 	camera.global_position = Vector3(

@@ -505,17 +505,16 @@ func _verify_pluck_on_model_surfaces(main: Node3D, game_state: Node) -> void:
 ## VERTICAL_FACE_TARGETS の縦の面 (ソファの背面・椅子の背もたれ) の毛を、画面中央で狙って 1 回押すと 1 本取れ、
 ## 残り本数が 1 減るか (面が衝突体の内側に入って手で選べないと、残り本数が 0 にならない)
 func _verify_pluck_on_vertical_faces(main: Node3D, game_state: Node) -> void:
-	var world: MansionWorld = main.mansion_world
 	for target: Array in VERTICAL_FACE_TARGETS:
 		var indices: Array[int] = []
 		for obj: MansionLayout.ObjectDef in game_state.current_layout.objects:
 			if obj.object_kind != target[0]:
 				continue
-			var surface_id: StringName = MansionBuilderScript.object_face_surface_id(
-				obj.object_id, target[1]
-			)
 			for index: int in range(game_state.current_layout.surfaces.size()):
-				if game_state.current_layout.surfaces[index].surface_id == surface_id:
+				if (
+					game_state.current_layout.surfaces[index].surface_id
+					== MansionBuilderScript.object_face_surface_id(obj.object_id, target[1])
+				):
 					indices.append(index)
 		_check(not indices.is_empty(), "「%s」の「%s」の面が屋敷にある" % [target[0], target[1]])
 		if indices.is_empty():
@@ -529,7 +528,7 @@ func _verify_pluck_on_vertical_faces(main: Node3D, game_state: Node) -> void:
 		_send_key(false)
 		await _checker.process_frame
 		_check(
-			not world.get_hair_field().has_hair(aimed_id)
+			not main.mansion_world.get_hair_field().has_hair(aimed_id)
 			and game_state.get_total_remaining_hairs() == before_total - 1,
 			"「%s」の「%s」の毛を狙って 1 回押すと、狙った 1 本が取れて残り本数が 1 減る" % [target[0], target[1]],
 		)

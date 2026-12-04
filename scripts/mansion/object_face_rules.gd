@@ -128,14 +128,16 @@ static func measured_extra_specs(object_kind: StringName) -> Array[Dictionary]:
 			specs.append_array(mirrored_specs(&"side", Vector3(0.495, 0.26, -0.30),
 				Vector3(0.495, 0.26, 0.38), Vector3(0.495, 0.38, -0.30), Vector3.RIGHT))
 		MansionLayoutScript.OBJECT_KNIT_CHAIR:
-			# GreenChair_01: 背もたれの前 (-0.29 から上へ後ろに傾く)、後ろ (-0.41〜-0.47)、肘掛けの上 (高さ 0.63〜0.64)。
-			# 肘掛けの下と座面の横は細い木の枠で、毛の付く布の面が無い
+			# GreenChair_01: 背もたれの前 (-0.29 から上へ後ろに傾く)、後ろ (-0.41〜-0.47)、肘掛けの上 (高さ 0.63〜0.64)、
+			# 座面のクッションの横 (高さ 0.31〜0.40。後ろの 0.37 から前の 0.49 へ広がる)。肘掛けの下は細い木の枠で布の面が無い
 			specs.append(rect_spec(&"back_front", Vector3(-0.30, 0.50, -0.295), Vector3(0.30, 0.50, -0.295),
 				Vector3(-0.30, 0.72, -0.295), Vector3.BACK))
 			specs.append(rect_spec(&"back_rear", Vector3(-0.30, 0.68, -0.41), Vector3(0.30, 0.68, -0.41),
 				Vector3(-0.30, 0.90, -0.47), Vector3.FORWARD))
 			specs.append_array(mirrored_specs(&"arm", Vector3(0.42, 0.635, 0.03),
 				Vector3(0.49, 0.635, 0.03), Vector3(0.42, 0.635, 0.28), Vector3.UP))
+			specs.append_array(mirrored_specs(&"side", Vector3(0.37, 0.31, -0.25),
+				Vector3(0.49, 0.31, 0.35), Vector3(0.37, 0.40, -0.25), Vector3.RIGHT))
 	return specs
 
 

@@ -44,6 +44,10 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_vertical_faces_sparser()
 	suite._check_no_wall_or_bottom_faces()
 	suite._check_old_save_with_fewer_faces()
+	suite._check_faces_wall_boundary()
+	suite._check_face_densities_by_hand()
+	suite._check_wall_mounted_back_face()
+	suite._check_found_items_on_primary_faces()
 
 
 ## 条件 condition を label の検証結果として selfcheck に記録する
@@ -148,11 +152,13 @@ func _check_no_wall_or_bottom_faces() -> void:
 			if candidate.room_id == obj.room_id:
 				room = candidate
 		for surface: MansionLayout.SurfaceDef in _object_surfaces(layout, obj):
-			var primary: bool = surface.surface_id == MansionBuilderScript.object_surface_id(obj.object_id)
 			# 法線が真下から 45 度以内の面を、床に接する底の面とみなす (後ろに傾いた背もたれの後ろの面は少し下を向く)
 			if (
 				surface.basis.y.y < -0.7
-				or (not primary and ObjectFaceRules.faces_wall(room, surface))
+				or (
+					surface.surface_id != MansionBuilderScript.object_surface_id(obj.object_id)
+					and ObjectFaceRules.faces_wall(room, surface)
+				)
 			):
 				bad_faces.append(String(surface.surface_id))
 	_check(
@@ -205,6 +211,103 @@ func _check_old_save_with_fewer_faces() -> void:
 	)
 	state.free()
 	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+
+
+## faces_wall の境界: 縦の面の外向きの先の壁 (の中心線) まで 0.24 m なら壁に向いた面、0.26 m なら壁に向いていない面。
+## X 方向と Z 方向の壁のどちらでも同じで、上を向いた面は壁のすぐ横でも壁に向いた面にならない
+func _check_faces_wall_boundary() -> void:
+	var room: MansionLayout.RoomDef = MansionLayoutScript.RoomDef.new()
+	room.size = Vector3(4.0, 3.0, 4.0)
+	_check(
+		ObjectFaceRules.faces_wall(room, _face_toward(Vector3.RIGHT, Vector3(1.76, 0.5, 0.0)))
+		and not ObjectFaceRules.faces_wall(room, _face_toward(Vector3.RIGHT, Vector3(1.74, 0.5, 0.0))),
+		"X 方向の壁まで 0.24 m の縦の面は壁に向いた面、0.26 m の面は壁に向いていない面",
+	)
+	_check(
+		ObjectFaceRules.faces_wall(room, _face_toward(Vector3.FORWARD, Vector3(0.0, 0.5, -1.76)))
+		and not ObjectFaceRules.faces_wall(room, _face_toward(Vector3.FORWARD, Vector3(0.0, 0.5, -1.74))),
+		"Z 方向の壁まで 0.24 m の縦の面は壁に向いた面、0.26 m の面は壁に向いていない面",
+	)
+	_check(
+		not ObjectFaceRules.faces_wall(room, _face_toward(Vector3.UP, Vector3(1.9, 0.5, 1.9))),
+		"上を向いた面は、壁のすぐ横でも壁に向いた面にならない",
+	)
+
+
+## face_densities の配分を手で計算した値と比べる。広さ 1 m2 の上を向いた面と縦の面、物の重み 2 の時、
+## 面積あたりの量は上を向いた面 2 × 2 / 1.35 ≈ 2.963、縦の面はその 0.35 倍 ≈ 1.037。面が 1 つなら物の重みそのまま、
+## 面積が 0 の面だけでも有限の値を返す
+func _check_face_densities_by_hand() -> void:
+	var upward: MansionLayout.SurfaceDef = _face_toward(Vector3.UP, Vector3.ZERO)
+	var vertical: MansionLayout.SurfaceDef = _face_toward(Vector3.BACK, Vector3.ZERO)
+	var densities: Array[float] = ObjectFaceRules.face_densities([upward, vertical], 2.0)
+	_check(
+		absf(densities[0] - 4.0 / 1.35) < 0.0001 and absf(densities[1] - 1.4 / 1.35) < 0.0001,
+		"上を向いた面と縦の面の面積あたりの量が手で計算した値 (%.4f, %.4f) と一致する (%.4f, %.4f)"
+		% [4.0 / 1.35, 1.4 / 1.35, densities[0], densities[1]],
+	)
+	_check(
+		absf(ObjectFaceRules.face_densities([upward], 1.6)[0] - 1.6) < 0.0001,
+		"面が 1 つの物は、面積あたりの量が物の重みと同じ",
+	)
+	var empty_face: MansionLayout.SurfaceDef = _face_toward(Vector3.UP, Vector3.ZERO)
+	empty_face.extents = Vector2.ZERO
+	_check(
+		is_finite(ObjectFaceRules.face_densities([empty_face], 1.0)[0]),
+		"面積が 0 の面だけの物でも、面積あたりの量が有限の値になる",
+	)
+
+
+## 壁から離して置いても、壁に掛けた物 (wall_mounted) の後ろ向きの面 (上着の背) は登録せず、
+## 壁に掛けていない同じ物では登録するか (壁までの距離の判定とは別の条件だけを確かめる)
+func _check_wall_mounted_back_face() -> void:
+	var room: MansionLayout.RoomDef = MansionLayoutScript.RoomDef.new()
+	room.room_id = &"room_test"
+	room.size = Vector3(8.0, 3.0, 8.0)
+	var registered: Array[bool] = []
+	for wall_mounted: bool in [true, false]:
+		var layout: MansionLayout = MansionLayoutScript.new()
+		var obj: MansionLayout.ObjectDef = MansionLayoutScript.ObjectDef.new()
+		obj.object_id = &"obj_test"
+		obj.room_id = room.room_id
+		obj.object_kind = MansionLayoutScript.OBJECT_SUIT_RACK
+		obj.surface_type = MansionLayoutScript.SURFACE_SUIT
+		obj.size = Vector3(0.6, 1.6, 0.3)
+		obj.wall_mounted = wall_mounted
+		MansionBuilderScript._add_object_surfaces(layout, room, obj, 1.0, false)
+		registered.append(
+			layout.find_surface(MansionBuilderScript.object_face_surface_id(obj.object_id, &"back")) != null
+		)
+	_check(
+		registered == [false, true],
+		"部屋の中央に置いた上着の背は、壁に掛けた物なら登録せず、壁に掛けていない物なら登録する (%s)" % str(registered),
+	)
+
+
+## 既定の屋敷の探し物の置き場所が、どれも物の主な面 (座面・天面・上着の前) にあり、背面や肘掛けの面に無いか
+func _check_found_items_on_primary_faces() -> void:
+	var layout: MansionLayout = MansionBuilderScript.build_layout(MansionTuningScript.new())
+	var primary_ids: Dictionary = {}
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		primary_ids[MansionBuilderScript.object_surface_id(obj.object_id)] = true
+	var off_primary: Array[String] = []
+	for spot: MansionLayout.FoundItemSpotDef in layout.found_item_spots:
+		if not primary_ids.has(spot.surface_id):
+			off_primary.append(String(spot.surface_id))
+	_check(
+		not layout.found_item_spots.is_empty() and off_primary.is_empty(),
+		"探し物の置き場所がどれも物の主な面にある (主な面でない置き場所: %s)" % ", ".join(off_primary),
+	)
+
+
+## 法線 normal を向き、中心が center で 1 m 四方 (extents 1 × 1) の面
+static func _face_toward(normal: Vector3, center: Vector3) -> MansionLayout.SurfaceDef:
+	var surface: MansionLayout.SurfaceDef = MansionLayoutScript.SurfaceDef.new()
+	surface.center = center
+	# 面の決まり (上を向いた面か・壁に向いた面か) は法線 (局所 +Y) だけを読むため、ほかの 2 軸は決まった向きにする
+	surface.basis = Basis(Vector3.RIGHT, normal, Vector3.BACK)
+	surface.extents = Vector2.ONE
+	return surface
 
 
 ## 物 obj の毛の面 (主な面と、登録されたほかの面) を layout の並びで返す
