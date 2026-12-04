@@ -28,10 +28,11 @@ const MODEL_OBJECT_KINDS: Array[StringName] = [
 	MansionLayout.OBJECT_CHEST,
 ]
 ## 縦の面の毛を手で取れるかを確かめる面 (物の種類と、MansionBuilder.object_local_faces の面の名前)。
-## issue #123 の完了条件が名指しした、ソファの背面と椅子の背もたれ
+## issue #123 の完了条件が名指しした、ソファの背面と椅子の背もたれと、衝突体に近い椅子の座面の横
 const VERTICAL_FACE_TARGETS: Array[Array] = [
 	[MansionLayout.OBJECT_SOFA, &"back_rear"],
 	[MansionLayout.OBJECT_KNIT_CHAIR, &"back_front"],
+	[MansionLayout.OBJECT_KNIT_CHAIR, &"side_right"],
 ]
 
 ## 検証結果を記録する integration の SceneTree 参照

@@ -12,6 +12,8 @@ const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 物の種別ごとの既製の 3D モデルと、物の箱に合わせて置く関数
 const FurnitureModels := preload("res://scripts/mansion/furniture_models.gd")
+## 物の毛の面の決まり (ニット椅子の座面の横の面の位置)
+const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
 ## 買取業者の体の既製の 3D モデル (OpenGameArt の CC0 の人の模型。顔の写真を単色にして書き出したもの。
 ## 変換は scripts/assets/convert_models.py、出典は assets/CREDITS.md)。glTF の +Z に顔を向けて立つ
 const TRADER_SCENE: PackedScene = preload("res://assets/models/buyer.glb")
@@ -619,13 +621,16 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 	elif obj.object_kind == MansionLayoutScript.OBJECT_KNIT_CHAIR:
 		var throw_center: Vector3 = MansionBuilderScript.KNIT_THROW_CENTER_RATIO * obj.size
 		var throw_size: Vector3 = MansionBuilderScript.KNIT_THROW_SIZE_RATIO * obj.size
-		# 衝突体は掛け布の下面までの台 (座面) と、背もたれの板にする。掛け布の上面の毛を手前から遮らない
+		# 衝突体は掛け布の下面までの台 (座面) と、背もたれの板にする。掛け布の上面の毛を手前から遮らない。
+		# 座面の台の幅は座面のクッションの横の面の後ろの端の内側に収め、横の面の毛を遮らない
 		var seat_top: float = throw_center.y - throw_size.y * 0.5
 		_add_collision_box(
 			object_root,
 			"ChairSeat",
 			Vector3(0.0, seat_top * 0.5, 0.0),
-			Vector3(object_width, seat_top, object_depth),
+			Vector3(
+				object_width * ObjectFaceRules.KNIT_CHAIR_SIDE_BACK_X_RATIO * 2.0, seat_top, object_depth
+			),
 		)
 		_add_collision_box(
 			object_root,

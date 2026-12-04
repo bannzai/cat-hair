@@ -16,6 +16,10 @@ const UPWARD_FACE_MAX_TILT_RAD: float = 0.5236
 ## 縦の面の外向きの先にある壁 (の中心線) までの距離がこれより近い面は、壁に付いて見えず手が届かない面として登録しない (m)。
 ## 壁の厚みの半分 0.07 m と、家具を壁際に置く余白 (WALL_CLEARANCE_M 0.20 m) の間の値で、壁に寄せて置いた物の背面だけが当たる
 const FACE_WALL_GAP_M: float = 0.25
+## ニット椅子 (GreenChair_01) の座面のクッションの横の面の、後ろの端の X (物の幅に対する比率)。クッションの横は後ろの
+## 0.37 から前の 0.49 へ広がる (横から当てた線で測った)。MansionWorld の座面の衝突体の幅もこの内側に収め、横の面の毛を
+## 衝突体が遮らないようにする
+const KNIT_CHAIR_SIDE_BACK_X_RATIO: float = 0.37
 
 ## 1 つの物の面 surfaces の、面積あたりの毛の量 (面と同じ並び)。縦の面は上を向いた面の
 ## VERTICAL_FACE_DENSITY_RATIO 倍にし、物の面全体の面積あたりの平均が object_weight になるようにする
@@ -136,8 +140,8 @@ static func measured_extra_specs(object_kind: StringName) -> Array[Dictionary]:
 				Vector3(-0.30, 0.90, -0.47), Vector3.FORWARD))
 			specs.append_array(mirrored_specs(&"arm", Vector3(0.42, 0.635, 0.03),
 				Vector3(0.49, 0.635, 0.03), Vector3(0.42, 0.635, 0.28), Vector3.UP))
-			specs.append_array(mirrored_specs(&"side", Vector3(0.37, 0.31, -0.25),
-				Vector3(0.49, 0.31, 0.35), Vector3(0.37, 0.40, -0.25), Vector3.RIGHT))
+			specs.append_array(mirrored_specs(&"side", Vector3(KNIT_CHAIR_SIDE_BACK_X_RATIO, 0.31, -0.25),
+				Vector3(0.49, 0.31, 0.35), Vector3(KNIT_CHAIR_SIDE_BACK_X_RATIO, 0.40, -0.25), Vector3.RIGHT))
 	return specs
 
 
