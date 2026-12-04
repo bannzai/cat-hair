@@ -160,13 +160,13 @@ static func _ribbon(
 	var centers: PackedVector3Array = PackedVector3Array()
 	for i: int in range(segments + 1):
 		var t: float = float(i) / segments
-		# 弧は先端の手前 (長さの 90%) で横の振れが戻り切らず、先がわずかに外を向く寝た毛の形にする
-		var side: float = (
+		# 横の振れは、弧なら先端の手前 (長さの 90%) で戻り切らず、先がわずかに外を向く寝た毛の形にする
+		centers.append(Vector3(
 			sway * sin(PI * t * 0.9) if wave == 0.0
-			else BOX_CENTER_X + sway * sin(TAU * wave * t)
-		)
-		var z: float = RIBBON_START_Z + (HAIR_LENGTH_M - RIBBON_START_Z) * t
-		centers.append(Vector3(side, lift * sin(PI * t), z))
+			else BOX_CENTER_X + sway * sin(TAU * wave * t),
+			lift * sin(PI * t),
+			RIBBON_START_Z + (HAIR_LENGTH_M - RIBBON_START_Z) * t,
+		))
 	var vertices: PackedVector3Array = PackedVector3Array()
 	var indices: PackedInt32Array = PackedInt32Array()
 	for i: int in range(segments):

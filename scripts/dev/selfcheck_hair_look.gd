@@ -154,9 +154,11 @@ func _check_select_swaps_drawn_hairs(tree: SceneTree) -> void:
 		(multimesh.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == 11,
 		"くるんと曲がる見た目を選ぶと、描いている毛の形が 11 頂点の毛に置き換わる",
 	)
-	var instance: MultiMeshInstance3D = field._buckets[0]["instance"]
 	_check(
-		(instance.material_override as StandardMaterial3D).rim_enabled,
+		(
+			(field._buckets[0]["instance"] as MultiMeshInstance3D).material_override
+			as StandardMaterial3D
+		).rim_enabled,
 		"くるんと曲がる見た目を選ぶと、描いている毛の素材が縁の明るい素材に置き換わる",
 	)
 	_check(
