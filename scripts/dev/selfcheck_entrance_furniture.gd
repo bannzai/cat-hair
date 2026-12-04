@@ -31,12 +31,11 @@ static func run(checker: SceneTree, layout: MansionLayout) -> void:
 				checker._check(not obj.wall_mounted and is_zero_approx(obj.position.y),
 					"別室と玄関の二着目以降のスーツは床に置く")
 	checker._check(found_jacket, "玄関に壁掛けのスーツがある")
-	# 玄関と、同じ並びの家具を持つ別室 (部屋ごとに OBJECT_PRESETS を続けて使うため、部屋の先頭の種類が玄関と同じ
-	# 一覧の先頭に戻る部屋) で最初の机を比較する。
-	var objects_per_room: int = ceili(float(layout.objects.size()) / float(layout.rooms.size()))
+	# 玄関と、同じ並びの家具を持つ別室 (置かれた物の種類を部屋ごとに並べ、玄関と同じ並びになった部屋) で最初の机を
+	# 比較する。並びは置かれた物から読み、物の種類を部屋に割り振る式を使わない
 	var same_order_room: int = -1
 	for room_index: int in range(1, layout.rooms.size()):
-		if (room_index * objects_per_room) % MansionBuilder.OBJECT_PRESETS.size() == 0:
+		if _room_kinds(layout, room_index) == _room_kinds(layout, 0):
 			same_order_room = room_index
 			break
 	checker._check(same_order_room > 0, "玄関と同じ並びの家具を持つ別室がある")
@@ -50,3 +49,12 @@ static func run(checker: SceneTree, layout: MansionLayout) -> void:
 				found_table = true
 				break
 		checker._check(found_table, "比較する部屋に机がある")
+
+
+## 部屋 room_index に置かれた物の種類を、置いた順に並べて返す
+static func _room_kinds(layout: MansionLayout, room_index: int) -> Array[StringName]:
+	var kinds: Array[StringName] = []
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if obj.room_id == layout.rooms[room_index].room_id:
+			kinds.append(obj.object_kind)
+	return kinds

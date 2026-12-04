@@ -327,8 +327,6 @@ static func _build_objects_and_surfaces(layout: MansionLayout, tuning: MansionTu
 	var per_room_counts: Array[int] = []
 	per_room_counts.resize(room_count)
 	per_room_counts.fill(0)
-	# 部屋ごとの物の数 (多い部屋の数)。部屋の順に OBJECT_PRESETS を続けて使い、物の数が種類の数以上ならどの種類も置かれる
-	var objects_per_room: int = ceili(float(tuning.object_count) / float(room_count))
 	var entrance_weight: float = FLOOR_HAIR_WEIGHT
 
 	for obj_idx: int in range(tuning.object_count):
@@ -338,7 +336,9 @@ static func _build_objects_and_surfaces(layout: MansionLayout, tuning: MansionTu
 		per_room_counts[room_idx] = local_idx + 1
 
 		var preset: Dictionary = OBJECT_PRESETS[
-			(room_idx * objects_per_room + local_idx) % OBJECT_PRESETS.size()
+			# 部屋の順に OBJECT_PRESETS を続けて使い (部屋ごとの物の数は多い部屋の数)、物の数が種類の数以上ならどの種類も置く
+			(room_idx * ceili(float(tuning.object_count) / float(room_count)) + local_idx)
+			% OBJECT_PRESETS.size()
 		]
 		var obj: MansionLayout.ObjectDef = MansionLayoutScript.ObjectDef.new()
 		obj.object_id = StringName("obj_%d_%s" % [obj_idx, String(preset["kind"])])

@@ -49,6 +49,8 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_wall_mounted_back_face()
 	suite._check_found_items_on_primary_faces()
 	suite._check_object_weight_kept()
+	suite._check_wall_side_face_not_registered()
+	suite._check_upward_face_tilt_boundary()
 
 
 ## 条件 condition を label の検証結果として selfcheck に記録する
@@ -83,8 +85,7 @@ func _check_faces_registered_with_hairs() -> void:
 			var surface_id: StringName = MansionBuilderScript.object_face_surface_id(
 				obj.object_id, face["name"]
 			)
-			var surface: MansionLayout.SurfaceDef = layout.find_surface(surface_id)
-			if surface == null:
+			if layout.find_surface(surface_id) == null:
 				continue
 			registered += 1
 			if _hair_count(progress, surface_id) <= 0:
@@ -322,6 +323,45 @@ func _check_object_weight_kept() -> void:
 	_check(
 		checked > 0 and mismatched.is_empty(),
 		"玄関の外の物の面の重みの合計が、物の種類の重みと一致する (違う物: %s)" % ", ".join(mismatched),
+	)
+
+
+## 壁に掛けていない物でも、背面を壁から 0.1 m に寄せて置くと背面 (壁に向いた面) を登録せず、部屋の中央に置くと登録するか
+## (壁に掛けた物の条件とは別の、壁までの距離の条件だけを確かめる)
+func _check_wall_side_face_not_registered() -> void:
+	var room: MansionLayout.RoomDef = MansionLayoutScript.RoomDef.new()
+	room.room_id = &"room_test"
+	room.size = Vector3(8.0, 3.0, 8.0)
+	var registered: Array[bool] = []
+	for back_z: float in [-3.9, 0.0]:
+		var layout: MansionLayout = MansionLayoutScript.new()
+		var obj: MansionLayout.ObjectDef = MansionLayoutScript.ObjectDef.new()
+		obj.object_id = &"obj_test"
+		obj.room_id = room.room_id
+		obj.object_kind = MansionLayoutScript.OBJECT_CHEST
+		obj.surface_type = MansionLayoutScript.SURFACE_FURNITURE
+		obj.size = Vector3(1.2, 1.2, 0.6)
+		obj.position = Vector3(0.0, 0.0, back_z + 0.3)
+		MansionBuilderScript._add_object_surfaces(layout, room, obj, 1.0, false)
+		registered.append(
+			layout.find_surface(MansionBuilderScript.object_face_surface_id(obj.object_id, &"back")) != null
+		)
+	_check(
+		registered == [false, true],
+		"壁に掛けていないたんすの背面は、壁際なら登録せず、部屋の中央なら登録する (%s)" % str(registered),
+	)
+
+
+## is_upward_face の境界: 法線が真上から 29 度の面は上を向いた面、31 度の面は縦の面
+func _check_upward_face_tilt_boundary() -> void:
+	_check(
+		ObjectFaceRules.is_upward_face(
+			_face_toward(Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(29.0)), Vector3.ZERO)
+		)
+		and not ObjectFaceRules.is_upward_face(
+			_face_toward(Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(31.0)), Vector3.ZERO)
+		),
+		"法線が真上から 29 度の面は上を向いた面、31 度の面は縦の面",
 	)
 
 
