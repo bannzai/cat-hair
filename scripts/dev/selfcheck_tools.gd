@@ -49,6 +49,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_tool_catalog()
 	suite._check_miss_ratio()
+	suite._check_tweezers_yield()
 	suite._check_prices_and_consumables()
 	suite._check_hair_prices()
 	suite._check_cleanliness_mood_and_fee()
@@ -192,6 +193,49 @@ func _check_miss_ratio() -> void:
 		and not ToolRulesScript.is_missed(0.5, 0.3),
 		"乱数が取りこぼしの割合より小さい時だけ、その毛が残る (同じ値は取れる)",
 	)
+
+
+## 買った直後のピンセット (レベル 1) を毛が十分にある床・カーペット・ニットに 1 回かけた時に取れる本数の見込み
+## (1 回で触れる本数 × (1 − 取りこぼし)) が、強化前の手 (1 回 1 本) の 5 倍以上で、ガムテープの見込みを超えないか
+## (issue #120)。期待値はテスト対象の計算で出し直さず、カタログの値 (ピンセット 7 本・15%、ガムテープ 25 本・45%、
+## 得意 ×0.5・不得意 ×1.6) から手で計算した値で固定する
+func _check_tweezers_yield() -> void:
+	var expected: Dictionary = {
+		# 床はピンセットの不得意 (7 × (1 − 0.24) = 5.32)・ガムテープはどちらでもない (25 × 0.55 = 13.75)
+		MansionLayoutScript.SURFACE_FLOOR: [5.32, 13.75],
+		# カーペットとニットはピンセットの得意 (7 × (1 − 0.075) = 6.475)・ガムテープの不得意 (25 × 0.28 = 7.0)
+		MansionLayoutScript.SURFACE_CARPET: [6.475, 7.0],
+		MansionLayoutScript.SURFACE_KNIT: [6.475, 7.0],
+	}
+	var tweezers: StringName = ToolCatalogScript.TOOL_TWEEZERS
+	var tape: StringName = ToolCatalogScript.TOOL_PACKING_TAPE
+	var hand_per_use: float = 1.0
+	for surface_type: StringName in expected:
+		var tweezers_yield: float = _expected_yield(tweezers, surface_type)
+		var tape_yield: float = _expected_yield(tape, surface_type)
+		_check(
+			is_equal_approx(tweezers_yield, expected[surface_type][0])
+			and is_equal_approx(tape_yield, expected[surface_type][1]),
+			"%s でピンセットの見込みは %s 本・ガムテープは %s 本 (実際: %f / %f)"
+			% [surface_type, expected[surface_type][0], expected[surface_type][1],
+				tweezers_yield, tape_yield],
+		)
+		_check(
+			tweezers_yield >= 5.0 * hand_per_use and tweezers_yield <= tape_yield,
+			"%s でピンセットの見込み %f 本は手 (1 本) の 5 倍以上で、ガムテープ %f 本を超えない"
+			% [surface_type, tweezers_yield, tape_yield],
+		)
+	var text: String = ToolShopPanelScript.describe_tool(tweezers, null)
+	_check(
+		text.contains("取りこぼし 15%") and text.contains("得意: ") and text.contains("不得意: 床"),
+		"道具を買う画面のピンセットの説明は変えた後の取りこぼし 15%% と得意・不得意を出す (実際: %s)" % text,
+	)
+
+
+## 毛が十分にある tool_id の道具をレベル 1 で surface_type に 1 回かけた時に取れる本数の見込み
+func _expected_yield(tool_id: StringName, surface_type: StringName) -> float:
+	var max_hairs: int = int(ToolCatalogScript.find_tool(tool_id)["max_hairs"])
+	return max_hairs * (1.0 - ToolRulesScript.miss_ratio(tool_id, 1, surface_type))
 
 
 ## レベルを上げる値段・消耗品で使えるか・お金で買えるか・手の強化の値段が想定どおりで、上限で買えなくなるか

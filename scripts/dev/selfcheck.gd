@@ -38,6 +38,12 @@ const AudioSettings := preload("res://scripts/audio/audio_settings.gd")
 const MovieScript := preload("res://scripts/dev/movie.gd")
 ## 屋敷・セーブ・調整値・プレイヤー純粋判定の検証スイート
 const SelfcheckMansion := preload("res://scripts/dev/selfcheck_mansion.gd")
+## BGM と効果音の大きさの設定の検証スイート
+const SelfcheckAudioVolume := preload("res://scripts/dev/selfcheck_audio_volume.gd")
+## 毛の見た目の候補の検証スイート
+const SelfcheckHairLook := preload("res://scripts/dev/selfcheck_hair_look.gd")
+## 毛の見た目の候補と今選んでいる見た目
+const HairLook := preload("res://scripts/hair_look.gd")
 ## 見た目の試作 (部屋・手・画面の表示) の検証スイート
 const SelfcheckLook := preload("res://scripts/dev/selfcheck_look.gd")
 ## 手で毛を取るルール・毛の照会・表面の向きの検証スイート
@@ -70,6 +76,7 @@ func _initialize() -> void:
 	_check_audio_catalog()
 	_check_audio_settings_persistence()
 	_check_audio_settings_bus_mute()
+	SelfcheckAudioVolume.run_all(self)
 	_check_audio_manager_guards()
 	_check_movie_frame_calculations()
 	SelfcheckMansion.run_all(self)
@@ -81,6 +88,7 @@ func _initialize() -> void:
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
 	await SelfcheckHairBudget.run_all(self)
+	await SelfcheckHairLook.run_all(self)
 	_finish()
 
 
@@ -265,9 +273,9 @@ func _check_scenebench_summarize() -> void:
 	)
 
 
-## 1 本の毛メッシュが細い曲がった形状 (複数頂点・横と高さのカーブあり) であるか
+## 今までの見た目の 1 本の毛メッシュが細い曲がった形状 (複数頂点・横と高さのカーブあり) であるか
 func _check_hair_mesh_shape() -> void:
-	var mesh: ArrayMesh = HairFieldScript.build_hair_mesh()
+	var mesh: ArrayMesh = HairLook.build_mesh(HairLook.LOOK_CLASSIC)
 	_check(mesh.get_surface_count() == 1, "毛メッシュに 1 サーフェスある")
 	var arrays: Array = mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -350,9 +358,9 @@ func _check_hair_field_populate_and_remove() -> void:
 	# 10 本配置 (floor 7 本: ID 0..6, sofa 3 本: ID 7..9)
 	_check(field.populate(10, 12345) == 10 and field.get_remaining_count() == 10, "10 本配置できる")
 	# 配置した毛が Identity ではなく実座標と非透明色を持ち、全頂点が表面高さ以上に収まること
-	var hair_vertices: PackedVector3Array = HairFieldScript.build_hair_mesh().surface_get_arrays(0)[
-		Mesh.ARRAY_VERTEX
-	]
+	var hair_vertices: PackedVector3Array = (
+		HairLook.build_mesh(HairLook.current).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	)
 	var all_above_surface: bool = true
 	var all_opaque_color: bool = true
 	for hair_id: int in range(10):

@@ -80,6 +80,7 @@ func _run() -> void:
 	_check_stream_load_errors(audio_manager)
 	_check_sfx_pool_round_robin(audio_manager)
 	_check_settings_screen_toggles(audio_manager, audio_main, settings_path)
+	load("res://scripts/dev/integration_audio_volume.gd").verify(self, audio_main)
 	await _check_reload_persisted_settings(audio_manager, settings_path)
 	_check_focus_pause_resume(audio_manager)
 
@@ -102,6 +103,7 @@ func _run() -> void:
 	await IntegrationLook.verify_look_prototype_room(self, main, game_state)
 	await IntegrationDefaultCount.run_all(self, main, game_state)
 	await _verify_dev_panel_keys_and_rebuild(main, game_state)
+	await load("res://scripts/dev/integration_hair_look.gd").run_all(self, main, game_state)
 	var comparison_error: String = await HairComparisonCheck.run(
 		self, main, TEST_SAVE_PATH)
 	_check(comparison_error.is_empty(), "4 方式の毛の回収・保存・復元 " + comparison_error)
@@ -361,7 +363,7 @@ func _check_settings_screen_toggles(
 	_check_button_sfx_played(audio_manager, count_before_bgm, "BGM トグル切替")
 	_check(AudioServer.is_bus_mute(bgm_bus_index), "設定画面で BGM を切ると BGM バスが消音になる")
 	_check(not AudioServer.is_bus_mute(sfx_bus_index), "BGM を切っても SFX バスは消音にならない")
-	_check(not audio_manager.is_bgm_enabled(), "AudioManager の BGM 設定がオフになる")
+	_check(not audio_manager.is_bus_enabled(AudioCatalog.BUS_BGM), "AudioManager の BGM 設定がオフになる")
 	var saved_after_bgm: RefCounted = AudioSettings.new()
 	_check(
 		saved_after_bgm.load_from_path(settings_path) == OK
@@ -419,8 +421,8 @@ func _check_settings_screen_toggles(
 	close_button.pressed.emit()
 	_check(not panel.visible, "閉じるボタンで設定画面が閉じる")
 	_check_button_sfx_played(audio_manager, count_before_close, "閉じるボタン押下")
-	audio_manager.set_bgm_enabled(false)
-	audio_manager.set_sfx_enabled(true)
+	audio_manager.set_bus_enabled(AudioCatalog.BUS_BGM, false)
+	audio_manager.set_bus_enabled(AudioCatalog.BUS_SFX, true)
 	settings_button.pressed.emit()
 	_check(
 		(not bgm_toggle.button_pressed) and sfx_toggle.button_pressed,
@@ -446,8 +448,8 @@ func _check_reload_persisted_settings(
 	boot_manager.settings_path = settings_path
 	root.add_child(boot_manager)
 	_check(
-		not boot_manager.is_bgm_enabled()
-		and not boot_manager.is_sfx_enabled()
+		not boot_manager.is_bus_enabled(AudioCatalog.BUS_BGM)
+		and not boot_manager.is_bus_enabled(AudioCatalog.BUS_SFX)
 		and AudioServer.is_bus_mute(bgm_bus_index)
 		and AudioServer.is_bus_mute(sfx_bus_index),
 		"起動時 (_ready) のみで保存済み設定 (false, false) と BGM・SFX バス消音が復元される"
