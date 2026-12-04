@@ -58,17 +58,23 @@ func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
 
 
-## 既定の調整値で作った屋敷に、OBJECT_PRESETS のどの種類の物も 1 つ以上置かれるか
+## 既定の調整値で作った屋敷と、物の数が部屋の数で割り切れない屋敷 (6 部屋に物 10 個・3 部屋に物 10 個) に、
+## OBJECT_PRESETS のどの種類の物も 1 つ以上置かれるか
 func _check_every_kind_placed() -> void:
-	var layout: MansionLayout = MansionBuilderScript.build_layout(MansionTuningScript.new())
-	var placed: Dictionary = {}
-	for obj: MansionLayout.ObjectDef in layout.objects:
-		placed[obj.object_kind] = true
-	for preset: Dictionary in MansionBuilderScript.OBJECT_PRESETS:
-		_check(
-			placed.has(preset["kind"]),
-			"既定の屋敷に「%s」が 1 つ以上置かれる" % String(preset["kind"]),
-		)
+	for counts: Vector2i in [Vector2i(0, 0), Vector2i(6, 10), Vector2i(3, 10)]:
+		var tuning: MansionTuning = MansionTuningScript.new()
+		if counts.x > 0:
+			tuning.room_count = counts.x
+			tuning.object_count = counts.y
+		var placed: Dictionary = {}
+		for obj: MansionLayout.ObjectDef in MansionBuilderScript.build_layout(tuning).objects:
+			placed[obj.object_kind] = true
+		for preset: Dictionary in MansionBuilderScript.OBJECT_PRESETS:
+			_check(
+				placed.has(preset["kind"]),
+				"%d 部屋に物 %d 個の屋敷に「%s」が 1 つ以上置かれる"
+				% [tuning.room_count, tuning.object_count, String(preset["kind"])],
+			)
 
 
 ## 既定の屋敷の物ごとに、壁に向いていない面がすべて登録され、どの面の毛も 0 本でないか。

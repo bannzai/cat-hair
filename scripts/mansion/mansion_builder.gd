@@ -336,8 +336,13 @@ static func _build_objects_and_surfaces(layout: MansionLayout, tuning: MansionTu
 		per_room_counts[room_idx] = local_idx + 1
 
 		var preset: Dictionary = OBJECT_PRESETS[
-			# 部屋の順に OBJECT_PRESETS を続けて使い (部屋ごとの物の数は多い部屋の数)、物の数が種類の数以上ならどの種類も置く
-			(room_idx * ceili(float(tuning.object_count) / float(room_count)) + local_idx)
+			# 部屋の順に OBJECT_PRESETS を続けて使う (部屋の最初の物の番号は、前の部屋に置く物の数の合計。物は部屋に
+			# 1 つずつ順に配るため、最初の object_count % room_count 部屋は 1 つ多い)。物の数が種類の数以上ならどの種類も置く
+			(
+				room_idx * floori(float(tuning.object_count) / float(room_count))
+				+ mini(room_idx, tuning.object_count % room_count)
+				+ local_idx
+			)
 			% OBJECT_PRESETS.size()
 		]
 		var obj: MansionLayout.ObjectDef = MansionLayoutScript.ObjectDef.new()
