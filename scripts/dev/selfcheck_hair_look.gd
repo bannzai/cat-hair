@@ -110,11 +110,17 @@ func _check_materials_and_textures() -> void:
 	)
 
 
-## どの見た目を選んでいても、配置した毛の全頂点が表面の高さ以上に収まるか
+## どの見た目を選んでいても、配置した毛の全頂点が表面の高さ以上に収まるか。
+## 見た目を毛を置く前に選び直した時 (hairbench の順) も、置く高さの境界が空にならず同じく収まるか
 func _check_placed_hairs_stay_above_surface() -> void:
 	for look_id: StringName in HairLook.LOOK_IDS:
 		HairLook.current = look_id
 		var field: Node3D = HairFieldScript.new()
+		field.apply_hair_look()
+		_check(
+			field._hair_aabb.size.length() > 0.0,
+			"見た目 %s を毛を置く前に選び直しても、置く高さの境界が空にならない" % look_id,
+		)
 		field.add_surface("floor", Vector3(-1.0, 0.0, -1.0), Vector3(1.0, 0.0, 1.0), 0.7)
 		field.add_surface("sofa", Vector3(-0.5, 0.4, -0.5), Vector3(0.5, 0.4, 0.5), 0.3)
 		field.populate(30, 12345)
@@ -148,9 +154,11 @@ func _check_select_swaps_drawn_hairs(tree: SceneTree) -> void:
 		(multimesh.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() == 11,
 		"くるんと曲がる見た目を選ぶと、描いている毛の形が 11 頂点の毛に置き換わる",
 	)
-	var instance: MultiMeshInstance3D = field._buckets[0]["instance"]
 	_check(
-		(instance.material_override as StandardMaterial3D).rim_enabled,
+		(
+			(field._buckets[0]["instance"] as MultiMeshInstance3D).material_override
+			as StandardMaterial3D
+		).rim_enabled,
 		"くるんと曲がる見た目を選ぶと、描いている毛の素材が縁の明るい素材に置き換わる",
 	)
 	_check(
