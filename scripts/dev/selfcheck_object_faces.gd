@@ -48,6 +48,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_face_densities_by_hand()
 	suite._check_wall_mounted_back_face()
 	suite._check_found_items_on_primary_faces()
+	suite._check_object_weight_kept()
 
 
 ## 条件 condition を label の検証結果として selfcheck に記録する
@@ -297,6 +298,30 @@ func _check_found_items_on_primary_faces() -> void:
 	_check(
 		not layout.found_item_spots.is_empty() and off_primary.is_empty(),
 		"探し物の置き場所がどれも物の主な面にある (主な面でない置き場所: %s)" % ", ".join(off_primary),
+	)
+
+
+## 玄関の外の物は、面ごとの重み (hair_weight) の合計が物の種類の重み (OBJECT_PRESETS の weight) と一致し、
+## 面が 1 つだった時と物 1 つ分の毛の量が変わらないか
+func _check_object_weight_kept() -> void:
+	var layout: MansionLayout = MansionBuilderScript.build_layout(MansionTuningScript.new())
+	var preset_weights: Dictionary = {}
+	for preset: Dictionary in MansionBuilderScript.OBJECT_PRESETS:
+		preset_weights[preset["kind"]] = float(preset["weight"])
+	var mismatched: Array[String] = []
+	var checked: int = 0
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if obj.room_id == layout.rooms[0].room_id:
+			continue
+		var weight_sum: float = 0.0
+		for surface: MansionLayout.SurfaceDef in _object_surfaces(layout, obj):
+			weight_sum += surface.hair_weight
+		checked += 1
+		if absf(weight_sum - float(preset_weights[obj.object_kind])) > 0.0001:
+			mismatched.append("%s %.4f" % [String(obj.object_id), weight_sum])
+	_check(
+		checked > 0 and mismatched.is_empty(),
+		"玄関の外の物の面の重みの合計が、物の種類の重みと一致する (違う物: %s)" % ", ".join(mismatched),
 	)
 
 

@@ -68,6 +68,14 @@ const TRADER_HEIGHT_M: float = 1.6
 
 ## 買取業者を狙える範囲と足元に毛を置かない範囲の半幅 (m)。
 const TRADER_HALF_SIZE := Vector2(0.28, 0.16)
+## 上着の襟の高さ (m)。大人の上着の襟の立ち上がり (5〜8 cm) の見当
+const SUIT_COLLAR_HEIGHT_M: float = 0.07
+## 襟元からのぞくシャツとネクタイの厚み (m)。前身頃から浮いて見えない薄さで、ちらつかずに描ける厚み
+const SUIT_SHIRT_THICKNESS_M: float = 0.006
+## シャツを前身頃の前に出す量 (m)。前身頃の面と重なってちらつかない最小の隙間の見当
+const SUIT_SHIRT_OFFSET_M: float = 0.004
+## ネクタイをシャツの前に出す量 (m)。シャツの厚み 6 mm の上に重ならずに乗る位置
+const SUIT_TIE_OFFSET_M: float = 0.009
 
 ## 屋敷全体で 1 本ずつ描く毛の本数の上限 (HairField.draw_budget に渡す。rebuild の前に変えると次の作り直しから効く。
 ## 計測で上限を変えて比べる scenebench が変える)
@@ -664,12 +672,12 @@ func _add_suit_collar(parent_node: Node3D, object_size: Vector3) -> void:
 	var jacket_size: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * object_size
 	var jacket_top: float = jacket_center.y + jacket_size.y * 0.5
 	var front_z: float = jacket_center.z + jacket_size.z * 0.5
-	# 襟は首の後ろに立つ帯 (上着の幅の 4 割・高さ 7 cm・上着の奥行の 4 割)
+	# 襟は首の後ろに立つ帯 (上着の幅の 4 割・上着の奥行の 4 割)
 	_add_static_box(
 		parent_node,
 		"SuitCollar",
-		Vector3(0.0, jacket_top + 0.035, jacket_center.z - jacket_size.z * 0.2),
-		Vector3(jacket_size.x * 0.4, 0.07, jacket_size.z * 0.4),
+		Vector3(0.0, jacket_top + SUIT_COLLAR_HEIGHT_M * 0.5, jacket_center.z - jacket_size.z * 0.2),
+		Vector3(jacket_size.x * 0.4, SUIT_COLLAR_HEIGHT_M, jacket_size.z * 0.4),
 		_material_suit,
 		false,
 	)
@@ -677,16 +685,16 @@ func _add_suit_collar(parent_node: Node3D, object_size: Vector3) -> void:
 	_add_static_box(
 		parent_node,
 		"SuitShirt",
-		Vector3(0.0, jacket_top - shirt_height * 0.5, front_z + 0.004),
-		Vector3(jacket_size.x * 0.2, shirt_height, 0.006),
+		Vector3(0.0, jacket_top - shirt_height * 0.5, front_z + SUIT_SHIRT_OFFSET_M),
+		Vector3(jacket_size.x * 0.2, shirt_height, SUIT_SHIRT_THICKNESS_M),
 		_material_shirt,
 		false,
 	)
 	_add_static_box(
 		parent_node,
 		"SuitTie",
-		Vector3(0.0, jacket_top - shirt_height * 0.55, front_z + 0.009),
-		Vector3(jacket_size.x * 0.06, shirt_height * 0.9, 0.006),
+		Vector3(0.0, jacket_top - shirt_height * 0.55, front_z + SUIT_TIE_OFFSET_M),
+		Vector3(jacket_size.x * 0.06, shirt_height * 0.9, SUIT_SHIRT_THICKNESS_M),
 		_material_tie,
 		false,
 	)

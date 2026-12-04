@@ -8,6 +8,9 @@ const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd"
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 ## 斜め上から撮る時のカメラの向き (物の局所座標。前 +Z の右上から見下ろす)
 const DIAGONAL_VIEW_DIRECTION: Vector3 = Vector3(0.6, 0.75, 1.0)
+## 壁に掛けた物を撮る時のカメラの向き (物の局所座標。前 +Z の正面から少し右上)。壁に寄りすぎず、上着の襟元と右の袖が
+## 前身頃と一緒に写る向き
+const WALL_VIEW_DIRECTION: Vector3 = Vector3(0.25, 0.1, 1.0)
 ## 背面から撮る時のカメラの向き (物の局所座標。後ろ -Z の少し右上から)
 const BACK_VIEW_DIRECTION: Vector3 = Vector3(0.35, 0.55, -1.0)
 ## 物の大きさ (幅・高さ・奥行の大きい方) に掛けるカメラの距離の比率。物の全体が画面に収まり、毛の 1 本が見分けられる距離
@@ -37,7 +40,7 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 		if not ok:
 			break
 		if obj.wall_mounted:
-			ok = await _shoot(tree, layout, camera, obj, Vector3(0.25, 0.1, 1.0), snapshot,
+			ok = await _shoot(tree, layout, camera, obj, WALL_VIEW_DIRECTION, snapshot,
 				"tmp/screenshot-object-wall-suit.png")
 	var sofa_back: MansionLayout.ObjectDef = _object_with_face(
 		layout, MansionLayoutScript.OBJECT_SOFA, &"back_rear"
@@ -68,11 +71,9 @@ static func _shoot(
 		if candidate.room_id == obj.room_id:
 			room = candidate
 	var target: Vector3 = obj.position + Vector3(0.0, obj.size.y * 0.55, 0.0)
-	var distance: float = (
-		maxf(obj.size.x, maxf(obj.size.y, obj.size.z)) * VIEW_DISTANCE_RATIO + VIEW_DISTANCE_MARGIN_M
-	)
 	var camera_position: Vector3 = (
-		target + Basis(Vector3.UP, obj.rotation_y) * view_direction.normalized() * distance
+		target + Basis(Vector3.UP, obj.rotation_y) * view_direction.normalized()
+		* (maxf(obj.size.x, maxf(obj.size.y, obj.size.z)) * VIEW_DISTANCE_RATIO + VIEW_DISTANCE_MARGIN_M)
 	)
 	# 物の背面が壁の近くにある時も壁の外から撮らないよう、カメラを部屋の内側に収める
 	var inner_half: Vector3 = room.size * 0.5 - Vector3.ONE * CAMERA_WALL_MARGIN_M
