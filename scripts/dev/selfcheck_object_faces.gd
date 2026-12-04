@@ -326,7 +326,7 @@ func _check_object_weight_kept() -> void:
 	)
 
 
-## 壁に掛けていない物でも、背面を壁から 0.1 m に寄せて置くと背面 (壁に向いた面) を登録せず、部屋の中央に置くと登録するか
+## 壁に掛けていない物でも、背面を壁 (の中心線) から約 0.14 m に寄せて置くと背面 (壁に向いた面) を登録せず、部屋の中央に置くと登録するか
 ## (壁に掛けた物の条件とは別の、壁までの距離の条件だけを確かめる)
 func _check_wall_side_face_not_registered() -> void:
 	var room: MansionLayout.RoomDef = MansionLayoutScript.RoomDef.new()

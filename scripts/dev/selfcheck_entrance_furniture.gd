@@ -31,11 +31,18 @@ static func run(checker: SceneTree, layout: MansionLayout) -> void:
 				checker._check(not obj.wall_mounted and is_zero_approx(obj.position.y),
 					"別室と玄関の二着目以降のスーツは床に置く")
 	checker._check(found_jacket, "玄関に壁掛けのスーツがある")
-	# 玄関と、同じ並びの家具を持つ別室 (置かれた物の種類を部屋ごとに並べ、玄関と同じ並びになった部屋) で最初の机を
-	# 比較する。並びは置かれた物から読み、物の種類を部屋に割り振る式を使わない
+	# 玄関と、同じ並びの家具を持つ別室 (置かれた物の種類を部屋ごとに並べ、短い方の個数まで玄関と同じ並びになった部屋。
+	# 物は部屋に 1 つずつ順に配るため、部屋によって物の数が 1 つ違う) で最初の机を比較する。並びは置かれた物から読み、
+	# 物の種類を部屋に割り振る式を使わない
 	var same_order_room: int = -1
+	var entrance_kinds: Array[StringName] = _room_kinds(layout, 0)
 	for room_index: int in range(1, layout.rooms.size()):
-		if _room_kinds(layout, room_index) == _room_kinds(layout, 0):
+		var kinds: Array[StringName] = _room_kinds(layout, room_index)
+		var common: int = mini(kinds.size(), entrance_kinds.size())
+		if (
+			kinds.has(MansionLayout.OBJECT_TABLE)
+			and kinds.slice(0, common) == entrance_kinds.slice(0, common)
+		):
 			same_order_room = room_index
 			break
 	checker._check(same_order_room > 0, "玄関と同じ並びの家具を持つ別室がある")
