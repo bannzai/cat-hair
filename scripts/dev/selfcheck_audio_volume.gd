@@ -10,7 +10,8 @@ const AudioCatalog := preload("res://scripts/audio/audio_catalog.gd")
 const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 ## 検証で書く一時の設定ファイル
 const TEST_PATH: String = "res://tmp/selfcheck-audio-volume.cfg"
-## dB の比較の許容差
+## dB の比較の許容差。期待値を小数 4 桁 (-12.0206 dB 等) で書くため、その丸めの差 (0.0001 未満) を吸収し、
+## 大きさ 0.05 刻みのスライダーの隣の値との差 (0.05 と 0.1 の間で約 6 dB) は見分けられる値
 const DB_EPSILON: float = 0.001
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
@@ -112,14 +113,14 @@ func _check_bus_volume() -> void:
 
 	AudioSettings.apply_to_audio_server(true, true)
 	_check(
-		_db_is(bgm_index, -6.0) and _db_is(sfx_index, 0.0),
+		db_is(bgm_index, -6.0) and db_is(sfx_index, 0.0),
 		"大きさを触っていない時は BGM -6 dB・SFX 0 dB で、BGM が効果音より 6 dB 小さい (実際: %s・%s)"
 		% [AudioServer.get_bus_volume_db(bgm_index), AudioServer.get_bus_volume_db(sfx_index)],
 	)
 
 	AudioSettings.apply_to_audio_server(true, true, 0.5, 0.25)
 	_check(
-		_db_is(bgm_index, -12.0206) and _db_is(sfx_index, -12.0412),
+		db_is(bgm_index, -12.0206) and db_is(sfx_index, -12.0412),
 		"大きさ BGM 0.5・効果音 0.25 で BGM -12.02 dB・SFX -12.04 dB になる (実際: %s・%s)"
 		% [AudioServer.get_bus_volume_db(bgm_index), AudioServer.get_bus_volume_db(sfx_index)],
 	)
@@ -141,20 +142,20 @@ func _check_bus_volume() -> void:
 
 	AudioSettings.apply_to_audio_server(false, true, 0.5, 1.0)
 	_check(
-		AudioServer.is_bus_mute(bgm_index) and _db_is(bgm_index, -12.0206),
+		AudioServer.is_bus_mute(bgm_index) and db_is(bgm_index, -12.0206),
 		"BGM オフの間も大きさの設定はバスの音量に残り、消音になる",
 	)
 
 	AudioSettings.apply_to_audio_server(true, true)
 	_check(
-		_db_is(bgm_index, -6.0) and _db_is(sfx_index, 0.0)
+		db_is(bgm_index, -6.0) and db_is(sfx_index, 0.0)
 		and (not AudioServer.is_bus_mute(bgm_index)) and (not AudioServer.is_bus_mute(sfx_index)),
 		"大きさを既定に戻すとバスは BGM -6 dB・SFX 0 dB の消音なしに戻る",
 	)
 
 
-## バス bus_index の音量が expected_db (dB) か
-func _db_is(bus_index: int, expected_db: float) -> bool:
+## バス bus_index の音量が expected_db (dB) か (integration_audio_volume.gd も使う)
+static func db_is(bus_index: int, expected_db: float) -> bool:
 	return absf(AudioServer.get_bus_volume_db(bus_index) - expected_db) < DB_EPSILON
 
 

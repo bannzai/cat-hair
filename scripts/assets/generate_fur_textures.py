@@ -89,6 +89,7 @@ def floor_texture(
             rng.uniform(-bend, bend),
             rng.uniform(*wave) * SUPERSAMPLE if wave[1] > 0 else 0.0,
             rng.uniform(*wave_len) * SUPERSAMPLE,
+            # 1 本を 24 本の線分で描く。縮れの波 1 回 (16〜26 px) に 4 本以上の線分が入り、波が角張らない数
             24,
         )
         draw_strand(draw, points, rng.uniform(*width) * SUPERSAMPLE, pick_color(rng), big)
@@ -118,6 +119,8 @@ def wisp_card() -> Image.Image:
             x = root_x + (tip_x - root_x) * t + sway * math.sin(math.pi * t)
             points.append((x, big_h * (1.0 - t)))
         shade = int(255 * rng.uniform(0.78, 1.0))
+        # 根元の太さ 2.5〜4 px (縮めた後)。幅 128 px の絵を 1 本の板 (幅 8 mm) に貼った時、1 本の毛が
+        # 0.16〜0.25 mm になり、床の山の絵の細い毛と同じ程度の細さに見える
         draw_strand(draw, points, rng.uniform(5.0, 8.0) * SUPERSAMPLE / 2, (shade, shade, shade, 255), 0)
     return image.resize((width, height), Image.LANCZOS)
 

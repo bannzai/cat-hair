@@ -11,8 +11,8 @@ const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 const AudioSettings := preload("res://scripts/audio/audio_settings.gd")
 ## バス名の定数を持つ音声カタログ
 const AudioCatalog := preload("res://scripts/audio/audio_catalog.gd")
-## dB の比較の許容差
-const DB_EPSILON: float = 0.001
+## バスの音量の比較 (db_is) を持つ自己検査のスイート
+const SelfcheckAudioVolume := preload("res://scripts/dev/selfcheck_audio_volume.gd")
 
 
 ## 設定画面のスライダーで大きさを変えると、その場でバスの音量が変わり、保存され、開き直すと表示が戻るかを確かめる。
@@ -47,13 +47,13 @@ static func verify(checker: SceneTree, main: Node3D) -> void:
 		return
 	checker._check(
 		bgm_slider.value == 1.0 and sfx_slider.value == 1.0
-		and _db_is(bgm_index, -6.0) and _db_is(sfx_index, 0.0),
+		and SelfcheckAudioVolume.db_is(bgm_index, -6.0) and SelfcheckAudioVolume.db_is(sfx_index, 0.0),
 		"大きさを触っていない時はスライダーが最大で、バスは BGM -6 dB・SFX 0 dB のまま",
 	)
 
 	bgm_slider.value = 0.5
 	checker._check(
-		_db_is(bgm_index, -12.0206) and _db_is(sfx_index, 0.0),
+		SelfcheckAudioVolume.db_is(bgm_index, -12.0206) and SelfcheckAudioVolume.db_is(sfx_index, 0.0),
 		"BGM のスライダーを 0.5 にするとその場で BGM バスだけ -12.02 dB になる (実際: %s・%s)"
 		% [AudioServer.get_bus_volume_db(bgm_index), AudioServer.get_bus_volume_db(sfx_index)],
 	)
@@ -75,7 +75,7 @@ static func verify(checker: SceneTree, main: Node3D) -> void:
 	)
 	sfx_slider.value = 1.0
 	checker._check(
-		(not AudioServer.is_bus_mute(sfx_index)) and _db_is(sfx_index, 0.0),
+		(not AudioServer.is_bus_mute(sfx_index)) and SelfcheckAudioVolume.db_is(sfx_index, 0.0),
 		"効果音のスライダーを最大に戻すと SFX バスの消音が解け 0 dB に戻る",
 	)
 
@@ -94,7 +94,3 @@ static func verify(checker: SceneTree, main: Node3D) -> void:
 	if close_button != null:
 		close_button.pressed.emit()
 
-
-## バス bus_index の音量が expected_db (dB) か
-static func _db_is(bus_index: int, expected_db: float) -> bool:
-	return absf(AudioServer.get_bus_volume_db(bus_index) - expected_db) < DB_EPSILON
