@@ -93,4 +93,3 @@ static func verify(checker: SceneTree, main: Node3D) -> void:
 	audio_manager.set_bus_volume(AudioCatalog.BUS_SFX, AudioSettings.DEFAULT_VOLUME)
 	if close_button != null:
 		close_button.pressed.emit()
-

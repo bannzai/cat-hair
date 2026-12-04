@@ -89,7 +89,8 @@ def floor_texture(
             rng.uniform(-bend, bend),
             rng.uniform(*wave) * SUPERSAMPLE if wave[1] > 0 else 0.0,
             rng.uniform(*wave_len) * SUPERSAMPLE,
-            # 1 本を 24 本の線分で描く。縮れの波 1 回 (16〜26 px) に 4 本以上の線分が入り、波が角張らない数
+            # 1 本を 24 本の線分で描く。縮れた毛のほとんど (長さ 96 px 以下か波長が長いもの) で波 1 回に 4 本以上の線分が入り、
+            # 波が角張らない数 (最も短い波長 16 px で長さ 110 px の毛でも 3.5 本)
             24,
         )
         draw_strand(draw, points, rng.uniform(*width) * SUPERSAMPLE, pick_color(rng), big)
@@ -128,7 +129,7 @@ def wisp_card() -> Image.Image:
 def main() -> None:
     """4 枚の絵を書き出す。種を固定しているので、何度実行しても同じ画素になる。"""
     for name, image in {
-        # 細くしなやかな毛: 長くなめらかに曲がる細い毛 (根元 1.0〜1.6 px)
+        # 細くしなやかな毛: 長くなめらかに曲がる細い毛 (根元 1.1〜1.8 px)
         "floor_fur_soft.png": floor_texture(12101, 4400, (70, 150), (1.1, 1.8), 1.6, (0, 0), (1, 1), 0.0),
         # くるんと曲がった毛: 縮れの波を持つ短めの毛を密に重ねる
         "floor_fur_curl.png": floor_texture(12102, 3400, (50, 110), (1.1, 1.7), 2.0, (1.2, 2.2), (16, 26), 0.0),

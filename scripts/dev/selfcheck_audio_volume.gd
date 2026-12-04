@@ -11,7 +11,7 @@ const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 ## 検証で書く一時の設定ファイル
 const TEST_PATH: String = "res://tmp/selfcheck-audio-volume.cfg"
 ## dB の比較の許容差。期待値を小数 4 桁 (-12.0206 dB 等) で書くため、その丸めの差 (0.0001 未満) を吸収し、
-## 大きさ 0.05 刻みのスライダーの隣の値との差 (0.05 と 0.1 の間で約 6 dB) は見分けられる値
+## 大きさ 0.05 刻みのスライダーの隣り合う値の差 (最も小さい 0.95 と 1.0 の間でも約 0.45 dB) は見分けられる値
 const DB_EPSILON: float = 0.001
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
