@@ -14,14 +14,6 @@ const SCENES: Dictionary = {
 	preload("res://assets/models/ClassicConsole_01/ClassicConsole_01_1k.gltf"),
 	MansionLayoutScript.OBJECT_KNIT_CHAIR:
 	preload("res://assets/models/GreenChair_01/GreenChair_01_1k.gltf"),
-	MansionLayoutScript.OBJECT_ARMCHAIR:
-	preload("res://assets/models/ArmChair_01/ArmChair_01_1k.gltf"),
-	MansionLayoutScript.OBJECT_FOOTSTOOL:
-	preload("res://assets/models/Ottoman_01/Ottoman_01_1k.gltf"),
-	MansionLayoutScript.OBJECT_DAYBED:
-	preload("res://assets/models/vintage_day_bed/vintage_day_bed_1k.gltf"),
-	MansionLayoutScript.OBJECT_CHEST:
-	preload("res://assets/models/GothicCommode_01/GothicCommode_01_1k.gltf"),
 }
 
 

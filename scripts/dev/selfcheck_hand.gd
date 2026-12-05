@@ -376,9 +376,9 @@ func _check_group_counts_and_exclusions() -> void:
 ## 物の毛が乗る面が、ソファは肘掛けの内側の座面、スーツは上着の前面 (縦)、ニットは背もたれより手前になるか
 func _check_object_surface_faces() -> void:
 	var sofa_size: Vector3 = Vector3(2.0, 0.85, 0.9)
-	var sofa: Dictionary = MansionBuilderScript.object_local_faces(
+	var sofa: Dictionary = MansionBuilderScript.object_surface_local_face(
 		MansionLayoutScript.OBJECT_SOFA, sofa_size
-	)[0]
+	)
 	var sofa_center: Vector3 = sofa["center"]
 	var sofa_face: Vector2 = sofa["size"]
 	var arm_inner_x: float = (
@@ -397,9 +397,9 @@ func _check_object_surface_faces() -> void:
 	)
 
 	var suit_size: Vector3 = Vector3(0.6, 1.8, 0.5)
-	var suit: Dictionary = MansionBuilderScript.object_local_faces(
+	var suit: Dictionary = MansionBuilderScript.object_surface_local_face(
 		MansionLayoutScript.OBJECT_SUIT_RACK, suit_size
-	)[0]
+	)
 	var suit_basis: Basis = suit["basis"]
 	var jacket_front_z: float = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO.z * suit_size.z * 0.5
 	_check(
@@ -416,9 +416,9 @@ func _check_object_surface_faces() -> void:
 	)
 
 	var chair_size: Vector3 = Vector3(0.7, 1.0, 0.7)
-	var knit: Dictionary = MansionBuilderScript.object_local_faces(
+	var knit: Dictionary = MansionBuilderScript.object_surface_local_face(
 		MansionLayoutScript.OBJECT_KNIT_CHAIR, chair_size
-	)[0]
+	)
 	var chair_back_front: float = (
 		MansionBuilderScript.CHAIR_BACK_CENTER_RATIO.z * chair_size.z
 		+ MansionBuilderScript.CHAIR_BACK_SIZE_RATIO.z * chair_size.z * 0.5
@@ -436,12 +436,12 @@ func _check_object_surface_faces() -> void:
 		"ニットの面は掛け布の上面で、椅子の背もたれの前端より手前",
 	)
 
-	var table: Dictionary = MansionBuilderScript.object_local_faces(
+	var table: Dictionary = MansionBuilderScript.object_surface_local_face(
 		MansionLayoutScript.OBJECT_TABLE, Vector3(1.2, 0.75, 0.8)
-	)[0]
-	var sideboard: Dictionary = MansionBuilderScript.object_local_faces(
+	)
+	var sideboard: Dictionary = MansionBuilderScript.object_surface_local_face(
 		MansionLayoutScript.OBJECT_SIDEBOARD, Vector3(1.2, 0.9, 0.45)
-	)[0]
+	)
 	_check(
 		(table["center"] as Vector3).is_equal_approx(Vector3(0.0, 0.75, 0.0))
 		and (table["size"] as Vector2).is_equal_approx(Vector2(1.2, 0.8))
@@ -455,9 +455,9 @@ func _check_object_surface_faces() -> void:
 		var surface: MansionLayout.SurfaceDef = layout.find_surface(
 			MansionBuilderScript.object_surface_id(obj.object_id)
 		)
-		var face: Dictionary = MansionBuilderScript.object_local_faces(
+		var face: Dictionary = MansionBuilderScript.object_surface_local_face(
 			obj.object_kind, obj.size
-		)[0]
+		)
 		var object_frame: Transform3D = Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position)
 		if (
 			surface == null

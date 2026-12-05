@@ -3,8 +3,7 @@ extends "res://scripts/dev/headless_check.gd"
 ## 屋敷・セーブ・調整値の検証は scripts/dev/selfcheck_mansion.gd、手で毛を取るルールと毛の照会の検証は
 ## scripts/dev/selfcheck_hand.gd、道具・お金・機嫌と掃除代の検証は scripts/dev/selfcheck_tools.gd、猫と掃除ロボットの検証は
 ## scripts/dev/selfcheck_automation.gd、大型の道具と加工の検証は scripts/dev/selfcheck_big_tools.gd、
-## 自動テストプレイの bot の方針の検証は scripts/dev/selfcheck_playtest_bot.gd、物の毛が付く面と物の種類の検証は
-## scripts/dev/selfcheck_object_faces.gd に分割して実行する。
+## 自動テストプレイの bot の方針の検証は scripts/dev/selfcheck_playtest_bot.gd に分割して実行する。
 ## 実行方法は AGENTS.md「検証方法」を参照。
 
 ## プロジェクト設定の名前に入っているべき値 (ゲームの題名)
@@ -49,8 +48,6 @@ const HairLook := preload("res://scripts/hair_look.gd")
 const SelfcheckLook := preload("res://scripts/dev/selfcheck_look.gd")
 ## 手で毛を取るルール・毛の照会・表面の向きの検証スイート
 const SelfcheckHand := preload("res://scripts/dev/selfcheck_hand.gd")
-## 物の毛が付く面と物の種類の検証スイート
-const SelfcheckObjectFaces := preload("res://scripts/dev/selfcheck_object_faces.gd")
 ## 道具・お金・機嫌と掃除代・道具を買う画面の検証スイート
 const SelfcheckTools := preload("res://scripts/dev/selfcheck_tools.gd")
 ## 猫と掃除ロボットの検証スイート
@@ -85,7 +82,6 @@ func _initialize() -> void:
 	SelfcheckMansion.run_all(self)
 	SelfcheckLook.run_all(self)
 	SelfcheckHand.run_all(self)
-	SelfcheckObjectFaces.run_all(self)
 	SelfcheckTools.run_all(self)
 	SelfcheckAutomation.run_all(self)
 	SelfcheckBigTools.run_all(self)
