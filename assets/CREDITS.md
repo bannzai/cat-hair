@@ -114,10 +114,6 @@
 - ライセンス: CC0 1.0。クレジット表記は不要
 - 改変: なし
 
-## 床の毛
+## 毛の見た目
 
-`textures/floor_fur.png` は本作のために Ruby で白・黒・茶の先細りのベジェ曲線を重ね、resvg で描画した画像。端をまたぐ毛は反対側にも描いている。
-
-## 毛の見た目の候補 (issue #121)
-
-`textures/floor_fur_soft.png`・`textures/floor_fur_curl.png`・`textures/floor_fur_wisp.png` (床に積もった毛の山の絵) と `textures/hair_wisp_card.png` (ふわっとした毛束の 1 本に貼る絵) は、本作のために `scripts/assets/generate_fur_textures.py` (Python の Pillow で乱数の種を固定して先細りの毛を重ねる) で描いた画像。外部の素材・画像生成 AI は使っていない。床の毛の山の絵は端をまたぐ毛を反対側にも描き、並べてもつなぎ目が出ない。
+`textures/floor_fur_wisp.png` (床に積もった毛の山の絵) と `textures/hair_wisp_card.png` (毛束の 1 本に貼る絵) は、本作のために `scripts/assets/generate_fur_textures.py` (Python の Pillow で乱数の種を固定して先細りの毛を重ねる) で描いた画像。外部の素材・画像生成 AI は使っていない。床の毛の山の絵は端をまたぐ毛を反対側にも描き、並べてもつなぎ目が出ない。

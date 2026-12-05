@@ -2,7 +2,7 @@ class_name FloorFur
 extends MeshInstance3D
 ## 床に埋もれた毛をひとつの起伏のある面で描く。表面に見える 1 本の配置と照準にも同じ三角形の高さを使う。
 
-## 毛の見た目の候補と今選んでいる見た目 (山の絵を選ぶ)
+## 猫の毛の見た目 (床の毛の山の絵)
 const HairLook := preload("res://scripts/hair_look.gd")
 
 ## 房の輪郭と家具の縁を表せる格子の間隔 (m)。1 辺 6 m の部屋で約 3,600 頂点。
@@ -125,19 +125,12 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	_arrays[Mesh.ARRAY_INDEX] = indices
 	_update_mesh(Rect2i(Vector2i.ZERO, _grid))
 	var coat: StandardMaterial3D = StandardMaterial3D.new()
-	coat.albedo_texture = HairLook.floor_texture(HairLook.current)
+	coat.albedo_texture = HairLook.floor_texture()
 	coat.vertex_color_use_as_albedo = true
 	coat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	coat.roughness = 0.98
 	material_override = coat
 	visible = remaining > 0 and _volume_per_hair > 0.0
-
-
-## 毛の山の絵を HairLook.current の見た目の絵に置き換える (山の形と高さは変えない)。
-func apply_hair_look() -> void:
-	var coat := material_override as StandardMaterial3D
-	if coat != null:
-		coat.albedo_texture = HairLook.floor_texture(HairLook.current)
 
 
 ## 掘った所で露出する次の毛を、同じ房の範囲に置く。

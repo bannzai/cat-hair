@@ -5,7 +5,7 @@ extends RefCounted
 
 ## 毛を 1 本ずつ持って描くノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
-## 毛の見た目の候補 (毛 1 本の長さ)
+## 猫の毛の見た目 (毛 1 本の長さ)
 const HairLook := preload("res://scripts/hair_look.gd")
 ## JSON 保存ストレージスクリプト (一時セーブファイルの後片付けに使う)
 const SaveStorageScript := preload("res://scripts/state/save_storage.gd")

@@ -6,7 +6,7 @@ extends Node3D
 enum Mode { BASELINE, INDIVIDUAL, MOUND, DISTANCE }
 
 const HairField := preload("res://scripts/hair_field.gd")
-## 毛の見た目の候補と今選んでいる見た目
+## 猫の毛の見た目 (毛 1 本の形と素材、床の毛の山の絵)
 const HairLook := preload("res://scripts/hair_look.gd")
 ## 手元では一本を見分け、玄関の反対側からは塊を見られる水平距離 (m)。
 const NEAR_DISTANCE: float = 1.8
@@ -27,8 +27,8 @@ var inventory: Dictionary:
 var _population := ComparisonPopulation.new()
 var _mode: int
 var _view := Vector3.INF
-var _hair_mesh := HairLook.build_mesh(HairLook.current)
-var _hair_material := HairLook.build_material(HairLook.current)
+var _hair_mesh := HairLook.build_mesh()
+var _hair_material := HairLook.build_material()
 var _strand_triangles := _hair_mesh.get_faces()
 var _mound_mesh := SphereMesh.new()
 var _mound_faces := PackedVector3Array()
@@ -57,29 +57,10 @@ func setup(mode: int, layout: MansionLayout) -> void:
 	for group: int in SurfaceHair.STANDARD_COLORS.size():
 		var material := StandardMaterial3D.new()
 		material.albedo_color = HairField.pick_hair_color_in_group(rng, group)
-		material.albedo_texture = HairLook.floor_texture(HairLook.current)
+		material.albedo_texture = HairLook.floor_texture()
 		material.roughness = 1.0
 		_mound_materials.append(material)
 	_view = Vector3.INF
-
-
-## 見た目を選び直した時に置き換えてもらうグループに入る。
-func _enter_tree() -> void:
-	add_to_group(HairLook.GROUP)
-
-
-## 一本ずつの毛・照準に使う三角形・山の絵を HairLook.current の見た目に置き換え、展開中の区画を描き直す。
-func apply_hair_look() -> void:
-	_hair_mesh = HairLook.build_mesh(HairLook.current)
-	_hair_material = HairLook.build_material(HairLook.current)
-	_strand_triangles = _hair_mesh.get_faces()
-	for material: StandardMaterial3D in _mound_materials:
-		material.albedo_texture = HairLook.floor_texture(HairLook.current)
-	_clear_view()
-	var eye := _view
-	_view = Vector3.INF
-	if eye != Vector3.INF:
-		update_view(eye)
 
 
 ## 屋敷の初期本数から取り去った本数を引く。

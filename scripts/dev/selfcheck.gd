@@ -40,9 +40,7 @@ const MovieScript := preload("res://scripts/dev/movie.gd")
 const SelfcheckMansion := preload("res://scripts/dev/selfcheck_mansion.gd")
 ## BGM と効果音の大きさの設定の検証スイート
 const SelfcheckAudioVolume := preload("res://scripts/dev/selfcheck_audio_volume.gd")
-## 毛の見た目の候補の検証スイート
-const SelfcheckHairLook := preload("res://scripts/dev/selfcheck_hair_look.gd")
-## 毛の見た目の候補と今選んでいる見た目
+## 猫の毛の見た目 (毛 1 本の形と素材)
 const HairLook := preload("res://scripts/hair_look.gd")
 ## 見た目の試作 (部屋・手・画面の表示) の検証スイート
 const SelfcheckLook := preload("res://scripts/dev/selfcheck_look.gd")
@@ -88,7 +86,6 @@ func _initialize() -> void:
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
 	await SelfcheckHairBudget.run_all(self)
-	await SelfcheckHairLook.run_all(self)
 	_finish()
 
 
@@ -273,15 +270,15 @@ func _check_scenebench_summarize() -> void:
 	)
 
 
-## 今までの見た目の 1 本の毛メッシュが細い曲がった形状 (複数頂点・横と高さのカーブあり) であるか
+## 1 本の毛束の板が、長さ・幅・先端の浮きを持ち、ねじれない形であるか
 func _check_hair_mesh_shape() -> void:
-	var mesh: ArrayMesh = HairLook.build_mesh(HairLook.LOOK_CLASSIC)
+	var mesh: ArrayMesh = HairLook.build_mesh()
 	_check(mesh.get_surface_count() == 1, "毛メッシュに 1 サーフェスある")
 	var arrays: Array = mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	_check(vertices.size() == 5, "毛メッシュの頂点数が 5 (実際: %d)" % vertices.size())
-	_check(indices.size() == 9, "毛メッシュのインデックス数が 9 = 3 三角形 (実際: %d)" % indices.size())
+	_check(vertices.size() == 4, "毛束の板の頂点数が 4 (実際: %d)" % vertices.size())
+	_check(indices.size() == 6, "毛束の板のインデックス数が 6 = 2 三角形 (実際: %d)" % indices.size())
 	var max_x: float = 0.0
 	var max_y: float = 0.0
 	var max_z: float = 0.0
@@ -291,9 +288,9 @@ func _check_hair_mesh_shape() -> void:
 		max_z = maxf(max_z, vertex.z)
 	_check(
 		max_x > 0.005 and max_y > 0.003 and max_z > 0.03,
-		"毛メッシュが長さ・曲がり・浮きを持つ (x=%.4f y=%.4f z=%.4f)" % [max_x, max_y, max_z]
+		"毛束の板が長さ・幅・先端の浮きを持つ (x=%.4f y=%.4f z=%.4f)" % [max_x, max_y, max_z]
 	)
-	# 根元と中ほどの断面の幅ベクトルが同じ向きを向き、根元でリボンがねじれないこと
+	# 根元と先端の断面の幅ベクトルが同じ向きを向き、板がねじれないこと
 	_check(
 		(vertices[1] - vertices[0]).dot(vertices[3] - vertices[2]) > 0.0,
 		"毛メッシュの隣接断面の幅方向が一貫しねじれが無い"
@@ -311,6 +308,16 @@ func _check_hair_mesh_shape() -> void:
 		)
 		< 0.0,
 		"下向きピッチ 0.14 rad で compute_aabb_min_transformed_y が負の下界を返す"
+	)
+	var material: StandardMaterial3D = HairLook.build_material()
+	_check(
+		material.vertex_color_use_as_albedo and material.albedo_texture != null
+		and material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH,
+		"毛束の素材は 1 本ごとの色と毛束の絵を使い、透明な所を乱数の閾値で抜く (遠くの毛が消えないため)",
+	)
+	_check(
+		HairLook.floor_texture().resource_path == "res://assets/textures/floor_fur_wisp.png",
+		"床の毛の山の絵は floor_fur_wisp.png",
 	)
 
 
@@ -359,7 +366,7 @@ func _check_hair_field_populate_and_remove() -> void:
 	_check(field.populate(10, 12345) == 10 and field.get_remaining_count() == 10, "10 本配置できる")
 	# 配置した毛が Identity ではなく実座標と非透明色を持ち、全頂点が表面高さ以上に収まること
 	var hair_vertices: PackedVector3Array = (
-		HairLook.build_mesh(HairLook.current).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		HairLook.build_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	)
 	var all_above_surface: bool = true
 	var all_opaque_color: bool = true
