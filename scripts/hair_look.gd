@@ -19,7 +19,7 @@ const LOOK_NAMES: PackedStringArray = [
 	"今までの見た目", "細くしなやか", "くるんと曲がる", "ふわっとした毛束",
 ]
 ## 切り替えていない時の見た目
-const DEFAULT_LOOK: StringName = LOOK_SOFT
+const DEFAULT_LOOK: StringName = LOOK_WISP
 ## 見た目を選び直した時に apply_hair_look() を呼ぶ、見た目を描いているノードのグループ
 const GROUP: StringName = &"hair_look_holders"
 
