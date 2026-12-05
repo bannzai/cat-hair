@@ -18,7 +18,7 @@ enum HairColorGroup {
 }
 
 const SurfaceHit := preload("res://scripts/hair_surface_hit.gd")
-## 毛の見た目の候補と今選んでいる見た目
+## 猫の毛の見た目 (毛 1 本の形と素材)
 const HairLook := preload("res://scripts/hair_look.gd")
 
 ## 再現性のある配置に使う既定シード (試作決定日 2026-11-26 を採用し実行ごとにぶれない配置にする)
@@ -78,39 +78,9 @@ var _free_head: int = 0
 ## 全表面で共有する 1 本の毛メッシュ
 var _hair_mesh: ArrayMesh = null
 ## 各インスタンスを床の上に置くための毛メッシュの境界。
-## 置く高さは見た目によらず今までの見た目の境界で決め、見た目を切り替えても毛の位置を変えない
-## (どの見た目も、この境界の内側に収まる形にしてある。selfcheck_hair_look.gd の _check_shapes_fit_placement_box)。
-## 見た目を先に選んでから毛を置いても境界が空にならないよう、作った時に決める
-var _hair_aabb: AABB = compute_mesh_aabb(HairLook.build_mesh(HairLook.LOOK_CLASSIC))
+var _hair_aabb: AABB = AABB()
 ## 全表面で共有する毛マテリアル
 var _hair_material: StandardMaterial3D = null
-## _hair_mesh・_hair_material を作った見た目の id (HairLook)
-var _look: StringName = &""
-
-
-## 見た目を選び直した時に置き換えてもらうグループに入り、外れていた間に選び直された見た目に追いつく
-func _enter_tree() -> void:
-	add_to_group(HairLook.GROUP)
-	if _hair_mesh != null and _look != HairLook.current:
-		apply_hair_look()
-
-
-## 描いている毛と床の毛の山を HairLook.current の見た目に置き換える。毛の本数・位置・色は変えない
-func apply_hair_look() -> void:
-	_use_look()
-	for bucket: Dictionary in _buckets:
-		(bucket["multimesh"] as MultiMesh).mesh = _hair_mesh
-		(bucket["instance"] as MultiMeshInstance3D).material_override = _hair_material
-	for spec: Dictionary in _surfaces:
-		if spec.get("fur") != null:
-			(spec["fur"] as FloorFur).apply_hair_look()
-
-
-## HairLook.current の見た目の共有メッシュとマテリアルを作る
-func _use_look() -> void:
-	_look = HairLook.current
-	_hair_mesh = HairLook.build_mesh(_look)
-	_hair_material = HairLook.build_material(_look)
 
 
 ## 総本数を表面ごとの重みに応じて整数配分する (合計は必ず total_count と一致)。
@@ -796,7 +766,10 @@ func find_hairs_near(
 ## 共有メッシュ・マテリアルを用意し、毛 ID の逆引き配列を total 本分確保する
 func _prepare_shared_resources(total: int) -> void:
 	if _hair_mesh == null:
-		_use_look()
+		_hair_mesh = HairLook.build_mesh()
+		_hair_aabb = compute_mesh_aabb(_hair_mesh)
+	if _hair_material == null:
+		_hair_material = HairLook.build_material()
 	_id_to_surface.resize(total)
 	_id_to_slot.resize(total)
 

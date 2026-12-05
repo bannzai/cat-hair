@@ -103,7 +103,6 @@ func _run() -> void:
 	await IntegrationLook.verify_look_prototype_room(self, main, game_state)
 	await IntegrationDefaultCount.run_all(self, main, game_state)
 	await _verify_dev_panel_keys_and_rebuild(main, game_state)
-	await load("res://scripts/dev/integration_hair_look.gd").run_all(self, main, game_state)
 	var comparison_error: String = await HairComparisonCheck.run(
 		self, main, TEST_SAVE_PATH)
 	_check(comparison_error.is_empty(), "4 方式の毛の回収・保存・復元 " + comparison_error)

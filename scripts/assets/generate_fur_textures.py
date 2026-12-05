@@ -1,6 +1,6 @@
-"""毛の見た目の候補 (scripts/hair_look.gd) が使う画像を、乱数の種を固定して描き直すスクリプト。
-床に積もった毛の山の絵 3 枚 (端をまたぐ毛は反対側にも描き、並べてもつなぎ目が出ない) と、
-ふわっとした毛束の 1 本に貼る、透明な地に細い毛を扇形に並べた絵 1 枚を assets/textures/ に書き出す (issue #121)。
+"""猫の毛の見た目 (scripts/hair_look.gd) が使う画像を、乱数の種を固定して描き直すスクリプト。
+床に積もった毛の山の絵 1 枚 (端をまたぐ毛は反対側にも描き、並べてもつなぎ目が出ない) と、
+毛束の 1 本に貼る、透明な地に細い毛を扇形に並べた絵 1 枚を assets/textures/ に書き出す (issue #121)。
 ゲームはこのスクリプトを実行しない。描き直した時は、Godot が作る .import を CI の artifact cat-hair-generated から取り出す。
 
 使い方: python3 scripts/assets/generate_fur_textures.py (Pillow と NumPy が要る)
@@ -14,11 +14,11 @@ from PIL import Image, ImageDraw, ImageFilter
 
 # 書き出す先 (リポジトリの直下から見たパス)
 OUT_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "textures")
-# 床の山の絵の 1 辺 (px)。今の floor_fur.png と同じ 512 にし、山の UV の繰り返し (floor_fur.gd の 1.5 倍) で見える細かさをそろえる
+# 床の山の絵の 1 辺 (px)。前に使っていた床の山の絵と同じ 512 にし、山の UV の繰り返し (floor_fur.gd の 1.5 倍) で見える細かさをそろえる
 SIZE = 512
 # 縦横 4 倍で描いてから縮め、1 px 未満の細い毛の縁をなめらかにする
 SUPERSAMPLE = 4
-# 毛の色と、その色の毛を選ぶ重み。今の floor_fur.png の白・黒・茶の 3 系統 (平均の色 103, 85, 73) に近い配分にした
+# 毛の色と、その色の毛を選ぶ重み。前に使っていた床の山の絵の白・黒・茶の 3 系統 (平均の色 103, 85, 73) に近い配分にした
 PALETTE = [
     ((222, 214, 200), 0.30),
     ((236, 230, 220), 0.08),
@@ -102,7 +102,7 @@ def floor_texture(
 
 
 def wisp_card() -> Image.Image:
-    """ふわっとした毛束の 1 本 (hair_look.gd の LOOK_WISP) に貼る絵。下端の中央 (根元) から上端へ細い毛を扇形に広げ、
+    """毛束の 1 本 (hair_look.gd の build_mesh の板) に貼る絵。下端の中央 (根元) から上端へ細い毛を扇形に広げ、
     毛の無い所は透明にする。色は白で描き、毛の色は MultiMesh の 1 本ごとの色を掛けて付ける。"""
     rng = random.Random(121004)
     width, height = 128, 512
@@ -127,13 +127,9 @@ def wisp_card() -> Image.Image:
 
 
 def main() -> None:
-    """4 枚の絵を書き出す。種を固定しているので、何度実行しても同じ画素になる。"""
+    """2 枚の絵を書き出す。種を固定しているので、何度実行しても同じ画素になる。"""
     for name, image in {
-        # 細くしなやかな毛: 長くなめらかに曲がる細い毛 (根元 1.1〜1.8 px)
-        "floor_fur_soft.png": floor_texture(12101, 4400, (70, 150), (1.1, 1.8), 1.6, (0, 0), (1, 1), 0.0),
-        # くるんと曲がった毛: 縮れの波を持つ短めの毛を密に重ねる
-        "floor_fur_curl.png": floor_texture(12102, 3400, (50, 110), (1.1, 1.7), 2.0, (1.2, 2.2), (16, 26), 0.0),
-        # ふわっとした毛束: ごく細い毛をさらに密に重ね、ぼかした層で空気を含んだ柔らかさを出す
+        # ごく細い毛を密に重ね、ぼかした層で空気を含んだ柔らかさを出す
         "floor_fur_wisp.png": floor_texture(12103, 6000, (30, 80), (0.7, 1.1), 2.0, (0, 0), (1, 1), 1.2),
         "hair_wisp_card.png": wisp_card(),
     }.items():
