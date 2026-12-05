@@ -1,7 +1,9 @@
 name: CI
 
+# ゲームの部分のビルド・テスト・撮影は PR ごとには動かさず、動作確認の時に手で起動する (gh workflow run ci.yml --ref <ブランチ>)。
+# PR の待ち時間を減らすための owner の決定 (issue #129)。main への push では今までどおり動く
 on:
-  pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
