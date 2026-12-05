@@ -67,7 +67,7 @@ jobs:
       - name: Export desktop builds
         run: make build-all GODOT="${{ steps.godot.outputs.godot }}"
       # Web 版は配布しないが、.github/workflows/browser-session.yml (workflow_dispatch だけで動く) が同じ書き出しを使うため、
-      # Web のプリセットと make build-web が壊れたことを PR の時点で検出する
+      # Web のプリセットと make build-web が壊れたことを、手で起動した CI と main への push の CI で検出する
       - name: Export web build
         run: make build-web GODOT="${{ steps.godot.outputs.godot }}"
       # upload-artifact はファイルの実行権限を保持しないため、Linux のバイナリと PCK は権限を保持する tar にまとめる
