@@ -12,8 +12,6 @@ const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 物の種別ごとの既製の 3D モデルと、物の箱に合わせて置く関数
 const FurnitureModels := preload("res://scripts/mansion/furniture_models.gd")
-## 物の毛の面の決まり (ニット椅子の座面の横の面の位置)
-const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
 ## 買取業者の体の既製の 3D モデル (OpenGameArt の CC0 の人の模型。顔の写真を単色にして書き出したもの。
 ## 変換は scripts/assets/convert_models.py、出典は assets/CREDITS.md)。glTF の +Z に顔を向けて立つ
 const TRADER_SCENE: PackedScene = preload("res://assets/models/buyer.glb")
@@ -54,10 +52,18 @@ const BASEBOARD_DEPTH_EXTRA_M: float = 0.03
 const DOOR_FRAME_WIDTH_M: float = 0.08
 ## ドア枠を壁面からわずかに張り出して Z-fighting を防ぐ厚み加算 (m)
 const DOOR_FRAME_DEPTH_EXTRA_M: float = 0.04
+## テーブル天板の衝突体の厚み (m。木製テーブルとして自然な強度に見える厚み。モデルの天板の上面と衝突体の上面をそろえ、
+## 天板の下からは毛を遮らない)
+const TABLE_TOP_THICKNESS_M: float = 0.08
+## 椅子に掛けたニットの、座面の前の縁から下へ垂らす長さ (物の高さに対する比率)。座面の高さ (KNIT_THROW の下端) の
+## 半分ほど垂らし、掛け布が座面に乗っているだけの板に見えないようにする
+const KNIT_DRAPE_LENGTH_RATIO: float = 0.2
 ## スーツのラックの柱の太さ (m)。家庭用の金属のハンガーラックの柱 (径 2.5〜3 cm) の見当
 const SUIT_RACK_POLE_WIDTH_M: float = 0.03
 ## スーツのラックの台の高さ (m)。床に置く金属の台の板の厚みの見当
 const SUIT_RACK_BASE_HEIGHT_M: float = 0.04
+## スーツの上着の袖の太さ (m)。大人の上着の袖口の幅 (13〜15 cm) より少し細い見当で、上着の前身頃の幅に比べて袖と分かる太さ
+const SUIT_SLEEVE_WIDTH_M: float = 0.11
 ## 買取業者の札の字 (Label3D は UI の theme のフォントを引かないため、日本語の字形を持つフォントを渡す)
 const SIGN_FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
 ## 買取業者を立たせる所の、最初の部屋の西の壁からの距離 (m)
@@ -70,14 +76,6 @@ const TRADER_HEIGHT_M: float = 1.6
 
 ## 買取業者を狙える範囲と足元に毛を置かない範囲の半幅 (m)。
 const TRADER_HALF_SIZE := Vector2(0.28, 0.16)
-## 上着の襟の高さ (m)。大人の上着の襟の立ち上がり (5〜8 cm) の見当
-const SUIT_COLLAR_HEIGHT_M: float = 0.07
-## 襟元からのぞくシャツとネクタイの厚み (m)。前身頃から浮いて見えない薄さで、ちらつかずに描ける厚み
-const SUIT_SHIRT_THICKNESS_M: float = 0.006
-## シャツを前身頃の前に出す量 (m)。前身頃の面と重なってちらつかない最小の隙間の見当
-const SUIT_SHIRT_OFFSET_M: float = 0.004
-## ネクタイをシャツの前に出す量 (m)。シャツの厚み 6 mm の上に重ならずに乗る位置
-const SUIT_TIE_OFFSET_M: float = 0.009
 
 ## 屋敷全体で 1 本ずつ描く毛の本数の上限 (HairField.draw_budget に渡す。rebuild の前に変えると次の作り直しから効く。
 ## 計測で上限を変えて比べる scenebench が変える)
@@ -113,10 +111,6 @@ var _material_carpet: StandardMaterial3D = null
 var _material_carpet_trim: StandardMaterial3D = null
 ## 住人のスーツ用マテリアル (黒地で白い毛が見えやすい色)
 var _material_suit: StandardMaterial3D = null
-## 上着の襟元からのぞくシャツの材質 (上着の形を見て分かるようにする白)
-var _material_shirt: StandardMaterial3D = null
-## 上着の襟元のネクタイの材質
-var _material_tie: StandardMaterial3D = null
 ## ハンガーラック支柱用マテリアル (金属調)
 var _material_metal: StandardMaterial3D = null
 ## ニット布地用マテリアル (マスタード系)
@@ -285,8 +279,6 @@ func _init_materials() -> void:
 	_material_carpet = _make_material(Color(0.56, 0.16, 0.18), 0.95)
 	_material_carpet_trim = _make_material(Color(0.76, 0.62, 0.30), 0.85)
 	_material_suit = _make_material(Color(0.11, 0.12, 0.15), 0.88)
-	_material_shirt = _make_material(Color(0.90, 0.90, 0.88), 0.8)
-	_material_tie = _make_material(Color(0.45, 0.10, 0.12), 0.7)
 	_material_metal = _make_material(Color(0.62, 0.64, 0.68), 0.35)
 	_material_knit = _make_material(Color(0.76, 0.56, 0.28), 0.96)
 
@@ -520,10 +512,9 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_carpet,
 			false,
 		)
-	elif MansionBuilderScript.SEAT_SHAPES.has(obj.object_kind):
+	elif obj.object_kind == MansionLayoutScript.OBJECT_SOFA:
 		# 座面より上を手前から見通せるよう、衝突体は座面 (毛の面) の高さまでの台と、背もたれの前端より後ろの板にする
-		var seat_shape: Vector3 = MansionBuilderScript.SEAT_SHAPES[obj.object_kind]
-		var seat_height: float = object_height * seat_shape.x
+		var seat_height: float = object_height * MansionBuilderScript.SOFA_SEAT_HEIGHT_RATIO
 		_add_collision_box(
 			object_root,
 			"Seat",
@@ -534,9 +525,11 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			object_root,
 			"Backrest",
 			Vector3(
-				0.0, object_height * 0.5, object_depth * seat_shape.y
+				0.0, object_height * 0.5, object_depth * MansionBuilderScript.SOFA_BACKREST_OFFSET_RATIO
 			),
-			Vector3(object_width, object_height, object_depth * seat_shape.z),
+			Vector3(
+				object_width, object_height, object_depth * MansionBuilderScript.SOFA_BACKREST_DEPTH_RATIO
+			),
 		)
 	elif obj.object_kind == MansionLayoutScript.OBJECT_SUIT_RACK:
 		if obj.wall_mounted:
@@ -604,33 +597,25 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 				object_root,
 				"SleeveLeft" if side < 0.0 else "SleeveRight",
 				Vector3(
-					side * (jacket_size.x * 0.5 + MansionBuilderScript.SUIT_SLEEVE_WIDTH_M * 0.5),
+					side * (jacket_size.x * 0.5 + SUIT_SLEEVE_WIDTH_M * 0.5),
 					MansionBuilderScript.SUIT_JACKET_CENTER_RATIO.y * object_height
-					+ jacket_size.y * MansionBuilderScript.SUIT_SLEEVE_LIFT_RATIO,
+					+ jacket_size.y * 0.05,
 					0.0,
 				),
-				Vector3(
-					MansionBuilderScript.SUIT_SLEEVE_WIDTH_M,
-					jacket_size.y * MansionBuilderScript.SUIT_SLEEVE_LENGTH_RATIO,
-					jacket_size.z * MansionBuilderScript.SUIT_SLEEVE_DEPTH_RATIO,
-				),
+				Vector3(SUIT_SLEEVE_WIDTH_M, jacket_size.y * 1.1, jacket_size.z * 0.7),
 				_material_suit,
 				false,
 			)
-		_add_suit_collar(object_root, obj.size)
 	elif obj.object_kind == MansionLayoutScript.OBJECT_KNIT_CHAIR:
 		var throw_center: Vector3 = MansionBuilderScript.KNIT_THROW_CENTER_RATIO * obj.size
 		var throw_size: Vector3 = MansionBuilderScript.KNIT_THROW_SIZE_RATIO * obj.size
-		# 衝突体は掛け布の下面までの台 (座面) と、背もたれの板にする。掛け布の上面の毛を手前から遮らない。
-		# 座面の台の幅は座面のクッションの横の面の後ろの端の内側に収め、横の面の毛を遮らない
+		# 衝突体は掛け布の下面までの台 (座面) と、背もたれの板にする。掛け布の上面の毛を手前から遮らない
 		var seat_top: float = throw_center.y - throw_size.y * 0.5
 		_add_collision_box(
 			object_root,
 			"ChairSeat",
 			Vector3(0.0, seat_top * 0.5, 0.0),
-			Vector3(
-				object_width * ObjectFaceRules.KNIT_CHAIR_SIDE_BACK_X_RATIO * 2.0, seat_top, object_depth
-			),
+			Vector3(object_width, seat_top, object_depth),
 		)
 		_add_collision_box(
 			object_root,
@@ -642,7 +627,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			object_root, "KnitThrow", throw_center, throw_size, _material_knit, false
 		)
 		# 座面の前の縁から下へ垂らした掛け布の端
-		var drape_length: float = object_height * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO
+		var drape_length: float = object_height * KNIT_DRAPE_LENGTH_RATIO
 		_add_static_box(
 			object_root,
 			"KnitDrape",
@@ -655,54 +640,20 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_knit,
 			false,
 		)
-	elif MansionBuilderScript.SOLID_BOX_RATIOS.has(obj.object_kind):
-		# 衝突体は縦の面 (毛の面) と同じ箱にし、側面・前の面の毛を手前から遮らない
-		var box: Array = MansionBuilderScript.SOLID_BOX_RATIOS[obj.object_kind]
-		var box_min: Vector3 = (box[0] as Vector3) * obj.size
-		var box_max: Vector3 = (box[1] as Vector3) * obj.size
-		_add_collision_box(object_root, "Cabinet", (box_min + box_max) * 0.5, box_max - box_min)
+	elif obj.object_kind == MansionLayoutScript.OBJECT_SIDEBOARD:
+		_add_collision_box(
+			object_root,
+			"Cabinet",
+			Vector3(0.0, object_height * 0.5, 0.0),
+			Vector3(object_width, object_height, object_depth),
+		)
 	else:
 		_add_collision_box(
 			object_root,
 			"TableTop",
-			Vector3(0.0, object_height - MansionBuilderScript.TABLE_TOP_THICKNESS_M * 0.5, 0.0),
-			Vector3(object_width, MansionBuilderScript.TABLE_TOP_THICKNESS_M, object_depth),
+			Vector3(0.0, object_height - TABLE_TOP_THICKNESS_M * 0.5, 0.0),
+			Vector3(object_width, TABLE_TOP_THICKNESS_M, object_depth),
 		)
-
-
-## スーツの上着の襟元 (後ろに立てた襟・前の襟元からのぞくシャツとネクタイ) を親ノードへ追加する。上着と分かる形にする。
-## シャツとネクタイは前身頃の上端の中央の狭い所 (上着の幅の 2 割・高さの 3 割) にだけ置き、前身頃の毛の大半を隠さない
-func _add_suit_collar(parent_node: Node3D, object_size: Vector3) -> void:
-	var jacket_center: Vector3 = MansionBuilderScript.SUIT_JACKET_CENTER_RATIO * object_size
-	var jacket_size: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * object_size
-	var jacket_top: float = jacket_center.y + jacket_size.y * 0.5
-	var front_z: float = jacket_center.z + jacket_size.z * 0.5
-	# 襟は首の後ろに立つ帯 (上着の幅の 4 割・上着の奥行の 4 割)
-	_add_static_box(
-		parent_node,
-		"SuitCollar",
-		Vector3(0.0, jacket_top + SUIT_COLLAR_HEIGHT_M * 0.5, jacket_center.z - jacket_size.z * 0.2),
-		Vector3(jacket_size.x * 0.4, SUIT_COLLAR_HEIGHT_M, jacket_size.z * 0.4),
-		_material_suit,
-		false,
-	)
-	var shirt_height: float = jacket_size.y * 0.3
-	_add_static_box(
-		parent_node,
-		"SuitShirt",
-		Vector3(0.0, jacket_top - shirt_height * 0.5, front_z + SUIT_SHIRT_OFFSET_M),
-		Vector3(jacket_size.x * 0.2, shirt_height, SUIT_SHIRT_THICKNESS_M),
-		_material_shirt,
-		false,
-	)
-	_add_static_box(
-		parent_node,
-		"SuitTie",
-		Vector3(0.0, jacket_top - shirt_height * 0.55, front_z + SUIT_TIE_OFFSET_M),
-		Vector3(jacket_size.x * 0.06, shirt_height * 0.9, SUIT_SHIRT_THICKNESS_M),
-		_material_tie,
-		false,
-	)
 
 
 ## 見えない直方体の衝突体 (StaticBody3D) を親ノードへ追加する (モデルで描く物の、歩く・見通す邪魔をする範囲)
