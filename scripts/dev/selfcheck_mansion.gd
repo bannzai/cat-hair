@@ -76,9 +76,14 @@ func _check_mansion_builder_default() -> void:
 	_check(layout.found_item_spots.size() == tuning.found_item_count, "探し物の置き場所数が一致する")
 	_check(progress.found_items.size() == tuning.found_item_count, "初期進捗の探し物数が一致する")
 	_check(progress.total_remaining_hairs() == tuning.hair_count, "毛の総本数が調整値と一致する")
+	var primary_surface_count: int = 0
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if layout.find_surface(MansionBuilderScript.object_surface_id(obj.object_id)) != null:
+			primary_surface_count += 1
 	_check(
-		layout.surfaces.size() == tuning.room_count + tuning.object_count,
-		"表面数が部屋数 + 物の数と一致する",
+		primary_surface_count == tuning.object_count
+		and layout.surfaces.size() > tuning.room_count + tuning.object_count,
+		"物ごとに主な面があり、背もたれや側面の面の分だけ表面数が部屋数 + 物の数より多い",
 	)
 	var found_types: Dictionary = {}
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
@@ -106,9 +111,9 @@ func _check_mansion_builder_default() -> void:
 			var obj_surface: MansionLayout.SurfaceDef = layout.find_surface(
 				StringName("%s_surface" % String(obj.object_id))
 			)
-			var face_size: Vector2 = MansionBuilderScript.object_surface_local_face(
+			var face_size: Vector2 = MansionBuilderScript.object_local_faces(
 				obj.object_kind, obj.size
-			)["size"]
+			)[0]["size"]
 			var expected_x: float = maxf(
 				MansionBuilderScript.MIN_SURFACE_EXTENT_M,
 				face_size.x * MansionBuilderScript.SURFACE_HAIR_EXTENT_RATIO,

@@ -28,6 +28,14 @@ const OBJECT_SUIT_RACK: StringName = &"suit_rack"
 const OBJECT_KNIT_CHAIR: StringName = &"knit_chair"
 ## サイドボードの物種別
 const OBJECT_SIDEBOARD: StringName = &"sideboard"
+## 布張りのひとり掛け椅子の物種別
+const OBJECT_ARMCHAIR: StringName = &"armchair"
+## 革の足のせ台の物種別
+const OBJECT_FOOTSTOOL: StringName = &"footstool"
+## 寝椅子 (背もたれ付きの寝台) の物種別
+const OBJECT_DAYBED: StringName = &"daybed"
+## 引き出しのたんすの物種別
+const OBJECT_CHEST: StringName = &"chest"
 
 ## 屋敷 1 階の天井高さ (m)。洋館の開放感を出しつつ室内照明が床まで届く高さ
 const CEILING_HEIGHT_M: float = 3.2

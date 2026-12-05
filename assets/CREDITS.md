@@ -86,6 +86,30 @@
 - ライセンス: CC0 1.0。クレジット表記は不要
 - 改変: なし (ニットを掛ける椅子として置く。ニットの掛け布はゲームが基本の形で足す)
 
+- ファイル: `models/ArmChair_01/`
+- 素材名・作者: Arm Chair 01 / Kirill Sannikov (Poly Haven)
+- 入手 URL: https://polyhaven.com/a/ArmChair_01 (glTF の 1k の版)
+- ライセンス: CC0 1.0。クレジット表記は不要
+- 改変: なし (布張りの肘掛け椅子として置く (issue #122))
+
+- ファイル: `models/Ottoman_01/`
+- 素材名・作者: Ottoman 01 / Caspian Fortune (Poly Haven)
+- 入手 URL: https://polyhaven.com/a/Ottoman_01 (glTF の 1k の版)
+- ライセンス: CC0 1.0。クレジット表記は不要
+- 改変: なし (革の足のせ台として置く (issue #122))
+
+- ファイル: `models/vintage_day_bed/`
+- 素材名・作者: Vintage Day Bed / Aron Łyczek (Poly Haven)
+- 入手 URL: https://polyhaven.com/a/vintage_day_bed (glTF の 1k の版)
+- ライセンス: CC0 1.0。クレジット表記は不要
+- 改変: なし (寝椅子として置く (issue #122))
+
+- ファイル: `models/GothicCommode_01/`
+- 素材名・作者: Gothic Commode 01 / Kirill Sannikov (Poly Haven)
+- 入手 URL: https://polyhaven.com/a/GothicCommode_01 (glTF の 1k の版)
+- ライセンス: CC0 1.0。クレジット表記は不要
+- 改変: なし (引き出しのたんすとして置く (issue #122))
+
 - ファイル: `models/buyer.glb`
 - 素材名・作者: NPC male Steve / supersteve (OpenGameArt)
 - 入手 URL: https://opengameart.org/content/npc-male-steve (`steve_npc1.zip` の `steve_npc1.blend` と服・腕・靴のテクスチャ)

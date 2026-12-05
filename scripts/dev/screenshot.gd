@@ -131,6 +131,8 @@ func _capture_scenes() -> bool:
 	if ok:
 		ok = await preload("res://scripts/dev/screenshot_floor_piles.gd").capture(self, main, _capture)
 	if ok:
+		ok = await preload("res://scripts/dev/screenshot_object_faces.gd").capture(self, main, _capture)
+	if ok:
 		var error: String = await preload("res://scripts/dev/hair_comparison_check.gd").run(
 			self, main, TEST_SAVE_PATH, _capture)
 		ok = error.is_empty()
