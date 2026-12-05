@@ -95,8 +95,8 @@ func _check_materials_and_textures() -> void:
 		var is_wisp: bool = look_id == HairLook.LOOK_WISP
 		_check(
 			(material.albedo_texture != null) == is_wisp
-			and (material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR) == is_wisp,
-			"見た目 %s の素材に毛束の絵と透明の切り抜きがあるのは、ふわっとした毛束だけ" % look_id,
+			and (material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH) == is_wisp,
+			"見た目 %s の素材に毛束の絵と、乱数の閾値で透明な所を抜く設定があるのは、ふわっとした毛束だけ" % look_id,
 		)
 		var texture: Texture2D = HairLook.floor_texture(look_id)
 		_check(texture != null, "見た目 %s の床の毛の山の絵を読める" % look_id)

@@ -86,10 +86,11 @@ static func build_material(look_id: StringName) -> StandardMaterial3D:
 		material.rim_tint = 0.6
 	if look_id == LOOK_WISP:
 		material.albedo_texture = preload("res://assets/textures/hair_wisp_card.png")
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		# 絵の毛の縁の半透明の画素を残し、毛の間の透明な所を抜く閾値。細い毛の縁が欠けにくいよう既定の 0.5 より
-		# 下げた仮の値 (値を振って比べてはいない)
-		material.alpha_scissor_threshold = 0.35
+		# 毛の無い透明な所を、画素ごとに乱数の閾値で抜く。決まった閾値で抜く方式 (alpha scissor 0.35) では、遠くで
+		# 縮小した絵の細い毛の不透明度が閾値を下回り、ソファの座面の毛がほぼ消えた (余った Mac の hairbench で、
+		# 座面の毛の画素の割合が 0.079。ほかの見た目は 0.42 以上)。乱数の閾値なら、縮小で薄まった分だけ点の密度が
+		# 下がり、遠くでも毛が残る
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return material
 
