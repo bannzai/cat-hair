@@ -37,7 +37,7 @@ func _check_catalog() -> void:
 		HairLook.LOOK_IDS.size() == 4 and HairLook.LOOK_NAMES.size() == HairLook.LOOK_IDS.size(),
 		"毛の見た目の候補は 4 つで、画面に出す名前も 4 つある",
 	)
-	_check(HairLook.DEFAULT_LOOK == &"soft", "切り替えていない時の毛の見た目は細くしなやか")
+	_check(HairLook.DEFAULT_LOOK == &"wisp", "切り替えていない時の毛の見た目はふわっとした毛束")
 	_check(not HairLook.is_look(&"unknown"), "候補に無い見た目の id は見た目として扱わない")
 
 
