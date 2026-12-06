@@ -15,6 +15,8 @@ const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 const MainScript := preload("res://scripts/main.gd")
 ## 屋敷ビルダーロジックスクリプト (物の種類の並び)
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
+## 毛の描画・管理 (検証で面に毛を 1 本足す)
+const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## モデル (または自作の形) に置き換えた、毛の面を持つ物の種別 (カーペットは床の上の板で形を変えていないため外す)
 const MODEL_OBJECT_KINDS: Array[StringName] = [
 	MansionLayout.OBJECT_SOFA,
@@ -224,22 +226,29 @@ func _verify_bare_floor(main: Node3D, game_state: Node) -> void:
 		"届く床面の毛がない所で押すと本数が変わらず、前の道具の通知が消え、空振り音が 1 回鳴る")
 
 
-## 種類 kind の最初の面に、猫が毛を落とす経路 (保存データの本数を増やして automation_advanced で知らせる) で白い毛を 1 本足す
-func _drop_hair_on(game_state: Node, kind: StringName) -> void:
-	for surface: MansionLayout.SurfaceDef in game_state.current_layout.surfaces:
-		if surface.surface_type != kind:
+## 種類 kind の面のうち描いている毛がいちばん少ない面の中心に、白い毛を 1 本足す (保存データの本数も 1 本増やす)。
+## 足した毛のまわりにほかの毛が少ない面を選び、離れた毛を用意する
+func _drop_hair_on(main: Node3D, game_state: Node, kind: StringName) -> void:
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var best: int = -1
+	for index: int in range(field.get_surface_count()):
+		if main.mansion_world.get_surface_def(index).surface_type != kind:
 			continue
-		var color: StringName = SurfaceHair.COLOR_WHITE
-		var saved: SurfaceHair = game_state.save_data.building_progress.find_surface_hair(
-			surface.surface_id
-		)
-		saved.hair_counts[color] = saved.count_for_color(color) + 1
-		game_state.automation_advanced.emit({
-			"drops": [{"cat_id": &"", "surface_id": surface.surface_id, "color": color, "count": 1}],
-			"picks": [],
-		})
+		if best < 0 or (
+			field.get_surface_visible_instance_count(index)
+			< field.get_surface_visible_instance_count(best)
+		):
+			best = index
+	if best < 0:
+		_check(false, "%s の面がある" % kind)
 		return
-	_check(false, "%s の面がある" % kind)
+	var surface: MansionLayout.SurfaceDef = main.mansion_world.get_surface_def(best)
+	var saved: SurfaceHair = game_state.save_data.building_progress.find_surface_hair(
+		surface.surface_id
+	)
+	var color: StringName = SurfaceHairScript.STANDARD_COLORS[0]
+	saved.hair_counts[color] = saved.count_for_color(color) + 1
+	HairFieldScript.add_hair(field, best, surface.center, 0.0, 0, RandomNumberGenerator.new())
 
 
 ## 同じずれで床は取れ、布は器用さを強化すると取れることを、屋敷の毛の削除まで確かめる。
@@ -251,8 +260,8 @@ func _verify_offset_pluck(main: Node3D, game_state: Node) -> void:
 		game_state.set_hand_upgrade_level(upgrade, 0)
 		if kind == MansionLayout.SURFACE_SUIT:
 			# 降らせる配分では縦の上着の面の毛は少なく、少ない本数の屋敷では 0 本のことがある (issue #133)。
-			# 猫が毛を落とす経路で上着の面に 1 本足し、離れた毛を必ず用意する
-			_drop_hair_on(game_state, kind)
+			# 上着の面に 1 本足し、離れた毛を用意する
+			_drop_hair_on(main, game_state, kind)
 		var tested: bool = false
 		for index: int in range(field.get_surface_count()):
 			var surface: MansionLayout.SurfaceDef = main.mansion_world.get_surface_def(index)
