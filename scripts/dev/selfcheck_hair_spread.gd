@@ -105,9 +105,11 @@ static func drawn_counts_of(layout: MansionLayout, hair_count: int) -> PackedInt
 		totals.append(float(initial.total_count()))
 		total += initial.total_count()
 	var field: Node3D = HairFieldScript.new()
+	var no_exclusions: Array[Dictionary] = []
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
 		field.add_oriented_surface(
-			String(surface.surface_id), surface.frame(), surface.extents, surface.hair_weight, [],
+			String(surface.surface_id), surface.frame(), surface.extents, surface.hair_weight,
+			no_exclusions,
 			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR,
 		)
 	var drawn: PackedInt32Array = field._drawn_counts(totals, total)
