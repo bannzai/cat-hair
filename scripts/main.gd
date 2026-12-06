@@ -612,8 +612,10 @@ func _refresh_room_gauge() -> void:
 
 
 ## 遊んでいる間に今いる部屋が変わった時、入った部屋の住人の機嫌と掃除代を短く知らせる (部屋の外へ出た時と、
-## 同じことを左上に出し続ける開発者向けの表示を出している時は消す)
+## 同じことを左上に出し続ける開発者向けの表示を出している時は消す)。画面を開いている間は知らせず、閉じてから知らせる
 func _notify_room_change() -> void:
+	if not _no_panel_open_except(null):
+		return
 	var room: MansionLayout.RoomDef = get_current_room()
 	var room_id: StringName = room.room_id if room != null else &""
 	if room_id == _status_room_id:

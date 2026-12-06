@@ -107,6 +107,23 @@ func _verify_room_status(main: Node3D, game_state: Node) -> void:
 	_check(not status_label.visible, "道具を買う画面を開くと住人の様子を消す")
 	main.close_tool_shop()
 	await _checker.process_frame
+	# 画面を開いたまま部屋に入った時は知らせず、閉じてから知らせる
+	main.player.set_spawn(OUTSIDE_MANSION_POSITION, 0.0)
+	await _checker.process_frame
+	await _checker.process_frame
+	main.open_tool_shop()
+	main.player.set_spawn(room.center, 0.0)
+	await _checker.physics_frame
+	await _checker.physics_frame
+	await _checker.process_frame
+	var hidden_while_open: bool = not status_label.visible
+	main.close_tool_shop()
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(
+		hidden_while_open and status_label.visible,
+		"道具を買う画面を開いたまま部屋に入ると住人の様子を出さず、閉じると出す",
+	)
 
 
 ## 検証結果を integration 本体へ記録する
