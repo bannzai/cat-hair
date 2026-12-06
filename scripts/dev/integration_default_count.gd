@@ -126,7 +126,8 @@ func _verify_fresh_counts(main: Node3D, game_state: Node) -> void:
 
 
 ## 玄関ホールの床の毛が塊にならず、床から層に重なるか (issue #133)。根元はどれも床から、吹きだまりで厚くした層の上端と
-## 毛を浮かせる高さの和より低い。20 cm 四方ごとの本数を吹きだまりの倍率 (FloorDrift。issue #135) で割ったばらつきが、
+## 毛を浮かせる高さの和より低い。20 cm 四方ごとの本数を吹きだまりの倍率 (FloorDrift。issue #135。横に流した分を含めた
+## 見込み _scattered_shape) で割ったばらつきが、
 ## 塊のある床 (区画の本数が平均の数倍) より小さい
 func _verify_individual_piles(main: Node3D) -> void:
 	var field: Node3D = main.mansion_world.get_hair_field()
@@ -157,14 +158,32 @@ func _verify_individual_piles(main: Node3D) -> void:
 		return
 	var total: float = 0.0
 	var densest: float = 0.0
+	var densest_cell := Vector2i.ZERO
 	for cell: Vector2i in counts:
-		var even: float = counts[cell] / drift.shape_at((Vector2(cell) + Vector2.ONE * 0.5) * 0.2)
+		var center: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * 0.2
+		var even: float = counts[cell] / _scattered_shape(drift, center)
 		total += even
-		densest = maxf(densest, even)
+		if even > densest:
+			densest = even
+			densest_cell = cell
 	var mean: float = total / maxi(counts.size(), 1)
 	_check(densest < mean * 2.5,
-		"玄関ホールの床の 20 cm 四方の本数は吹きだまりの倍率どおりで塊が無い (倍率で割って最多 %.1f・平均 %.1f)"
-		% [densest, mean])
+		"玄関ホールの床の 20 cm 四方の本数は吹きだまりの倍率どおりで塊が無い (倍率で割って最多 %.1f・平均 %.1f。"
+		% [densest, mean] + "最多の区画 %s は %d 本・倍率 %.2f)" % [
+			densest_cell, counts.get(densest_cell, 0),
+			drift.shape_at((Vector2(densest_cell) + Vector2.ONE * 0.5) * 0.2),
+		])
+
+
+## 落ちた後に横に流した毛 (FloorDrift.scatter。issue #140) の、point の量の見込み。流れない割合はその場の倍率、流れる
+## 割合は point から平均の距離 (FloorDrift.SCATTER_MEAN_M) の 8 方向の倍率の平均から来るとみなす (通り道の脇のように倍率が
+## 急に変わる所で、横に流れ込んだ毛を塊と取り違えないため)
+static func _scattered_shape(drift: FloorDrift, point: Vector2) -> float:
+	var around: float = 0.0
+	for step: int in range(8):
+		var offset: Vector2 = Vector2.RIGHT.rotated(TAU * step / 8.0) * FloorDrift.SCATTER_MEAN_M
+		around += drift.shape_at(point + offset)
+	return lerpf(drift.shape_at(point), around / 8.0, FloorDrift.SCATTER_CHANCE)
 
 
 ## E で塊の上の毛を 1 本取った後、その他の全 ID の位置・向きと本数を照合する。
