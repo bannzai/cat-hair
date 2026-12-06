@@ -167,6 +167,21 @@ func _verify_individual_piles(main: Node3D) -> void:
 			densest = even
 			densest_cell = cell
 	var mean: float = total / maxi(counts.size(), 1)
+	# 調査用 (issue #140): 最多の区画のまわり 5 x 5 の本数と見込み
+	for dz: int in range(-2, 3):
+		var row: String = ""
+		for dx: int in range(-2, 3):
+			var c: Vector2i = densest_cell + Vector2i(dx, dz)
+			var near: Rect2 = Rect2(Vector2(c) * 0.2, Vector2.ONE * 0.2)
+			row += " %3d/%.2f" % [counts.get(c, 0), _expected_shape(drift, drift._bounds, near)]
+		print("区画のまわり z%+d:%s" % [dz, row])
+	var shown: int = 0
+	for slot: int in range(field.get_surface_visible_instance_count(0)):
+		var at: Vector3 = field.get_hair_transform(field.get_hair_id_at_slot(0, slot)).origin
+		if Vector2i((Vector2(at.x, at.z) / 0.2).floor()) == densest_cell and shown < 25:
+			print("区画の毛 %s" % at)
+			shown += 1
+	print("床の範囲 %s・通り道 %s・半幅 %.2f" % [drift._bounds, drift._paths, drift._path_half_width])
 	_check(densest < mean * 2.5,
 		"玄関ホールの床の 20 cm 四方の本数は吹きだまりの倍率どおりで塊が無い (倍率で割って最多 %.1f・平均 %.1f。"
 		% [densest, mean] + "最多の区画 %s は %d 本・倍率 %.2f・区画の見込み %.2f)" % [
