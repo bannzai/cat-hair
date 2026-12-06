@@ -587,6 +587,9 @@ func _refresh_tool_slots() -> void:
 func set_debug_hud_visible(shown: bool) -> void:
 	perf_overlay.set_overlay_visible(shown)
 	look_hud.set_tool_slots_visible(shown)
+	# 開発者向けの住人の枠は、部屋に入った時の住人の様子と同じ左上に出るため、出している間は様子を消す
+	if shown and notices != null:
+		notices.hide_room_status()
 	_refresh_room_gauge()
 
 
@@ -608,14 +611,15 @@ func _refresh_room_gauge() -> void:
 	]
 
 
-## 遊んでいる間に今いる部屋が変わった時、入った部屋の住人の機嫌と掃除代を短く知らせる (部屋の外へ出た時は消す)
+## 遊んでいる間に今いる部屋が変わった時、入った部屋の住人の機嫌と掃除代を短く知らせる (部屋の外へ出た時と、
+## 同じことを左上に出し続ける開発者向けの表示を出している時は消す)
 func _notify_room_change() -> void:
 	var room: MansionLayout.RoomDef = get_current_room()
 	var room_id: StringName = room.room_id if room != null else &""
 	if room_id == _status_room_id:
 		return
 	_status_room_id = room_id
-	if room == null:
+	if room == null or perf_overlay.visible:
 		notices.hide_room_status()
 		return
 	var status: Dictionary = _game_state.get_room_status(room_id)

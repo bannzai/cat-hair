@@ -24,7 +24,8 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_room_status(main, game_state)
 
 
-## 持っていないゴム手袋とスポンジを選ぶと、知らせが面付きで、照準の周りと左下の案内・右下の道具の行に重ならずに出るか
+## 操作の一覧を開いたまま持っていないゴム手袋とスポンジを選ぶと、知らせが面付きで、照準の周り・右下の道具の行・
+## 操作の一覧に重ならずに出るか
 func _verify_unowned_tool_notice(main: Node3D) -> void:
 	main.tool_message_label.text = ""
 	await _checker.process_frame
@@ -32,8 +33,12 @@ func _verify_unowned_tool_notice(main: Node3D) -> void:
 		not main.tool_message_label.is_visible_in_tree(),
 		"道具の知らせが空の間は面ごと隠れている",
 	)
+	main.play_guide.set_controls_guide_open(true)
 	await _checker._press_physical_key(KEY_4)
 	await _checker.process_frame
+	await _checker.process_frame
+	var controls_rect: Rect2 = (main.play_guide.get_node("ControlsGuide") as Control).get_global_rect()
+	var guide_open: bool = main.play_guide.is_controls_guide_visible()
 	var notice: Label = main.tool_message_label
 	var viewport_size: Vector2 = main.get_viewport().get_visible_rect().size
 	var crosshair_area: Rect2 = Rect2(
@@ -45,10 +50,12 @@ func _verify_unowned_tool_notice(main: Node3D) -> void:
 		notice.is_visible_in_tree() and notice.text.contains("持っていない")
 		and notice.has_theme_stylebox_override("normal")
 		and not notice_rect.intersects(crosshair_area)
-		and not notice_rect.intersects(detail_rect),
-		"持っていない道具を選んだ知らせは面付きで、照準の周り %s と右下の道具の行 %s に重ならない (知らせ: %s)"
-		% [crosshair_area, detail_rect, notice_rect],
+		and not notice_rect.intersects(detail_rect)
+		and guide_open and not notice_rect.intersects(controls_rect),
+		"持っていない道具を選んだ知らせは面付きで、照準の周り %s・右下の道具の行 %s・開いた操作の一覧 %s に重ならない"
+		% [crosshair_area, detail_rect, controls_rect] + " (知らせ: %s)" % notice_rect,
 	)
+	main.play_guide.set_controls_guide_open(false)
 	main.tool_message_label.text = ""
 
 
@@ -69,7 +76,7 @@ func _verify_owned_tool_slots(main: Node3D) -> void:
 	)
 
 
-## 部屋の外から部屋に入ると、上の中央に住人の機嫌と掃除代が出て、決まった秒数で消え、画面を開くと消えるか
+## 部屋の外から部屋に入ると、左上に住人の機嫌と掃除代が出て、決まった秒数で消え、画面を開くと消えるか
 func _verify_room_status(main: Node3D, game_state: Node) -> void:
 	var status_label: Label = main.notices.room_status_label
 	main.player.set_spawn(OUTSIDE_MANSION_POSITION, 0.0)

@@ -96,7 +96,9 @@ static func build_theme() -> Theme:
 	# 入り切りの切り替え (CheckButton) は Button の面を継がせず、面の無い行にする (右端のスイッチの絵が入り切りを示す)
 	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
 		var empty: StyleBoxEmpty = StyleBoxEmpty.new()
-		empty.set_content_margin_all(SPACE_XS)
+		# 左右の余白は付けず、同じ列のスライダーの見出しと左端をそろえる
+		empty.content_margin_top = SPACE_XS
+		empty.content_margin_bottom = SPACE_XS
 		theme.set_stylebox(state, "CheckButton", empty)
 	# キーボードで選んだ時の印は、面を塗らずに強い色の 2 px の線だけを重ねる
 	var focus: StyleBoxFlat = _button_style(Color.TRANSPARENT, ACCENT_COLOR, 2)
