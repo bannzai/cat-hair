@@ -42,7 +42,7 @@ const TOOL_SLOT_GAP_PX: int = 6
 const SLOT_BORDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.2)
 ## 持っていない道具の枠の絵と文字の不透明度。持っている枠と並べた時に、まだ使えない枠だと分かる薄さ
 const UNOWNED_SLOT_ALPHA: float = 0.35
-## 道具の枠の並びの左に添える、枠が何かの案内
+## 道具の枠の並びの右上に添える、枠が何かの案内
 const TOOL_SLOTS_CAPTION: String = "1〜9・0 で持ち替え"
 ## 照準で選んでいる買取業者に話しかける操作の案内
 const TALK_GUIDE_TEXT: String = "E / 左クリック: 買取業者に話しかける (毛を売る・道具を買う)"
@@ -57,8 +57,8 @@ var _guide_label: Label = null
 var _detail_label: Label = null
 ## 手に持っている道具の絵
 var _selected_icon: TextureRect = null
-## 道具の枠の並びと、その左の案内をまとめた行 (F3 で出し入れする単位)
-var _tool_bar: HBoxContainer = null
+## 道具の枠の並びと、その右上の案内をまとめた列 (F3 で出し入れする単位)
+var _tool_bar: VBoxContainer = null
 ## 道具の枠の並び (入り切らない枠は上の段へ折り返す)
 var _tool_row: HFlowContainer = null
 
@@ -94,10 +94,10 @@ func _init() -> void:
 	add_child(_money_label)
 
 	# さらに上: 道具の枠の並び (開発者向けの表示を出した時だけ)。TOOL_BAR_LEFT_PX から右端までの幅に右寄せで並べ、
-	# 入り切らない枠は上の段へ折り返す (持っている道具の数で幅が変わるため)
-	_tool_bar = HBoxContainer.new()
+	# 入り切らない枠は上の段へ折り返す (持っている道具の数で幅が変わるため)。並びの右上に枠が何かの案内を添える
+	_tool_bar = VBoxContainer.new()
 	_tool_bar.name = "ToolSlots"
-	_tool_bar.add_theme_constant_override("separation", int(ROW_GAP_PX))
+	_tool_bar.add_theme_constant_override("separation", UiTheme.SPACE_XS)
 	_tool_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_anchor_bottom_right(
 		_tool_bar, TOOL_SLOT_SIZE_PX,
@@ -110,7 +110,6 @@ func _init() -> void:
 	var caption: Label = make_label("Caption", UiTheme.SIZE_SMALL, HORIZONTAL_ALIGNMENT_RIGHT)
 	caption.text = TOOL_SLOTS_CAPTION
 	caption.add_theme_color_override("font_color", UiTheme.TEXT_MUTED_COLOR)
-	caption.size_flags_vertical = Control.SIZE_SHRINK_END
 	_tool_bar.add_child(caption)
 	_tool_row = HFlowContainer.new()
 	_tool_row.name = "Row"
@@ -156,7 +155,7 @@ func set_interaction_guide(can_pluck: bool, can_talk: bool) -> void:
 		_guide_label.text = PLUCK_GUIDE_TEXT
 
 
-## 所持金と操作案内はそのままに、道具の枠の行 (枠と左の案内) だけを出し入れする
+## 所持金と操作案内はそのままに、道具の枠の並び (枠と右上の案内) だけを出し入れする
 func set_tool_slots_visible(shown: bool) -> void:
 	_tool_bar.visible = shown
 
