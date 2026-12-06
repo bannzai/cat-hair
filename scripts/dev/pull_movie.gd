@@ -15,8 +15,9 @@ const SAVE_PATH: String = "user://pull_movie_save_data.json"
 const AUDIO_SETTINGS: String = "res://tmp/pull-movie-audio.cfg"
 ## つまめる位置の少し後ろから、数歩を撮って停止する距離 (m)
 const APPROACH_DISTANCE: float = 0.65
-## 歩いた後の照準が狙った毛から外れた時に、別の毛で試し直す回数の上限
-const MAX_AIM_ATTEMPTS: int = 8
+## 撮影位置まで歩けない時と、歩いた後の照準が狙った毛から外れた時に、別の毛で試し直す回数の上限。床の毛は壁際の
+## 吹きだまりに多く (issue #135)、下がる所の無い毛が続いても部屋の中ほどの毛に届くよう多めにする
+const MAX_AIM_ATTEMPTS: int = 16
 
 
 ## シーンツリーの初期化後に録画を開始する。
@@ -74,8 +75,9 @@ func _record_surface(main: Node3D, surface: StringName) -> bool:
 			return false
 		excluded.append(hair)
 		target = field.get_hair_transform(hair).origin
+		# 壁際の毛 (吹きだまり。issue #135) は後ろへ下がる所が壁で歩けないため、別の毛で試す
 		if not await _walk_and_aim(player, target):
-			return false
+			continue
 		await process_frame
 		# 歩いて視線が変わると元の毛を別の毛や物の面が遮る。押す直前に見えている根元を記録する。
 		var hit: Dictionary = main.hand.aim_target()
@@ -87,7 +89,7 @@ func _record_surface(main: Node3D, surface: StringName) -> bool:
 			break
 		ids = PackedInt32Array()
 	if ids.is_empty():
-		push_error("歩いた後の照準が %d 本とも狙った毛から外れた" % MAX_AIM_ATTEMPTS)
+		push_error("%d 本とも、撮影位置まで歩けないか、歩いた後の照準が狙った毛から外れた" % MAX_AIM_ATTEMPTS)
 		return false
 	var before: int = main.get_game_state().get_total_remaining_hairs()
 	_mark(surface, "before")
@@ -103,7 +105,7 @@ func _record_surface(main: Node3D, surface: StringName) -> bool:
 	return true
 
 
-## 照準を合わせた位置まで前進し、マウス移動で目線を下げる。途中の壁や家具で進めない時は失敗とする
+## 照準を合わせた位置まで前進し、マウス移動で目線を下げる。途中の壁や家具で進めない時は false を返す
 func _walk_and_aim(player: FirstPersonPlayer, target: Vector3) -> bool:
 	var destination: Vector3 = player.global_position
 	var back: Vector3 = player.global_basis.z
@@ -118,7 +120,6 @@ func _walk_and_aim(player: FirstPersonPlayer, target: Vector3) -> bool:
 			break
 	Input.action_release("move_forward")
 	if not reached:
-		push_error("撮影位置まで歩けない")
 		return false
 	await process_frame
 	for step: int in range(8, 0, -1):

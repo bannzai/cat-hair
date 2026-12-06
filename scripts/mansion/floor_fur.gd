@@ -317,7 +317,8 @@ func hit_distance(from: Vector3, dir: Vector3, limit: float, floor_distance: flo
 
 ## 四角を描画と同じ対角線で 2 つに割り、各三角形の頂点から高さを内挿する。
 func _sample(p: Vector2, heights: PackedFloat64Array) -> float:
-	if not _bounds.has_point(p):
+	# 範囲の東と南の縁 (Rect2.has_point が含めない端) の格子も測る。壁際の吹きだまりの頂は縁にある (issue #135)
+	if p.clamp(_bounds.position, _bounds.end) != p:
 		return 0.0
 	var grid_pos: Vector2 = (p - _bounds.position) / _bounds.size * Vector2(_grid - Vector2i.ONE)
 	var cell: Vector2i = Vector2i(grid_pos).clamp(Vector2i.ZERO, _grid - Vector2i(2, 2))
