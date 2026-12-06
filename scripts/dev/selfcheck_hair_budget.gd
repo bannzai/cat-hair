@@ -29,9 +29,12 @@ const SMALL_BUDGET: int = 10
 const FUR_FLOOR_SIZE := Vector2(2.0, 2.0)
 ## この床で毛の層が最も厚くなる本数。
 const SATURATED_COUNT := ceili(FUR_FLOOR_SIZE.x * FUR_FLOOR_SIZE.y * FloorFur.FULL_DENSITY)
-## 屋敷を組む検証で使う描く本数の上限。既定の屋敷 (4 部屋・数十の面) の全部の面に数本ずつ配られて描く毛が残り、
-## 吸引車が 1 面で触れる本数 (max_hairs) より描いている毛が少ない面ができて埋もれた毛の経路を通る本数
-const WORLD_BUDGET: int = 100
+## 屋敷を組む検証で使う描く本数の上限。既定の屋敷 (4 部屋・物 16 個の四方の面と扉の開口の床で百数十の面。issue #133) の
+## 全部の面に数本ずつ配られて描く毛が残り、吸引車が 1 面で触れる本数 (max_hairs) より描いている毛が少ない面ができて
+## 埋もれた毛の経路を通る本数
+const WORLD_BUDGET: int = 250
+## 埋もれた毛が描いている毛より少ない屋敷の毛の本数 (描く上限 WORLD_BUDGET より 50 本多い)
+const FEW_BURIED_HAIR_COUNT: int = WORLD_BUDGET + 50
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null
@@ -68,7 +71,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_remove_buried_out_of_range()
 	# 埋もれた毛が十分にある屋敷と、描いている毛より少ない屋敷 (描き足しで先に尽きやすい) の両方で確かめる
 	suite._check_room_tool_takes_buried(6000)
-	suite._check_room_tool_takes_buried(130)
+	suite._check_room_tool_takes_buried(FEW_BURIED_HAIR_COUNT)
 	suite._check_robot_pick_takes_buried()
 	suite._check_drop_on_fully_drawn_surface()
 	suite._check_bench_budget_rules()
@@ -722,7 +725,7 @@ static func _surface_counts_match(state: Node, world: MansionWorld) -> bool:
 	return true
 
 
-## 吸引車が埋もれた毛からも取る時、GameState と HairField の本数が面ごと・色ごとに合うか (hair_count 本の屋敷。130 本では
+## 吸引車が埋もれた毛からも取る時、GameState と HairField の本数が面ごと・色ごとに合うか (hair_count 本の屋敷。FEW_BURIED_HAIR_COUNT 本では
 ## 埋もれた毛が描いている毛より少なく、描いている毛を先に消すと描き足しが計画した埋もれた毛を使い切る)
 func _check_room_tool_takes_buried(hair_count: int) -> void:
 	var state: Node = _make_budget_state(hair_count)
