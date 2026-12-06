@@ -190,6 +190,15 @@ func _check_dig_column_to_floor() -> void:
 		"列の最後の 1 本を取ると、列の高さが 0 になり、その頂点が床板の下へ沈む",
 	)
 	_check(is_equal_approx(layer.height_at(far), far_before), "列を取り切っても、1 m 先の層の高さは変わらない")
+	# 掘り切った頂点と隣の頂点の間 (描いた三角形の辺の中点) で、毛の根元と照準の高さが描いた面と同じか
+	var middle := Vector3(point.x + step.x * 0.5, 0.0, point.z)
+	var drawn_middle: float = maxf(0.0, (vertices[index].y + vertices[index + 1].y) * 0.5)
+	_check(
+		is_equal_approx(layer.height_at(middle), drawn_middle)
+		and layer.height_at(middle) < layer._heights[index + 1] * 0.5,
+		"掘り切った頂点の脇の高さ (毛の根元・照準) は、床板の下へ沈めた描いた面と同じ (%.4f m・描いた面 %.4f m)"
+		% [layer.height_at(middle), drawn_middle],
+	)
 	field.free()
 
 

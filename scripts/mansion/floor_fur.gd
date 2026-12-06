@@ -43,9 +43,12 @@ const WHOLE_FLOOR := Vector2i(-1, -1)
 ## 床を覆う格子の範囲と頂点数。
 var _bounds: Rect2
 var _grid: Vector2i
-## 描画・照準・根元が共有する高さと、毛が積もれる上限。小さな変化を丸めずに積算する。
+## 頂点の列に残っている毛の体積の高さと、毛が積もれる上限。小さな変化を丸めずに積算する。
 var _heights: PackedFloat64Array
 var _full_heights: PackedFloat64Array
+## 描いている層の面の頂点の高さ (掘り切った頂点は -EMPTY_SINK_M)。照準・根元・足元はこの面を 0 以上で使い、
+## 描いた面と毛の乗る面をそろえる
+var _surface: PackedFloat64Array
 ## 頂点の高さ 1 m が山の体積に寄与する面積 (接する三角形の面積の各 1/3)。
 var _areas: PackedFloat64Array
 ## 1 本分の体積 (m³)。初期の各三角形の底面積 × 3 頂点の平均高さを合計し、床の初期本数で割る。
@@ -77,7 +80,7 @@ static func drape(strand: Transform3D, fur: FloorFur) -> Transform3D:
 	var h: float = fur.height_at(strand.origin)
 	if h <= 0:
 		return strand
-	strand.basis = fur._slope_at(strand.origin, h, fur._heights) * strand.basis
+	strand.basis = fur._slope_at(strand.origin, h, fur._surface) * strand.basis
 	strand.origin.y += h
 	return strand
 
@@ -88,8 +91,8 @@ func _slope_at(point: Vector3, height: float, heights: PackedFloat64Array) -> Ba
 		return Basis.IDENTITY
 	var p: Vector2 = Vector2(point.x, point.z)
 	var step: float = SLOPE_SAMPLE_M
-	var dx: float = _sample(p + Vector2.RIGHT * step, heights) - height
-	var dz: float = _sample(p + Vector2.DOWN * step, heights) - height
+	var dx: float = _surface_height(p + Vector2.RIGHT * step, heights) - height
+	var dz: float = _surface_height(p + Vector2.DOWN * step, heights) - height
 	return Basis(Quaternion(Vector3.UP, Vector3(-dx, step, -dz).normalized()))
 
 
@@ -118,6 +121,7 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	_seed = spec.get("layer_seed", 0)
 	_heights.resize(_grid.x * _grid.y)
 	_full_heights.resize(_heights.size())
+	_surface.resize(_heights.size())
 	_areas.resize(_heights.size())
 	# 埋もれた本数が少ない床は薄くし、層が床板の下に隠れる。密度は屋敷全体の床の値 (HairField の layer_density) を使い、
 	# 部屋の床と扉の開口の床で同じ厚みにして継ぎ目に段を作らない。無い時 (単体の検証) は面の密度
@@ -248,7 +252,7 @@ func change_count(
 func _apply_cuts(bucket: Dictionary) -> void:
 	if _cuts.is_empty():
 		return
-	var old_heights := _heights.duplicate()
+	var old_surface := _surface.duplicate()
 	var grid_rect := Rect2i(Vector2i.ZERO, _grid)
 	var dirty := Rect2i()
 	for key: Vector3i in _cuts:
@@ -276,7 +280,7 @@ func _apply_cuts(bucket: Dictionary) -> void:
 	var step := _bounds.size / Vector2(_grid - Vector2i.ONE)
 	var extent := Rect2(_bounds.position + Vector2(dirty.position) * step, Vector2(dirty.size) * step)
 	var nearby: HairNearby = bucket["nearby"]
-	_redrape(bucket, old_heights, nearby.slots_in(extent.grow(SPACING + SLOPE_SAMPLE_M)))
+	_redrape(bucket, old_surface, nearby.slots_in(extent.grow(SPACING + SLOPE_SAMPLE_M)))
 
 
 ## 中心ほど大きい重みを残った高さに掛け、その体積の比で配る。半径 0 は中心の列だけから引く。配り切れなかった体積だけ返す。
@@ -318,6 +322,7 @@ func _update_mesh(dirty: Rect2i) -> void:
 			# 高さ 0 の三角形は床板の裏に置き、同じ面でのちらつきを防ぐ。掘り切った所は沈めて床板を見せる
 			vertices[i].y = _heights[i] if _heights[i] > 0.0 else (
 				-EMPTY_SINK_M if _full_heights[i] > 0.0 else -0.0001)
+			_surface[i] = vertices[i].y
 			var dx: float = _heights[z * _grid.x + mini(x + 1, _grid.x - 1)]
 			dx -= _heights[z * _grid.x + maxi(x - 1, 0)]
 			var dz: float = _heights[mini(z + 1, _grid.y - 1) * _grid.x + x]
@@ -332,19 +337,19 @@ func _update_mesh(dirty: Rect2i) -> void:
 
 ## 高さまたは傾きの変わった格子に乗っている根元を、新しい山肌へ移す。
 func _redrape(
-	bucket: Dictionary, old_heights: PackedFloat64Array, slots: PackedInt32Array
+	bucket: Dictionary, old_surface: PackedFloat64Array, slots: PackedInt32Array
 ) -> void:
 	var transforms: Array[Transform3D] = bucket["transforms"]
 	var strands: MultiMesh = bucket["multimesh"]
 	for slot: int in slots:
 		var strand: Transform3D = transforms[slot]
 		var p := Vector2(strand.origin.x, strand.origin.z)
-		var old_height: float = _sample(p, old_heights)
+		var old_height: float = _surface_height(p, old_surface)
 		var new_height: float = height_at(strand.origin)
 		if old_height == 0.0 and new_height == 0.0:
 			continue
-		var old_slope: Basis = _slope_at(strand.origin, old_height, old_heights)
-		var new_slope: Basis = _slope_at(strand.origin, new_height, _heights)
+		var old_slope: Basis = _slope_at(strand.origin, old_height, old_surface)
+		var new_slope: Basis = _slope_at(strand.origin, new_height, _surface)
 		if old_height == new_height and old_slope.is_equal_approx(new_slope):
 			continue
 		strand.basis = new_slope * old_slope.transposed() * strand.basis
@@ -353,9 +358,14 @@ func _redrape(
 		strands.set_instance_transform(slot, strand)
 
 
-## 指でつまむ毛を床から持ち上げる高さ (m)。層が床に埋まった所は 0。
+## 指でつまむ毛を床から持ち上げる高さ (m)。描いている層の面の高さで、層が床に埋まった所・掘り切って床板が見える所は 0。
 func height_at(point: Vector3) -> float:
-	return _sample(Vector2(point.x, point.z), _heights)
+	return _surface_height(Vector2(point.x, point.z), _surface)
+
+
+## 層の面の頂点の高さ surface を p で内挿した、床板より上の高さ (床板より下に沈めた所は 0)
+func _surface_height(p: Vector2, surface: PackedFloat64Array) -> float:
+	return maxf(0.0, _sample(p, surface))
 
 
 ## 床への光線が最初に山に当たる距離。格子間隔の半分ずつ進み、交点を二分探索する。
