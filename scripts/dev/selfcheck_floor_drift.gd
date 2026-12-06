@@ -211,6 +211,17 @@ static func _check_field_counts(checker: SceneTree) -> void:
 			inside = inside and absf(p.x) <= 2.0 and absf(p.y) <= 2.0
 			inside = inside and FloorDriftScript._distance_to(p, box) > 0.0
 		checker._check(inside, "吹きだまりのある床の毛の根元は床の範囲の中で、高い箱の下に無い")
+		# 壁から 0.3 m までの帯 (2.04 m2) と、箱から離れた 0.6 m 四方 (0.36 m2) の 1 m2 あたりの本数を比べる
+		var near_wall: int = 0
+		var open_floor: int = 0
+		for root: Vector3 in roots:
+			if maxf(absf(root.x), absf(root.z)) > 1.7:
+				near_wall += 1
+			elif absf(root.x + 0.6) < 0.3 and absf(root.z + 0.6) < 0.3:
+				open_floor += 1
+		var ratio: float = (near_wall / 2.04) / maxf(open_floor / 0.36, 1.0)
+		checker._check(ratio > 1.5,
+			"同じ床の中で、壁際の毛の 1 m2 あたりの本数は離れた所の %.1f 倍 (1.5 倍より多い)" % ratio)
 		placed.append(roots)
 		field.free()
 	checker._check(placed[0] == placed[1], "同じ種なら吹きだまりのある床の毛は同じ位置に置かれる")
