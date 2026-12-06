@@ -161,7 +161,8 @@ func _check_dig_column_to_floor() -> void:
 	var point := Vector3(corner.x, 0.0, corner.y)
 	var index: int = column.y * layer._grid.x + column.x
 	var stacked: float = layer._heights[index] * layer._areas[index] / layer._volume_per_hair
-	var full_count: int = floori(stacked)
+	# 最後の 1 本の手前まで取る (積もった本数がちょうど整数の時も、残りが 1 本分以下で 0 より大きくなる本数)
+	var full_count: int = ceili(stacked) - 1
 	var far := Vector3(point.x - 1.0, 0.0, point.z)
 	var far_before: float = layer.height_at(far)
 	var remaining: int = field.get_surface_remaining_count(0)
@@ -170,6 +171,8 @@ func _check_dig_column_to_floor() -> void:
 		layer.change_count(point, 1, remaining, bucket, true)
 	await _checker.process_frame
 	var left_before_last: float = layer._heights[index]
+	print("列に積もった %.6f 本のうち %d 本取った後の残り %.6f 本" % [
+		stacked, full_count, left_before_last * layer._areas[index] / layer._volume_per_hair])
 	remaining -= 1
 	layer.change_count(point, 1, remaining, bucket, true)
 	await _checker.process_frame
@@ -180,7 +183,7 @@ func _check_dig_column_to_floor() -> void:
 		and layer._heights[index] == 0.0 and layer.height_at(point) == 0.0
 		and is_equal_approx(vertices[index].y, -FloorFur.EMPTY_SINK_M)
 		and layer.height_at(far) == far_before,
-		"列に積もった %.1f 本を取ると、%d 本目までは 1 本分未満の高さが残り、次の 1 本で高さ 0 になって床板の下へ沈み、1 m 先は変わらない"
+		"列に積もった %.1f 本を取ると、%d 本目までは 1 本分以下の高さが残り、次の 1 本で高さ 0 になって床板の下へ沈み、1 m 先は変わらない"
 		% [stacked, full_count],
 	)
 	field.free()

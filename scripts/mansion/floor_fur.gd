@@ -34,6 +34,9 @@ const REVEAL_RETRY_LIMIT: int = 8
 ## 掘り切って高さが 0 になった頂点を床板より下へ沈める深さ (m)。0 の頂点を床板のすぐ下に置くと、まわりの頂点との
 ## 三角形が床板の上に残って床がほとんど見えないため、格子の半分の幅まで沈めて、空の列のまわりに床板を見せる
 const EMPTY_SINK_M: float = SPACING * 0.5
+## 取った後に列に残った体積を 0 とみなす、1 本分の体積に対する割合。1 本分ずつ引いた和と列の体積は浮動小数の丸めで
+## わずかにずれ、取り切ったのに 0 にならず床が見えない列が残るため、1 本の 100 万分の 1 未満の残りは 0 にする
+const EMPTY_EPSILON_HAIRS: float = 0.000001
 ## 回収位置を持たない、部屋全体にかかる道具を表す格子外の位置。
 const WHOLE_FLOOR := Vector2i(-1, -1)
 
@@ -298,6 +301,8 @@ func _distribute_volume(
 		for x: int in range(area.position.x, area.end.x):
 			var i: int = z * _grid.x + x
 			_heights[i] -= changes[offset] * fraction
+			if volume > 0 and _heights[i] * _areas[i] < _volume_per_hair * EMPTY_EPSILON_HAIRS:
+				_heights[i] = 0.0
 			offset += 1
 	return signf(volume) * maxf(0.0, absf(volume) - capacity)
 
