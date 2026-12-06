@@ -14,12 +14,23 @@ const FloorDriftScript := preload("res://scripts/mansion/floor_drift.gd")
 const SEED: int = 7
 ## 置き場所の選び方を数える本数
 const PICK_SAMPLES: int = 20000
+## 1 本ずつの毛を置く数 (HairField の検証)
+const FIELD_HAIRS: int = 3000
+## 屋敷の毛のスクリプト
+const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 独立した盛り上がりを調べる、壁と物から離れた距離と、まわりを見る半径 (m)
+const BUMP_CLEARANCE_M: float = 0.5
+## まわりよりこれ以上高い所を、独立した盛り上がりとする (m)
+const BUMP_HEIGHT_M: float = 0.10
 
 
 ## 床の毛のむらの検証をすべて実行する
 static func run_all(checker: SceneTree) -> void:
 	_check_box_room(checker)
-	_check_default_layout(checker, MansionBuilderScript.build_layout(null))
+	var layout: MansionLayout = MansionBuilderScript.build_layout(null)
+	_check_default_layout(checker, layout)
+	_check_saturated_layer(checker, layout)
+	_check_field_counts(checker)
 
 
 ## 物の無い 4 m 四方の部屋 (北に扉 1 つ) で、隅 > 壁の中ほど > 部屋の中ほど の順に厚く、中ほどは平らな層から
@@ -116,6 +127,93 @@ static func _check_default_layout(checker: SceneTree, layout: MansionLayout) -> 
 				if room_drift._bounds.has_point(point):
 					even = even and absf(room_drift.shape_at(point) - level) < 0.01
 		checker._check(even, "扉の開口 %s の床と、両側の部屋へ 0.3 m 入った所の量がそろう" % doorway.surface_id)
+
+
+## 毛が上限の密度まで積もった屋敷 (1,000 万本の屋敷の層) の玄関ホールの床で、物の無い所の層の厚みの最大が最小の
+## 2 倍以上あり、いちばん厚い所がひざの高さ (40 cm) 以上か。壁と物から BUMP_CLEARANCE_M 以上離れた所に、半径
+## BUMP_CLEARANCE_M のまわりのどこよりも BUMP_HEIGHT_M 以上高い所 (独立した盛り上がり) が無いか
+static func _check_saturated_layer(checker: SceneTree, layout: MansionLayout) -> void:
+	var surface: MansionLayout.SurfaceDef = layout.surfaces[0]
+	var footprints: Array[Dictionary] = MansionWorldScript._object_footprints_in_room(layout, surface)
+	var geometry: Dictionary = MansionWorldScript.floor_drift_geometry(layout, surface)
+	var spec: Dictionary = _spec(surface, geometry, footprints)
+	spec["drift"] = FloorDriftScript.new(spec, SEED)
+	spec["layer_density"] = FloorFur.FULL_DENSITY
+	var fur := FloorFur.new()
+	fur.build(spec, 1, 1, 1)
+	var thickest: float = 0.0
+	var thinnest: float = INF
+	var bump: Vector2 = Vector2.INF
+	var inner: Rect2 = fur._bounds.grow(-BUMP_CLEARANCE_M)
+	for z: int in range(fur._grid.y):
+		for x: int in range(fur._grid.x):
+			var h: float = fur._full_heights[z * fur._grid.x + x]
+			var uv: Vector2 = Vector2(x, z) / Vector2(fur._grid - Vector2i.ONE)
+			var p: Vector2 = fur._bounds.position + uv * fur._bounds.size
+			var clear: float = INF
+			for footprint: Dictionary in footprints:
+				clear = minf(clear, FloorDriftScript._distance_to(p, footprint))
+			if clear <= 0.0:
+				continue
+			thickest = maxf(thickest, h)
+			thinnest = minf(thinnest, h)
+			if not inner.has_point(p) or clear < BUMP_CLEARANCE_M:
+				continue
+			var around: float = 0.0
+			for step: int in range(8):
+				var q: Vector2 = p + Vector2.RIGHT.rotated(TAU * step / 8.0) * BUMP_CLEARANCE_M
+				around = maxf(around, fur.height_at(Vector3(q.x, 0.0, q.y)))
+			if h - around >= BUMP_HEIGHT_M:
+				bump = p
+	checker._check(thinnest > 0.0 and thickest >= thinnest * 2.0,
+		"上限まで積もった玄関ホールの床の層は、物の無い所の最大 (%.3f m) が最小 (%.3f m) の 2 倍以上ある"
+		% [thickest, thinnest])
+	checker._check(thickest >= 0.4, "上限まで積もった床のいちばん厚い所はひざの高さ 40 cm 以上ある (%.3f m)" % thickest)
+	checker._check(not bump.is_finite(),
+		"壁と物から離れた所に、まわりより %.2f m 以上高い独立した盛り上がりが無い (%s)" % [BUMP_HEIGHT_M, bump])
+	fur.free()
+
+
+## 吹きだまりのある床に 1 本ずつの毛を置いても、置いた本数は頼んだ本数のままで、根元はどれも床の範囲の中かつ高い物の
+## 下の外にあり、同じ種からは同じ位置になるか
+static func _check_field_counts(checker: SceneTree) -> void:
+	var layout := MansionLayout.new()
+	var room: MansionLayout.RoomDef = MansionLayoutScript.RoomDef.new()
+	room.room_id = &"r"
+	room.size = Vector3(4.4, 3.0, 4.4)
+	layout.rooms.append(room)
+	var surface: MansionLayout.SurfaceDef = MansionLayoutScript.SurfaceDef.new()
+	surface.surface_id = &"r_floor"
+	surface.room_id = &"r"
+	surface.surface_type = MansionLayoutScript.SURFACE_FLOOR
+	surface.extents = Vector2(4.0, 4.0)
+	var box: Dictionary = _footprint(Vector2(0.5, 0.5), Vector2(0.3, 0.3), 0.5)
+	var placed: Array[PackedVector3Array] = []
+	for run: int in range(2):
+		var field: Node3D = HairFieldScript.new()
+		field.draw_budget = FIELD_HAIRS
+		var exclusions: Array[Dictionary] = [box]
+		field.add_oriented_surface(
+			"floor", surface.frame(), surface.extents, 1.0, exclusions, true,
+			MansionWorldScript.floor_drift_geometry(layout, surface),
+		)
+		var rows: Array[PackedInt32Array] = [PackedInt32Array([FIELD_HAIRS, 0, 0])]
+		field.populate_with_group_counts(rows, SEED)
+		var roots := PackedVector3Array()
+		for slot: int in range(field.get_surface_visible_instance_count(0)):
+			roots.append(field.get_hair_transform(field.get_hair_id_at_slot(0, slot)).origin)
+		checker._check(field.get_remaining_count() == FIELD_HAIRS and roots.size() == FIELD_HAIRS,
+			"吹きだまりのある床でも置いた本数は %d 本のまま (残り %d 本・描いた %d 本)"
+			% [FIELD_HAIRS, field.get_remaining_count(), roots.size()])
+		var inside: bool = true
+		for root: Vector3 in roots:
+			var p := Vector2(root.x, root.z)
+			inside = inside and absf(p.x) <= 2.0 and absf(p.y) <= 2.0
+			inside = inside and FloorDriftScript._distance_to(p, box) > 0.0
+		checker._check(inside, "吹きだまりのある床の毛の根元は床の範囲の中で、高い箱の下に無い")
+		placed.append(roots)
+		field.free()
+	checker._check(placed[0] == placed[1], "同じ種なら吹きだまりのある床の毛は同じ位置に置かれる")
 
 
 ## 面 surface の HairField の面 spec (吹きだまりの形 geometry・物の範囲 exclusions) を作る

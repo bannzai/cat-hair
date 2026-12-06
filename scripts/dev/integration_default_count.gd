@@ -187,9 +187,16 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		var layer: FloorFur = field.get_node("HairSurface_%s_floor" % room.room_id).get_child(0)
 		var vertices: PackedVector3Array = layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var peak := Vector3.ZERO
+		var thinnest: float = INF
 		for vertex: Vector3 in vertices:
 			if vertex.y > peak.y:
 				peak = vertex
+			if vertex.y > 0.0:
+				thinnest = minf(thinnest, vertex.y)
+		# 層の厚みは、物の無い所で吹きだまりの最大が通り道の最小の 2 倍以上ある (issue #135)。高い物の下の 0 は除く
+		_check(peak.y >= thinnest * 2.0,
+			"%s の床の層は一様でなく、いちばん厚い所 (%.3f m) が薄い所 (%.3f m) の 2 倍以上ある"
+			% [room.display_name, peak.y, thinnest])
 		var feet: Vector3 = main.automation._on_floor_fur(Vector3(peak.x, 0, peak.z))
 		_check(is_equal_approx(feet.y, peak.y + layer.position.y),
 			"%s の層の上を通る猫と掃除ロボットの足元が層の面と一致する" % room.display_name)
