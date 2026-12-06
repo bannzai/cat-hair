@@ -26,6 +26,7 @@ static func run_all(checker: SceneTree) -> void:
 	_check_box_fall(checker)
 	_check_default_layout(checker, MansionBuilderScript.build_layout(null))
 	_check_same_seed_same_hairs(checker)
+	_check_default_face_counts(checker)
 	_check_old_save_without_faces(checker)
 
 
@@ -157,6 +158,40 @@ static func _check_same_seed_same_hairs(checker: SceneTree) -> void:
 	checker._check(same, "同じ調整値から作った屋敷は、面ごと・色ごとの毛の本数が同じ")
 	checker._check(total == tuning.hair_count,
 		"屋敷の毛の合計 %d 本が調整値の毛の本数 %d 本と一致する" % [total, tuning.hair_count])
+
+
+## 既定の調整値の屋敷で、物の見えて手が届く面 (登録した面のうち、降らせた毛を受け止める広さがある面) にはどれも
+## 毛があり、物ごとに上を向いた面は縦の面より面積あたりの本数が多いか。面ごとの本数をログに出す (PR 本文の実測)
+static func _check_default_face_counts(checker: SceneTree) -> void:
+	var tuning: MansionTuning = MansionTuningScript.new()
+	var layout: MansionLayout = MansionBuilderScript.build_layout(tuning)
+	var progress: BuildingProgress = MansionBuilderScript.build_initial_progress(layout, tuning)
+	var blockers: Array[Dictionary] = HairFall.fall_blockers(layout)
+	var empty_faces: Array[String] = []
+	var denser_up: bool = true
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		var prefix: String = String(MansionBuilderScript.object_surface_id(obj.object_id))
+		var up_density: float = INF
+		var side_density: float = 0.0
+		for surface: MansionLayout.SurfaceDef in layout.surfaces:
+			if not String(surface.surface_id).begins_with(prefix):
+				continue
+			var count: int = progress.find_surface_hair(surface.surface_id).total_count()
+			var area: float = surface.extents.x * surface.extents.y
+			print("面 %s: %d 本 (%.2f m2)" % [surface.surface_id, count, area])
+			var caught: float = HairFall.catch_area(blockers, surface, obj)
+			if caught > 0.0 and count == 0:
+				empty_faces.append(String(surface.surface_id))
+			if ObjectFaceRules.is_upward_face(surface):
+				# 上に別の物が載って遮られた所は数えず、受け止める広さあたりで比べる
+				if caught > 0.0:
+					up_density = minf(up_density, count / caught)
+			else:
+				side_density = maxf(side_density, count / area)
+		denser_up = denser_up and (up_density == INF or up_density > side_density)
+	checker._check(empty_faces.is_empty(),
+		"既定の屋敷で物の見えて手が届く面はどれも毛が 0 本でない (0 本の面: %s)" % ", ".join(empty_faces))
+	checker._check(denser_up, "既定の屋敷で物ごとに上を向いた面は縦の面より面積あたりの本数が多い")
 
 
 ## 物の面が主な面 1 つだった頃の保存データ (物ごとに主な面の毛だけを持ち、扉の開口の床の面も無い) を読んでも失敗せず、

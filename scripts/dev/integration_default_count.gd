@@ -186,6 +186,21 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 			"%s の床の層は %.2f m 以下で、下に物の無い盛り上がりが無い (最高 %.3f m)"
 			% [room.display_name, FloorFur.LAYER_HEIGHT_M, peak.y + layer.position.y])
 	_verify_layer_under_objects(field, layout)
+	for surface: MansionLayout.SurfaceDef in layout.surfaces:
+		if String(surface.surface_id).ends_with(MansionBuilder.DOORWAY_SURFACE_SUFFIX):
+			# 開口をまたぐ線 (2 部屋の床の面の間) の中ほどと、両端に近い所の層の高さ
+			var across: Vector3 = (
+				surface.basis.z if surface.extents.y < surface.extents.x else surface.basis.x
+			)
+			var covered: bool = true
+			for t: float in [-0.45, 0.0, 0.45]:
+				var span: float = minf(surface.extents.x, surface.extents.y)
+				covered = covered and field.floor_height_at(surface.center + across * span * t) > 0.0
+			_check(covered, "扉の開口 %s の床が毛の層で覆われ、床板の帯が無い" % surface.surface_id)
+	var trader: Node3D = main.mansion_world.get_node("Trader")
+	var feet: float = field.floor_height_at(trader.global_position)
+	_check(feet > 0.0 and is_equal_approx(trader.global_position.y, feet),
+		"買取業者は毛の層 (%.3f m) の上に立ち、毛に埋もれない (足元 %.3f m)" % [feet, trader.global_position.y])
 
 
 ## 床の層は、高い物 (サイドボード・ソファ等) の真下の中ほどで 0 になり、床に置いたスーツ掛けの台と敷物の上では

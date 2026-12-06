@@ -48,13 +48,6 @@ static func assign_weights(
 			)
 
 
-## 面 surface の広さのうち、遮る物が無い時に降らせた毛を受け止める分 (m2。上を向いた面は面積そのもの、縦の面は
-## VERTICAL_FACE_DENSITY_RATIO を掛けた面積)。物の素材の密度を、主な面がこの広さで weight を受け持つように決める
-static func face_area(surface: MansionLayout.SurfaceDef) -> float:
-	var area: float = surface.extents.x * surface.extents.y
-	return area if ObjectFaceRules.is_upward_face(surface) else area * VERTICAL_FACE_DENSITY_RATIO
-
-
 ## 降る毛を遮る物 (壁に掛けた物を除く床に置いた物) の一覧。要素は {"object": ObjectDef, "inverse": 物の枠の逆変換}
 static func fall_blockers(layout: MansionLayout) -> Array[Dictionary]:
 	var blockers: Array[Dictionary] = []
@@ -73,7 +66,7 @@ static func catch_area(
 	blockers: Array[Dictionary], surface: MansionLayout.SurfaceDef, owner: MansionLayout.ObjectDef
 ) -> float:
 	if not ObjectFaceRules.is_upward_face(surface):
-		return face_area(surface)
+		return surface.extents.x * surface.extents.y * VERTICAL_FACE_DENSITY_RATIO
 	var cell: float = FLOOR_CELL_M if owner == null else FACE_CELL_M
 	var columns: Vector2i = Vector2i((surface.extents / cell).ceil()).max(Vector2i.ONE)
 	var step: Vector2 = surface.extents / Vector2(columns)

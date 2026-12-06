@@ -21,6 +21,8 @@ const FoundItemProgressScript := preload("res://scripts/data/found_item_progress
 ## 部屋ごとの毛の重みの合計に床が足す分 (部屋の合計は、これと部屋の物の weight の合計)。部屋全面を占める最大面積のため
 ## 家具・布より大きく設定。部屋の中の面への分け方は HairFall が降らせた毛を受け止める量で決める
 const FLOOR_HAIR_WEIGHT: float = 2.5
+## 床・金属の台の面積あたりの毛の付きやすさ (物の weight と同じ尺度。毛が引っかからない硬い面で、木の机・棚の 1.0 と同じ)
+const HARD_SURFACE_DENSITY: float = 1.0
 ## 玄関の壁にスーツを掛ける床からの持ち上げ量 (m)。肩が立った人の目の高さにくるようにする
 const JACKET_WALL_LIFT_M: float = 0.30
 ## 住人の初期機嫌 (0.0 不機嫌 〜 1.0 ご機嫌の中間値。開始時点で増減の余地を残す)
@@ -224,7 +226,9 @@ static func build_layout(raw_tuning: MansionTuning) -> MansionLayout:
 	_build_rooms(layout, safe_tuning)
 	_build_doorway_surfaces(layout)
 	var faces: Dictionary = _build_objects_and_surfaces(layout, safe_tuning)
-	_set_floor_densities(layout, faces["densities"])
+	for surface: MansionLayout.SurfaceDef in layout.surfaces:
+		if surface.surface_type == MansionLayoutScript.SURFACE_FLOOR:
+			faces["densities"][surface.surface_id] = HARD_SURFACE_DENSITY
 	HairFall.assign_weights(layout, _room_budgets(layout), faces["densities"], faces["owners"])
 	_build_found_item_spots(layout, safe_tuning)
 	_configure_spawn(layout, safe_tuning)
@@ -334,23 +338,6 @@ static func _add_doorway_surface(
 	layout.surfaces.append(surface)
 
 
-## 床の面 (部屋の床・扉の開口の床) と金属の台の上面 (densities に部屋の id を入れておいた面) の、面積あたりの付きやすさを
-## densities に入れる。部屋の床全体で FLOOR_HAIR_WEIGHT になる密度 (FLOOR_HAIR_WEIGHT / 部屋の床の面積) で、物の無い床は
-## 今までと同じ本数の見当になる。開口の床と台の上面は、その部屋の床と同じ密度 (毛が引っかからない硬い面)
-static func _set_floor_densities(layout: MansionLayout, densities: Dictionary) -> void:
-	var room_density: Dictionary = {}
-	for room: MansionLayout.RoomDef in layout.rooms:
-		var floor_surface: MansionLayout.SurfaceDef = layout.find_surface(
-			StringName("%s_floor" % String(room.room_id))
-		)
-		var floor_area: float = floor_surface.extents.x * floor_surface.extents.y
-		room_density[room.room_id] = FLOOR_HAIR_WEIGHT / floor_area
-	for surface: MansionLayout.SurfaceDef in layout.surfaces:
-		var marked: bool = densities.get(surface.surface_id) is StringName
-		if surface.surface_type == MansionLayoutScript.SURFACE_FLOOR or marked:
-			densities[surface.surface_id] = room_density[surface.room_id]
-
-
 ## 部屋ごとの毛の重みの合計 (room_id -> float)。床の FLOOR_HAIR_WEIGHT と、部屋に置いた物の種類の weight の合計
 static func _room_budgets(layout: MansionLayout) -> Dictionary:
 	var budgets: Dictionary = {}
@@ -457,10 +444,8 @@ static func _build_objects_and_surfaces(layout: MansionLayout, tuning: MansionTu
 
 
 ## 物 obj の毛が付く面 (object_local_faces のうち、壁に向いた面・壁に掛けた物の後ろ向きの面と台を除く面) を layout に登録し、
-## faces の "densities" に面積あたりの付きやすさを、"owners" に物を記録する。布・木の面の付きやすさは、物の種類の weight を
-## 主な面が降らせた毛を受け止める広さ (HairFall.face_area) で割った密度で、主な面は今までと同じく weight の分を受け持ち、
-## ほかの面は同じ密度で面積に応じて足す (上を向いた面は縦の面より密になる)。金属の台は部屋の id を入れておき、
-## _set_floor_densities が床と同じ密度にする
+## faces の "densities" に面積あたりの付きやすさ (面の素材。物の種類の weight か、金属の台なら HARD_SURFACE_DENSITY) を、
+## "owners" に物を記録する
 static func _add_object_surfaces(
 	layout: MansionLayout,
 	room: MansionLayout.RoomDef,
@@ -470,7 +455,6 @@ static func _add_object_surfaces(
 ) -> void:
 	var object_basis: Basis = Basis(Vector3.UP, obj.rotation_y)
 	var primary: bool = true
-	var density: float = 0.0
 	for local_face: Dictionary in object_local_faces(obj.object_kind, obj.size):
 		var surface: MansionLayout.SurfaceDef = MansionLayoutScript.SurfaceDef.new()
 		surface.surface_id = object_face_surface_id(obj.object_id, local_face["name"])
@@ -483,7 +467,6 @@ static func _add_object_surfaces(
 			# 主な面 (座面・天面・前身頃) は、狭い部屋で物が縮んでも毛を散らす幅が残るよう下限を付ける。
 			# ほかの面は肘掛けの上のように細い面があり、下限で広げると物の外に毛が浮くため付けない
 			surface.extents = surface.extents.max(Vector2.ONE * MIN_SURFACE_EXTENT_M)
-			density = object_weight / HairFall.face_area(surface)
 		elif (
 			ObjectFaceRules.faces_wall(room, surface)
 			or (obj.wall_mounted and (
@@ -493,7 +476,9 @@ static func _add_object_surfaces(
 			# 壁に掛けた物の後ろ向きの面は、壁との間が空いていても見えず手が届かない。壁に掛けた物には台が無い
 			continue
 		primary = false
-		faces["densities"][surface.surface_id] = room.room_id if local_face.has("type") else density
+		faces["densities"][surface.surface_id] = (
+			HARD_SURFACE_DENSITY if local_face.has("type") else object_weight
+		)
 		faces["owners"][surface.surface_id] = obj
 		layout.surfaces.append(surface)
 
