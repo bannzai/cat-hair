@@ -740,6 +740,7 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 					"inverse": Transform3D(Basis.IDENTITY, trader_spot(layout)).affine_inverse(),
 					"half": TRADER_HALF_SIZE,
 					"height": 0.0,
+					"keep_clear": true,
 				})
 		_hair_field.add_oriented_surface(
 			String(surface.surface_id),

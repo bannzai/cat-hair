@@ -35,6 +35,8 @@ var _areas: PackedFloat64Array
 var _volume_per_hair: float
 ## この床に最初に割り当てた、描く毛と埋もれた毛を合わせた本数。
 var _initial_count: int
+## 積もった毛の層の厚み (m。build で屋敷全体の床の埋もれた本数の密度から決める)。物を層に埋めるかの判定に使う
+var _thickness: float = 0.0
 ## 次の描画までに同じ場所から取った体積。猫が落とした分は負。部屋全体の道具は格子外のキーを使う。
 var _cuts: Dictionary[Vector2i, float] = {}
 ## 回収と補充の順序を保ち、いま描いている高さと可視状態を同時に切り替える。
@@ -67,6 +69,12 @@ func _slope_at(point: Vector3, height: float, heights: PackedFloat64Array) -> Ba
 	return Basis(Quaternion(Vector3.UP, Vector3(-dx, step, -dz).normalized()))
 
 
+## 床の上の物の範囲 footprint (HairField の除外範囲の形) を層が覆うか。物の高さ "height" が層の厚みより低い物
+## (敷物・床置きのスーツ掛けの台) は層に埋もれ、その上にも層と 1 本ずつの毛が積もる。build の後に使う
+func covers(footprint: Dictionary) -> bool:
+	return float(footprint.get("height", INF)) < _thickness
+
+
 ## 水平な床に残っている、1 本ずつは描かない毛の層を作る。spec["exclusions"] の各範囲の "height" (床の上の物の高さ) が
 ## 層より低い所は層が物を埋め、高い所は、縁から格子 1 つ分の内側 (物の足元の縁を埋める) より奥を 0 にする。
 func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) -> void:
@@ -91,6 +99,7 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	var buried_density: float = spec.get("layer_density", initial_buried / _bounds.get_area())
 	var density: float = minf(1.0, buried_density / FULL_DENSITY)
 	var thickness: float = snappedf(density * LAYER_HEIGHT_M, 0.01)
+	_thickness = thickness
 	# 再開時は保存された本数の割合で体積を復元する。
 	var fraction: float = clampf(float(remaining) / initial, 0.0, 1.0)
 	for z: int in range(_grid.y):
@@ -99,8 +108,8 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 			var p: Vector2 = _bounds.position + uv * _bounds.size
 			var relief: float = noise.get_noise_2dv(p)
 			var h: float = thickness
-			for footprint: Dictionary in spec["exclusions"]:
-				if float(footprint.get("height", INF)) < LAYER_HEIGHT_M:
+			for footprint: Dictionary in spec.get("layer_exclusions", spec["exclusions"]):
+				if covers(footprint):
 					continue
 				var local: Vector3 = footprint["inverse"] * Vector3(p.x, frame.origin.y, p.y)
 				var inside: Vector2 = (footprint["half"] as Vector2) - Vector2(absf(local.x), absf(local.z))

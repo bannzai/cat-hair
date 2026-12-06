@@ -185,7 +185,7 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		_check(peak.y + layer.position.y <= FloorFur.LAYER_HEIGHT_M + 0.0001 and peak.y > 0.0,
 			"%s の床の層は %.2f m 以下で、下に物の無い盛り上がりが無い (最高 %.3f m)"
 			% [room.display_name, FloorFur.LAYER_HEIGHT_M, peak.y + layer.position.y])
-	_verify_layer_under_objects(field, layout)
+	_verify_layer_under_objects(main.mansion_world, field, layout)
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
 		if String(surface.surface_id).ends_with(MansionBuilder.DOORWAY_SURFACE_SUFFIX):
 			# 開口をまたぐ線 (2 部屋の床の面の間) の中ほどと、両端に近い所の層の高さ
@@ -211,9 +211,9 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		"買取業者は毛の層 (%.3f m) の上に立ち、毛に埋もれない (足元 %.3f m)" % [feet, trader.global_position.y])
 
 
-## 床の層は、高い物 (サイドボード・ソファ等) の真下の中ほどで 0 になり、床に置いたスーツ掛けの台と敷物の上では
-## 層の厚みのまま台を埋めるか (毛が上から降り積もった形。issue #133)
-func _verify_layer_under_objects(field: Node3D, layout: MansionLayout) -> void:
+## 床の層は、高い物 (サイドボード・ソファ等) の真下の中ほどで 0 になり、床に置いたスーツ掛けの台では
+## 台より厚い層で台を埋めるか (毛が上から降り積もった形。issue #133)
+func _verify_layer_under_objects(world: MansionWorld, field: Node3D, layout: MansionLayout) -> void:
 	var tall_checked: bool = false
 	var base_checked: bool = false
 	for obj: MansionLayout.ObjectDef in layout.objects:
@@ -236,6 +236,30 @@ func _verify_layer_under_objects(field: Node3D, layout: MansionLayout) -> void:
 				% [obj.object_id, MansionBuilder.SUIT_RACK_BASE_HEIGHT_M, layer_on_base])
 	_check(tall_checked, "床に置いた高い物の真下を測れる")
 	_check(base_checked, "床に置いたスーツ掛けの台を測れる")
+	_verify_hairs_over_carpet(world, field, layout)
+
+
+## 層に埋もれた敷物の中ほどを真上から狙うと、照準は床の層の面に当たり、その近くに手でつまめる 1 本ずつの毛がある
+## (敷物の上も層と同じく毛が積もり、上の毛を取れる。issue #133)
+func _verify_hairs_over_carpet(world: MansionWorld, field: Node3D, layout: MansionLayout) -> void:
+	var radius: float = HandRulesScript.grab_radius(MansionLayout.SURFACE_FLOOR, 0)
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if obj.object_kind != MansionLayout.OBJECT_CARPET:
+			continue
+		var hit: Dictionary = field.intersect_surfaces(obj.position + Vector3.UP * 1.5, Vector3.DOWN, 2.0)
+		var floor_hit: bool = (
+			not hit.is_empty()
+			and world.get_surface_def(hit["surface_index"]).surface_type == MansionLayout.SURFACE_FLOOR
+		)
+		var near: PackedInt32Array = (
+			field.find_hairs_near(hit["surface_index"], hit["point"], radius, 1)
+			if floor_hit else PackedInt32Array()
+		)
+		_check(floor_hit and not near.is_empty(),
+			"層に埋もれた敷物 %s の上を狙うと床の層に当たり、%.2f m 以内に取れる毛がある (%d 本)"
+			% [obj.object_id, radius, near.size()])
+		return
+	_check(false, "床に置いた敷物を測れる")
 
 
 ## 手で 1 本抜くと残り本数が 9,999,998 本になり、描いている毛の本数は変わらないか
