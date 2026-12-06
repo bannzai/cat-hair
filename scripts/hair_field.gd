@@ -402,7 +402,7 @@ func remove_hair(hair_id: int) -> bool:
 	var plucked: Transform3D = get_hair_transform(hair_id)
 	var surface_index: int = _erase_drawn(hair_id)
 	_draw_buried_hair(surface_index, plucked)
-	_change_floor_count(surface_index, plucked.origin, 1)
+	_change_floor_count(surface_index, plucked.origin, 1, true)
 	return true
 
 
@@ -458,7 +458,8 @@ func _next_hair_id() -> int:
 
 
 ## 表面 surface_index に埋もれた毛があり、描いている本数が draw_cap より少なければ、埋もれた毛から 1 本
-## (系統は埋もれた毛の本数に比例した抽選) を表面のどこかに描き足す。残り本数は変えない
+## (系統は埋もれた毛の本数に比例した抽選) を表面のどこかに描き足す。床の毛の層が残っている所では、取った毛の真下の
+## 毛を、層の列と深さから決まる乱数で取った根元のすぐ脇に描き足す (FloorFur.reveal)。残り本数は変えない
 func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	var bucket: Dictionary = _buckets[surface_index]
 	var buried: PackedInt32Array = bucket["buried"]
@@ -469,24 +470,24 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 		return
 	var spec: Dictionary = _surfaces[surface_index]
 	var fur: FloorFur = spec.get("fur")
+	var rng: RandomNumberGenerator = _refill_rng
+	var xform := Transform3D(Basis.IDENTITY, Vector3.INF)
 	if fur != null and fur.height_at(plucked.origin) > 0.0:
-		spec = fur.refill_area(spec, plucked.origin)
-	var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, _refill_rng)
-	# 取った直後の跡に別の根元を出さない。極小の検証用の面でも上限回数で描き足す。
-	for _attempt: int in range(EXCLUSION_RETRY_LIMIT):
-		if xform.origin.distance_to(plucked.origin) >= HairLook.HAIR_LENGTH_M:
-			break
-		xform = _random_hair_transform(spec, _hair_aabb, _refill_rng)
-	# 家具の隙間で房の範囲がほぼ埋まる時も、表面で見える本数を保つ。
-	if LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]):
-		xform = _random_hair_transform(_surfaces[surface_index], _hair_aabb, _refill_rng)
-		if LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]):
-			# 広い範囲でも置き場が見つからなければ、今まで毛が見えていた根元を使う。
-			xform = plucked
-	var group: int = pick_buried_group(buried, _refill_rng)
+		rng = fur.take_strand_rng(plucked.origin)
+		var basis: Basis = random_hair_basis(rng)
+		xform = fur.reveal(spec, plucked.origin, basis, hair_lift(basis, _hair_aabb, rng), rng)
+	if not xform.origin.is_finite():
+		# 取った直後の跡に別の根元を出さない。極小の検証用の面でも上限回数で描き足す。
+		for _attempt: int in range(EXCLUSION_RETRY_LIMIT):
+			xform = _random_hair_transform(spec, _hair_aabb, rng)
+			if xform.origin.distance_to(plucked.origin) >= HairLook.HAIR_LENGTH_M:
+				break
+		# 家具の隙間で置き場が見つからなければ、今まで毛が見えていた根元を使い、表面で見える本数を保つ。
+		xform = plucked if LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]) else xform
+	var group: int = pick_buried_group(buried, rng)
 	buried[group] -= 1
 	bucket["buried"] = buried
-	_place_hair(surface_index, xform, pick_hair_color_in_group(_refill_rng, group))
+	_place_hair(surface_index, xform, pick_hair_color_in_group(rng, group))
 
 
 ## 床の毛の層 (FloorFur) を作る面 (floor_fur の面) の spec に、屋敷全体の床の埋もれた本数の密度 (本/m2) を
@@ -507,6 +508,7 @@ func _prepare_floor_layers(
 	for spec: Dictionary in _surfaces:
 		if spec.get("floor_fur", false):
 			spec["layer_density"] = buried / area if area > 0.0 else 0.0
+			spec["layer_seed"] = seed_value
 			if not (spec.get("drift_geometry", {}) as Dictionary).is_empty():
 				spec["drift"] = FloorDrift.new(spec, seed_value)
 
@@ -604,12 +606,11 @@ func _add_hair(
 	return hair_id
 
 
-## 床から毛を取ったり猫が毛を落としたりしたとき、山の体積を床の残り本数と合わせる。
-func _change_floor_count(surface_index: int, point: Vector3, removed: int) -> void:
-	var fur: FloorFur = _surfaces[surface_index].get("fur")
+## 床から毛を取ったり猫が毛を落としたりしたとき、山の体積を床の残り本数と合わせる。dig は描いている毛を 1 本取った時
+func _change_floor_count(surface: int, point: Vector3, removed: int, dig: bool = false) -> void:
+	var fur: FloorFur = _surfaces[surface].get("fur")
 	if fur != null:
-		fur.change_count(
-			point, removed, get_surface_remaining_count(surface_index), _buckets[surface_index])
+		fur.change_count(point, removed, get_surface_remaining_count(surface), _buckets[surface], dig)
 
 
 ## 表面 surface_index の描いている毛の末尾に、xform と color の毛を 1 本描き、新しい毛 ID を返す (埋もれた毛の本数は変えない)。
