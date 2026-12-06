@@ -61,6 +61,16 @@ func _wait_view_fov(player: FirstPersonPlayer, target_deg: float) -> bool:
 	return false
 
 
+## カメラの画角が from_deg から変わるまでフレームを進め、変わった時の画角を返す。process_frame はノードの
+## _process より先に届くため、押した次のフレームではまだ変わっていないことがある
+func _wait_fov_leaves(camera: Camera3D, from_deg: float) -> float:
+	for _frame: int in range(MAX_TRANSITION_FRAMES):
+		if not is_equal_approx(camera.fov, from_deg):
+			break
+		await _checker.process_frame
+	return camera.fov
+
+
 ## 右クリックを押している間に画角が狭まり (押した直後は中間の値)、拡大したまま照準の毛を 1 本取れて、
 ## 離すと元の画角に戻るか
 func _verify_zoom_and_pluck(main: Node3D, game_state: Node) -> void:
@@ -75,11 +85,10 @@ func _verify_zoom_and_pluck(main: Node3D, game_state: Node) -> void:
 		"右クリックを押す前の画角は %.0f 度 (実際: %.2f)" % [base_fov, camera.fov],
 	)
 	_send_right_click(true)
-	await _checker.process_frame
-	var first_fov: float = camera.fov
+	var first_fov: float = await _wait_fov_leaves(camera, base_fov)
 	_check(
 		first_fov < base_fov and first_fov > zoom_fov,
-		"右クリックを押した直後の画角は、押す前と拡大後の間の値 (実際: %.2f)" % first_fov,
+		"右クリックを押して画角が変わり始めた時の値は、押す前と拡大後の間の値 (実際: %.2f)" % first_fov,
 	)
 	_check(
 		await _wait_view_fov(player, zoom_fov),
@@ -97,10 +106,10 @@ func _verify_zoom_and_pluck(main: Node3D, game_state: Node) -> void:
 		)
 	_check(is_equal_approx(camera.fov, zoom_fov), "毛を取った後も右クリックを押している間は拡大したまま")
 	_send_right_click(false)
-	await _checker.process_frame
+	var released_fov: float = await _wait_fov_leaves(camera, zoom_fov)
 	_check(
-		camera.fov > zoom_fov and camera.fov < base_fov,
-		"右クリックを離した直後の画角は、拡大後と元の間の値 (実際: %.2f)" % camera.fov,
+		released_fov > zoom_fov and released_fov < base_fov,
+		"右クリックを離して画角が変わり始めた時の値は、拡大後と元の間の値 (実際: %.2f)" % released_fov,
 	)
 	_check(
 		await _wait_view_fov(player, base_fov),
