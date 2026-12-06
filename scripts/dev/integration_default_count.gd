@@ -17,6 +17,8 @@ const MIN_HAIRS_IN_RANGE: int = 2
 const TOOL_RNG_SEED: int = 20261127
 ## 道具を買う時に持たせるお金 (粘着ローラーの値段より多い額)
 const TEST_MONEY: int = 1000
+## 脚の間が開いた物の下を狙う時に、物の縁から立つ所までの水平の距離 (m)。天板の下を見通せ、手の届く距離に収まる長さ
+const OPEN_UNDER_STAND_M: float = 1.0
 
 ## 検証結果を記録する integration の SceneTree 参照
 var _checker: SceneTree = null
@@ -45,12 +47,47 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	suite._verify_floor_piles(main, game_state.current_layout)
 	await suite._verify_layer_pluck(main, game_state)
 	await suite._verify_bulk_pick(main, game_state)
+	await suite._verify_aim_under_open_objects(main, game_state.current_layout)
 	main.hand.allow_uncaptured_pluck = false
 	main.tools.allow_uncaptured_use = false
 	Input.action_release(HandController.ACTION_PLUCK)
 	await checker._press_physical_key(ToolController.SELECT_KEYS[0])
 	game_state.save_data.building_progress.money = 0
 	await checker.process_frame
+
+
+## 脚の間が開いた物 (机・サイドボード) の真下の奥 (中心) の床を、物の縁から OPEN_UNDER_STAND_M 離れたどこかの脇に立って
+## 照準で狙えるか (下に入れた毛を手で取り切れる。issue #140)。部屋ごとに最初の 1 つずつ、最初の 2 部屋を調べる
+func _verify_aim_under_open_objects(main: Node3D, layout: MansionLayout) -> void:
+	var player: FirstPersonPlayer = main.get_node("Player")
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var checked: int = 0
+	for room: MansionLayout.RoomDef in layout.rooms.slice(0, 2):
+		for obj: MansionLayout.ObjectDef in layout.objects:
+			if obj.room_id != room.room_id or not MansionBuilder.OPEN_UNDER_KINDS.has(obj.object_kind):
+				continue
+			var under := Vector3(obj.position.x, field.floor_height_at(obj.position), obj.position.z)
+			var aimed: bool = false
+			for side: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.LEFT, Vector3.RIGHT]:
+				var outward: Vector3 = Basis(Vector3.UP, obj.rotation_y) * side
+				var half: float = absf(side.x) * obj.size.x * 0.5 + absf(side.z) * obj.size.z * 0.5
+				player.set_spawn(obj.position + outward * (half + OPEN_UNDER_STAND_M), 0.0)
+				await _checker.physics_frame
+				await _checker.physics_frame
+				player.look_at_point(under)
+				await _checker.physics_frame
+				var target: Dictionary = main.hand.aim_target()
+				if (
+					not target.is_empty()
+					and layout.surfaces[target["surface_index"]].surface_type == MansionLayout.SURFACE_FLOOR
+					and (target["point"] as Vector3).distance_to(under) < 0.1
+				):
+					aimed = true
+					break
+			_check(aimed, "%s の真下の奥の床を、脇に立って照準で狙える" % obj.object_id)
+			checked += 1
+			break
+	_check(checked > 0, "脚の間が開いた物の真下を狙えるかを調べた (%d 個)" % checked)
 
 
 ## 検証結果を integration 本体へ記録する
@@ -237,16 +274,21 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		"買取業者は毛の層 (%.3f m) の上に立ち、毛に埋もれない (足元 %.3f m)" % [feet, trader.global_position.y])
 
 
-## 床の層は、高い物 (サイドボード・ソファ等) の真下の中ほどで 0 になり、床に置いたスーツ掛けの台では
+## 床の層は、高い物 (ソファ等) の真下の中ほどで 0 になり、脚の間が開いた物 (机・サイドボード) の真下では 0 にならず、床に置いたスーツ掛けの台では
 ## 台より厚い層で台を埋めるか (毛が上から降り積もった形。issue #133)
 func _verify_layer_under_objects(world: MansionWorld, field: Node3D, layout: MansionLayout) -> void:
 	var tall_checked: bool = false
+	var open_checked: bool = false
 	var base_checked: bool = false
 	for obj: MansionLayout.ObjectDef in layout.objects:
 		if obj.wall_mounted:
 			continue
 		var height: float = field.floor_height_at(obj.position)
-		if MansionWorld.floor_height_of(obj) >= FloorFur.LAYER_HEIGHT_M and not tall_checked:
+		if MansionBuilder.OPEN_UNDER_KINDS.has(obj.object_kind):
+			# 脚の間が開いた物 (机・サイドボード) の下には、奥ほど薄い層が積もる (issue #140)
+			open_checked = true
+			_check(height > 0.0, "%s の真下の床にも毛の層がある (%.3f m)" % [obj.object_id, height])
+		elif MansionWorld.floor_height_of(obj) >= FloorFur.LAYER_HEIGHT_M and not tall_checked:
 			tall_checked = true
 			_check(is_zero_approx(height),
 				"%s の真下の床には毛の層が無い (%.3f m)" % [obj.object_id, height])
@@ -261,6 +303,7 @@ func _verify_layer_under_objects(world: MansionWorld, field: Node3D, layout: Man
 				"%s の台 (%.2f m) は毛の層 (%.3f m) に埋もれ、台が毛の上に出ない"
 				% [obj.object_id, MansionBuilder.SUIT_RACK_BASE_HEIGHT_M, layer_on_base])
 	_check(tall_checked, "床に置いた高い物の真下を測れる")
+	_check(open_checked, "床に置いた脚の間が開いた物の真下を測れる")
 	_check(base_checked, "床に置いたスーツ掛けの台を測れる")
 	_verify_hairs_over_carpet(world, field, layout)
 
