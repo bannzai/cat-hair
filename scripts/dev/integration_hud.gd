@@ -21,6 +21,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	suite._checker = checker
 	await suite._verify_unowned_tool_notice(main)
 	suite._verify_owned_tool_slots(main)
+	await suite._verify_full_tool_slots_clear_guide(main)
 	await suite._verify_room_status(main, game_state)
 
 
@@ -61,7 +62,7 @@ func _verify_unowned_tool_notice(main: Node3D) -> void:
 
 ## 道具の枠は持っている道具 (手だけ) の枠を絵付きで並べ、手に持っている道具の行にも絵が出るか
 func _verify_owned_tool_slots(main: Node3D) -> void:
-	var row: HBoxContainer = main.look_hud.get_tool_slot_row()
+	var row: HFlowContainer = main.look_hud.get_tool_slot_row()
 	var icon_rect: TextureRect = (
 		row.get_child(0).get_node("Layout/ToolIcon") as TextureRect if row.get_child_count() > 0
 		else null
@@ -74,6 +75,38 @@ func _verify_owned_tool_slots(main: Node3D) -> void:
 		"手だけを持っている時、道具の枠は手の 1 つで絵が付き、手に持っている道具の行にも絵が出る (実際: %s)"
 		% str(main.look_hud.get_tool_slot_texts()),
 	)
+
+
+## 道具を全部持った時の道具の枠の並び (開発者向けの表示) が、開いた操作の一覧と右下の手に持っている道具の行・所持金に
+## 重ならず、全部の枠が画面の中に収まるか
+func _verify_full_tool_slots_clear_guide(main: Node3D) -> void:
+	var all_ids: Array[StringName] = ToolCatalogScript.selectable_tool_ids()
+	main.set_debug_hud_visible(true)
+	main.play_guide.set_controls_guide_open(true)
+	main.look_hud.set_tools(all_ids, all_ids, all_ids[0])
+	await _checker.process_frame
+	await _checker.process_frame
+	var controls_rect: Rect2 = (main.play_guide.get_node("ControlsGuide") as Control).get_global_rect()
+	var detail_rect: Rect2 = main.tool_detail_label.get_global_rect()
+	var money_rect: Rect2 = main.look_hud.get_node("MoneyLabel").get_global_rect()
+	var screen: Rect2 = main.get_viewport().get_visible_rect()
+	var overlaps: Array[String] = []
+	for slot: Node in main.look_hud.get_tool_slot_row().get_children():
+		var rect: Rect2 = (slot as Control).get_global_rect()
+		if (
+			rect.intersects(controls_rect) or rect.intersects(detail_rect)
+			or rect.intersects(money_rect) or not screen.encloses(rect)
+		):
+			overlaps.append("%s %s" % [slot.name, rect])
+	_check(
+		main.look_hud.get_tool_slot_count() == all_ids.size() and overlaps.is_empty(),
+		"道具を全部持った時の道具の枠 %d 個は、開いた操作の一覧 %s・右下の様子・所持金に重ならず画面に収まる (重なった枠: %s)"
+		% [all_ids.size(), controls_rect, overlaps],
+	)
+	main.set_debug_hud_visible(false)
+	main.play_guide.set_controls_guide_open(false)
+	main._refresh_hud()
+	await _checker.process_frame
 
 
 ## 部屋の外から部屋に入ると、左上に住人の機嫌と掃除代が出て、決まった秒数で消え、画面を開くと消えるか

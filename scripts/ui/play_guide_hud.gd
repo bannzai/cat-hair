@@ -32,8 +32,8 @@ const MOUSE_HINT_BOTTOM_PX: float = (
 	LookPrototypeHud.SCREEN_MARGIN_PX + LookPrototypeHud.LABEL_LINE_HEIGHT_PX
 	+ LookPrototypeHud.ROW_GAP_PX
 )
-## マウスの案内の文字の大きさ (px)。道具の枠の名前 (LookPrototypeHud の ToolName) と同じ 16 にし、すぐ下の今やることの
-## 案内 (18) より小さくして、今やることの方を先に読ませる
+## マウスの案内の文字の大きさ (px)。すぐ下の今やることの案内 (LookPrototypeHud の GuideLabel。20) より小さくして、
+## 今やることの方を先に読ませる
 const HINT_FONT_SIZE_PX: int = 16
 ## 操作の一覧の文字の大きさ (px)。操作一覧を、1280x720 の画面で左上の開発者向けの住人の枠と今やることの案内 (左下)
 ## の間に収めるため、マウスの案内より 1 小さい 15 にする

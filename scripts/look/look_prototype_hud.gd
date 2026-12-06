@@ -22,8 +22,7 @@ const SELECTED_ICON_SIZE_PX: float = 32.0
 ## 手に持っている道具の行の、様子の文字の幅 (px)。1280 px の画面で、左下の今やることの案内の最も長い文言
 ## (買取業者に話しかける案内。2026-12-07 の CI の撮影で右端が左から約 600 px) に届かない幅。収まらない様子は折り返す
 const DETAIL_TEXT_WIDTH_PX: float = 560.0
-## 道具の枠 1 つの大きさ (px)。幅は 13 px の字で 7 文字が 1 行に収まり、10 の枠と間隔 (1,054 px) と左の案内
-## (TOOL_SLOTS_CAPTION) が 1280 px の画面に収まる幅。高さは道具の絵 (TOOL_ICON_SIZE_PX) と、13 px の字の 2 行
+## 道具の枠 1 つの大きさ (px)。幅は 13 px の字で 7 文字が 1 行に収まる幅。高さは道具の絵 (TOOL_ICON_SIZE_PX) と、13 px の字の 2 行
 ## (TOOL_SLOT_ONE_LINE_CHARS を超える名前の折り返し) が収まる高さ
 const TOOL_SLOT_SIZE_PX: Vector2 = Vector2(100.0, 80.0)
 ## 道具の枠の中の絵の 1 辺 (px)。枠の高さの半分に近く、線の太さ (48 px 四方で 3 px) が 2 px 前後で見える大きさ
@@ -34,6 +33,9 @@ const ROW_GAP_PX: float = 8.0
 const LABEL_LINE_HEIGHT_PX: float = 34.0
 ## 道具の枠に 15 px の字で 1 行に収まる文字数 (枠の幅 100 px から左右の余白 4 px ずつを引いた幅)
 const TOOL_SLOT_ONE_LINE_CHARS: int = 6
+## 道具の枠の並びの左端の、画面の左端からの位置 (px)。左下の操作の一覧 (PlayGuideHud。左端 18 px・幅 340 px) の右端から
+## 16 px 空けた位置で、道具を全部持って枠が増えても一覧に重ならない (2026-12-07 の別のモデルのレビューの指摘)
+const TOOL_BAR_LEFT_PX: float = 374.0
 ## 道具の枠どうしの間隔 (px)。枠の線が隣の枠の線と重ならず、並んだ枠が 1 つの並びに見える狭さ
 const TOOL_SLOT_GAP_PX: int = 6
 ## 道具の枠の線の色 (手に持っていない道具)。3D の絵を透かして見せる淡い白
@@ -57,8 +59,8 @@ var _detail_label: Label = null
 var _selected_icon: TextureRect = null
 ## 道具の枠の並びと、その左の案内をまとめた行 (F3 で出し入れする単位)
 var _tool_bar: HBoxContainer = null
-## 道具の枠の並び
-var _tool_row: HBoxContainer = null
+## 道具の枠の並び (入り切らない枠は上の段へ折り返す)
+var _tool_row: HFlowContainer = null
 
 
 ## インスタンス生成時に所持金・道具の行と枠・案内のノードを組み立てる (親の大きさいっぱいに広がる)
@@ -91,26 +93,31 @@ func _init() -> void:
 	)
 	add_child(_money_label)
 
-	# さらに上: 道具の枠の並び (開発者向けの表示を出した時だけ)。右端を起点に左へ伸ばす (持っている道具の数で幅が変わるため)
+	# さらに上: 道具の枠の並び (開発者向けの表示を出した時だけ)。TOOL_BAR_LEFT_PX から右端までの幅に右寄せで並べ、
+	# 入り切らない枠は上の段へ折り返す (持っている道具の数で幅が変わるため)
 	_tool_bar = HBoxContainer.new()
 	_tool_bar.name = "ToolSlots"
 	_tool_bar.add_theme_constant_override("separation", int(ROW_GAP_PX))
-	_tool_bar.alignment = BoxContainer.ALIGNMENT_END
 	_tool_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tool_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_anchor_bottom_right(
 		_tool_bar, TOOL_SLOT_SIZE_PX,
 		DETAIL_ROW_HEIGHT_PX + ROW_GAP_PX + LABEL_LINE_HEIGHT_PX + ROW_GAP_PX,
 	)
+	_tool_bar.anchor_left = 0.0
+	_tool_bar.offset_left = TOOL_BAR_LEFT_PX
+	_tool_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_tool_bar)
 	var caption: Label = make_label("Caption", UiTheme.SIZE_SMALL, HORIZONTAL_ALIGNMENT_RIGHT)
 	caption.text = TOOL_SLOTS_CAPTION
 	caption.add_theme_color_override("font_color", UiTheme.TEXT_MUTED_COLOR)
 	caption.size_flags_vertical = Control.SIZE_SHRINK_END
 	_tool_bar.add_child(caption)
-	_tool_row = HBoxContainer.new()
+	_tool_row = HFlowContainer.new()
 	_tool_row.name = "Row"
-	_tool_row.add_theme_constant_override("separation", TOOL_SLOT_GAP_PX)
+	_tool_row.alignment = FlowContainer.ALIGNMENT_END
+	_tool_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tool_row.add_theme_constant_override("h_separation", TOOL_SLOT_GAP_PX)
+	_tool_row.add_theme_constant_override("v_separation", TOOL_SLOT_GAP_PX)
 	_tool_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tool_bar.add_child(_tool_row)
 
@@ -190,7 +197,7 @@ func get_selected_tool_slot_index() -> int:
 
 
 ## 道具の枠の並び (検証・撮影で中の枠を調べる)
-func get_tool_slot_row() -> HBoxContainer:
+func get_tool_slot_row() -> HFlowContainer:
 	return _tool_row
 
 
