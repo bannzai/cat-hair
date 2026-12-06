@@ -55,4 +55,5 @@
 ## 規約
 
 - コーディング規約は `~/.claude/rules/` の Godot・素材ライセンスの規約に従う。プロジェクト固有の規約を足す時は `.claude/rules/` に置く (今は無い)
+- 屋敷・建物と、そこに置く物を作る・変える時は、先に [documents/STAGE_MAKING_NOTES.md](documents/STAGE_MAKING_NOTES.md) (owner が指摘した不自然さと作り方の気づき) を読む
 - 文書・画面の文言・コードのコメントでは、プロダクト固有の言葉を `documents/DIRECTION.md`「用語」の名前で書く (例: 道具は「粘着ローラー」と書き、他社の登録商標とされる呼び名を使わない)
