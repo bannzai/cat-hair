@@ -1,8 +1,8 @@
 class_name LooseHairPiles
 extends RefCounted
 ## 床に個々の毛を重ねる層の決まり (照準が最初に当たる根元・家具の下を空ける範囲) と、描き方の比較 (comparison) の画面が
-## 床に並べる毛の塊の間隔。屋敷の床では、毛を物の無い所に床から LAYER_HEIGHT_M までの一様な層で重ね、塊にしない
-## (下に物の無い盛り上がりを作らない。issue #133)。
+## 床に並べる毛の塊の間隔。屋敷の床では、毛を物の無い所に床から LAYER_HEIGHT_M までの層で重ね、塊にしない
+## (下に物の無い盛り上がりを作らない。issue #133)。壁際・家具の脇は吹きだまって厚く、通り道は薄い (FloorDrift。issue #135)
 
 ## 比較の画面の塊の間隔。6 m 幅の部屋を約 5 区画に分け、家具の間に床板が見える距離を残す (m)
 const SPACING: float = 1.15
@@ -12,11 +12,12 @@ const MAX_RADIUS: float = 0.20
 const CELL_MARGIN: float = 0.32
 ## 根元の近くを通る照準が手前の毛を拾う幅 (m)。
 const HIT_RADIUS: float = 0.012
-## 屋敷の床に重ねる毛の層の厚み (m)。床に置くスーツ掛けの台の高さ (MansionBuilder.SUIT_RACK_BASE_HEIGHT_M 0.04 m) より
-## 厚くし、台と物の足元を毛に埋もれさせる。まわりより 10 cm 以上高い盛り上がりを作らない厚み
+## 屋敷の床に重ねる毛の、物の無い所の平らな層の厚み (m)。床に置くスーツ掛けの台の高さ
+## (MansionBuilder.SUIT_RACK_BASE_HEIGHT_M 0.04 m) より厚くし、台と物の足元を毛に埋もれさせる。吹きだまりでは
+## FloorDrift.LOOSE_SHAPE_MAX 倍まで厚くなる
 const LAYER_HEIGHT_M: float = 0.05
 ## 根元の持ち上げを含めて、照準の候補を調べる高さの上限。比較の画面の塊 (半径 MAX_RADIUS) の上まで調べ、屋敷の床の層
-## (LAYER_HEIGHT_M と根元を浮かせる高さ) もこの中に収まる
+## (LAYER_HEIGHT_M の FloorDrift.LOOSE_SHAPE_MAX 倍と根元を浮かせる高さ) もこの中に収まる
 const MAX_HEIGHT: float = MAX_RADIUS + 0.02
 
 

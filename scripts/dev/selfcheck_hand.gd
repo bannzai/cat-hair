@@ -567,7 +567,7 @@ func _check_hairs_over_low_objects(layout: MansionLayout, field: Node3D) -> void
 					if absf(local.x) < obj.size.x * 0.5 - 0.001 and absf(local.z) < half_depth - 0.001:
 						inside += 1
 						in_range = in_range and root.y >= top - 0.001 and (
-							root.y <= LooseHairPiles.LAYER_HEIGHT_M + lift_limit
+							root.y <= LooseHairPiles.LAYER_HEIGHT_M * FloorDrift.LOOSE_SHAPE_MAX + lift_limit
 						)
 		_check(inside > 0 and in_range,
 			"1 本ずつ描く屋敷で、%s の上に床の毛が積もり、根元が物の上面から層の上端までにある (%d 本)"

@@ -1,7 +1,8 @@
 class_name FloorFur
 extends MeshInstance3D
 ## 床に埋もれた毛をひとつの層の面で描く。表面に見える 1 本の配置と照準にも同じ三角形の高さを使う。
-## 層は上から降り積もった形にし、物の無い所と低い物 (敷物・スーツ掛けの台) の上は一様な厚み LAYER_HEIGHT_M、高い物の下は 0 にする。
+## 層は上から降り積もった形にし、物の無い所と低い物 (敷物・スーツ掛けの台) の上は平らな層の厚み LAYER_HEIGHT_M に
+## 吹きだまりの倍率 (FloorDrift。壁際・家具の脇で厚く、扉の通り道で薄い。issue #135) を掛け、高い物の下は 0 にする。
 ## 下に物の無い盛り上がりは作らない (issue #133)。
 
 ## 猫の毛の見た目 (床の毛の山の絵)
@@ -11,13 +12,11 @@ const HairLook := preload("res://scripts/hair_look.gd")
 const SPACING: float = 0.1
 ## 傾きは格子間隔の 1 割だけ横の高さで測る。根元を更新する範囲にもこの分を含める。
 const SLOPE_SAMPLE_M: float = SPACING * 0.1
-## 積もった毛の層の厚み (m)。床に置くスーツ掛けの台 (0.04 m) と敷物を埋め、まわりより 10 cm 以上高い盛り上がりを作らない。
-## 屋敷全体で同じ厚みにし、部屋の床と扉の開口の床の継ぎ目に段を作らない
+## 積もった毛の、物の無い所の平らな層の厚み (m)。床に置くスーツ掛けの台 (0.04 m) と敷物を埋める。
+## 屋敷全体で同じ厚みにし、部屋の床と扉の開口の床の継ぎ目に段を作らない。吹きだまりはこれに FloorDrift の倍率を掛ける
 const LAYER_HEIGHT_M: float = 0.08
 ## 1 m² にこの本数が埋もれているとき、層が LAYER_HEIGHT_M の厚みになる (これより少ない床は本数の割合で薄くする)
 const FULL_DENSITY: float = 14000.0
-## 層の面の高さの上限 (照準が層を探し始める高さ)
-const MAX_HEIGHT: float = LAYER_HEIGHT_M
 ## 1 本分の体積をまず半径 60 cm の房に配り、手で 100 本取っても急な穴ができず、離れた房の高さも保てるようにする。
 const PICK_RADIUS_CELLS: int = 6
 ## 回収位置を持たない、部屋全体にかかる道具を表す格子外の位置。
@@ -35,8 +34,10 @@ var _areas: PackedFloat64Array
 var _volume_per_hair: float
 ## この床に最初に割り当てた、描く毛と埋もれた毛を合わせた本数。
 var _initial_count: int
-## 積もった毛の層の厚み (m。build で屋敷全体の床の埋もれた本数の密度から決める)。物を層に埋めるかの判定に使う
+## 積もった毛の平らな層の厚み (m。build で屋敷全体の床の埋もれた本数の密度から決める)。物を層に埋めるかの判定に使う
 var _thickness: float = 0.0
+## 層の面のいちばん高い所 (m。照準が層を探し始める高さ)
+var _max_height: float = 0.0
 ## 次の描画までに同じ場所から取った体積。猫が落とした分は負。部屋全体の道具は格子外のキーを使う。
 var _cuts: Dictionary[Vector2i, float] = {}
 ## 回収と補充の順序を保ち、いま描いている高さと可視状態を同時に切り替える。
@@ -107,7 +108,8 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 			var uv: Vector2 = Vector2(x, z) / Vector2(_grid - Vector2i.ONE)
 			var p: Vector2 = _bounds.position + uv * _bounds.size
 			var relief: float = noise.get_noise_2dv(p)
-			var h: float = thickness
+			var drift: FloorDrift = spec.get("drift")
+			var h: float = thickness * (1.0 if drift == null else drift.shape_at(p))
 			for footprint: Dictionary in spec.get("layer_exclusions", spec["exclusions"]):
 				if covers(footprint):
 					continue
@@ -117,6 +119,7 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 					h = 0.0
 			var index: int = z * _grid.x + x
 			_full_heights[index] = h
+			_max_height = maxf(_max_height, h)
 			_heights[index] = _full_heights[index] * fraction
 			# 束ごとに毛並みの向きと色が少しずつ違う。隣り合う頂点の UV はつながったままにする。
 			uvs.append(p * 1.5 + Vector2(relief, noise.get_noise_2dv(p + Vector2(7, 9))) * 0.06)
@@ -154,6 +157,8 @@ func refill_area(spec: Dictionary, point: Vector3) -> Dictionary:
 	var local: Vector3 = (spec["transform"] as Transform3D).affine_inverse() * point
 	var center := Vector2(local.x, local.z)
 	var nearby: Dictionary = spec.duplicate()
+	# 房の狭い範囲の中では吹きだまりの置き場所を選ばない
+	nearby.erase("drift")
 	nearby["rect_min"] = (spec["rect_min"] as Vector2).max(center - Vector2.ONE * SPACING)
 	nearby["rect_max"] = (spec["rect_max"] as Vector2).min(center + Vector2.ONE * SPACING)
 	return nearby
@@ -290,7 +295,7 @@ func height_at(point: Vector3) -> float:
 
 ## 床への光線が最初に山に当たる距離。格子間隔の半分ずつ進み、交点を二分探索する。
 func hit_distance(from: Vector3, dir: Vector3, limit: float, floor_distance: float) -> float:
-	var first: float = maxf(0.0, (MAX_HEIGHT - from.y) / dir.y)
+	var first: float = maxf(0.0, (_max_height - from.y) / dir.y)
 	var last: float = minf(limit, floor_distance)
 	var distance: float = first
 	while distance < last:
@@ -312,7 +317,8 @@ func hit_distance(from: Vector3, dir: Vector3, limit: float, floor_distance: flo
 
 ## 四角を描画と同じ対角線で 2 つに割り、各三角形の頂点から高さを内挿する。
 func _sample(p: Vector2, heights: PackedFloat64Array) -> float:
-	if not _bounds.has_point(p):
+	# 範囲の東と南の縁 (Rect2.has_point が含めない端) の格子も測る。壁際の吹きだまりの頂は縁にある (issue #135)
+	if p.clamp(_bounds.position, _bounds.end) != p:
 		return 0.0
 	var grid_pos: Vector2 = (p - _bounds.position) / _bounds.size * Vector2(_grid - Vector2i.ONE)
 	var cell: Vector2i = Vector2i(grid_pos).clamp(Vector2i.ZERO, _grid - Vector2i(2, 2))

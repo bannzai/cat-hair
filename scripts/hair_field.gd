@@ -279,6 +279,7 @@ func add_oriented_surface(
 	weight: float,
 	exclusions: Array[Dictionary] = [],
 	floor_fur: bool = false,
+	drift_geometry: Dictionary = {},
 ) -> void:
 	_surfaces.append({
 		"name": surface_name,
@@ -288,6 +289,7 @@ func add_oriented_surface(
 		"weight": weight,
 		"exclusions": exclusions,
 		"floor_fur": floor_fur,
+		"drift_geometry": drift_geometry,
 	})
 
 
@@ -317,7 +319,7 @@ func populate_with_group_counts(
 	if initial_totals.is_empty():
 		initial_totals = PackedInt32Array(Array(totals))
 	var initial_drawn := _drawn_counts(PackedFloat32Array(Array(initial_totals)), _sum(initial_totals))
-	_share_layer_density(initial_totals, initial_drawn)
+	_prepare_floor_layers(initial_totals, initial_drawn, seed_value)
 	# 0 本の時も表面ごとの枠を作る (毛を取り切った屋敷を開き直した後も、猫が落とした毛を add_hair で足せるようにする)
 	_prepare_shared_resources(_sum(drawn_by_surface))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -364,7 +366,7 @@ func populate(total_count: int, seed_value: int = DEFAULT_SEED) -> int:
 		return 0
 	var drawn_by_surface: PackedInt32Array = _drawn_counts(
 		PackedFloat32Array(Array(counts)), actual_total)
-	_share_layer_density(counts, drawn_by_surface)
+	_prepare_floor_layers(counts, drawn_by_surface, seed_value)
 
 	_prepare_shared_resources(_sum(drawn_by_surface))
 
@@ -489,9 +491,10 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 
 ## 床の毛の層 (FloorFur) を作る面 (floor_fur の面) の spec に、屋敷全体の床の埋もれた本数の密度 (本/m2) を
 ## "layer_density" として入れる。FloorFur は面ごとの密度ではなくこの値で層の厚みを決め、部屋の床と扉の開口の床の
-## 継ぎ目に段を作らない (issue #133)。initial_totals は面ごとの最初の本数、initial_drawn はそのうち描いた本数
-func _share_layer_density(
-	initial_totals: PackedInt32Array, initial_drawn: PackedInt32Array
+## 継ぎ目に段を作らない (issue #133)。initial_totals は面ごとの最初の本数、initial_drawn はそのうち描いた本数。
+## 壁と通り道の形 ("drift_geometry") を持つ床の面には、種 seed_value の吹きだまり (FloorDrift) を "drift" に入れる
+func _prepare_floor_layers(
+	initial_totals: PackedInt32Array, initial_drawn: PackedInt32Array, seed_value: int
 ) -> void:
 	var buried: float = 0.0
 	var area: float = 0.0
@@ -504,6 +507,8 @@ func _share_layer_density(
 	for spec: Dictionary in _surfaces:
 		if spec.get("floor_fur", false):
 			spec["layer_density"] = buried / area if area > 0.0 else 0.0
+			if not (spec.get("drift_geometry", {}) as Dictionary).is_empty():
+				spec["drift"] = FloorDrift.new(spec, seed_value)
 
 
 ## field の床の毛の層 (FloorFur) の、point (ワールド座標) の真上の高さ (m)。層の無い所・層が見えない時は 0。
@@ -867,12 +872,13 @@ static func _random_hair_transform(
 		hair_lift(basis, local_aabb, rng),
 		rng.randf_range(rect_min.y, rect_max.y)
 	))
-	var xform: Transform3D = surface_transform * local_xform
+	# 吹きだまりのある床は、量の多い所ほど根元を置きやすくする (issue #135)
+	var xform: Transform3D = surface_transform * FloorDrift.place(local_xform, spec, rng)
 	var retries: int = 0
 	while retries < EXCLUSION_RETRY_LIMIT and LooseHairPiles.is_excluded(xform.origin, exclusions):
 		local_xform.origin.x = rng.randf_range(rect_min.x, rect_max.x)
 		local_xform.origin.z = rng.randf_range(rect_min.y, rect_max.y)
-		xform = surface_transform * local_xform
+		xform = surface_transform * FloorDrift.place(local_xform, spec, rng)
 		retries += 1
 	return FloorFur.drape(xform, spec.get("fur"))
 
@@ -927,7 +933,7 @@ func _create_surface_bucket(
 	var colors: PackedColorArray = PackedColorArray()
 	colors.resize(count)
 
-	# 山の面を作らない床 (描く上限に収まる本数の床) では、毛を床から LooseHairPiles.LAYER_HEIGHT_M までの一様な層に重ねる
+	# 山の面を作らない床 (描く上限に収まる本数の床) では、毛を床から LooseHairPiles.LAYER_HEIGHT_M (吹きだまりで最大 2 倍) までの層に重ねる
 	var layered: bool = spec.get("floor_fur", false) and fur == null
 	# 層より低い物 (敷物・床置きのスーツ掛けの台) の上にも毛を重ね、物を層に埋める。物の上では物の上面から層の上端までに
 	# 置く。人物の足元 ("keep_clear") と層より高い物の下は今までどおり避ける (issue #133)
@@ -958,7 +964,8 @@ func _create_surface_bucket(
 		var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, rng)
 		if layered:
 			var bottom: float = maxf(0.0, LooseHairPiles.covered_height(xform.origin, low_objects))
-			xform.origin.y += bottom + rng.randf() * (LooseHairPiles.LAYER_HEIGHT_M - bottom)
+			var top: float = LooseHairPiles.LAYER_HEIGHT_M * FloorDrift.loose_scale(spec, xform.origin)
+			xform.origin.y += bottom + rng.randf() * maxf(0.0, top - bottom)
 		var color: Color = (
 			pick_hair_color(rng)
 			if groups.is_empty()
