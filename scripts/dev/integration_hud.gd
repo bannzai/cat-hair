@@ -101,6 +101,7 @@ func _verify_room_status(main: Node3D, game_state: Node) -> void:
 	await _checker.physics_frame
 	await _checker.physics_frame
 	await _checker.process_frame
+	_check(status_label.visible, "部屋の外へ出てから入り直すと、住人の様子がまた出る")
 	main.open_tool_shop()
 	await _checker.process_frame
 	_check(not status_label.visible, "道具を買う画面を開くと住人の様子を消す")
