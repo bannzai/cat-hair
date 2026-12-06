@@ -44,13 +44,13 @@ static func _check_drawn_share(checker: SceneTree) -> void:
 	var boosted: PackedInt32Array = HairShareScript.drawn_counts(
 		52, PackedFloat32Array([1000.0, 100.0]), 1100, floors
 	)
-	# 毛のある 2 面に 1 本ずつ配った残り 50 本を 1000 : 400 で分ける
-	checker._check(boosted == PackedInt32Array([37, 15]),
+	# 毛のある 2 面に 1 本ずつ配った残り 50 本を 1000 : 800 で分ける
+	checker._check(boosted == PackedInt32Array([29, 23]),
 		"物の面は本数の比の %.0f 倍を受け取る (%s)" % [HairShareScript.OBJECT_DRAW_BOOST, boosted])
 	var capped: PackedInt32Array = HairShareScript.drawn_counts(
 		52, PackedFloat32Array([100.0, 10.0]), 110, floors
 	)
-	# 物の面の取り分 14 本 (100 : 40) のうち、本数 10 本を超える分を床に回す
+	# 物の面の取り分 22 本 (100 : 80) のうち、本数 10 本を超える分を床に回す
 	checker._check(capped == PackedInt32Array([42, 10]),
 		"物の面の本数を超えた分は床に回し、合計は上限の 52 本 (%s)" % capped)
 	var fits: PackedInt32Array = HairShareScript.drawn_counts(
