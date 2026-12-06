@@ -749,6 +749,7 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 			surface.hair_weight,
 			exclusions,
 			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR,
+			floor_drift_geometry(layout, surface),
 		)
 		var group_counts: PackedInt32Array = PackedInt32Array()
 		var surface_hair: SurfaceHair = (
@@ -765,6 +766,53 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 		initial_totals.append(initial.total_count())
 	_hair_field.populate_with_group_counts(
 		counts_by_surface, HairFieldScript.DEFAULT_SEED, initial_totals)
+
+
+## 床の面 surface に毛が吹きだまる形 (FloorDrift の "drift_geometry")。部屋の床は壁の内面の線分 (扉の開口を除く) と、
+## 扉の開口から部屋へ DOOR_CORRIDOR_DEPTH_M 入る通り道の中心線。扉の開口の床は、両側の部屋へ同じだけ入る通り道の中心線
+## だけで、開口の脇 (枠) には吹きだまらせない。線分はワールド座標の XZ で 2 点ずつ。床でない面は空の辞書
+static func floor_drift_geometry(
+	layout: MansionLayout, surface: MansionLayout.SurfaceDef
+) -> Dictionary:
+	if surface.surface_type != MansionLayoutScript.SURFACE_FLOOR:
+		return {}
+	var center := Vector2(surface.center.x, surface.center.z)
+	var depth: float = MansionBuilderScript.DOOR_CORRIDOR_DEPTH_M
+	if String(surface.surface_id).ends_with(MansionBuilderScript.DOORWAY_SURFACE_SUFFIX):
+		var across := Vector2.DOWN if surface.extents.x > surface.extents.y else Vector2.RIGHT
+		var reach: float = minf(surface.extents.x, surface.extents.y) * 0.5 + depth
+		return {
+			"paths": PackedVector2Array([center - across * reach, center + across * reach]),
+			"path_half_width": maxf(surface.extents.x, surface.extents.y) * 0.5,
+		}
+	var room: MansionLayout.RoomDef = null
+	for candidate: MansionLayout.RoomDef in layout.rooms:
+		if candidate.room_id == surface.room_id:
+			room = candidate
+	if room == null:
+		return {}
+	var walls := PackedVector2Array()
+	var paths := PackedVector2Array()
+	var door_half: float = door_opening_width(room.size.x) * 0.5
+	var half: Vector2 = surface.extents * 0.5
+	var sides: Array = [
+		[room.open_north, Vector2.UP], [room.open_south, Vector2.DOWN],
+		[room.open_west, Vector2.LEFT], [room.open_east, Vector2.RIGHT],
+	]
+	for side: Array in sides:
+		# outward は部屋の外向き (XZ の Z を Vector2 の y に置く。北は -Z)
+		var outward: Vector2 = side[1]
+		var along := Vector2(-outward.y, outward.x)
+		var edge: Vector2 = center + outward * absf(outward.dot(half))
+		var length: float = absf(along.dot(half))
+		if side[0]:
+			var opening: float = minf(door_half, length)
+			walls.append_array([edge - along * length, edge - along * opening])
+			walls.append_array([edge + along * opening, edge + along * length])
+			paths.append_array([edge + outward * WALL_THICKNESS_M, edge - outward * depth])
+		else:
+			walls.append_array([edge - along * length, edge + along * length])
+	return {"walls": walls, "paths": paths, "path_half_width": door_half}
 
 
 ## 物 obj が床の上を占める高さ (m)。床に置くスーツ掛けは足元の台の高さ (柱は細く、上着は宙に掛かる)、ほかは物の高さ。

@@ -88,9 +88,9 @@ func _verify_fresh_counts(main: Node3D, game_state: Node) -> void:
 			_check(not covers_floor, "壁掛けのスーツの真下には床の毛を置ける")
 
 
-## 玄関ホールの床の毛が塊にならず、床から一様な層に重なるか (issue #133)。根元はどれも床から層の厚みと毛を浮かせる
-## 高さの和より低く、10 cm 以上の盛り上がりが無い。20 cm 四方ごとの本数のばらつきが、塊のある床 (区画の本数が
-## 平均の数倍) より小さい
+## 玄関ホールの床の毛が塊にならず、床から層に重なるか (issue #133)。根元はどれも床から、吹きだまりで厚くした層の上端と
+## 毛を浮かせる高さの和より低い。20 cm 四方ごとの本数を吹きだまりの倍率 (FloorDrift。issue #135) で割ったばらつきが、
+## 塊のある床 (区画の本数が平均の数倍) より小さい
 func _verify_individual_piles(main: Node3D) -> void:
 	var field: Node3D = main.mansion_world.get_hair_field()
 	var counts: Dictionary[Vector2i, int] = {}
@@ -107,16 +107,27 @@ func _verify_individual_piles(main: Node3D) -> void:
 		_check(not hit.is_empty() and hit["surface_index"] == 0
 			and (hit["point"] as Vector3).is_equal_approx(highest),
 			"真上から一番高い毛を狙うと、その下に重なる毛より先に根元に当たる")
-	_check(highest.y < 0.10,
-		"玄関ホールの床の毛の根元はどれも床から 10 cm 未満で、下に物の無い盛り上がりが無い (最高 %.3f m)" % highest.y)
-	var total: int = 0
-	var densest: int = 0
+	var top: float = (
+		LooseHairPiles.LAYER_HEIGHT_M * FloorDrift.LOOSE_SHAPE_MAX
+		+ HairFieldScript.HairLook.HAIR_LENGTH_M * 0.5 + 0.002
+	)
+	_check(highest.y < top,
+		"玄関ホールの床の毛の根元はどれも床から %.3f m 未満で、下に物の無い盛り上がりが無い (最高 %.3f m)"
+		% [top, highest.y])
+	var drift: FloorDrift = field._surfaces[0].get("drift")
+	_check(drift != null, "玄関ホールの床に吹きだまりのむらがある")
+	if drift == null:
+		return
+	var total: float = 0.0
+	var densest: float = 0.0
 	for cell: Vector2i in counts:
-		total += counts[cell]
-		densest = maxi(densest, counts[cell])
-	var mean: float = float(total) / maxi(counts.size(), 1)
+		var even: float = counts[cell] / drift.shape_at((Vector2(cell) + Vector2.ONE * 0.5) * 0.2)
+		total += even
+		densest = maxf(densest, even)
+	var mean: float = total / maxi(counts.size(), 1)
 	_check(densest < mean * 2.5,
-		"玄関ホールの床の 20 cm 四方の本数が一様で塊が無い (最多 %d 本・平均 %.1f 本)" % [densest, mean])
+		"玄関ホールの床の 20 cm 四方の本数は吹きだまりの倍率どおりで塊が無い (倍率で割って最多 %.1f・平均 %.1f)"
+		% [densest, mean])
 
 
 ## E で塊の上の毛を 1 本取った後、その他の全 ID の位置・向きと本数を照合する。
@@ -160,8 +171,8 @@ func _verify_empty_mansion(main: Node3D, state: Node) -> void:
 		and field.get_remaining_count() == 0, "全部取り切ると屋敷の残数・描画本数が 0 になる")
 
 
-## 実際に部屋を囲む壁から測り、2 部屋の床の層の厚みを検査する。層は物の無い所で一様な厚み、高い物の真下で 0 にし、
-## 床に置いた低い台を埋める (issue #133)
+## 実際に部屋を囲む壁から測り、2 部屋の床の層の厚みを検査する。層は壁際に吹きだまっていちばん厚く (issue #135)、
+## 高い物の真下で 0 にし、床に置いた低い台を埋める (issue #133)
 func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 	var field: Node3D = main.mansion_world.get_hair_field()
 	for room: MansionLayout.RoomDef in layout.rooms.slice(0, 2):
@@ -182,9 +193,17 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		var feet: Vector3 = main.automation._on_floor_fur(Vector3(peak.x, 0, peak.z))
 		_check(is_equal_approx(feet.y, peak.y + layer.position.y),
 			"%s の層の上を通る猫と掃除ロボットの足元が層の面と一致する" % room.display_name)
-		_check(peak.y + layer.position.y <= FloorFur.LAYER_HEIGHT_M + 0.0001 and peak.y > 0.0,
-			"%s の床の層は %.2f m 以下で、下に物の無い盛り上がりが無い (最高 %.3f m)"
-			% [room.display_name, FloorFur.LAYER_HEIGHT_M, peak.y + layer.position.y])
+		var limit: float = FloorFur.LAYER_HEIGHT_M * (
+			1.0 + FloorDrift.NOISE_GAIN + 2.0 * FloorDrift.WALL_GAIN + FloorDrift.OBJECT_GAIN
+		)
+		var inner: Vector2 = (
+			Vector2(room.size.x, room.size.z) * 0.5 - Vector2.ONE * MansionWorld.WALL_THICKNESS_M
+		)
+		var offset: Vector2 = (Vector2(peak.x, peak.z) - Vector2(room.center.x, room.center.z)).abs()
+		var from_wall: float = minf(inner.x - offset.x, inner.y - offset.y)
+		_check(peak.y + layer.position.y <= limit + 0.0001 and peak.y > 0.0 and from_wall < 0.5,
+			"%s の床の層は壁際 (%.2f m) がいちばん厚く、%.2f m 以下 (最高 %.3f m)"
+			% [room.display_name, from_wall, limit, peak.y + layer.position.y])
 	_verify_layer_under_objects(main.mansion_world, field, layout)
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
 		if String(surface.surface_id).ends_with(MansionBuilder.DOORWAY_SURFACE_SUFFIX):
