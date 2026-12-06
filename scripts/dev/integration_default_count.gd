@@ -394,6 +394,11 @@ func _verify_bulk_pick(main: Node3D, state: Node) -> void:
 		if layer.height_at(vertex) != 0.0:
 			flat = false
 	_check(flat and not layer.visible, "取り切った床ではどの三角形の高さも 0 になり層が消える")
+	var trader: Node3D = main.mansion_world.get_node("Trader")
+	_check(surface.room_id == main.get_game_state().current_layout.rooms[0].room_id
+		and is_zero_approx(trader.global_position.y),
+		"買取業者の立つ部屋の床の毛を取り切ると、買取業者は床に下りて宙に浮かない (足元 %.3f m)"
+		% trader.global_position.y)
 
 
 ## 描画メッシュの三角形の底面積と平均高さから体積 (m³) を独立に測る。

@@ -165,6 +165,13 @@ func intersect_trader(from: Vector3, direction: Vector3) -> Variant:
 	return bounds.intersects_ray(from, direction)
 
 
+## 買取業者を、足元の毛の層の今の高さに立たせ続ける。層は毛を取ると下がり (取り切ると消え)、下げる処理が次のフレームに
+## 回ることもあるため、毎フレーム高さを合わせる
+func _process(_delta: float) -> void:
+	if _trader != null and _hair_field != null:
+		_trader.position.y = _hair_field.floor_height_at(_trader.position)
+
+
 ## 買取業者を立たせる床の位置 (最初の部屋の南西の隅。裏口の側)。部屋が無い屋敷では原点
 static func trader_spot(layout: MansionLayout) -> Vector3:
 	if layout.rooms.is_empty():
