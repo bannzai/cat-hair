@@ -90,7 +90,7 @@ func _verify_aim_under_open_objects(main: Node3D, layout: MansionLayout) -> void
 		_check(aimed, "%s の真下の奥の床を、脇に立って照準で狙える" % obj.object_id)
 		checked[obj.object_kind] = true
 	_check(checked.size() == MansionBuilder.OPEN_UNDER_KINDS.size(),
-		"脚の間が開いた物の種類ごとに真下を狙えるかを調べた (%s)" % checked.keys())
+		"脚の間が開いた物の種類ごとに真下を狙えるかを調べた (%s)" % [checked.keys()])
 
 
 ## 検証結果を integration 本体へ記録する

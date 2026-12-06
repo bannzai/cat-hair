@@ -167,7 +167,7 @@ static func _check_under_open_objects(
 			checker._check(under > 0, "%s の下に 1 本ずつ描く毛がある (%d 本)" % [obj.object_id, under])
 		field.free()
 	checker._check(checked.size() == MansionBuilderScript.OPEN_UNDER_KINDS.size(),
-		"脚の間が開いた物の種類ごとに真下を調べた (%s)" % checked.keys())
+		"脚の間が開いた物の種類ごとに真下を調べた (%s)" % [checked.keys()])
 
 
 ## 物 obj の床の上の範囲 (HairField の除外範囲の形)
