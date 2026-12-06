@@ -24,8 +24,8 @@ const BUMP_CLEARANCE_M: float = 0.5
 const BUMP_HEIGHT_M: float = 0.10
 ## 開けた床のむらを調べる、壁から離れた距離 (m)。壁際の吹きだまりが 1/e 以下に下がる距離 (FloorDrift.WALL_FALLOFF_M の 2 倍余り)
 const OPEN_WALL_CLEARANCE_M: float = 1.0
-## 開けた床の層の最大が最小の何倍以上か。むらを強める前 (issue #140 の前) の main の値 (模様 0.3・通り道 0.7) では
-## 約 2.5 倍で、届かない値
+## 開けた床の層の最大が最小の何倍以上か。むらを強める前 (issue #140 の前) の値 (模様 0.3・通り道 0.7) では 2.34 倍
+## (0.131 m / 0.056 m。CI run 47715385575 の selfcheck で測った) で、届かない値
 const OPEN_FLOOR_RATIO: float = 3.0
 
 
