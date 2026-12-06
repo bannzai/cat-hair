@@ -920,6 +920,22 @@ func _create_surface_bucket(
 
 	# 山の面を作らない床 (描く上限に収まる本数の床) では、毛を床から LooseHairPiles.LAYER_HEIGHT_M までの一様な層に重ねる
 	var layered: bool = spec.get("floor_fur", false) and fur == null
+	# 層より低い物 (敷物・床置きのスーツ掛けの台) の上にも毛を重ね、物を層に埋める。物の上では物の上面から層の上端までに
+	# 置く。人物の足元 ("keep_clear") と層より高い物の下は今までどおり避ける (issue #133)
+	var low_objects: Array = []
+	if layered:
+		if not spec.has("layer_exclusions"):
+			spec["layer_exclusions"] = spec["exclusions"]
+		low_objects = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool:
+				return (
+					not footprint.get("keep_clear", false)
+					and float(footprint.get("height", INF)) < LooseHairPiles.LAYER_HEIGHT_M
+				)
+		)
+		spec["exclusions"] = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool: return not low_objects.has(footprint)
+		)
 	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot
@@ -929,7 +945,8 @@ func _create_surface_bucket(
 
 		var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, rng)
 		if layered:
-			xform.origin.y += rng.randf() * LooseHairPiles.LAYER_HEIGHT_M
+			var bottom: float = maxf(0.0, LooseHairPiles.covered_height(xform.origin, low_objects))
+			xform.origin.y += bottom + rng.randf() * (LooseHairPiles.LAYER_HEIGHT_M - bottom)
 		var color: Color = (
 			pick_hair_color(rng)
 			if groups.is_empty()

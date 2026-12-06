@@ -469,6 +469,7 @@ func _check_object_surface_faces() -> void:
 
 
 ## MansionWorld の毛 (HairField) が SurfaceHair と面ごと・色ごとに同じ本数で、床の毛が物の真下に無いか
+## (層より低い物の上に積もった毛は真下に数えない)
 func _check_world_hairs_match_progress() -> void:
 	var tuning: MansionTuning = MansionTuningScript.new()
 	tuning.room_count = 4
@@ -583,9 +584,12 @@ func _floor_hairs_clear_of_objects(layout: MansionLayout, hair_field: Node3D) ->
 					Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position).affine_inverse()
 					* root
 				)
+				# 層より低い物 (敷物・床置きのスーツ掛けの台) の上は、物の上面より上に積もった毛なら真下ではない (issue #133)
+				var low: bool = MansionWorldScript.floor_height_of(obj) < LooseHairPiles.LAYER_HEIGHT_M
 				if (
 					absf(local.x) < obj.size.x * 0.5 - 0.001
 					and absf(local.z) < obj.size.z * 0.5 - 0.001
+					and not (low and root.y >= MansionWorldScript.floor_height_of(obj) - 0.001)
 				):
 					return false
 	return true

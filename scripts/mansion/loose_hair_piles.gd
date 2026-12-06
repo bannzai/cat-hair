@@ -20,6 +20,15 @@ const LAYER_HEIGHT_M: float = 0.05
 const MAX_HEIGHT: float = MAX_RADIUS + 0.02
 
 
+## world が入る範囲 (exclusions の要素の形) のうち、いちばん高い物の高さ "height" (m)。どの範囲にも入らなければ -1
+static func covered_height(world: Vector3, exclusions: Array) -> float:
+	var height: float = -1.0
+	for exclusion: Dictionary in exclusions:
+		if is_excluded(world, [exclusion]):
+			height = maxf(height, float(exclusion.get("height", 0.0)))
+	return height
+
+
 ## 家具の向きに合わせた矩形までの余白を調べる。単独の毛は根元、塊は外周までを空ける。
 static func is_excluded(world: Vector3, exclusions: Array, margin: float = 0.0) -> bool:
 	for exclusion: Dictionary in exclusions:
