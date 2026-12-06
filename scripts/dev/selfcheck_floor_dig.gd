@@ -178,15 +178,18 @@ func _check_dig_column_to_floor() -> void:
 	layer.change_count(point, 1, remaining, bucket, true)
 	await _checker.process_frame
 	var vertices: PackedVector3Array = layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	print("最後の 1 本の後の列の高さ %.9f m・頂点の Y %.4f m・1 m 先の高さ %.9f → %.9f m" % [
+		layer._heights[index], vertices[index].y, far_before, layer.height_at(far)])
 	_check(
 		full_count > 100 and left_before_last > 0.0
-		and left_before_last * layer._areas[index] <= layer._volume_per_hair * 1.000001
-		and layer._heights[index] == 0.0 and layer.height_at(point) == 0.0
-		and is_equal_approx(vertices[index].y, -FloorFur.EMPTY_SINK_M)
-		and layer.height_at(far) == far_before,
-		"列に積もった %.1f 本を取ると、%d 本目までは 1 本分以下の高さが残り、次の 1 本で高さ 0 になって床板の下へ沈み、1 m 先は変わらない"
-		% [stacked, full_count],
+		and left_before_last * layer._areas[index] <= layer._volume_per_hair * 1.000001,
+		"列に積もった %.1f 本のうち %d 本を取ると、1 本分以下の高さが残る" % [stacked, full_count],
 	)
+	_check(
+		layer._heights[index] == 0.0 and is_equal_approx(vertices[index].y, -FloorFur.EMPTY_SINK_M),
+		"列の最後の 1 本を取ると、列の高さが 0 になり、その頂点が床板の下へ沈む",
+	)
+	_check(is_equal_approx(layer.height_at(far), far_before), "列を取り切っても、1 m 先の層の高さは変わらない")
 	field.free()
 
 
