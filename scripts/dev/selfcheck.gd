@@ -64,6 +64,8 @@ const SelfcheckHairFall := preload("res://scripts/dev/selfcheck_hair_fall.gd")
 const SelfcheckFloorDrift := preload("res://scripts/dev/selfcheck_floor_drift.gd")
 ## 床の毛の層を手で掘る検証 (issue #136)
 const SelfcheckFloorDig := preload("res://scripts/dev/selfcheck_floor_dig.gd")
+## 落ちた毛の横への流れ・物の上の毛・床のむらの強さの検証
+const SelfcheckHairSpread := preload("res://scripts/dev/selfcheck_hair_spread.gd")
 
 
 ## 検証をすべて実行して終える
@@ -93,6 +95,7 @@ func _initialize() -> void:
 	SelfcheckHuman.run_all(self)
 	SelfcheckHairFall.run_all(self)
 	SelfcheckFloorDrift.run_all(self)
+	SelfcheckHairSpread.run_all(self)
 	await SelfcheckFloorDig.run_all(self)
 	await SelfcheckHairBudget.run_all(self)
 	_finish()
