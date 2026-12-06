@@ -1,0 +1,224 @@
+extends RefCounted
+## 床の毛の層 (FloorFur) を手で掘る検証 (issue #136)。描いている毛を取ると、真下に埋もれていた毛が取った所の
+## すぐ脇に現れ、その位置と大きさは層の列と深さから決まり、同じ列で取り続けるとその列の高さだけが 1 本分ずつ
+## 下がって、積もっていた本数を取り切った時に床が見えるか。変える前の保存データからも同じに作れるか。
+
+## 毛を 1 本ずつ持って描くノードのスクリプト
+const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 状態管理 autoload スクリプト
+const GameStateScript := preload("res://scripts/state/game_state.gd")
+## JSON 保存ストレージスクリプト (一時セーブファイルの後片付けに使う)
+const SaveStorageScript := preload("res://scripts/state/save_storage.gd")
+## 開発者向け調整値データ型スクリプト (毛の本数の上限)
+const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
+## 検証に使う一時セーブファイルパス
+const TEST_SAVE_PATH: String = "user://selfcheck_floor_dig_save_data.json"
+## 層を作る床の幅と奥行き (m)。中ほどから 1 m 離れた所も床の中に入る広さ
+const FLOOR_SIZE := Vector2(3.0, 3.0)
+## 1 本ずつ描く本数の上限。描いている毛の 1 m2 あたりの本数を、既定の屋敷の上限 (30 万本) を 1,000 万本の屋敷の床に
+## 配った時と同じくらいにする
+const DRAW_BUDGET: int = 300
+## 床の毛の本数。層が最も厚くなる本数 (FloorFur.FULL_DENSITY) の 2 倍で、列ごとの本数が 1,000 万本の屋敷と同じ桁になる
+const FLOOR_COUNT: int = int(FLOOR_SIZE.x * FLOOR_SIZE.y * FloorFur.FULL_DENSITY * 2.0)
+## 配置の乱数の種 (同じ種で 2 回作って比べる)
+const SEED: int = 136
+## 現れた毛を数える取り方の回数
+const REVEAL_PICKS: int = 200
+## 現れた毛と取った毛の水平の距離の上限 (m。issue #136 の完了条件)
+const REVEAL_LIMIT_M: float = 0.05
+
+## 検証結果を記録する selfcheck の SceneTree 参照
+var _checker: SceneTree = null
+
+
+## 床を掘る検証をすべて実行する
+static func run_all(checker: SceneTree) -> void:
+	var suite: RefCounted = load("res://scripts/dev/selfcheck_floor_dig.gd").new()
+	suite._checker = checker
+	suite._check_reveal_next_to_pluck()
+	suite._check_reveal_depends_on_column_and_depth()
+	await suite._check_dig_column_to_floor()
+	suite._check_old_save_digs()
+
+
+## 検証結果を selfcheck 本体へ記録する
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
+
+
+## 種 seed_value で、層のある FLOOR_SIZE の床に FLOOR_COUNT 本を置く。initial_count を渡すと、最初の本数がそれで、
+## 今の本数が FLOOR_COUNT の床 (保存データから再開した床) にする
+static func _make_floor(seed_value: int = SEED, initial_count: int = -1) -> Node3D:
+	var field: Node3D = HairFieldScript.new()
+	field.draw_budget = DRAW_BUDGET
+	field.add_oriented_surface("floor", Transform3D.IDENTITY, FLOOR_SIZE, 1.0, [], true)
+	var rows: Array[PackedInt32Array] = [PackedInt32Array([FLOOR_COUNT, 0, 0])]
+	field.populate_with_group_counts(
+		rows, seed_value,
+		PackedInt32Array([initial_count]) if initial_count > 0 else PackedInt32Array()
+	)
+	return field
+
+
+## field の床の毛の層
+static func _layer(field: Node3D) -> FloorFur:
+	return field.get_child(0).get_child(0) as FloorFur
+
+
+## field の描いている毛の ID の集合 (ID を鍵にした辞書)
+static func _drawn_ids(field: Node3D) -> Dictionary:
+	var ids: Dictionary = {}
+	for slot: int in range(field.get_surface_visible_instance_count(0)):
+		ids[field.get_hair_id_at_slot(0, slot)] = true
+	return ids
+
+
+## field の描いている毛 hair_id を取り、代わりに描かれた毛の ID を返す (描かれなければ INVALID_SLOT)
+static func _pluck_and_find_new(field: Node3D, hair_id: int) -> int:
+	var before: Dictionary = _drawn_ids(field)
+	field.remove_hair(hair_id)
+	for slot: int in range(field.get_surface_visible_instance_count(0)):
+		var drawn: int = field.get_hair_id_at_slot(0, slot)
+		if not before.has(drawn):
+			return drawn
+	return HairFieldScript.INVALID_SLOT
+
+
+## 層のある床で描いている毛を取ると、毎回、取った根元から水平に 5 cm 以内に次の毛が現れ、描いている本数は変わらないか
+func _check_reveal_next_to_pluck() -> void:
+	var field: Node3D = _make_floor()
+	var drawn: int = field.get_surface_visible_instance_count(0)
+	var farthest: float = 0.0
+	var revealed: int = 0
+	for pick: int in range(REVEAL_PICKS):
+		var hair_id: int = field.get_hair_id_at_slot(0, pick % drawn)
+		var root: Vector3 = field.get_hair_transform(hair_id).origin
+		var shown: int = _pluck_and_find_new(field, hair_id)
+		if shown == HairFieldScript.INVALID_SLOT:
+			continue
+		revealed += 1
+		var next_root: Vector3 = field.get_hair_transform(shown).origin
+		farthest = maxf(farthest, Vector2(next_root.x - root.x, next_root.z - root.z).length())
+	_check(
+		revealed == REVEAL_PICKS and farthest <= REVEAL_LIMIT_M
+		and field.get_surface_visible_instance_count(0) == drawn,
+		"層のある床で描いている毛を %d 本取ると、毎回取った根元から水平に 5 cm 以内に次の毛が現れる (現れた %d 本・最も遠い %.4f m)"
+		% [REVEAL_PICKS, revealed, farthest],
+	)
+	field.free()
+
+
+## 真下の毛の位置と大きさは、層の列と深さで決まり、ほかの場所で先に取った順番に左右されないか。同じ列でもう 1 本取ると
+## 違う毛 (次の深さ) が現れ、種を変えると違う毛になるか
+func _check_reveal_depends_on_column_and_depth() -> void:
+	var first: Node3D = _make_floor()
+	var later: Node3D = _make_floor()
+	var other_seed: Node3D = _make_floor(SEED + 1)
+	var target: int = first.get_hair_id_at_slot(0, 0)
+	var root: Vector3 = first.get_hair_transform(target).origin
+	# 1 m 以上離れた列の毛を先に 20 本取ってから、同じ毛を取る (高さの下がりは次の描画までまとめるため、層の形は同じ)
+	var taken_far: int = 0
+	for slot: int in range(later.get_surface_visible_instance_count(0)):
+		if taken_far >= 20:
+			break
+		var hair_id: int = later.get_hair_id_at_slot(0, slot)
+		if hair_id != target and later.get_hair_transform(hair_id).origin.distance_to(root) > 1.0:
+			later.remove_hair(hair_id)
+			taken_far += 1
+	var shown_first: Transform3D = first.get_hair_transform(_pluck_and_find_new(first, target))
+	var shown_later: Transform3D = later.get_hair_transform(_pluck_and_find_new(later, target))
+	_check(
+		taken_far == 20 and shown_first.is_equal_approx(shown_later),
+		"真下の毛の位置と向きと大きさは、ほかの列で先に 20 本取っても同じ (列と深さで決まる)",
+	)
+	var column: Vector2i = _layer(first).column_at(root)
+	var same_rng: float = _layer(first).strand_rng(column, 0).randf()
+	_check(
+		is_equal_approx(same_rng, _layer(later).strand_rng(column, 0).randf())
+		and not is_equal_approx(same_rng, _layer(first).strand_rng(column, 1).randf())
+		and not is_equal_approx(same_rng, _layer(other_seed).strand_rng(column, 0).randf()),
+		"真下の毛の乱数は、同じ種・列・深さで同じになり、深さか種が違うと変わる",
+	)
+	var other_shown: Transform3D = other_seed.get_hair_transform(
+		_pluck_and_find_new(other_seed, other_seed.get_hair_id_at_slot(0, 0)))
+	_check(not other_shown.is_equal_approx(shown_first), "種を変えると、取った後に現れる毛も変わる")
+	first.free()
+	later.free()
+	other_seed.free()
+
+
+## 1 つの列を手で取り続けると、その列に積もっていた本数 (高さ × 面積 ÷ 1 本分の体積) を取った時にちょうど高さが 0 に
+## なり、その頂点は床板の下へ沈んで床が見え、1 m 離れた所の高さは変わらないか
+func _check_dig_column_to_floor() -> void:
+	var field: Node3D = _make_floor()
+	var layer: FloorFur = _layer(field)
+	var bucket: Dictionary = field._buckets[0]
+	var column: Vector2i = layer.column_at(Vector3(0.3, 0.0, -0.2))
+	# 列の頂点の真上で取る (頂点の間で取ると、高さを補間した点が隣の列の高さを含むため)
+	var step: Vector2 = layer._bounds.size / Vector2(layer._grid - Vector2i.ONE)
+	var corner: Vector2 = layer._bounds.position + Vector2(column) * step
+	var point := Vector3(corner.x, 0.0, corner.y)
+	var index: int = column.y * layer._grid.x + column.x
+	var stacked: float = layer._heights[index] * layer._areas[index] / layer._volume_per_hair
+	var full_count: int = floori(stacked)
+	var far := Vector3(point.x - 1.0, 0.0, point.z)
+	var far_before: float = layer.height_at(far)
+	var remaining: int = field.get_surface_remaining_count(0)
+	for _i: int in range(full_count):
+		remaining -= 1
+		layer.change_count(point, 1, remaining, bucket, true)
+	await _checker.process_frame
+	var left_before_last: float = layer._heights[index]
+	remaining -= 1
+	layer.change_count(point, 1, remaining, bucket, true)
+	await _checker.process_frame
+	var vertices: PackedVector3Array = layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	_check(
+		full_count > 100 and left_before_last > 0.0
+		and left_before_last * layer._areas[index] <= layer._volume_per_hair * 1.000001
+		and layer._heights[index] == 0.0 and layer.height_at(point) == 0.0
+		and is_equal_approx(vertices[index].y, -FloorFur.EMPTY_SINK_M)
+		and layer.height_at(far) == far_before,
+		"列に積もった %.1f 本を取ると、%d 本目までは 1 本分未満の高さが残り、次の 1 本で高さ 0 になって床板の下へ沈み、1 m 先は変わらない"
+		% [stacked, full_count],
+	)
+	field.free()
+
+
+## 変える前と同じ形の保存データ (面ごと・色ごとの本数だけで、掘った場所を持たない) を、1,000 万本の屋敷で読み込めるか。
+## 読み込んだ本数から作り直した床 (最初の本数より少ない) でも、取った毛の脇に次の毛が現れるか
+func _check_old_save_digs() -> void:
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+	var previous: Node = GameStateScript.new()
+	previous.initialize_from_storage(
+		TEST_SAVE_PATH,
+		PackedStringArray(["--hair-count=%d" % MansionTuningScript.MAX_HAIR_COUNT])
+	)
+	var saved: Dictionary = previous.save_data.to_dict()
+	var total: int = previous.get_total_remaining_hairs()
+	previous.free()
+	var file: FileAccess = FileAccess.open(TEST_SAVE_PATH, FileAccess.WRITE)
+	_check(file != null and file.store_string(JSON.stringify(saved)), "1,000 万本の屋敷の保存データを書ける")
+	if file == null:
+		return
+	file.close()
+	var state: Node = GameStateScript.new()
+	state.initialize_from_storage(TEST_SAVE_PATH)
+	_check(
+		state.loaded_from_save and total == MansionTuningScript.MAX_HAIR_COUNT
+		and state.get_total_remaining_hairs() == total,
+		"変える前と同じ形の 1,000 万本の屋敷の保存データを読み込める (残り %d 本)" % state.get_total_remaining_hairs(),
+	)
+	state.free()
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+	var resumed: Node3D = _make_floor(SEED, FLOOR_COUNT * 2)
+	var hair_id: int = resumed.get_hair_id_at_slot(0, 0)
+	var root: Vector3 = resumed.get_hair_transform(hair_id).origin
+	var shown: int = _pluck_and_find_new(resumed, hair_id)
+	var next_root: Vector3 = resumed.get_hair_transform(shown).origin
+	_check(
+		_layer(resumed).visible and shown != HairFieldScript.INVALID_SLOT
+		and Vector2(next_root.x - root.x, next_root.z - root.z).length() <= REVEAL_LIMIT_M,
+		"保存した本数から作り直した床でも、取った毛の脇に次の毛が現れる",
+	)
+	resumed.free()

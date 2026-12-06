@@ -24,6 +24,8 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 	game_state.apply_tuning_and_rebuild(tuning, false)
 	await tree.process_frame
 	var ok: bool = await _capture_views(tree, main, snapshot, "-layer")
+	if ok:
+		ok = await preload("res://scripts/dev/screenshot_floor_dig.gd").capture(tree, main, snapshot)
 	game_state.apply_tuning_and_rebuild(MansionTuning.new(), false)
 	await tree.process_frame
 	return ok

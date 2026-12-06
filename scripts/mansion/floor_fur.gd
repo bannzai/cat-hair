@@ -4,6 +4,8 @@ extends MeshInstance3D
 ## 層は上から降り積もった形にし、物の無い所と低い物 (敷物・スーツ掛けの台) の上は平らな層の厚み LAYER_HEIGHT_M に
 ## 吹きだまりの倍率 (FloorDrift。壁際・家具の脇で厚く、扉の通り道で薄い。issue #135) を掛け、高い物の下は 0 にする。
 ## 下に物の無い盛り上がりは作らない (issue #133)。
+## 格子の頂点ごとの縦の列に、その頂点の高さの体積の分の毛が積もっているものとし、手で 1 本取るとその列の高さを
+## 1 本分の体積だけ下げ、列の上から何本目かと水平位置から決まる下の毛を取った所のすぐ脇に出す (issue #136)。
 
 ## 猫の毛の見た目 (床の毛の山の絵)
 const HairLook := preload("res://scripts/hair_look.gd")
@@ -17,8 +19,20 @@ const SLOPE_SAMPLE_M: float = SPACING * 0.1
 const LAYER_HEIGHT_M: float = 0.08
 ## 1 m² にこの本数が埋もれているとき、層が LAYER_HEIGHT_M の厚みになる (これより少ない床は本数の割合で薄くする)
 const FULL_DENSITY: float = 14000.0
-## 1 本分の体積をまず半径 60 cm の房に配り、手で 100 本取っても急な穴ができず、離れた房の高さも保てるようにする。
+## 掃除ロボットが回収した位置の体積を、まず半径 60 cm の房に配る (ロボットは 1 か所でまとめて取るため、1 列に寄せると
+## 細い穴が並ぶ)。手で取った毛は取った位置の列 (半径 0) から引き、列が空になってから外へ広げる (issue #136)
 const PICK_RADIUS_CELLS: int = 6
+## 手で取った後に、真下に埋もれていた毛を出す、取った根元からの水平の距離の上限 (m)。issue #136 の完了条件
+## 「取った位置から水平に 5 cm 以内」に、層の範囲へ収める丸めの分の余裕を残した
+const REVEAL_MAX_M: float = 0.045
+## 出す毛の根元を取った根元から離す、水平の距離の下限 (m)。同じ所にすぐ次の毛が出ると、取れなかったように見えるため、
+## 毛の太さ (数 mm) より十分に離す
+const REVEAL_MIN_M: float = 0.015
+## 出す場所が物の下・層の無い所に当たった時に、同じ乱数の列で選び直す回数
+const REVEAL_RETRY_LIMIT: int = 8
+## 掘り切って高さが 0 になった頂点を床板より下へ沈める深さ (m)。0 の頂点を床板のすぐ下に置くと、まわりの頂点との
+## 三角形が床板の上に残って床がほとんど見えないため、格子の半分の幅まで沈めて、空の列のまわりに床板を見せる
+const EMPTY_SINK_M: float = SPACING * 0.5
 ## 回収位置を持たない、部屋全体にかかる道具を表す格子外の位置。
 const WHOLE_FLOOR := Vector2i(-1, -1)
 
@@ -38,8 +52,13 @@ var _initial_count: int
 var _thickness: float = 0.0
 ## 層の面のいちばん高い所 (m。照準が層を探し始める高さ)
 var _max_height: float = 0.0
-## 次の描画までに同じ場所から取った体積。猫が落とした分は負。部屋全体の道具は格子外のキーを使う。
-var _cuts: Dictionary[Vector2i, float] = {}
+## 次の描画までに同じ場所から取った体積。猫が落とした分は負。キーは (列の x, 列の z, 配り始める半径の格子数) で、
+## 部屋全体の道具は格子外の列を使う。
+var _cuts: Dictionary[Vector3i, float] = {}
+## 手で取った毛の列ごとの、取った本数 (列の上から何本目まで出したか)。取った列の分だけ持ち、毛の総本数に比例しない
+var _dug: Dictionary[Vector2i, int] = {}
+## 下の毛の位置と大きさを決める乱数の種 (屋敷の配置の種。HairField の "layer_seed")
+var _seed: int = 0
 ## 回収と補充の順序を保ち、いま描いている高さと可視状態を同時に切り替える。
 var _removing: bool
 var _remaining_after_cuts: int
@@ -92,6 +111,7 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	noise.frequency = 0.58
 	noise.fractal_octaves = 2
 	_initial_count = initial
+	_seed = spec.get("layer_seed", 0)
 	_heights.resize(_grid.x * _grid.y)
 	_full_heights.resize(_heights.size())
 	_areas.resize(_heights.size())
@@ -152,20 +172,60 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	visible = remaining > 0 and _volume_per_hair > 0.0
 
 
-## 掘った所で露出する次の毛を、同じ房の範囲に置く。
-func refill_area(spec: Dictionary, point: Vector3) -> Dictionary:
-	var local: Vector3 = (spec["transform"] as Transform3D).affine_inverse() * point
-	var center := Vector2(local.x, local.z)
-	var nearby: Dictionary = spec.duplicate()
-	# 房の狭い範囲の中では吹きだまりの置き場所を選ばない
-	nearby.erase("drift")
-	nearby["rect_min"] = (spec["rect_min"] as Vector2).max(center - Vector2.ONE * SPACING)
-	nearby["rect_max"] = (spec["rect_max"] as Vector2).min(center + Vector2.ONE * SPACING)
-	return nearby
+## point (ワールド座標) の真上の列 (いちばん近い格子の頂点)。
+func column_at(point: Vector3) -> Vector2i:
+	var uv := (Vector2(point.x, point.z) - _bounds.position) / _bounds.size
+	return Vector2i((uv * Vector2(_grid - Vector2i.ONE)).round()).clamp(
+		Vector2i.ZERO, _grid - Vector2i.ONE)
+
+
+## 列 column の上から depth 本目 (0 始まり) の毛の位置・向き・大きさ・色を決める乱数。同じ種・列・深さからは同じ列の
+## 乱数になり、ほかの場所で取った順番に左右されない
+func strand_rng(column: Vector2i, depth: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_seed, column.x, column.y, depth])
+	return rng
+
+
+## point で手で取った毛の真下の毛を出すために、その列の次の深さの乱数を返し、列の取った本数を 1 進める
+func take_strand_rng(point: Vector3) -> RandomNumberGenerator:
+	var column: Vector2i = column_at(point)
+	var depth: int = _dug.get(column, 0)
+	_dug[column] = depth + 1
+	return strand_rng(column, depth)
+
+
+## point で取った毛の真下に埋もれていた毛を、取った根元から水平に REVEAL_MIN_M〜REVEAL_MAX_M 離れた所に置いた姿勢を返す。
+## basis は面の局所座標の向きと大きさ、lift は面から根元を持ち上げる高さで、rng は take_strand_rng の乱数。物の下と
+## 層の無い所は選び直し、見つからなければ取った根元の真上に置く。高さは今の層の面に乗せる
+func reveal(
+	spec: Dictionary, point: Vector3, basis: Basis, lift: float, rng: RandomNumberGenerator
+) -> Transform3D:
+	var frame: Transform3D = spec["transform"]
+	var center: Vector3 = frame.affine_inverse() * point
+	center.y = lift
+	var placed: Transform3D = frame * Transform3D(basis, center)
+	for _attempt: int in range(REVEAL_RETRY_LIMIT):
+		var angle: float = rng.randf_range(0.0, TAU)
+		var distance: float = rng.randf_range(REVEAL_MIN_M, REVEAL_MAX_M)
+		var local: Vector3 = center + Vector3(cos(angle), 0.0, sin(angle)) * distance
+		local.x = clampf(local.x, spec["rect_min"].x, spec["rect_max"].x)
+		local.z = clampf(local.z, spec["rect_min"].y, spec["rect_max"].y)
+		var candidate: Transform3D = frame * Transform3D(basis, local)
+		if (
+			height_at(candidate.origin) > 0.0
+			and not LooseHairPiles.is_excluded(candidate.origin, spec["exclusions"])
+		):
+			placed = candidate
+			break
+	return drape(placed, self)
 
 
 ## 実際に床から減った本数を 1 回だけ山へ反映する。猫の落とした毛は負の本数で同じ体積を戻す。
-func change_count(point: Vector3, removed: int, remaining: int, bucket: Dictionary) -> void:
+## dig は手で取った毛で、取った位置の列から引く (ほかは半径 PICK_RADIUS_CELLS の房に配る)。
+func change_count(
+	point: Vector3, removed: int, remaining: int, bucket: Dictionary, dig: bool = false
+) -> void:
 	var represented: int = mini(remaining + removed, _initial_count) - mini(remaining, _initial_count)
 	if represented == 0 or _volume_per_hair == 0.0:
 		return
@@ -175,12 +235,9 @@ func change_count(point: Vector3, removed: int, remaining: int, bucket: Dictiona
 		_apply_cuts.call_deferred(bucket)
 	_removing = represented > 0
 	_remaining_after_cuts = remaining
-	var cell: Vector2i = WHOLE_FLOOR
-	if point.is_finite():
-		var uv := (Vector2(point.x, point.z) - _bounds.position) / _bounds.size
-		cell = Vector2i((uv * Vector2(_grid - Vector2i.ONE)).round()).clamp(
-			Vector2i.ZERO, _grid - Vector2i.ONE)
-	_cuts[cell] = _cuts.get(cell, 0.0) + represented * _volume_per_hair
+	var cell: Vector2i = column_at(point) if point.is_finite() else WHOLE_FLOOR
+	var key := Vector3i(cell.x, cell.y, 0 if dig and represented > 0 else PICK_RADIUS_CELLS)
+	_cuts[key] = _cuts.get(key, 0.0) + represented * _volume_per_hair
 
 
 ## 房が空になったら対象を広げ、他の房へ残りを配る。上限と床の間で体積を過不足なく動かす。
@@ -190,9 +247,10 @@ func _apply_cuts(bucket: Dictionary) -> void:
 	var old_heights := _heights.duplicate()
 	var grid_rect := Rect2i(Vector2i.ZERO, _grid)
 	var dirty := Rect2i()
-	for center: Vector2i in _cuts:
-		var volume: float = _cuts[center]
-		var radius: int = PICK_RADIUS_CELLS
+	for key: Vector3i in _cuts:
+		var volume: float = _cuts[key]
+		var center := Vector2i(key.x, key.y)
+		var radius: int = key.z
 		while absf(volume) > 0.0:
 			var area := grid_rect
 			if center != WHOLE_FLOOR:
@@ -202,7 +260,7 @@ func _apply_cuts(bucket: Dictionary) -> void:
 			volume = _distribute_volume(volume, center, radius, area, whole)
 			if whole:
 				break
-			radius *= 2
+			radius = maxi(1, radius * 2)
 	_cuts.clear()
 	visible = _remaining_after_cuts > 0
 	if not visible:
@@ -217,7 +275,7 @@ func _apply_cuts(bucket: Dictionary) -> void:
 	_redrape(bucket, old_heights, nearby.slots_in(extent.grow(SPACING + SLOPE_SAMPLE_M)))
 
 
-## 中心ほど大きい重みを残った高さに掛け、その体積の比で配る。配り切れなかった体積だけ返す。
+## 中心ほど大きい重みを残った高さに掛け、その体積の比で配る。半径 0 は中心の列だけから引く。配り切れなかった体積だけ返す。
 func _distribute_volume(
 	volume: float, center: Vector2i, radius: int, area: Rect2i, whole: bool
 ) -> float:
@@ -227,7 +285,7 @@ func _distribute_volume(
 		for x: int in range(area.position.x, area.end.x):
 			var i: int = z * _grid.x + x
 			var height: float = _heights[i] if volume > 0 else _full_heights[i] - _heights[i]
-			if not whole:
+			if not whole and radius > 0:
 				height *= 1.0 - smoothstep(0.0, radius, Vector2(center).distance_to(Vector2(x, z)))
 			changes.append(height)
 			capacity += height * _areas[i]
@@ -251,8 +309,9 @@ func _update_mesh(dirty: Rect2i) -> void:
 	for z: int in range(dirty.position.y, dirty.end.y):
 		for x: int in range(dirty.position.x, dirty.end.x):
 			var i: int = z * _grid.x + x
-			# 高さ 0 の三角形は床板の裏に置き、同じ面でのちらつきを防ぐ。
-			vertices[i].y = _heights[i] if _heights[i] > 0.0 else -0.0001
+			# 高さ 0 の三角形は床板の裏に置き、同じ面でのちらつきを防ぐ。掘り切った所は沈めて床板を見せる
+			vertices[i].y = _heights[i] if _heights[i] > 0.0 else (
+				-EMPTY_SINK_M if _full_heights[i] > 0.0 else -0.0001)
 			var dx: float = _heights[z * _grid.x + mini(x + 1, _grid.x - 1)]
 			dx -= _heights[z * _grid.x + maxi(x - 1, 0)]
 			var dz: float = _heights[mini(z + 1, _grid.y - 1) * _grid.x + x]

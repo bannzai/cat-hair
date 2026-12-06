@@ -39,7 +39,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_grab_upgrade(main, game_state)
 	suite._verify_empty_mansion(main, game_state)
 	var tuning := MansionTuning.new()
-	tuning.hair_count = 9999999
+	tuning.hair_count = MansionTuning.MAX_HAIR_COUNT
 	game_state.apply_tuning_and_rebuild(tuning, false)
 	await checker.process_frame
 	suite._verify_floor_piles(main, game_state.current_layout)
@@ -288,7 +288,9 @@ func _verify_hairs_over_carpet(world: MansionWorld, field: Node3D, layout: Mansi
 	_check(false, "床に置いた敷物を測れる")
 
 
-## 手で 1 本抜くと残り本数が 9,999,998 本になり、描いている毛の本数は変わらないか
+## 1,000 万本の屋敷で手で 1 本抜くと残り本数が 9,999,999 本になり、描いている毛の本数は変わらず、取った所から水平に
+## 5 cm 以内に真下の毛が現れるか。同じ所から 100 本取ると、取った所の列だけが下がり、1 m 先の層の高さは変わらないか
+## (issue #136)
 func _verify_layer_pluck(main: Node3D, game_state: Node) -> void:
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
 	var aimed: int = await HandAim.aim_at_floor_pile(_checker, main, FloorFur.LAYER_HEIGHT_M * 0.5)
@@ -307,10 +309,15 @@ func _verify_layer_pluck(main: Node3D, game_state: Node) -> void:
 	var near_height: float = layer.height_at(point)
 	var far_point: Vector3 = point + Vector3.RIGHT
 	var far_height: float = layer.height_at(far_point)
-	var neighbors: PackedInt32Array = hair_field.find_hairs_near(0, point, 0.1, 4)
+	var neighbors: PackedInt32Array = hair_field.find_hairs_near(0, point, 0.1, 16)
 	var witness: int = -1
+	var drawn_ids: Dictionary = {}
+	for slot: int in range(hair_field.get_surface_visible_instance_count(0)):
+		drawn_ids[hair_field.get_hair_id_at_slot(0, slot)] = true
 	for neighbor: int in neighbors:
-		if neighbor != aimed:
+		# 取った毛と同じ列 (いちばん近い格子の頂点が同じ) の毛は、その頂点を含む三角形に乗り、列が下がると沈む
+		var neighbor_root: Vector3 = hair_field.get_hair_transform(neighbor).origin
+		if neighbor != aimed and layer.column_at(neighbor_root) == layer.column_at(point):
 			witness = neighbor
 			break
 	var before_root := Vector3.ZERO
@@ -319,6 +326,14 @@ func _verify_layer_pluck(main: Node3D, game_state: Node) -> void:
 		before_root = hair_field.get_hair_transform(witness).origin
 		before_ground = layer.height_at(before_root)
 	await _checker._press_physical_key(KEY_E)
+	var shown_root := Vector3.INF
+	for slot: int in range(hair_field.get_surface_visible_instance_count(0)):
+		var drawn: int = hair_field.get_hair_id_at_slot(0, slot)
+		if not drawn_ids.has(drawn):
+			shown_root = hair_field.get_hair_transform(drawn).origin
+	_check(Vector2(shown_root.x - point.x, shown_root.z - point.z).length() <= 0.05,
+		"1,000 万本の屋敷で床の毛を手で 1 本取ると、取った所から水平に 5 cm 以内に真下の毛が現れる (%s → %s)"
+		% [point, shown_root])
 	await _checker.process_frame
 	if witness >= 0:
 		var root_after: Vector3 = hair_field.get_hair_transform(witness).origin
@@ -331,11 +346,11 @@ func _verify_layer_pluck(main: Node3D, game_state: Node) -> void:
 		far_height - layer.height_at(far_point),
 		"取った毛の根元の層が 1 m 離れた所より先に下がる")
 	_check(
-		game_state.get_total_remaining_hairs() == 9999998
-		and hair_field.get_remaining_count() == 9999998
+		game_state.get_total_remaining_hairs() == MansionTuning.MAX_HAIR_COUNT - 1
+		and hair_field.get_remaining_count() == MansionTuning.MAX_HAIR_COUNT - 1
 		and not hair_field.has_hair(aimed)
 		and HairFieldScript.count_drawn_hairs(hair_field) == drawn_before,
-		"描画上限を超える屋敷で手で 1 本抜くと残り 9,999,998 本になり、描いている毛は埋もれた毛から描き足されて %d 本のまま (実際: 残り %d 本・描いている %d 本)"
+		"描画上限を超える屋敷で手で 1 本抜くと残り 9,999,999 本になり、描いている毛は埋もれた毛から描き足されて %d 本のまま (実際: 残り %d 本・描いている %d 本)"
 		% [
 			drawn_before,
 			game_state.get_total_remaining_hairs(),
@@ -354,8 +369,8 @@ func _verify_layer_pluck(main: Node3D, game_state: Node) -> void:
 	await _checker.process_frame
 	var drop_100: float = near_height - layer.height_at(point)
 	print("床の初期本数 %d、手で 100 本取った後の高低差 %.7f m" % [floor_count, drop_100])
-	_check(taken == 99 and drop_100 >= 0 and drop_100 < 0.01,
-		"同じ房から手で 100 本取ったときの高さの変化は 1 cm 未満 (%.5f m)" % drop_100)
+	_check(taken == 99 and drop_100 > 0.0 and layer.height_at(far_point) == far_height,
+		"同じ所から手で 100 本取ると取った所の層が下がり (%.5f m)、1 m 先の高さは変わらない" % drop_100)
 
 
 ## 壁掛けの上着とソファの毛は、根元に照準を合わせて 1 回押すと取れる。
