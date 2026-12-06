@@ -30,10 +30,7 @@ func setup(layout: MansionLayout) -> void:
 			continue
 		var exclusions := MansionWorld._object_footprints_in_room(layout, surface)
 		if surface.room_id == layout.rooms[0].room_id:
-			var room := layout.rooms[0]
-			var trader := room.center + Vector3(
-				-room.size.x * 0.5 + MansionWorld.TRADER_WEST_OFFSET_M, 0.0,
-				room.size.z * 0.5 - MansionWorld.TRADER_SOUTH_OFFSET_M)
+			var trader := MansionWorld.trader_spot(layout)
 			exclusions.append({"inverse": Transform3D(Basis.IDENTITY, -trader),
 				"half": MansionWorld.TRADER_HALF_SIZE})
 		_place_on_floor(surface, exclusions, rng)

@@ -58,6 +58,8 @@ const SelfcheckPlaytestBot := preload("res://scripts/dev/selfcheck_playtest_bot.
 const SelfcheckHuman := preload("res://scripts/dev/selfcheck_human.gd")
 ## 1 本ずつ描く毛の本数の上限と埋もれた毛の検証スイート
 const SelfcheckHairBudget := preload("res://scripts/dev/selfcheck_hair_budget.gd")
+## 物を置いた後に毛を降らせた配分と物の毛の面の検証 (issue #133)
+const SelfcheckHairFall := preload("res://scripts/dev/selfcheck_hair_fall.gd")
 
 
 ## 検証をすべて実行して終える
@@ -85,6 +87,7 @@ func _initialize() -> void:
 	SelfcheckBigTools.run_all(self)
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
+	SelfcheckHairFall.run_all(self)
 	await SelfcheckHairBudget.run_all(self)
 	_finish()
 

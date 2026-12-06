@@ -1,6 +1,8 @@
 class_name FloorFur
 extends MeshInstance3D
-## 床に埋もれた毛をひとつの起伏のある面で描く。表面に見える 1 本の配置と照準にも同じ三角形の高さを使う。
+## 床に埋もれた毛をひとつの層の面で描く。表面に見える 1 本の配置と照準にも同じ三角形の高さを使う。
+## 層は上から降り積もった形にし、物の無い所と低い物 (敷物・スーツ掛けの台) の上は一様な厚み LAYER_HEIGHT_M、高い物の下は 0 にする。
+## 下に物の無い盛り上がりは作らない (issue #133)。
 
 ## 猫の毛の見た目 (床の毛の山の絵)
 const HairLook := preload("res://scripts/hair_look.gd")
@@ -9,10 +11,13 @@ const HairLook := preload("res://scripts/hair_look.gd")
 const SPACING: float = 0.1
 ## 傾きは格子間隔の 1 割だけ横の高さで測る。根元を更新する範囲にもこの分を含める。
 const SLOPE_SAMPLE_M: float = SPACING * 0.1
-## 立った人のひざを超え、ソファの背 (85 cm) と並ぶ山の高さ (m)。
-const MAX_HEIGHT: float = 0.84
-## 1 m² にこの本数が埋もれているとき、毛が床全面を覆う。
+## 積もった毛の層の厚み (m)。床に置くスーツ掛けの台 (0.04 m) と敷物を埋め、まわりより 10 cm 以上高い盛り上がりを作らない。
+## 屋敷全体で同じ厚みにし、部屋の床と扉の開口の床の継ぎ目に段を作らない
+const LAYER_HEIGHT_M: float = 0.08
+## 1 m² にこの本数が埋もれているとき、層が LAYER_HEIGHT_M の厚みになる (これより少ない床は本数の割合で薄くする)
 const FULL_DENSITY: float = 14000.0
+## 層の面の高さの上限 (照準が層を探し始める高さ)
+const MAX_HEIGHT: float = LAYER_HEIGHT_M
 ## 1 本分の体積をまず半径 60 cm の房に配り、手で 100 本取っても急な穴ができず、離れた房の高さも保てるようにする。
 const PICK_RADIUS_CELLS: int = 6
 ## 回収位置を持たない、部屋全体にかかる道具を表す格子外の位置。
@@ -62,7 +67,8 @@ func _slope_at(point: Vector3, height: float, heights: PackedFloat64Array) -> Ba
 	return Basis(Quaternion(Vector3.UP, Vector3(-dx, step, -dz).normalized()))
 
 
-## 水平な床に残っている、1 本ずつは描かない毛の層を作る。家具の下では、層が家具の表面に出ないようにする。
+## 水平な床に残っている、1 本ずつは描かない毛の層を作る。spec["exclusions"] の各範囲の "height" (床の上の物の高さ) が
+## 層より低い所は層が物を埋め、高い所は、縁から格子 1 つ分の内側 (物の足元の縁を埋める) より奥を 0 にする。
 func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) -> void:
 	var frame: Transform3D = spec["transform"]
 	var corner: Vector2 = spec["rect_min"] + Vector2(frame.origin.x, frame.origin.z)
@@ -73,40 +79,39 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	var noise: FastNoiseLite = FastNoiseLite.new()
-	# 玄関ではソファ幅ほどの起伏がいくつか並び、居間の入口からも輪郭を見分けられる間隔。
+	# 毛並みの向きと色の濃淡の模様 (高さには使わない)。ソファ幅ほどの間隔でまだらにする
 	noise.frequency = 0.58
 	noise.fractal_octaves = 2
 	_initial_count = initial
 	_heights.resize(_grid.x * _grid.y)
 	_full_heights.resize(_heights.size())
 	_areas.resize(_heights.size())
+	# 埋もれた本数が少ない床は薄くし、層が床板の下に隠れる。描く上限を超える屋敷の床は飽和して屋敷全体で同じ厚みになる
 	var density: float = minf(1.0, initial_buried / (_bounds.get_area() * FULL_DENSITY))
-	# 開始時の山の分布は従来の床と同じ。再開時は保存された本数の割合で体積を復元する。
-	var depth: float = snappedf((1.0 - density) * MAX_HEIGHT, 0.01)
+	var thickness: float = snappedf(density * LAYER_HEIGHT_M, 0.01)
+	# 再開時は保存された本数の割合で体積を復元する。
 	var fraction: float = clampf(float(remaining) / initial, 0.0, 1.0)
 	for z: int in range(_grid.y):
 		for x: int in range(_grid.x):
 			var uv: Vector2 = Vector2(x, z) / Vector2(_grid - Vector2i.ONE)
 			var p: Vector2 = _bounds.position + uv * _bounds.size
 			var relief: float = noise.get_noise_2dv(p)
-			var margin: float = INF
+			var h: float = thickness
 			for footprint: Dictionary in spec["exclusions"]:
+				if float(footprint.get("height", INF)) < LAYER_HEIGHT_M:
+					continue
 				var local: Vector3 = footprint["inverse"] * Vector3(p.x, frame.origin.y, p.y)
-				var outside: Vector2 = Vector2(absf(local.x), absf(local.z)) - footprint["half"]
-				margin = minf(margin, maxf(outside.x, outside.y))
-			# なだらかな谷にも 6.5 cm 残す。敷物の下だけは 6 mm に抑え、外側へ距離に応じて戻す。
-			var mound: float = smoothstep(-0.32, 0.58, relief)
-			# 縁の格子は敷物の下に入る薄さにし、外では床板を覆ったまま山へつなぐ。
-			var h: float = 0.065 + (MAX_HEIGHT - 0.065) * mound * mound
-			h = minf(h, 0.006 + maxf(margin - SPACING * sqrt(2.0), 0.0) * 0.9)
+				var inside: Vector2 = (footprint["half"] as Vector2) - Vector2(absf(local.x), absf(local.z))
+				if minf(inside.x, inside.y) > SPACING:
+					h = 0.0
 			var index: int = z * _grid.x + x
-			_full_heights[index] = maxf(0.0, h - depth)
+			_full_heights[index] = h
 			_heights[index] = _full_heights[index] * fraction
 			# 束ごとに毛並みの向きと色が少しずつ違う。隣り合う頂点の UV はつながったままにする。
 			uvs.append(p * 1.5 + Vector2(relief, noise.get_noise_2dv(p + Vector2(7, 9))) * 0.06)
 			var shade: float = clampf(0.83 + relief * 0.32, 0.65, 1.0)
 			colors.append(Color(shade, shade, shade, 1))
-			vertices.append(Vector3(p.x, h, p.y))
+			vertices.append(Vector3(p.x, _heights[index], p.y))
 	var vertex_area: float = _bounds.get_area() / ((_grid.x - 1) * (_grid.y - 1) * 6.0)
 	for z: int in range(_grid.y - 1):
 		for x: int in range(_grid.x - 1):

@@ -485,6 +485,17 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	_place_hair(surface_index, xform, pick_hair_color_in_group(_refill_rng, group))
 
 
+## field の床の毛の層 (FloorFur) の、point (ワールド座標) の真上の高さ (m)。層の無い所・層が見えない時は 0。
+## 毛を置いた後に置く人物 (買取業者) の足元を決める
+func floor_height_at(point: Vector3) -> float:
+	var height: float = 0.0
+	for spec: Dictionary in _surfaces:
+		var fur: FloorFur = spec.get("fur")
+		if fur != null and fur.visible:
+			height = maxf(height, fur.height_at(point))
+	return height
+
+
 ## 埋もれた毛を実際に取れた本数だけ、その回収位置の山から引く。
 func _remove_buried(surface_index: int, group: int, count: int, point: Vector3) -> int:
 	if (
@@ -875,9 +886,8 @@ func _create_surface_bucket(
 	var colors: PackedColorArray = PackedColorArray()
 	colors.resize(count)
 
-	var piles := LooseHairPiles.new()
-	if spec.get("floor_fur", false) and fur == null and count > 0:
-		piles.build(spec, count, rng)
+	# 山の面を作らない床 (描く上限に収まる本数の床) では、毛を床から LooseHairPiles.LAYER_HEIGHT_M までの一様な層に重ねる
+	var layered: bool = spec.get("floor_fur", false) and fur == null
 	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot
@@ -885,14 +895,9 @@ func _create_surface_bucket(
 		_id_to_surface[hair_id] = surface_idx
 		_id_to_slot[hair_id] = slot
 
-		var xform: Transform3D
-		if piles.has_space():
-			var basis: Basis = random_hair_basis(rng)
-			var point: Vector3 = piles.sample(rng)
-			point.y += hair_lift(basis, _hair_aabb, rng)
-			xform = spec["transform"] * Transform3D(basis, point)
-		else:
-			xform = _random_hair_transform(spec, _hair_aabb, rng)
+		var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, rng)
+		if layered:
+			xform.origin.y += rng.randf() * LooseHairPiles.LAYER_HEIGHT_M
 		var color: Color = (
 			pick_hair_color(rng)
 			if groups.is_empty()
@@ -922,5 +927,5 @@ func _create_surface_bucket(
 		"buried": buried,
 		"draw_cap": count,
 		"nearby": nearby,
-		"piled": piles.has_space(),
+		"piled": layered,
 	}
