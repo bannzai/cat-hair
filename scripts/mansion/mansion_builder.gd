@@ -144,8 +144,10 @@ const MIN_OBJECT_FOOTPRINT_M: float = 0.5
 const MIN_OBJECT_OFFSET_LIMIT_M: float = 0.1
 ## 家具表面の毛配置範囲が極端に狭まらない最小幅 (m)
 const MIN_SURFACE_EXTENT_M: float = 0.3
-## ゼロ除算を防ぎつつ表面ごとに正の分配比率を保証する毛重みの下限
-const MIN_HAIR_WEIGHT: float = 0.01
+## ゼロ除算を防ぎつつ表面ごとに正の分配比率を保証する毛重みの下限。降らせる配分 (HairFall) では細い面 (肘掛けの上・袖) の
+## 重みが 0.001〜0.01 になるため、それより十分小さくし、下限で細い面の本数が広い面より密にならないようにする (issue #133。
+## 0.01 では既定の屋敷のどの面にも約 30 本が配られ、縦の細い面が上を向いた面より密になった)
+const MIN_HAIR_WEIGHT: float = 0.0001
 
 ## 屋敷 1 階の部屋名プリセット (先頭から順に使用し、9 部屋目以降は連番)
 const ROOM_PRESETS: Array[Dictionary] = [
