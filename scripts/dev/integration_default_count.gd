@@ -161,7 +161,7 @@ func _verify_individual_piles(main: Node3D) -> void:
 	var densest_cell := Vector2i.ZERO
 	for cell: Vector2i in counts:
 		var center: Vector2 = (Vector2(cell) + Vector2.ONE * 0.5) * 0.2
-		var even: float = counts[cell] / _scattered_shape(drift, center)
+		var even: float = counts[cell] / _scattered_shape(drift, drift._bounds, center)
 		total += even
 		if even > densest:
 			densest = even
@@ -169,21 +169,28 @@ func _verify_individual_piles(main: Node3D) -> void:
 	var mean: float = total / maxi(counts.size(), 1)
 	_check(densest < mean * 2.5,
 		"玄関ホールの床の 20 cm 四方の本数は吹きだまりの倍率どおりで塊が無い (倍率で割って最多 %.1f・平均 %.1f。"
-		% [densest, mean] + "最多の区画 %s は %d 本・倍率 %.2f)" % [
+		% [densest, mean] + "最多の区画 %s は %d 本・倍率 %.2f・流れ込みを含めた見込み %.2f)" % [
 			densest_cell, counts.get(densest_cell, 0),
 			drift.shape_at((Vector2(densest_cell) + Vector2.ONE * 0.5) * 0.2),
+			_scattered_shape(drift, drift._bounds, (Vector2(densest_cell) + Vector2.ONE * 0.5) * 0.2),
 		])
 
 
-## 落ちた後に横に流した毛 (FloorDrift.scatter。issue #140) の、point の量の見込み。流れない割合はその場の倍率、流れる
-## 割合は point から平均の距離 (FloorDrift.SCATTER_MEAN_M) の 8 方向の倍率の平均から来るとみなす (通り道の脇のように倍率が
-## 急に変わる所で、横に流れ込んだ毛を塊と取り違えないため)
-static func _scattered_shape(drift: FloorDrift, point: Vector2) -> float:
+## 落ちた後に横に流した毛 (FloorDrift.scatter。issue #140) の、床 bounds の point の量の見込み。流れない割合はその場の
+## 倍率、流れる割合は、流れる距離の指数分布を 4 等分した各区間の中ほどの距離 × 8 方向から流れ込むとみなし、その元の
+## 倍率の平均から来る (元が床の外なら、point から外へ流れようとして留まった毛とみなしてその場の倍率を使う)。通り道の脇の
+## ように倍率が急に変わる所で、横に流れ込んだ毛を塊と取り違えないため
+static func _scattered_shape(drift: FloorDrift, bounds: Rect2, point: Vector2) -> float:
+	var here: float = drift.shape_at(point)
 	var around: float = 0.0
-	for step: int in range(8):
-		var offset: Vector2 = Vector2.RIGHT.rotated(TAU * step / 8.0) * FloorDrift.SCATTER_MEAN_M
-		around += drift.shape_at(point + offset)
-	return lerpf(drift.shape_at(point), around / 8.0, FloorDrift.SCATTER_CHANCE)
+	for quantile: int in range(4):
+		var distance: float = minf(
+			FloorDrift.SCATTER_MAX_M, -FloorDrift.SCATTER_MEAN_M * log(1.0 - (quantile + 0.5) / 4.0)
+		)
+		for step: int in range(8):
+			var source: Vector2 = point + Vector2.RIGHT.rotated(TAU * step / 8.0) * distance
+			around += drift.shape_at(source) if bounds.has_point(source) else here
+	return lerpf(here, around / 32.0, FloorDrift.SCATTER_CHANCE)
 
 
 ## E で塊の上の毛を 1 本取った後、その他の全 ID の位置・向きと本数を照合する。
