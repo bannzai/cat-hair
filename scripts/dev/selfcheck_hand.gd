@@ -508,6 +508,7 @@ func _check_world_hairs_match_progress() -> void:
 		"床とカーペットの毛が同じ部屋のほかの物の真下に置かれない",
 	)
 	_check_entrance_floor_coverage(layout, hair_field)
+	_check_hairs_over_low_objects(layout, hair_field)
 	var first_hair: int = hair_field.get_hair_id_at_slot(0, 0)
 	_check(
 		world.get_hair_color_id(first_hair)
@@ -534,6 +535,43 @@ func _check_world_hairs_match_progress() -> void:
 		"物を 12 個置いた部屋でも、床とカーペットの毛がほかの物の真下に無く、本数は 3000 本のまま",
 	)
 	world.free()
+
+
+## 1 本ずつ描く屋敷で、層より低い物 (敷物・床置きのスーツ掛けの台) の範囲にも床の毛が積もり、根元が物の上面から
+## 層の上端までにあるか (物が毛に埋もれる。issue #133)
+func _check_hairs_over_low_objects(layout: MansionLayout, field: Node3D) -> void:
+	var lift_limit: float = HairFieldScript.HairLook.HAIR_LENGTH_M * 0.5 + 0.002
+	for kind: StringName in [MansionLayout.OBJECT_CARPET, MansionLayout.OBJECT_SUIT_RACK]:
+		var inside: int = 0
+		var in_range: bool = true
+		for obj: MansionLayout.ObjectDef in layout.objects:
+			if obj.object_kind != kind or obj.wall_mounted:
+				continue
+			var top: float = MansionWorldScript.floor_height_of(obj)
+			var half_depth: float = obj.size.z * 0.5 * (
+				MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO
+				if kind == MansionLayout.OBJECT_SUIT_RACK else 1.0
+			)
+			var inverse: Transform3D = (
+				Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position).affine_inverse()
+			)
+			for surface_idx: int in range(layout.surfaces.size()):
+				var surface: MansionLayout.SurfaceDef = layout.surfaces[surface_idx]
+				if surface.surface_type != MansionLayout.SURFACE_FLOOR or surface.room_id != obj.room_id:
+					continue
+				for slot: int in range(field.get_surface_visible_instance_count(surface_idx)):
+					var root: Vector3 = field.get_hair_transform(
+						field.get_hair_id_at_slot(surface_idx, slot)
+					).origin
+					var local: Vector3 = inverse * root
+					if absf(local.x) < obj.size.x * 0.5 - 0.001 and absf(local.z) < half_depth - 0.001:
+						inside += 1
+						in_range = in_range and root.y >= top - 0.001 and (
+							root.y <= LooseHairPiles.LAYER_HEIGHT_M + lift_limit
+						)
+		_check(inside > 0 and in_range,
+			"1 本ずつ描く屋敷で、%s の上に床の毛が積もり、根元が物の上面から層の上端までにある (%d 本)"
+			% [kind, inside])
 
 
 ## 塊の隙間に床板を残しながら、玄関の四方に毛があり、半数以上は床に置かれるか。
