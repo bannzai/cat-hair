@@ -317,6 +317,7 @@ func populate_with_group_counts(
 	if initial_totals.is_empty():
 		initial_totals = PackedInt32Array(Array(totals))
 	var initial_drawn := _drawn_counts(PackedFloat32Array(Array(initial_totals)), _sum(initial_totals))
+	_share_layer_density(initial_totals, initial_drawn)
 	# 0 本の時も表面ごとの枠を作る (毛を取り切った屋敷を開き直した後も、猫が落とした毛を add_hair で足せるようにする)
 	_prepare_shared_resources(_sum(drawn_by_surface))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -363,6 +364,7 @@ func populate(total_count: int, seed_value: int = DEFAULT_SEED) -> int:
 		return 0
 	var drawn_by_surface: PackedInt32Array = _drawn_counts(
 		PackedFloat32Array(Array(counts)), actual_total)
+	_share_layer_density(counts, drawn_by_surface)
 
 	_prepare_shared_resources(_sum(drawn_by_surface))
 
@@ -483,6 +485,25 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	buried[group] -= 1
 	bucket["buried"] = buried
 	_place_hair(surface_index, xform, pick_hair_color_in_group(_refill_rng, group))
+
+
+## 床の毛の層 (FloorFur) を作る面 (floor_fur の面) の spec に、屋敷全体の床の埋もれた本数の密度 (本/m2) を
+## "layer_density" として入れる。FloorFur は面ごとの密度ではなくこの値で層の厚みを決め、部屋の床と扉の開口の床の
+## 継ぎ目に段を作らない (issue #133)。initial_totals は面ごとの最初の本数、initial_drawn はそのうち描いた本数
+func _share_layer_density(
+	initial_totals: PackedInt32Array, initial_drawn: PackedInt32Array
+) -> void:
+	var buried: float = 0.0
+	var area: float = 0.0
+	for index: int in range(_surfaces.size()):
+		var spec: Dictionary = _surfaces[index]
+		if spec.get("floor_fur", false):
+			buried += maxi(0, initial_totals[index] - initial_drawn[index])
+			var size: Vector2 = (spec["rect_max"] as Vector2) - (spec["rect_min"] as Vector2)
+			area += absf(size.x * size.y)
+	for spec: Dictionary in _surfaces:
+		if spec.get("floor_fur", false):
+			spec["layer_density"] = buried / area if area > 0.0 else 0.0
 
 
 ## field の床の毛の層 (FloorFur) の、point (ワールド座標) の真上の高さ (m)。層の無い所・層が見えない時は 0。

@@ -530,8 +530,11 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 		_add_collision_box(
 			object_root,
 			"Seat",
-			Vector3(0.0, seat_height * 0.5, 0.0),
-			Vector3(object_width, seat_height, object_depth),
+			# 前の端は座面の前の毛の面にそろえる (ObjectFaceRules.SOFA_FRONT_Z_RATIO)
+			Vector3(0.0, seat_height * 0.5, object_depth * (ObjectFaceRules.SOFA_FRONT_Z_RATIO - 0.5) * 0.5),
+			Vector3(
+				object_width, seat_height, object_depth * (0.5 + ObjectFaceRules.SOFA_FRONT_Z_RATIO)
+			),
 		)
 		_add_collision_box(
 			object_root,

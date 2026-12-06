@@ -213,7 +213,10 @@ static func _check_old_save_without_faces(checker: SceneTree) -> void:
 	old_save.building_progress.surface_hairs = old_surface_hairs
 	checker._check(old_surface_hairs.size() < layout.surfaces.size(),
 		"前の面の持ち方の保存データの面の数が、今の屋敷の面の数より少ない (検証の前提)")
-	SaveStorageScript.save_to_path(old_save, TEST_SAVE_PATH)
+	var written: Error = SaveStorageScript.save_to_path(old_save, TEST_SAVE_PATH)
+	checker._check(written == OK, "前の面の持ち方の保存データを書ける (%d)" % written)
+	if written != OK:
+		return
 	var state: Node = GameStateScript.new()
 	state.initialize_from_storage(TEST_SAVE_PATH)
 	checker._check(

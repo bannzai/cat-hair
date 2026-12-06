@@ -197,6 +197,14 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 				var span: float = minf(surface.extents.x, surface.extents.y)
 				covered = covered and field.floor_height_at(surface.center + across * span * t) > 0.0
 			_check(covered, "扉の開口 %s の床が毛の層で覆われ、床板の帯が無い" % surface.surface_id)
+			# 開口と両側の部屋の床の層の高さがそろい、継ぎ目に段が無い (開口の外 0.3 m の所と比べる)
+			var span_half: float = minf(surface.extents.x, surface.extents.y) * 0.5
+			var middle: float = field.floor_height_at(surface.center)
+			var flush: bool = true
+			for side: float in [-1.0, 1.0]:
+				var outside: Vector3 = surface.center + across * side * (span_half + 0.3)
+				flush = flush and absf(field.floor_height_at(outside) - middle) < 0.005
+			_check(flush, "扉の開口 %s と両側の部屋の床の層の高さがそろう" % surface.surface_id)
 	var trader: Node3D = main.mansion_world.get_node("Trader")
 	var feet: float = field.floor_height_at(trader.global_position)
 	_check(feet > 0.0 and is_equal_approx(trader.global_position.y, feet),

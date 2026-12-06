@@ -15,6 +15,9 @@ const FACE_WALL_GAP_M: float = 0.25
 ## 0.37 から前の 0.49 へ広がる (横から当てた線で測った。PR #125)。MansionWorld の座面の衝突体の幅もこの内側に収め、
 ## 横の面の毛を衝突体が遮らないようにする
 const KNIT_CHAIR_SIDE_BACK_X_RATIO: float = 0.37
+## ソファ (Sofa_01) の座面の前の面の Z (物の奥行に対する比率。前から当てた線で測った。PR #125)。MansionWorld の座面の
+## 衝突体の前の端もここにそろえ、近くから前の面を狙った照準を衝突体が遮らないようにする
+const SOFA_FRONT_Z_RATIO: float = 0.47
 
 
 ## 面が上を向いた面 (座面・天面・肘掛けの上) か。法線が真上から UPWARD_FACE_MAX_TILT_RAD 以内なら上を向いた面
@@ -57,8 +60,9 @@ static func measured_extra_specs(object_kind: StringName) -> Array[Dictionary]:
 				Vector3(0.49, 0.58, -0.22), Vector3(0.40, 0.58, 0.28), Vector3.UP))
 			specs.append_array(mirrored_specs(&"side", Vector3(0.49, 0.18, -0.20),
 				Vector3(0.49, 0.18, 0.32), Vector3(0.49, 0.55, -0.20), Vector3.RIGHT))
-			specs.append(rect_spec(&"front", Vector3(-0.39, 0.26, 0.47), Vector3(0.39, 0.26, 0.47),
-				Vector3(-0.39, 0.44, 0.47), Vector3.BACK))
+			specs.append(rect_spec(&"front", Vector3(-0.39, 0.26, SOFA_FRONT_Z_RATIO),
+				Vector3(0.39, 0.26, SOFA_FRONT_Z_RATIO), Vector3(-0.39, 0.44, SOFA_FRONT_Z_RATIO),
+				Vector3.BACK))
 		MansionLayoutScript.OBJECT_KNIT_CHAIR:
 			# GreenChair_01: 背もたれの前 (-0.29 から上へ後ろに傾く)、後ろ (-0.41〜-0.47)、肘掛けの上 (高さ 0.63〜0.64)、
 			# 座面のクッションの横 (高さ 0.31〜0.40。後ろの 0.37 から前の 0.49 へ広がる)。肘掛けの下は細い木の枠で布の面が無い

@@ -86,8 +86,10 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	_heights.resize(_grid.x * _grid.y)
 	_full_heights.resize(_heights.size())
 	_areas.resize(_heights.size())
-	# 埋もれた本数が少ない床は薄くし、層が床板の下に隠れる。描く上限を超える屋敷の床は飽和して屋敷全体で同じ厚みになる
-	var density: float = minf(1.0, initial_buried / (_bounds.get_area() * FULL_DENSITY))
+	# 埋もれた本数が少ない床は薄くし、層が床板の下に隠れる。密度は屋敷全体の床の値 (HairField の layer_density) を使い、
+	# 部屋の床と扉の開口の床で同じ厚みにして継ぎ目に段を作らない。無い時 (単体の検証) は面の密度
+	var buried_density: float = spec.get("layer_density", initial_buried / _bounds.get_area())
+	var density: float = minf(1.0, buried_density / FULL_DENSITY)
 	var thickness: float = snappedf(density * LAYER_HEIGHT_M, 0.01)
 	# 再開時は保存された本数の割合で体積を復元する。
 	var fraction: float = clampf(float(remaining) / initial, 0.0, 1.0)
