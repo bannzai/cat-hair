@@ -108,7 +108,8 @@ static func place(local: Transform3D, spec: Dictionary, rng: RandomNumberGenerat
 
 ## 面 spec に落ちる毛 1 本の局所の姿勢 local の根元を決める。吹きだまりのある床は量の多い所ほど選び (place。issue #135)、
 ## 上から落ちる毛を受け止める物の範囲 ("fall_exclusions"。無ければ "exclusions") に当たれば retry_limit 回まで X・Z を
-## 引き直す。脚の間が開いた物の天板にも当たり、下へは横に流れた毛 (scatter) だけが入る (issue #140)
+## 引き直す。吹きだまりのある床では落ちた後に横に流す (scatter)。脚の間が開いた物の天板にも当たり、下へは横に流れた毛
+## だけが入る (issue #140)
 static func land(
 	local: Transform3D, spec: Dictionary, rng: RandomNumberGenerator, retry_limit: int
 ) -> Transform3D:
@@ -123,7 +124,7 @@ static func land(
 		local.origin.x = rng.randf_range(rect_min.x, rect_max.x)
 		local.origin.z = rng.randf_range(rect_min.y, rect_max.y)
 		landed = place(local, spec, rng)
-	return scatter(landed, spec, rng) if spec.get("floor_fur", false) else landed
+	return scatter(landed, spec, rng) if spec.get("drift") != null else landed
 
 
 ## 床の面 spec に落ちた毛 1 本の局所の姿勢 local を、SCATTER_CHANCE の確率で乱数の向きと距離 (平均 SCATTER_MEAN_M の
