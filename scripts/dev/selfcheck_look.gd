@@ -523,10 +523,10 @@ func _check_tool_icons_and_fonts() -> void:
 	var strong: FontVariation = theme.get_font("font", "Button") as FontVariation
 	_check(
 		body != null and strong != null
-		and int(body.variation_opentype.get(wght, 0)) == UiTheme.WEIGHT_BODY
-		and int(strong.variation_opentype.get(wght, 0)) == UiTheme.WEIGHT_STRONG,
-		"UI の既定の書体は太さ %d、押せる物の書体は太さ %d (同梱フォントの既定の 100 より太い)"
-		% [UiTheme.WEIGHT_BODY, UiTheme.WEIGHT_STRONG],
+		and int(body.variation_opentype.get(wght, 0)) == 500
+		and int(strong.variation_opentype.get(wght, 0)) == 700,
+		"UI の既定の書体は太さ 500、押せる物の書体は太さ 700 (同梱フォントの既定の 100 の Thin では細く薄い) (実際: %s / %s)"
+		% [body.variation_opentype if body else null, strong.variation_opentype if strong else null],
 	)
 
 
