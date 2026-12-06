@@ -73,7 +73,7 @@ const SOLID_BOX_RATIOS: Dictionary = {
 	MansionLayoutScript.OBJECT_SIDEBOARD: [Vector3(-0.40, 0.78, -0.33), Vector3(0.40, 1.0, 0.33)],
 }
 ## 脚の間が開いていて、立った目の高さから下の床を狙える物の種類 (机は天板だけ、サイドボードは高さの 0.78 より上だけが
-## 衝突体)。下の床にも毛の層を薄く積もらせ、横に流れた毛 (HairFall.scatter) を入れる (issue #140)。椅子 (GreenChair_01) は
+## 衝突体)。下の床にも毛の層を薄く積もらせ、横に流れた毛 (FloorDrift.scatter) を入れる (issue #140)。椅子 (GreenChair_01) は
 ## 座面の枠の下端が床から 0.21 m で、脚の間から下を狙えないため含めない (glTF の頂点を高さ 0.1 ごとに数えて測った)
 const OPEN_UNDER_KINDS: Array[StringName] = [
 	MansionLayoutScript.OBJECT_TABLE, MansionLayoutScript.OBJECT_SIDEBOARD,

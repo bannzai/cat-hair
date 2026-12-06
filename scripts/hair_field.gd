@@ -223,7 +223,9 @@ func add_surface(
 
 ## 向きの付いた表面を登録する。surface_transform の原点が面の中心、局所 +Y が面の外向きの法線、
 ## size が局所 X / Z の全幅。exclusions は毛を置かない範囲 (家具の下の床等) で、
-## 各要素は {"inverse": ワールド → 範囲の局所の Transform3D, "half": 局所 X / Z の半幅 Vector2}
+## 各要素は {"inverse": ワールド → 範囲の局所の Transform3D, "half": 局所 X / Z の半幅 Vector2}。
+## floor_like は床と同じ高さの面 (敷物) か。床と床と同じ高さの面には、描く上限を本数の比より多く割り当てない
+## (HairShare.OBJECT_DRAW_BOOST。敷物は本数の多い屋敷で床の層に埋もれて見えないため。issue #140)
 func add_oriented_surface(
 	surface_name: String,
 	surface_transform: Transform3D,
@@ -232,6 +234,7 @@ func add_oriented_surface(
 	exclusions: Array[Dictionary] = [],
 	floor_fur: bool = false,
 	drift_geometry: Dictionary = {},
+	floor_like: bool = false,
 ) -> void:
 	_surfaces.append({
 		"name": surface_name,
@@ -242,6 +245,7 @@ func add_oriented_surface(
 		"exclusions": exclusions,
 		"floor_fur": floor_fur,
 		"drift_geometry": drift_geometry,
+		"floor_like": floor_fur or floor_like,
 	})
 
 
@@ -773,7 +777,7 @@ func _prepare_shared_resources(total: int) -> void:
 func _drawn_counts(totals: PackedFloat32Array, total: int) -> PackedInt32Array:
 	var floor_flags: Array[bool] = []
 	for surface: Dictionary in _surfaces:
-		floor_flags.append(surface.get("floor_fur", false))
+		floor_flags.append(surface.get("floor_like", false))
 	return HairShare.drawn_counts(draw_budget, totals, total, floor_flags)
 
 

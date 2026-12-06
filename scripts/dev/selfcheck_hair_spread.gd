@@ -112,14 +112,14 @@ static func _check_scatter(checker: SceneTree) -> void:
 	checker._check(runs[0] == runs[1], "同じ種からは同じ所に流れる")
 
 
-## 毛の本数の上限の屋敷の、脚の間が開いた物 (机・サイドボード) のある部屋の床で、物の真下の奥 (中心) の層が 0 でなく、
+## 毛の本数の上限の屋敷の、脚の間が開いた物 (机・サイドボード) のある部屋の床 (まだ調べていない種類のある部屋) で、物の真下の奥 (中心) の層が 0 でなく、
 ## 物の縁の内と外 5 cm の層の厚みが急に切れず、1 本ずつ描く毛の根元が物の下にもあるか
 static func _check_under_open_objects(
 	checker: SceneTree, layout: MansionLayout, hair_count: int
 ) -> void:
 	var totals: Array[SurfaceHair] = MansionBuilderScript.distribute_hairs(layout, hair_count)
 	var drawn: PackedInt32Array = drawn_counts_of(layout, hair_count)
-	var checked: int = 0
+	var checked: Dictionary[StringName, bool] = {}
 	for index: int in range(layout.surfaces.size()):
 		var surface: MansionLayout.SurfaceDef = layout.surfaces[index]
 		if surface.surface_type != MansionLayoutScript.SURFACE_FLOOR:
@@ -129,11 +129,13 @@ static func _check_under_open_objects(
 			if (
 				obj.room_id == surface.room_id and not obj.wall_mounted
 				and MansionBuilderScript.OPEN_UNDER_KINDS.has(obj.object_kind)
+				and not checked.has(obj.object_kind)
 			):
 				open_objects.append(obj)
-		if open_objects.is_empty() or checked >= 2:
+		if open_objects.is_empty():
 			continue
-		checked += 1
+		for obj: MansionLayout.ObjectDef in open_objects:
+			checked[obj.object_kind] = true
 		var field: Node3D = HairFieldScript.new()
 		field.draw_budget = drawn[index]
 		field.add_oriented_surface(
@@ -164,7 +166,8 @@ static func _check_under_open_objects(
 				% [obj.object_id, inside, outside])
 			checker._check(under > 0, "%s の下に 1 本ずつ描く毛がある (%d 本)" % [obj.object_id, under])
 		field.free()
-	checker._check(checked > 0, "脚の間が開いた物のある部屋の床を調べた (%d 部屋)" % checked)
+	checker._check(checked.size() == MansionBuilderScript.OPEN_UNDER_KINDS.size(),
+		"脚の間が開いた物の種類ごとに真下を調べた (%s)" % checked.keys())
 
 
 ## 物 obj の床の上の範囲 (HairField の除外範囲の形)
@@ -215,6 +218,21 @@ static func _check_drawn_density(
 			% [obj.object_id, seat_density, floor_density, SEAT_TO_FLOOR_RATIO])
 		sofas += 1
 	checker._check(sofas > 0, "ソファの座面を調べた (%d 個)" % sofas)
+	# 床と同じ高さの敷物は、床の層に埋もれて見えないため、床より多く描かない
+	var totals: Array[SurfaceHair] = MansionBuilderScript.distribute_hairs(layout, hair_count)
+	var carpets: int = 0
+	for index: int in range(layout.surfaces.size()):
+		var surface: MansionLayout.SurfaceDef = layout.surfaces[index]
+		if surface.surface_type != MansionLayoutScript.SURFACE_CARPET:
+			continue
+		var floor_index: int = _surface_index(layout, StringName("%s_floor" % surface.room_id))
+		var carpet_share: float = float(drawn[index]) / maxi(1, totals[index].total_count())
+		var floor_share: float = float(drawn[floor_index]) / maxi(1, totals[floor_index].total_count())
+		checker._check(carpet_share <= floor_share * 1.1,
+			"敷物 %s の描く本数の割合 (%.4f) は、同じ部屋の床 (%.4f) と同じ程度で、物の面の倍率を受けない"
+			% [surface.surface_id, carpet_share, floor_share])
+		carpets += 1
+	checker._check(carpets > 0, "敷物を調べた (%d 枚)" % carpets)
 
 
 ## layout の各面の、毛の本数 hair_count の屋敷で 1 本ずつ描く本数 (HairField が描く上限で配る本数)
@@ -230,7 +248,8 @@ static func drawn_counts_of(layout: MansionLayout, hair_count: int) -> PackedInt
 		field.add_oriented_surface(
 			String(surface.surface_id), surface.frame(), surface.extents, surface.hair_weight,
 			no_exclusions,
-			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR,
+			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR, {},
+			surface.surface_type in MansionWorldScript.FLOOR_LIKE_SURFACE_TYPES,
 		)
 	var drawn: PackedInt32Array = field._drawn_counts(totals, total)
 	field.free()

@@ -61,37 +61,36 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 
 
 ## 脚の間が開いた物 (机・サイドボード) の真下の奥 (中心) の床を、物の縁から OPEN_UNDER_STAND_M 離れたどこかの脇に立って
-## 照準で狙えるか (下に入れた毛を手で取り切れる。issue #140)。部屋ごとに最初の 1 つずつ、最初の 2 部屋を調べる
+## 照準で狙えるか (下に入れた毛を手で取り切れる。issue #140)。種類 (MansionBuilder.OPEN_UNDER_KINDS) ごとに最初の 1 つを調べる
 func _verify_aim_under_open_objects(main: Node3D, layout: MansionLayout) -> void:
 	var player: FirstPersonPlayer = main.get_node("Player")
 	var field: Node3D = main.mansion_world.get_hair_field()
-	var checked: int = 0
-	for room: MansionLayout.RoomDef in layout.rooms.slice(0, 2):
-		for obj: MansionLayout.ObjectDef in layout.objects:
-			if obj.room_id != room.room_id or not MansionBuilder.OPEN_UNDER_KINDS.has(obj.object_kind):
-				continue
-			var under := Vector3(obj.position.x, field.floor_height_at(obj.position), obj.position.z)
-			var aimed: bool = false
-			for side: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.LEFT, Vector3.RIGHT]:
-				var outward: Vector3 = Basis(Vector3.UP, obj.rotation_y) * side
-				var half: float = absf(side.x) * obj.size.x * 0.5 + absf(side.z) * obj.size.z * 0.5
-				player.set_spawn(obj.position + outward * (half + OPEN_UNDER_STAND_M), 0.0)
-				await _checker.physics_frame
-				await _checker.physics_frame
-				player.look_at_point(under)
-				await _checker.physics_frame
-				var target: Dictionary = main.hand.aim_target()
-				if (
-					not target.is_empty()
-					and layout.surfaces[target["surface_index"]].surface_type == MansionLayout.SURFACE_FLOOR
-					and (target["point"] as Vector3).distance_to(under) < 0.1
-				):
-					aimed = true
-					break
-			_check(aimed, "%s の真下の奥の床を、脇に立って照準で狙える" % obj.object_id)
-			checked += 1
-			break
-	_check(checked > 0, "脚の間が開いた物の真下を狙えるかを調べた (%d 個)" % checked)
+	var checked: Dictionary[StringName, bool] = {}
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if not MansionBuilder.OPEN_UNDER_KINDS.has(obj.object_kind) or checked.has(obj.object_kind):
+			continue
+		var under := Vector3(obj.position.x, field.floor_height_at(obj.position), obj.position.z)
+		var aimed: bool = false
+		for side: Vector3 in [Vector3.BACK, Vector3.FORWARD, Vector3.LEFT, Vector3.RIGHT]:
+			var outward: Vector3 = Basis(Vector3.UP, obj.rotation_y) * side
+			var half: float = absf(side.x) * obj.size.x * 0.5 + absf(side.z) * obj.size.z * 0.5
+			player.set_spawn(obj.position + outward * (half + OPEN_UNDER_STAND_M), 0.0)
+			await _checker.physics_frame
+			await _checker.physics_frame
+			player.look_at_point(under)
+			await _checker.physics_frame
+			var target: Dictionary = main.hand.aim_target()
+			if (
+				not target.is_empty()
+				and layout.surfaces[target["surface_index"]].surface_type == MansionLayout.SURFACE_FLOOR
+				and (target["point"] as Vector3).distance_to(under) < 0.1
+			):
+				aimed = true
+				break
+		_check(aimed, "%s の真下の奥の床を、脇に立って照準で狙える" % obj.object_id)
+		checked[obj.object_kind] = true
+	_check(checked.size() == MansionBuilder.OPEN_UNDER_KINDS.size(),
+		"脚の間が開いた物の種類ごとに真下を狙えるかを調べた (%s)" % checked.keys())
 
 
 ## 検証結果を integration 本体へ記録する

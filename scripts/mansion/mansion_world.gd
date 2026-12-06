@@ -750,6 +750,7 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 			exclusions,
 			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR,
 			floor_drift_geometry(layout, surface),
+			surface.surface_type in FLOOR_LIKE_SURFACE_TYPES,
 		)
 		var group_counts: PackedInt32Array = PackedInt32Array()
 		var surface_hair: SurfaceHair = (

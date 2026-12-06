@@ -201,7 +201,7 @@ func shape_at(point: Vector2) -> float:
 
 
 ## point が高い物の範囲の中なら true (置き場所を選ばない。脚の間が開いた物の下も、上から落ちる毛は天板が受けるため
-## 選ばない。下へは HairFall.scatter で横に流れた毛だけが入る)
+## 選ばない。下へは FloorDrift.scatter で横に流れた毛だけが入る)
 func _under_tall(point: Vector2) -> bool:
 	for footprint: Dictionary in _tall:
 		if _distance_to(point, footprint) <= 0.0:
