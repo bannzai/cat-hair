@@ -588,11 +588,12 @@ func _add_hair(
 		xform = surface_transform * local_xform
 		if not LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]):
 			break
-	# 層より低い物 (敷物・床置きのスーツ掛けの台) の上に落ちた毛は、物の上面に乗せる (issue #133)
-	xform.origin.y += maxf(
+	# 層より低い物 (敷物・床置きのスーツ掛けの台) の上に落ちた毛は、層の上か物の上面の高い方に乗せる (issue #133)
+	var on_object: float = xform.origin.y + maxf(
 		0.0, LooseHairPiles.covered_height(xform.origin, spec.get("low_objects", []))
 	)
 	xform = FloorFur.drape(xform, spec.get("fur"))
+	xform.origin.y = maxf(xform.origin.y, on_object)
 	var hair_id: int = _place_hair(surface_index, xform, pick_hair_color_in_group(rng, group))
 	_change_floor_count(surface_index, xform.origin, -1)
 	return hair_id
@@ -908,6 +909,10 @@ func _create_surface_bucket(
 			func(footprint: Dictionary) -> bool:
 				return footprint.get("keep_clear", false) or not fur.covers(footprint)
 		)
+		# 層が薄くなった後に落ちた毛も物の上面より下に入れない (_add_hair)
+		spec["low_objects"] = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool: return not spec["exclusions"].has(footprint)
+		)
 	var multimesh: MultiMesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
@@ -940,8 +945,9 @@ func _create_surface_bucket(
 		spec["exclusions"] = (spec["layer_exclusions"] as Array).filter(
 			func(footprint: Dictionary) -> bool: return not low_objects.has(footprint)
 		)
-	# 後から足す毛 (猫が落とす毛) も低い物の上面に乗せる (_add_hair)
-	spec["low_objects"] = low_objects
+	# 後から足す毛 (猫が落とす毛) も低い物の上面に乗せる (_add_hair)。層の面の床は上の分岐で入れる
+	if fur == null:
+		spec["low_objects"] = low_objects
 	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot
