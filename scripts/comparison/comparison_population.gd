@@ -26,7 +26,9 @@ func setup(layout: MansionLayout) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = HairField.DEFAULT_SEED
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
-		if surface.surface_type != MansionLayout.SURFACE_FLOOR:
+		# 比較の画面は部屋の床にだけ毛を置く。扉の開口の床の面 (issue #133) には置かず、置き方を変えない
+		if (surface.surface_type != MansionLayout.SURFACE_FLOOR
+				or String(surface.surface_id).ends_with(MansionBuilder.DOORWAY_SURFACE_SUFFIX)):
 			continue
 		var exclusions := MansionWorld._object_footprints_in_room(layout, surface)
 		if surface.room_id == layout.rooms[0].room_id:

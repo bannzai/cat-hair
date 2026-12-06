@@ -224,12 +224,18 @@ func _verify_layer_under_objects(field: Node3D, layout: MansionLayout) -> void:
 			tall_checked = true
 			_check(is_zero_approx(height),
 				"%s の真下の床には毛の層が無い (%.3f m)" % [obj.object_id, height])
-		elif MansionWorld.floor_height_of(obj) < FloorFur.LAYER_HEIGHT_M and not base_checked:
+		elif obj.object_kind == MansionLayout.OBJECT_SUIT_RACK and not base_checked:
+			# 床置きのスーツ掛けの台 (柱の脇の台の上) の層の高さを、台の上面と比べる
 			base_checked = true
-			_check(is_equal_approx(height, FloorFur.LAYER_HEIGHT_M),
-				"%s の台は毛の層 (%.2f m) に埋もれ、台が毛の上に出ない (%.3f m)"
-				% [obj.object_id, FloorFur.LAYER_HEIGHT_M, height])
+			var on_base: Vector3 = obj.position + Basis(Vector3.UP, obj.rotation_y) * Vector3(
+				obj.size.x * 0.4, 0.0, 0.0
+			)
+			var layer_on_base: float = field.floor_height_at(on_base)
+			_check(layer_on_base > MansionBuilder.SUIT_RACK_BASE_HEIGHT_M,
+				"%s の台 (%.2f m) は毛の層 (%.3f m) に埋もれ、台が毛の上に出ない"
+				% [obj.object_id, MansionBuilder.SUIT_RACK_BASE_HEIGHT_M, layer_on_base])
 	_check(tall_checked, "床に置いた高い物の真下を測れる")
+	_check(base_checked, "床に置いたスーツ掛けの台を測れる")
 
 
 ## 手で 1 本抜くと残り本数が 9,999,998 本になり、描いている毛の本数は変わらないか

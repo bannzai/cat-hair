@@ -105,6 +105,13 @@ func _check_loose_pile_space() -> void:
 	for count: int in quarters:
 		even = even and absf(count - 500) < 100
 	_check(even, "描く上限に収まる床の毛は塊にならず、床の 4 つの区画に同じくらいずつ重なる (%s)" % [quarters])
+	_check(LooseHairPiles.LAYER_HEIGHT_M > MansionBuilder.SUIT_RACK_BASE_HEIGHT_M
+		and FloorFur.LAYER_HEIGHT_M > MansionBuilder.SUIT_RACK_BASE_HEIGHT_M,
+		"床の毛の層の厚み (1 本ずつ描く %.2f m・層の面 %.2f m) は床置きのスーツ掛けの台 (%.2f m) より厚い"
+		% [
+			LooseHairPiles.LAYER_HEIGHT_M, FloorFur.LAYER_HEIGHT_M,
+			MansionBuilder.SUIT_RACK_BASE_HEIGHT_M,
+		])
 	field.free()
 	var furniture := [{"inverse": Transform3D.IDENTITY, "half": Vector2.ONE}]
 	_check(not LooseHairPiles.is_excluded(Vector3(1.1, 0, 0), furniture)
