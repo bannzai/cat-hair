@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://scripts/mansion/mansion_world.gd" id="2_world"]
@@ -12,17 +12,6 @@ background_color = Color(0.14, 0.13, 0.12, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.95, 0.92, 0.86, 1)
 ambient_light_energy = 0.78
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
-bg_color = Color(0.08, 0.08, 0.1, 0.72)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -73,11 +62,9 @@ offset_top = 18.0
 offset_right = -18.0
 offset_bottom = 68.0
 grow_horizontal = 0
-theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
 
 [node name="RemainingHairLabel" type="Label" parent="UILayer/UI/HUD/RemainingHairPanel"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
 text = "残り毛本数: 0 本"
 horizontal_alignment = 2
 
@@ -97,7 +84,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.08, 0.07, 0.09, 0.52)
+color = Color(0.08, 0.07, 0.06, 0.6)
 
 [node name="Layout" type="VBoxContainer" parent="UILayer/UI/TitleOverlay"]
 layout_mode = 1
@@ -117,7 +104,6 @@ alignment = 1
 
 [node name="TitleLabel" type="Label" parent="UILayer/UI/TitleOverlay/Layout"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 64
 text = "Oh My Fur!"
 horizontal_alignment = 1
 

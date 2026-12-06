@@ -15,6 +15,8 @@ const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd"
 const FirstPersonPlayerScript := preload("res://scripts/player/first_person_player.gd")
 ## 3D 屋敷構築ノードスクリプト
 const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
+## 手に持って使う道具の定義 (道具の id と並び)
+const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null
@@ -455,46 +457,77 @@ func _check_textured_material() -> void:
 	)
 
 
-## 画面の表示の見本の値 (所持金・道具の枠・案内) を検証する
+## 画面の表示 (所持金・道具の枠・案内) と、見た目の決まり (書体の太さ)・道具の絵を検証する
 func _check_hud_samples() -> void:
 	var look_hud: LookPrototypeHud = LookPrototypeHudScript.new()
 	look_hud.set_money_digits("1,280")
 	_check(
-		look_hud.get_money_text() == "所持金 1,280 円"
-		and look_hud.get_tool_slot_count() == LookPrototypeHudScript.SAMPLE_TOOL_NAMES.size()
+		look_hud.get_money_text() == "所持金 1,280 円" and look_hud.get_tool_slot_count() == 0
 		and not (look_hud.get_node("GuideLabel") as Label).visible,
-		"画面に所持金・道具の枠 %d 個が出て、毛を狙う前は操作案内を隠す" % look_hud.get_tool_slot_count(),
+		"画面に所持金が出て、道具を渡す前は道具の枠が無く、毛を狙う前は操作案内を隠す",
 	)
-	# 道具の枠は「手・ピンセット・ガムテープ・粘着ローラー」の順で、手を持っている印 (2 px の明るい線) は手の枠だけに付く
-	var names: Array = []
+	# 手と粘着ローラーを持ち、粘着ローラーを手に持っている。持っていないピンセットの枠は薄く出る
+	var hand: StringName = ToolCatalogScript.TOOL_HAND
+	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
+	var tweezers: StringName = ToolCatalogScript.TOOL_TWEEZERS
+	look_hud.set_tools([hand, tweezers, roller], [hand, roller], roller)
 	var marked: Array = []
-	for slot: Node in look_hud.get_node("ToolSlots").get_children():
-		names.append((slot.get_node("ToolName") as Label).text)
+	var dimmed: Array = []
+	var has_icon: Array = []
+	for slot: Node in look_hud.get_tool_slot_row().get_children():
 		var style: StyleBoxFlat = (slot as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
-		marked.append(
-			style.border_width_left == 2
-			and style.border_color == LookPrototypeHudScript.SELECTED_SLOT_BORDER_COLOR
-		)
+		marked.append(style.border_width_left == 2 and style.border_color == UiTheme.ACCENT_COLOR)
+		dimmed.append((slot.get_node("Layout") as Control).modulate.a < 1.0)
+		has_icon.append((slot.get_node("Layout/ToolIcon") as TextureRect).texture != null)
 	_check(
-		names == ["手", "ピンセット", "ガムテープ", "粘着ローラー"]
-		and marked == [true, false, false, false],
-		"道具の枠の名前 %s と、手を持っている印 %s" % [names, marked],
+		look_hud.get_tool_slot_texts() == ["1 手", "2 ピンセット", "5 粘着ローラー"]
+		and look_hud.get_selected_tool_slot_index() == 2
+		and marked == [false, false, true] and dimmed == [false, true, false]
+		and has_icon == [true, true, true],
+		"道具の枠は渡した道具をキーの番号と名前と絵で並べ、手に持っている枠だけに強い色の 2 px の線、"
+		+ "持っていない枠だけを薄くする (文字: %s / 線: %s / 薄い: %s / 絵: %s)"
+		% [look_hud.get_tool_slot_texts(), marked, dimmed, has_icon],
 	)
-	# 本物の道具の並びを渡すと枠を作り直し、渡した位置の枠だけが手に持っている枠になる
-	var real_texts: Array[String] = ["1 手", "2 —", "3 —", "4 —", "5 粘着ローラー", "6 —", "7 —", "8 —"]
-	look_hud.set_tools(real_texts, 4)
+	look_hud.set_tools([hand], [hand], roller)
 	_check(
-		look_hud.get_tool_slot_texts() == real_texts
-		and look_hud.get_selected_tool_slot_index() == 4,
-		"set_tools で道具の枠が 8 つに作り直され、5 番目だけが手に持っている枠になる (実際: %s / %d)"
-		% [look_hud.get_tool_slot_texts(), look_hud.get_selected_tool_slot_index()],
+		look_hud.get_selected_tool_slot_index() == -1 and look_hud.get_tool_slot_count() == 1,
+		"手に持っている道具が並びに無ければ、手に持っている枠は無い",
 	)
-	look_hud.set_tools(real_texts, -1)
+	look_hud.set_selected_tool(roller, "粘着ローラー Lv1")
 	_check(
-		look_hud.get_selected_tool_slot_index() == -1 and look_hud.get_tool_slot_count() == 8,
-		"set_tools で選んでいる位置が範囲外なら、手に持っている枠は無い",
+		look_hud.get_tool_detail_label().text == "粘着ローラー Lv1"
+		and look_hud.get_selected_tool_icon().texture == ToolIcons.icon(roller),
+		"手に持っている道具の行に、その道具の絵と様子が出る",
 	)
 	look_hud.free()
+	_check_tool_icons_and_fonts()
+
+
+## どの道具にも別々の絵があり、UI の書体は同梱フォントの太さ (wght) を本文 500・見出し 700 に固定しているか
+func _check_tool_icons_and_fonts() -> void:
+	var missing: Array[StringName] = []
+	var seen: Dictionary = {}
+	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
+		var texture: Texture2D = ToolIcons.icon(tool_def["id"])
+		if texture == null or texture.get_width() != ToolIcons.RASTER_SIZE_PX:
+			missing.append(tool_def["id"])
+		seen[ToolIcons.SHAPES.get(tool_def["id"], "")] = true
+	_check(
+		missing.is_empty() and seen.size() == ToolCatalogScript.TOOLS.size(),
+		"道具 %d 種のどれにも %d px 四方の別々の絵がある (絵が無い: %s)"
+		% [ToolCatalogScript.TOOLS.size(), ToolIcons.RASTER_SIZE_PX, missing],
+	)
+	var wght: int = TextServerManager.get_primary_interface().name_to_tag("wght")
+	var theme: Theme = UiTheme.build_theme()
+	var body: FontVariation = theme.default_font as FontVariation
+	var strong: FontVariation = theme.get_font("font", "Button") as FontVariation
+	_check(
+		body != null and strong != null
+		and int(body.variation_opentype.get(wght, 0)) == UiTheme.WEIGHT_BODY
+		and int(strong.variation_opentype.get(wght, 0)) == UiTheme.WEIGHT_STRONG,
+		"UI の既定の書体は太さ %d、押せる物の書体は太さ %d (同梱フォントの既定の 100 より太い)"
+		% [UiTheme.WEIGHT_BODY, UiTheme.WEIGHT_STRONG],
+	)
 
 
 ## MansionWorld が作った部屋の床のメッシュ (衝突体の子) を返す

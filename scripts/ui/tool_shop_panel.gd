@@ -35,6 +35,8 @@ const PRODUCT_NAMES: Dictionary = {
 }
 ## 屋敷レイアウト型スクリプト (表面の種類の定数を使う)
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
+## 道具の行の左に出す道具の絵の 1 辺 (px)。15 px の文字の 2 行 (説明の折り返し) の高さに収まる大きさ
+const TOOL_ICON_SIZE_PX: float = 40.0
 ## 表面の種類の表示名
 const SURFACE_NAMES: Dictionary = {
 	MansionLayoutScript.SURFACE_FLOOR: "床",
@@ -271,25 +273,21 @@ func get_sell_button() -> Button:
 
 ## 見出し・道具の行・手の強化・売る・閉じるボタンを組み立てる
 func _build() -> void:
-	var background: StyleBoxFlat = StyleBoxFlat.new()
-	background.bg_color = Color(0.16, 0.12, 0.09, 0.96)
-	background.set_corner_radius_all(8)
-	background.set_content_margin_all(20.0)
-	add_theme_stylebox_override("panel", background)
+	add_theme_stylebox_override("panel", UiTheme.panel_style())
 	var layout: VBoxContainer = VBoxContainer.new()
 	layout.name = "Layout"
-	layout.add_theme_constant_override("separation", 6)
+	layout.add_theme_constant_override("separation", UiTheme.SPACE_S)
 	add_child(layout)
 
 	var title: Label = Label.new()
 	title.name = "Title"
 	title.text = "道具を買う"
-	title.add_theme_font_size_override("font_size", 26)
+	UiTheme.make_heading(title)
 	layout.add_child(title)
 
 	_money_label = Label.new()
 	_money_label.name = "Money"
-	_money_label.add_theme_font_size_override("font_size", 17)
+	_money_label.add_theme_font_override("font", UiTheme.strong_font())
 	layout.add_child(_money_label)
 
 	_sell_button = Button.new()
@@ -311,7 +309,7 @@ func _build() -> void:
 	var rows: VBoxContainer = VBoxContainer.new()
 	rows.name = "Rows"
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation", 6)
+	rows.add_theme_constant_override("separation", UiTheme.SPACE_S)
 	_scroll.add_child(rows)
 
 	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
@@ -320,11 +318,13 @@ func _build() -> void:
 			continue
 		var row: HBoxContainer = HBoxContainer.new()
 		row.name = "Row_%s" % String(tool_id)
+		row.add_theme_constant_override("separation", UiTheme.SPACE_M)
 		rows.add_child(row)
+		row.add_child(ToolIcons.make_icon_rect(tool_id, TOOL_ICON_SIZE_PX))
 		var label: Label = Label.new()
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_font_size_override("font_size", 14)
+		label.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL)
 		row.add_child(label)
 		_tool_labels[tool_id] = label
 		var button: Button = Button.new()

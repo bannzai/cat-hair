@@ -279,13 +279,59 @@ func _capture_guide_toggle(main: Node3D) -> String:
 
 
 ## まだ持っていない道具 (ゴム手袋とスポンジ) を数字キーで選んだ時の知らせを撮り、知らせを消して戻す。
-## 撮れたら空文字、失敗したら理由を返す
+## 続けて、開発者向けの表示 (F3) の道具の枠を 2 つの見せ方 (持っている道具だけ / 持っていない枠も薄く並べる) で撮り比べ、
+## 道具の絵の一覧を撮る。撮れたら空文字、失敗したら理由を返す
 func _capture_tool_not_owned(main: Node3D) -> String:
 	if main.tools.select_tool(ToolCatalogScript.TOOL_RUBBER_GLOVE):
 		return "まだ買っていないゴム手袋とスポンジを選べてしまう"
 	var ok: bool = await _capture("tmp/screenshot-tool-not-owned.png")
+	# 知らせを出したまま、開発者向けの表示と操作の一覧を開いた画面でも、知らせが重ならないことを撮る
+	main.set_debug_hud_visible(true)
+	main.play_guide.set_controls_guide_open(true)
+	var owned_ok: bool = await _capture("tmp/screenshot-tool-slots-owned.png")
 	main.tool_message_label.text = ""
-	return "" if ok else "持っていない道具を選んだ時の画面を保存できない"
+	var owned_ids: Array[StringName] = [ToolCatalogScript.TOOL_HAND]
+	main.look_hud.set_tools(
+		ToolCatalogScript.selectable_tool_ids(), owned_ids, ToolCatalogScript.TOOL_HAND
+	)
+	var all_ok: bool = await _capture("tmp/screenshot-tool-slots-all.png")
+	main.set_debug_hud_visible(false)
+	main.play_guide.set_controls_guide_open(false)
+	main._refresh_hud()
+	var icons_ok: bool = await _capture_tool_icon_sheet(main)
+	if not (ok and owned_ok and all_ok and icons_ok):
+		return "持っていない道具を選んだ時の画面か道具の枠・絵の一覧を保存できない"
+	return ""
+
+
+## 道具 13 種の絵と名前を 1 枚に並べて撮る (道具を買う画面はスクロールで全部が写らないため)。撮れたら true
+func _capture_tool_icon_sheet(main: Node3D) -> bool:
+	var sheet: PanelContainer = PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", UiTheme.panel_style())
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	sheet.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	sheet.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", UiTheme.SPACE_XL)
+	grid.add_theme_constant_override("v_separation", UiTheme.SPACE_L)
+	sheet.add_child(grid)
+	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
+		var cell: VBoxContainer = VBoxContainer.new()
+		cell.custom_minimum_size = Vector2(150.0, 0.0)
+		var icon_rect: TextureRect = ToolIcons.make_icon_rect(tool_def["id"], 64.0)
+		cell.add_child(icon_rect)
+		var label: Label = Label.new()
+		label.text = str(tool_def["name"])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL)
+		cell.add_child(label)
+		grid.add_child(cell)
+	main.ui_root.add_child(sheet)
+	var ok: bool = await _capture("tmp/screenshot-tool-icons.png")
+	sheet.queue_free()
+	await process_frame
+	return ok
 
 
 ## 歩行中の目線と真下まで見た時の床を撮る

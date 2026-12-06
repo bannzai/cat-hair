@@ -1,85 +1,126 @@
 class_name LookPrototypeHud
 extends Control
-## 見た目の試作 (issue #19) の画面の表示のうち、所持金・手持ちの道具の枠・今やることの短い案内。
+## 遊んでいる間の画面の表示のうち、所持金・手に持っている道具の行・道具の枠・今やることの短い案内。
 ## 屋敷全体の毛の残り本数は main.tscn の RemainingHairPanel (右上) がそのまま出す。
-## 3D の絵を隠さないよう、文字は影付きの文字だけで出し、枠は細い線の四角にして画面の下の端に寄せる。
-## 所持金と道具の枠は、main が GameState の本物の値 (set_money_digits・set_tools) を渡す。
-## 毛を取る操作と買取業者に毛を売る操作の案内は、main が照準と入力の状態に合わせて表示する。
+## 3D の絵を隠さないよう、どれも画面の下の端に寄せる。右下は下から、手に持っている道具の行 (絵と様子)・所持金・
+## 道具の枠 (開発者向けの表示を出した時だけ。issue #95) の順に積む。左下は今やることの案内を一番下に置く。
+## 所持金と道具は、main が GameState の本物の値 (set_money_digits・set_tools・set_selected_tool) を渡す。
+## 毛を取る操作と買取業者に話しかける操作の案内は、main が照準と入力の状態に合わせて、面付きで表示する。
 
-## 見本の手持ちの道具の名前 (documents/DIRECTION.md「用語」と PROJECT.md「道具」の名前。安い順)
-const SAMPLE_TOOL_NAMES: Array[String] = ["手", "ピンセット", "ガムテープ", "粘着ローラー"]
-## 見本で手に持っている道具の位置 (SAMPLE_TOOL_NAMES の番号)。手で取る段階の始まりは手だけを使うため 0
-const SAMPLE_SELECTED_TOOL_INDEX: int = 0
+## キーで選ぶ道具の並び (枠の番号) と名前
+const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 画面の端からの余白 (px)。1280x720 で既存の残り本数の枠 (右上 18 px) と揃える値
 const SCREEN_MARGIN_PX: float = 18.0
-## 道具の枠 1 つの大きさ (px)。幅は 16 px の字で 7 文字が 1 行に収まり、8 つの枠と間隔 (938 px) が 1280 px の画面に
-## 収まる幅。高さは 13 px の字で 2 行 (TOOL_SLOT_ONE_LINE_CHARS を超える名前の折り返し) が収まる高さ
-const TOOL_SLOT_SIZE_PX: Vector2 = Vector2(112.0, 44.0)
-## 道具の枠の行と、その上の所持金・案内の行との間隔 (px)。枠の線と文字の影が重ならない最小の間隔
+## 手に持っている道具の行の高さ (px)。道具の絵 (SELECTED_ICON_SIZE_PX) と、面付きの 15 px の文字 1 行が収まる高さ
+const DETAIL_ROW_HEIGHT_PX: float = 36.0
+## 手に持っている道具の行の絵の 1 辺 (px)。行の高さに収まり、線の絵の形が見分けられる大きさ
+const SELECTED_ICON_SIZE_PX: float = 32.0
+## 手に持っている道具の行の、様子の文字の幅 (px)。1280 px の画面で、左下の今やることの案内の最も長い文言 (約 560 px)
+## の右端に届かない幅
+const DETAIL_TEXT_WIDTH_PX: float = 640.0
+## 道具の枠 1 つの大きさ (px)。幅は 13 px の字で 7 文字が 1 行に収まり、10 の枠と間隔 (1,054 px) と左の案内
+## (TOOL_SLOTS_CAPTION) が 1280 px の画面に収まる幅。高さは道具の絵 (TOOL_ICON_SIZE_PX) と、13 px の字の 2 行
+## (TOOL_SLOT_ONE_LINE_CHARS を超える名前の折り返し) が収まる高さ
+const TOOL_SLOT_SIZE_PX: Vector2 = Vector2(100.0, 80.0)
+## 道具の枠の中の絵の 1 辺 (px)。枠の高さの半分に近く、線の太さ (48 px 四方で 3 px) が 2 px 前後で見える大きさ
+const TOOL_ICON_SIZE_PX: float = 32.0
+## 下の端に積む行どうしの間隔 (px)。面の縁と文字の縁取りが重ならない最小の間隔
 const ROW_GAP_PX: float = 8.0
 ## ラベル 1 行の高さ (px)。20 px の文字の行の高さに上下の余白を足し、所持金と案内の両方で使う
-const LABEL_LINE_HEIGHT_PX: float = 30.0
-## 道具の枠に 16 px の字で 1 行に収まる文字数 (枠の幅 112 px から左右の余白を引いた幅)
-const TOOL_SLOT_ONE_LINE_CHARS: int = 7
-## 道具の枠どうしの間隔 (px)。枠の線 (1〜2 px) が隣の枠の線と重ならず、8 つの枠が 1 つの並びに見える狭さ
+const LABEL_LINE_HEIGHT_PX: float = 34.0
+## 道具の枠に 15 px の字で 1 行に収まる文字数 (枠の幅 100 px から左右の余白 4 px ずつを引いた幅)
+const TOOL_SLOT_ONE_LINE_CHARS: int = 6
+## 道具の枠どうしの間隔 (px)。枠の線が隣の枠の線と重ならず、並んだ枠が 1 つの並びに見える狭さ
 const TOOL_SLOT_GAP_PX: int = 6
-## 文字の色。写実寄りの部屋の上で白く浮きすぎない、わずかに暖かい白
-const TEXT_COLOR: Color = Color(0.94, 0.92, 0.88)
-## 文字の影の色。明るい床の上でも文字が読める濃さ
-const TEXT_SHADOW_COLOR: Color = Color(0.0, 0.0, 0.0, 0.75)
 ## 道具の枠の線の色 (手に持っていない道具)。3D の絵を透かして見せる淡い白
-const SLOT_BORDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.35)
-## 手に持っている道具の枠の線の色。持っていない枠と明るさの差で見分ける白
-const SELECTED_SLOT_BORDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.9)
-## 道具の枠の中の背景の色。枠の中の文字を読めるよう、床を薄く暗くする濃さ
-const SLOT_BACKGROUND_COLOR: Color = Color(0.0, 0.0, 0.0, 0.28)
+const SLOT_BORDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.2)
+## 持っていない道具の枠の絵と文字の不透明度。持っている枠と並べた時に、まだ使えない枠だと分かる薄さ
+const UNOWNED_SLOT_ALPHA: float = 0.35
+## 道具の枠の並びの左に添える、枠が何かの案内
+const TOOL_SLOTS_CAPTION: String = "1〜9・0 で持ち替え"
+## 照準で選んでいる買取業者に話しかける操作の案内
+const TALK_GUIDE_TEXT: String = "E / 左クリック: 買取業者に話しかける (毛を売る・道具を買う)"
+## 照準で選んでいる毛を取る操作の案内
+const PLUCK_GUIDE_TEXT: String = "E / 左クリック: 毛を取る"
 
 ## 所持金のラベル
 var _money_label: Label = null
 ## 今やることの案内のラベル
 var _guide_label: Label = null
+## 手に持っている道具の様子 (レベル・得意な表面・消耗品の残り) のラベル
+var _detail_label: Label = null
+## 手に持っている道具の絵
+var _selected_icon: TextureRect = null
+## 道具の枠の並びと、その左の案内をまとめた行 (F3 で出し入れする単位)
+var _tool_bar: HBoxContainer = null
 ## 道具の枠の並び
 var _tool_row: HBoxContainer = null
 
 
-## インスタンス生成時に所持金・道具の枠・案内のノードを組み立てる (親の大きさいっぱいに広がる)
+## インスタンス生成時に所持金・道具の行と枠・案内のノードを組み立てる (親の大きさいっぱいに広がる)
 func _init() -> void:
 	name = "LookPrototypeHud"
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	_tool_row = HBoxContainer.new()
-	_tool_row.name = "ToolSlots"
-	_tool_row.add_theme_constant_override("separation", TOOL_SLOT_GAP_PX)
-	_tool_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# 道具の枠の並びは右下の角を起点に左へ伸ばす (道具の名前と枠の数で幅が変わるため)
-	_tool_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_anchor_bottom_right(_tool_row, TOOL_SLOT_SIZE_PX, 0.0)
-	add_child(_tool_row)
-	set_tools(SAMPLE_TOOL_NAMES, SAMPLE_SELECTED_TOOL_INDEX)
+	# 右下の一番下: 手に持っている道具の絵 (右端) と、その左に右寄せの様子の文字
+	_selected_icon = ToolIcons.make_icon_rect(&"", SELECTED_ICON_SIZE_PX)
+	_selected_icon.name = "SelectedToolIcon"
+	_selected_icon.modulate = UiTheme.ACCENT_COLOR
+	_anchor_bottom_right(_selected_icon, Vector2(SELECTED_ICON_SIZE_PX, DETAIL_ROW_HEIGHT_PX), 0.0)
+	add_child(_selected_icon)
+	_detail_label = make_label("ToolDetail", UiTheme.SIZE_SMALL, HORIZONTAL_ALIGNMENT_RIGHT)
+	_detail_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_anchor_bottom_right(_detail_label, Vector2(DETAIL_TEXT_WIDTH_PX, DETAIL_ROW_HEIGHT_PX), 0.0)
+	_detail_label.offset_left -= SELECTED_ICON_SIZE_PX + ROW_GAP_PX
+	_detail_label.offset_right -= SELECTED_ICON_SIZE_PX + ROW_GAP_PX
+	add_child(_detail_label)
 
-	# 文字の大きさ: 所持金 20 px・案内 18 px・道具の名前 16 px。既存の残り本数の文字より小さくし、
-	# 1280x720 で読める下限の 16 px から、目に入る順 (所持金 > 案内 > 道具) に 2 px ずつ大きくした
-	_money_label = make_label("MoneyLabel", 20, HORIZONTAL_ALIGNMENT_RIGHT)
-	# 道具の枠の上に 8 px 空けて置く (所持金は道具を買うためのお金なので道具の並びの上に添える)。
-	# 大きさは 20 px の文字で「所持金 999,999,999 円」が 1 行に収まる幅と、1 行の高さ
+	# その上: 所持金 (道具を買うためのお金なので道具の行に添える)。幅は 20 px の文字で「所持金 999,999,999 円」が収まる幅
+	_money_label = make_label("MoneyLabel", UiTheme.SIZE_LARGE, HORIZONTAL_ALIGNMENT_RIGHT)
+	_money_label.add_theme_font_override("font", UiTheme.strong_font())
+	_money_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_anchor_bottom_right(
-		_money_label, Vector2(320.0, LABEL_LINE_HEIGHT_PX), TOOL_SLOT_SIZE_PX.y + ROW_GAP_PX
+		_money_label, Vector2(320.0, LABEL_LINE_HEIGHT_PX), DETAIL_ROW_HEIGHT_PX + ROW_GAP_PX
 	)
 	add_child(_money_label)
 
-	_guide_label = make_label("GuideLabel", 18, HORIZONTAL_ALIGNMENT_LEFT)
+	# さらに上: 道具の枠の並び (開発者向けの表示を出した時だけ)。右端を起点に左へ伸ばす (持っている道具の数で幅が変わるため)
+	_tool_bar = HBoxContainer.new()
+	_tool_bar.name = "ToolSlots"
+	_tool_bar.add_theme_constant_override("separation", int(ROW_GAP_PX))
+	_tool_bar.alignment = BoxContainer.ALIGNMENT_END
+	_tool_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tool_bar.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_anchor_bottom_right(
+		_tool_bar, TOOL_SLOT_SIZE_PX,
+		DETAIL_ROW_HEIGHT_PX + ROW_GAP_PX + LABEL_LINE_HEIGHT_PX + ROW_GAP_PX,
+	)
+	add_child(_tool_bar)
+	var caption: Label = make_label("Caption", UiTheme.SIZE_SMALL, HORIZONTAL_ALIGNMENT_RIGHT)
+	caption.text = TOOL_SLOTS_CAPTION
+	caption.add_theme_color_override("font_color", UiTheme.TEXT_MUTED_COLOR)
+	caption.size_flags_vertical = Control.SIZE_SHRINK_END
+	_tool_bar.add_child(caption)
+	_tool_row = HBoxContainer.new()
+	_tool_row.name = "Row"
+	_tool_row.add_theme_constant_override("separation", TOOL_SLOT_GAP_PX)
+	_tool_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tool_bar.add_child(_tool_row)
+
+	# 左下の一番下: 今やることの案内。毛や人の上でも読めるよう面を付け、幅は文字に合わせて右へ伸ばす
+	_guide_label = make_label("GuideLabel", UiTheme.SIZE_LARGE, HORIZONTAL_ALIGNMENT_LEFT)
+	_guide_label.add_theme_font_override("font", UiTheme.strong_font())
+	_guide_label.add_theme_constant_override("outline_size", 0)
+	_guide_label.add_theme_stylebox_override("normal", UiTheme.hud_style())
+	_guide_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_guide_label.visible = false
-	# 大きさは 18 px の文字で 30 文字の案内が 1 行に収まる幅 (所持金の左端に届かない幅) と、1 行の高さ。
-	# 道具 8 つの枠は画面の幅の大半を使うため、案内は枠の行ではなく所持金と同じ高さの左に置く
 	_guide_label.anchor_top = 1.0
 	_guide_label.anchor_bottom = 1.0
 	_guide_label.offset_left = SCREEN_MARGIN_PX
-	_guide_label.offset_right = SCREEN_MARGIN_PX + 560.0
-	_guide_label.offset_top = (
-		-SCREEN_MARGIN_PX - TOOL_SLOT_SIZE_PX.y - ROW_GAP_PX - LABEL_LINE_HEIGHT_PX
-	)
-	_guide_label.offset_bottom = -SCREEN_MARGIN_PX - TOOL_SLOT_SIZE_PX.y - ROW_GAP_PX
+	_guide_label.offset_right = SCREEN_MARGIN_PX
+	_guide_label.offset_top = -SCREEN_MARGIN_PX - LABEL_LINE_HEIGHT_PX
+	_guide_label.offset_bottom = -SCREEN_MARGIN_PX
 	add_child(_guide_label)
 
 
@@ -93,18 +134,18 @@ func get_money_text() -> String:
 	return _money_label.text
 
 
-## 照準で選んでいる買取業者か毛に対して、次の操作を案内する。
+## 照準で選んでいる買取業者か毛に対して、押すキーと起きることを案内する。
 func set_interaction_guide(can_pluck: bool, can_talk: bool) -> void:
 	_guide_label.visible = can_pluck or can_talk
 	if can_talk:
-		_guide_label.text = "左クリック / E で買取業者に毛を売る"
+		_guide_label.text = TALK_GUIDE_TEXT
 	elif can_pluck:
-		_guide_label.text = "左クリック / E で毛を取る"
+		_guide_label.text = PLUCK_GUIDE_TEXT
 
 
-## 所持金と操作案内はそのままに、道具の番号枠だけを出し入れする
+## 所持金と操作案内はそのままに、道具の枠の行 (枠と左の案内) だけを出し入れする
 func set_tool_slots_visible(shown: bool) -> void:
-	_tool_row.visible = shown
+	_tool_bar.visible = shown
 
 
 ## 道具の枠の数
@@ -112,22 +153,25 @@ func get_tool_slot_count() -> int:
 	return _tool_row.get_child_count()
 
 
-## 道具の枠の並びを、左から slot_texts の文字の枠で作り直し、selected_index の枠を手に持っている枠にする
-func set_tools(slot_texts: Array[String], selected_index: int) -> void:
+## 道具の枠の並びを、左から tool_ids (キーで選ぶ道具の id) の枠で作り直す。selected_tool_id の枠を手に持っている枠にし、
+## owned_ids に無い道具の枠は持っていない枠 (絵と文字を薄く) にする
+func set_tools(
+	tool_ids: Array[StringName], owned_ids: Array[StringName], selected_tool_id: StringName
+) -> void:
 	for old_slot: Node in _tool_row.get_children():
 		_tool_row.remove_child(old_slot)
 		old_slot.free()
-	for tool_index: int in range(slot_texts.size()):
+	for tool_id: StringName in tool_ids:
 		_tool_row.add_child(
-			_make_tool_slot(tool_index, slot_texts[tool_index], tool_index == selected_index)
+			_make_tool_slot(tool_id, owned_ids.has(tool_id), tool_id == selected_tool_id)
 		)
 
 
-## 道具の枠の文字を左から順に返す
+## 道具の枠の文字 (「キーの番号 名前」) を左から順に返す
 func get_tool_slot_texts() -> Array[String]:
 	var texts: Array[String] = []
 	for slot: Node in _tool_row.get_children():
-		texts.append((slot.get_node("ToolName") as Label).text)
+		texts.append((slot.get_node("Layout/ToolName") as Label).text)
 	return texts
 
 
@@ -139,32 +183,76 @@ func get_selected_tool_slot_index() -> int:
 	return -1
 
 
-## 道具の枠 1 つ (細い線の四角と、中央の道具の名前) を作る
-func _make_tool_slot(tool_index: int, slot_text: String, selected: bool) -> PanelContainer:
+## 道具の枠の並び (検証・撮影で中の枠を調べる)
+func get_tool_slot_row() -> HBoxContainer:
+	return _tool_row
+
+
+## 手に持っている道具の行を、道具 tool_id の絵と様子の文字 detail で描き直す
+func set_selected_tool(tool_id: StringName, detail: String) -> void:
+	_selected_icon.texture = ToolIcons.icon(tool_id)
+	_detail_label.text = detail
+
+
+## 手に持っている道具の様子のラベル
+func get_tool_detail_label() -> Label:
+	return _detail_label
+
+
+## 手に持っている道具の行の絵
+func get_selected_tool_icon() -> TextureRect:
+	return _selected_icon
+
+
+## 道具の枠の「キーの番号 名前」の文字。番号は 1〜9・0 のキーの並び (ToolController.SELECT_KEYS) の位置
+static func tool_slot_text(tool_id: StringName) -> String:
+	var key_number: int = (ToolCatalogScript.selectable_tool_ids().find(tool_id) + 1) % 10
+	return "%d %s" % [key_number, ToolCatalogScript.find_tool(tool_id)["name"]]
+
+
+## 道具の枠 1 つ (面と線の四角、上に道具の絵、下に「キーの番号 名前」) を作る
+func _make_tool_slot(tool_id: StringName, owned: bool, selected: bool) -> PanelContainer:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = SLOT_BACKGROUND_COLOR
-	style.border_color = SELECTED_SLOT_BORDER_COLOR if selected else SLOT_BORDER_COLOR
+	style.bg_color = UiTheme.HUD_SURFACE_COLOR
+	style.border_color = UiTheme.ACCENT_COLOR if selected else SLOT_BORDER_COLOR
 	# 手に持っている枠だけ線を 2 px にして、色の差だけに頼らず見分けられるようにする
 	style.set_border_width_all(2 if selected else 1)
+	style.set_corner_radius_all(UiTheme.CORNER_RADIUS)
+	style.content_margin_left = UiTheme.SPACE_XS
+	style.content_margin_right = UiTheme.SPACE_XS
+	style.content_margin_top = UiTheme.SPACE_S
+	style.content_margin_bottom = UiTheme.SPACE_XS
 	var slot: PanelContainer = PanelContainer.new()
-	slot.name = "ToolSlot%d" % tool_index
+	slot.name = "ToolSlot_%s" % String(tool_id)
 	slot.custom_minimum_size = TOOL_SLOT_SIZE_PX
 	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	slot.add_theme_stylebox_override("panel", style)
 	slot.set_meta("selected", selected)
-	var label: Label = make_label("ToolName", 16, HORIZONTAL_ALIGNMENT_CENTER)
+	slot.set_meta("owned", owned)
+	var layout: VBoxContainer = VBoxContainer.new()
+	layout.name = "Layout"
+	layout.add_theme_constant_override("separation", UiTheme.SPACE_XS)
+	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(layout)
+	var icon_rect: TextureRect = ToolIcons.make_icon_rect(tool_id, TOOL_ICON_SIZE_PX)
+	icon_rect.modulate = UiTheme.ACCENT_COLOR if selected else UiTheme.TEXT_COLOR
+	layout.add_child(icon_rect)
+	var slot_text: String = tool_slot_text(tool_id)
+	var label: Label = make_label("ToolName", UiTheme.SIZE_SMALL, HORIZONTAL_ALIGNMENT_CENTER)
+	label.add_theme_constant_override("outline_size", 0)
 	label.text = slot_text
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	# 枠の幅に 1 行で収まらない名前 (「4 ゴム手袋とスポンジ」など) は、字を小さくして枠の中で 2 行に折り返す
 	if slot_text.length() > TOOL_SLOT_ONE_LINE_CHARS:
 		label.add_theme_font_size_override("font_size", 13)
 		label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 		label.add_theme_constant_override("line_spacing", -3)
-	slot.add_child(label)
+	layout.add_child(label)
+	if not owned:
+		layout.modulate.a = UNOWNED_SLOT_ALPHA
 	return slot
 
 
-## 影付きの文字のラベルを作る
+## 縁取り付きの文字のラベルを作る (面を持たずに 3D の絵の上へ出す文字。明るい床・毛の上でも字の形が潰れない)
 static func make_label(
 	node_name: String, font_size: int, alignment: HorizontalAlignment
 ) -> Label:
@@ -173,15 +261,13 @@ static func make_label(
 	label.horizontal_alignment = alignment
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", TEXT_COLOR)
-	label.add_theme_color_override("font_shadow_color", TEXT_SHADOW_COLOR)
-	# 影を右下へ 1・2 px ずらす。上から照らした時の影の向きで、16 px の文字でも影と文字が重なって潰れない最小のずれ
-	label.add_theme_constant_override("shadow_offset_x", 1)
-	label.add_theme_constant_override("shadow_offset_y", 2)
+	label.add_theme_color_override("font_color", UiTheme.TEXT_COLOR)
+	label.add_theme_color_override("font_outline_color", UiTheme.HUD_OUTLINE_COLOR)
+	label.add_theme_constant_override("outline_size", UiTheme.HUD_OUTLINE_SIZE)
 	return label
 
 
-## control を画面の右下の角に、size の大きさで、下の余白から lift_px 上げて置く
+## control を画面の右下の角に、size_px の大きさで、下の余白から lift_px 上げて置く
 static func _anchor_bottom_right(control: Control, size_px: Vector2, lift_px: float) -> void:
 	control.anchor_left = 1.0
 	control.anchor_right = 1.0

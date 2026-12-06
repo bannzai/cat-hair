@@ -54,38 +54,34 @@ func get_entry_texts() -> PackedStringArray:
 
 ## 見出し・行・閉じるボタンを組み立てる
 func _build() -> void:
-	var background: StyleBoxFlat = StyleBoxFlat.new()
-	background.bg_color = Color(0.16, 0.12, 0.09, 0.96)
-	background.set_corner_radius_all(8)
-	background.set_content_margin_all(24.0)
-	add_theme_stylebox_override("panel", background)
+	add_theme_stylebox_override("panel", UiTheme.panel_style())
 	var layout: VBoxContainer = VBoxContainer.new()
 	layout.name = "Layout"
-	layout.add_theme_constant_override("separation", 10)
+	layout.add_theme_constant_override("separation", UiTheme.SPACE_M)
 	add_child(layout)
 
 	var title: Label = Label.new()
 	title.name = "Title"
 	title.text = "珍しい毛の図鑑"
-	title.add_theme_font_size_override("font_size", 28)
+	UiTheme.make_heading(title)
 	layout.add_child(title)
 
 	_summary_label = Label.new()
 	_summary_label.name = "Summary"
-	_summary_label.add_theme_font_size_override("font_size", 18)
+	_summary_label.add_theme_font_override("font", UiTheme.strong_font())
 	layout.add_child(_summary_label)
 
 	for rare: Dictionary in HandRulesScript.RARE_HAIRS:
 		var entry: Label = Label.new()
 		entry.name = "Entry_%s" % String(rare["id"])
-		entry.add_theme_font_size_override("font_size", 22)
+		entry.add_theme_font_size_override("font_size", UiTheme.SIZE_LARGE)
 		layout.add_child(entry)
 		_entry_labels.append(entry)
 
 	var hint: Label = Label.new()
 	hint.name = "Hint"
 	hint.text = "珍しい毛は手でつまんだ時にだけ見分けられる"
-	hint.add_theme_font_size_override("font_size", 14)
+	UiTheme.make_muted(hint)
 	layout.add_child(hint)
 
 	var close_button: Button = Button.new()

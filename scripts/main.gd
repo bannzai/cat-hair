@@ -4,8 +4,9 @@ extends Node3D
 
 ## make check がメインシーンのロードと _ready の実行を確かめる印
 const BOOT_MESSAGE: String = "cat-hair boot"
-## プロジェクト全体の既定フォント (日本語の字形を持つ。出典は assets/CREDITS.md)
-const FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
+## タイトルの題名の文字の大きさ (px)。1280x720 の画面で、メニューの見出し (UiTheme.SIZE_HEADING) の 2 倍以上にして
+## 題名を最初に読ませる
+const TITLE_FONT_SIZE_PX: int = 64
 ## 状態管理 autoload スクリプト (headless 検証時のフォールバック生成に使用)
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 場面名・出来事名のカタログ
@@ -92,9 +93,11 @@ var big_tools: BigToolSite = null
 var robot_route_panel: RobotRoutePanel = null
 ## 猫と掃除ロボットを描き、屋敷で遊んでいる間に時計を進めるノード
 var automation: AutomationController = null
-## 選んでいる道具の様子 (レベル・得意な表面・消耗品の残り) の表示 (画面右下の道具の枠と所持金の上)
+## 選んでいる道具の様子 (レベル・得意な表面・消耗品の残り) の表示 (画面右下の一番下。LookPrototypeHud が持つ)
 var tool_detail_label: Label = null
-## 最後に道具を使った結果 (取りこぼしの割合) の表示
+## 道具の知らせ (持っていない道具を選んだ・道具を使った結果) と、部屋に入った時の住人の様子
+var notices: HudNotices = null
+## 最後に道具を使った結果 (取りこぼしの割合) の表示 (notices の道具の知らせ)
 var tool_message_label: Label = null
 ## 今いる部屋のきれいさ・機嫌・掃除代の表示の親
 var room_gauge_panel: PanelContainer = null
@@ -115,6 +118,8 @@ var auto_advance_automation: bool = true:
 		auto_advance_automation = value
 		if automation != null:
 			automation.auto_advance = value
+## 住人の様子を最後に知らせた部屋の id (部屋の外は空)。部屋が変わった時だけ知らせる
+var _status_room_id: StringName = &""
 ## 参照中の GameState ノード (autoload または検証時のフォールバック)
 var _game_state: Node = null
 ## autoload 未起動時にこのシーンが自前生成した GameState (終了時に解放する)
@@ -158,11 +163,15 @@ var _popup_is_plucked_hair: bool = false
 
 ## 起動の入口
 func _ready() -> void:
-	# フォントは project.godot の gui/theme/custom_font ではなく、UI ルートの theme に設定する (子にも効く)。
+	# 書体と見た目は project.godot の gui/theme/custom_font ではなく、UI ルートの theme に設定する (子にも効く)。
 	# custom_font で指定すると、初回の import でフォントの import より先に読もうとして ERROR になる
-	var main_theme: Theme = Theme.new()
-	main_theme.default_font = FONT
-	ui_root.theme = main_theme
+	ui_root.theme = UiTheme.build_theme()
+	UiTheme.make_heading(title_label)
+	title_label.add_theme_font_size_override("font_size", TITLE_FONT_SIZE_PX)
+	var remaining_panel: PanelContainer = remaining_hair_label.get_parent() as PanelContainer
+	remaining_panel.add_theme_stylebox_override("panel", UiTheme.hud_style())
+	remaining_hair_label.add_theme_font_override("font", UiTheme.strong_font())
+	remaining_hair_label.add_theme_font_size_override("font_size", UiTheme.SIZE_LARGE)
 
 	start_button.pressed.connect(_on_start_pressed)
 	new_game_button.pressed.connect(_on_new_game_pressed)
@@ -433,6 +442,7 @@ func _process(delta: float) -> void:
 		if auto_advance_time:
 			_advance_play_time(delta)
 		_refresh_room_gauge()
+		_notify_room_change()
 		var can_talk: bool = _can_talk_to_trader()
 		var can_pluck: bool = not can_talk and hand.can_pluck()
 		look_hud.set_interaction_guide(can_pluck, can_talk)
@@ -557,27 +567,18 @@ func _refresh_hud() -> void:
 		robot_route_panel.refresh(_game_state)
 
 
-## 画面右下の道具の枠を、キーの番号 (1〜9・0) と名前 (持っていない道具は「—」) のキーで選ぶ道具の数だけ描き直し、
-## 選んでいる道具の様子を枠の上に出す
+## 画面右下の道具の枠を、持っている道具だけ (キーの番号と絵と名前) で描き直し、
+## 手に持っている道具の絵と様子を一番下の行に出す
 func _refresh_tool_slots() -> void:
-	var slot_texts: Array[String] = []
-	var selected_index: int = -1
-	var selectable: Array[StringName] = ToolCatalogScript.selectable_tool_ids()
-	for index: int in range(selectable.size()):
-		var tool_id: StringName = selectable[index]
-		var key_number: int = (index + 1) % 10
-		slot_texts.append(
-			"%d %s" % [key_number, ToolCatalogScript.find_tool(tool_id)["name"]]
-			if tools.owns_tool(tool_id)
-			else "%d —" % key_number
-		)
-		if tool_id == tools.get_selected_tool_id():
-			selected_index = index
-	look_hud.set_tools(slot_texts, selected_index)
-	tool_detail_label.text = (
-		ToolShopPanelScript.describe_tool(
-			tools.get_selected_tool_id(), _game_state.find_owned_tool(tools.get_selected_tool_id())
-		)
+	var owned_ids: Array[StringName] = []
+	for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
+		if tools.owns_tool(tool_id):
+			owned_ids.append(tool_id)
+	var selected_id: StringName = tools.get_selected_tool_id()
+	look_hud.set_tools(owned_ids, owned_ids, selected_id)
+	look_hud.set_selected_tool(
+		selected_id,
+		ToolShopPanelScript.describe_tool(selected_id, _game_state.find_owned_tool(selected_id))
 		+ "   (%s / %s)" % [PlayGuideHudScript.SHOP_KEY_TEXT, PlayGuideHudScript.ROBOT_KEY_TEXT]
 	)
 
@@ -607,12 +608,33 @@ func _refresh_room_gauge() -> void:
 	]
 
 
+## 遊んでいる間に今いる部屋が変わった時、入った部屋の住人の機嫌と掃除代を短く知らせる (部屋の外へ出た時は消す)
+func _notify_room_change() -> void:
+	var room: MansionLayout.RoomDef = get_current_room()
+	var room_id: StringName = room.room_id if room != null else &""
+	if room_id == _status_room_id:
+		return
+	_status_room_id = room_id
+	if room == null:
+		notices.hide_room_status()
+		return
+	var status: Dictionary = _game_state.get_room_status(room_id)
+	notices.show_room_status(
+		room.display_name, float(status["mood"]), int(status["cleaning_fee"])
+	)
+
+
 ## プレイ中で、開発者画面・図鑑・道具を買う画面・掃除ロボットの回る順の画面のどれも開いていない時だけ、歩く操作・つまむ操作・道具を使う操作を受け付ける。
 ## つまむ操作は手を選んでいる時だけ、道具を使う操作は手以外を選んでいる時だけ受け付ける。
 ## 画面を開いている間は操作の案内の一覧を隠す
 func _sync_controls() -> void:
 	var active: bool = _is_playing and _no_panel_open_except(null)
 	play_guide.set_suppressed(not _no_panel_open_except(null))
+	# 画面を開いた時・タイトルへ戻った時は住人の様子を消す。タイトルから遊び始めた時は、最初にいる部屋の様子も知らせる
+	if not active and notices != null:
+		notices.hide_room_status()
+	if not _is_playing:
+		_status_room_id = &""
 	player.controls_enabled = active
 	hand.enabled = (
 		comparison == null and active and tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
@@ -709,41 +731,10 @@ func _build_tool_ui() -> void:
 	add_child(big_tools)
 	big_tools.setup(_game_state, mansion_world)
 
-	tool_message_label = Label.new()
-	tool_message_label.name = "ToolMessage"
-	tool_message_label.add_theme_font_size_override("font_size", 20)
-	tool_message_label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.05))
-	tool_message_label.add_theme_constant_override("outline_size", 6)
-	tool_message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tool_message_label.anchor_left = 0.5
-	tool_message_label.anchor_right = 0.5
-	tool_message_label.anchor_top = 0.5
-	tool_message_label.anchor_bottom = 0.5
-	tool_message_label.offset_left = -400.0
-	tool_message_label.offset_right = 400.0
-	tool_message_label.offset_top = 30.0
-	tool_message_label.offset_bottom = 70.0
-	tool_message_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(tool_message_label)
-
-	# 選んでいる道具の様子は、画面右下の道具の枠と所持金 (LookPrototypeHud) のさらに上に 1 行で出す
-	tool_detail_label = Label.new()
-	tool_detail_label.name = "ToolDetail"
-	tool_detail_label.add_theme_font_size_override("font_size", 15)
-	tool_detail_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
-	tool_detail_label.add_theme_constant_override("shadow_offset_x", 1)
-	tool_detail_label.add_theme_constant_override("shadow_offset_y", 2)
-	tool_detail_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	tool_detail_label.anchor_left = 1.0
-	tool_detail_label.anchor_right = 1.0
-	tool_detail_label.anchor_top = 1.0
-	tool_detail_label.anchor_bottom = 1.0
-	tool_detail_label.offset_left = -918.0
-	tool_detail_label.offset_right = -18.0
-	tool_detail_label.offset_top = -130.0
-	tool_detail_label.offset_bottom = -104.0
-	tool_detail_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud.add_child(tool_detail_label)
+	notices = HudNotices.new()
+	hud.add_child(notices)
+	tool_message_label = notices.message_label
+	tool_detail_label = look_hud.get_tool_detail_label()
 
 	room_gauge_panel = PanelContainer.new()
 	room_gauge_panel.name = "RoomGauge"

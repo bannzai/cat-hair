@@ -18,6 +18,8 @@ const BGM_VOLUME_SLIDER_PATH: String = (
 const SFX_VOLUME_SLIDER_PATH: String = (
 	"CenterContainer/Panel/MarginContainer/VBoxContainer/SFXVolumeRow/SFXVolumeSlider"
 )
+## 見出しのパネル内ノードパス
+const TITLE_LABEL_PATH: String = "CenterContainer/Panel/MarginContainer/VBoxContainer/TitleLabel"
 ## 設定保存失敗メッセージのパネル内ノードパス (UI とテストで共有する単一の正)
 const SAVE_ERROR_LABEL_PATH: String = (
 	"CenterContainer/Panel/MarginContainer/VBoxContainer/SaveErrorLabel"
@@ -43,6 +45,11 @@ var _close_button: Button = null
 
 ## UI のシグナルを接続し、現在の音声設定を表示へ反映する
 func _ready() -> void:
+	# 面と見出しは、ほかのメニューと同じ UiTheme の決まりにする
+	(get_node("CenterContainer/Panel") as PanelContainer).add_theme_stylebox_override(
+		"panel", UiTheme.panel_style()
+	)
+	UiTheme.make_heading(get_node(TITLE_LABEL_PATH) as Label)
 	_bgm_toggle = get_node(BGM_TOGGLE_PATH) as CheckButton
 	_sfx_toggle = get_node(SFX_TOGGLE_PATH) as CheckButton
 	_bgm_volume_slider = get_node(BGM_VOLUME_SLIDER_PATH) as HSlider
