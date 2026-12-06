@@ -51,7 +51,8 @@ func _check(condition: bool, label: String) -> void:
 static func _make_floor(seed_value: int = SEED, initial_count: int = -1) -> Node3D:
 	var field: Node3D = HairFieldScript.new()
 	field.draw_budget = DRAW_BUDGET
-	field.add_oriented_surface("floor", Transform3D.IDENTITY, FLOOR_SIZE, 1.0, [], true)
+	var exclusions: Array[Dictionary] = []
+	field.add_oriented_surface("floor", Transform3D.IDENTITY, FLOOR_SIZE, 1.0, exclusions, true)
 	var rows: Array[PackedInt32Array] = [PackedInt32Array([FLOOR_COUNT, 0, 0])]
 	field.populate_with_group_counts(
 		rows, seed_value,
