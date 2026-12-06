@@ -588,6 +588,10 @@ func _add_hair(
 		xform = surface_transform * local_xform
 		if not LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]):
 			break
+	# 層より低い物 (敷物・床置きのスーツ掛けの台) の上に落ちた毛は、物の上面に乗せる (issue #133)
+	xform.origin.y += maxf(
+		0.0, LooseHairPiles.covered_height(xform.origin, spec.get("low_objects", []))
+	)
 	xform = FloorFur.drape(xform, spec.get("fur"))
 	var hair_id: int = _place_hair(surface_index, xform, pick_hair_color_in_group(rng, group))
 	_change_floor_count(surface_index, xform.origin, -1)
@@ -936,6 +940,8 @@ func _create_surface_bucket(
 		spec["exclusions"] = (spec["layer_exclusions"] as Array).filter(
 			func(footprint: Dictionary) -> bool: return not low_objects.has(footprint)
 		)
+	# 後から足す毛 (猫が落とす毛) も低い物の上面に乗せる (_add_hair)
+	spec["low_objects"] = low_objects
 	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot

@@ -787,9 +787,15 @@ static func _object_footprints_in_room(
 			or MansionBuilderScript.object_surface_id(obj.object_id) == surface.surface_id
 		):
 			continue
+		# 床置きのスーツ掛けが床を占めるのは足元の台 (奥行の SUIT_RACK_BASE_DEPTH_RATIO) だけ。上着は宙に掛かる
+		var depth_ratio: float = (
+			MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO
+			if obj.object_kind == MansionLayoutScript.OBJECT_SUIT_RACK
+			else 1.0
+		)
 		footprints.append({
 			"inverse": Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position).affine_inverse(),
-			"half": Vector2(obj.size.x * 0.5, obj.size.z * 0.5),
+			"half": Vector2(obj.size.x * 0.5, obj.size.z * 0.5 * depth_ratio),
 			"height": floor_height_of(obj),
 		})
 	return footprints

@@ -586,9 +586,15 @@ func _floor_hairs_clear_of_objects(layout: MansionLayout, hair_field: Node3D) ->
 				)
 				# 層より低い物 (敷物・床置きのスーツ掛けの台) の上は、物の上面より上に積もった毛なら真下ではない (issue #133)
 				var low: bool = MansionWorldScript.floor_height_of(obj) < LooseHairPiles.LAYER_HEIGHT_M
+				# 床置きのスーツ掛けが床を占めるのは足元の台だけ (上着は宙に掛かる)
+				var depth_ratio: float = (
+					MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO
+					if obj.object_kind == MansionLayout.OBJECT_SUIT_RACK
+					else 1.0
+				)
 				if (
 					absf(local.x) < obj.size.x * 0.5 - 0.001
-					and absf(local.z) < obj.size.z * 0.5 - 0.001
+					and absf(local.z) < obj.size.z * 0.5 * depth_ratio - 0.001
 					and not (low and root.y >= MansionWorldScript.floor_height_of(obj) - 0.001)
 				):
 					return false
