@@ -161,8 +161,9 @@ func _check_dig_column_to_floor() -> void:
 	var point := Vector3(corner.x, 0.0, corner.y)
 	var index: int = column.y * layer._grid.x + column.x
 	var stacked: float = layer._heights[index] * layer._areas[index] / layer._volume_per_hair
-	# 最後の 1 本の手前まで取る (積もった本数がちょうど整数の時も、残りが 1 本分以下で 0 より大きくなる本数)
-	var full_count: int = ceili(stacked) - 1
+	# 最後の 1 本の手前まで取る。積もった本数が整数とほぼ同じ時 (丸めで 0 とみなす残りの分だけ多い時を含む) も、残りが
+	# 1 本分以下で 0 より大きくなる本数
+	var full_count: int = ceili(stacked - FloorFur.EMPTY_EPSILON_HAIRS) - 1
 	var far := Vector3(point.x - 1.0, 0.0, point.z)
 	var far_before: float = layer.height_at(far)
 	var remaining: int = field.get_surface_remaining_count(0)
