@@ -168,6 +168,7 @@ func _check_project_settings() -> void:
 		"release_mouse",
 		"pluck_hair",
 		"toggle_hair_book",
+		"zoom_view",
 	]:
 		_check(
 			InputMap.has_action(action_name),
