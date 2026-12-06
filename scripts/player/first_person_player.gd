@@ -14,6 +14,16 @@ const INITIAL_PITCH_RADIANS: float = -0.18
 const MAX_PITCH_RADIANS: float = PI * 0.5
 ## 16:9 画面で室内空間を窮屈にせず端の歪みを抑えるカメラ視野角 (度)
 const CAMERA_FOV_DEG: float = 72.0
+## 拡大の操作を押している間の視野角 (度)。72 度から tan の比で約 2.7 倍に拡大し、0.9 m 先のソファの座面の毛 1 本が
+## 見分けられる大きさ (screenshot-sofa-before.png と screenshot-sofa-zoomed.png の比較で決めた)
+const ZOOM_FOV_DEG: float = 30.0
+## 視野角を拡大と元の広さの間で切り替える所要時間 (秒)。一瞬で切り替えず、狙いを止めずに済む短さ
+const ZOOM_TRANSITION_SEC: float = 0.2
+## 視野角を 1 フレームで動かす時に使う delta の上限 (秒)。長いフレームが 1 回挟まっても拡大が一瞬で終わらないよう、
+## 30 fps の 1 フレームに抑える
+const ZOOM_MAX_STEP_SEC: float = 1.0 / 30.0
+## 押している間だけ視点を拡大する入力アクション (project.godot。右クリック)
+const ACTION_ZOOM: StringName = &"zoom_view"
 ## 壁際で近接クリッピングしにくいカメラ近平面 (m)
 const CAMERA_NEAR_M: float = 0.05
 ## 最大 4x4 部屋 (64m 四方・対角約 90m) を見渡せるカメラ遠平面 (m)
@@ -40,6 +50,9 @@ var allow_uncaptured_look: bool = false
 
 ## 現在のカメラ上下ピッチ角 (ラジアン)
 var _pitch: float = INITIAL_PITCH_RADIANS
+## 拡大の操作で動かしている今の視野角 (度)。元の広さで止まっている間はカメラの視野角に書かない
+## (検証が近くの毛を撮るためにカメラの視野角を直接変えるため)
+var _view_fov: float = CAMERA_FOV_DEG
 ## カメラのピッチ回転を担う頭部ノード
 var _head: Node3D = null
 ## 一人称視点のカメラノード
@@ -62,11 +75,13 @@ func set_spawn(spawn_pos: Vector3, spawn_yaw: float) -> void:
 
 
 ## 相対の視点移動量を適用する (テストやマウスイベントから呼ぶ)
+## 拡大している間は、画面の上で同じ距離だけ動くよう、視野角に合わせて回る角度を小さくする
 func apply_look_delta(relative_delta: Vector2) -> void:
 	_ensure_rig()
-	rotate_y(-relative_delta.x * mouse_sensitivity)
+	var sensitivity: float = mouse_sensitivity * look_scale(_view_fov)
+	rotate_y(-relative_delta.x * sensitivity)
 	_pitch = clampf(
-		_pitch - relative_delta.y * mouse_sensitivity,
+		_pitch - relative_delta.y * sensitivity,
 		-MAX_PITCH_RADIANS,
 		MAX_PITCH_RADIANS,
 	)
@@ -81,6 +96,31 @@ func look_at_point(target: Vector3) -> void:
 	rotation = Vector3(0.0, atan2(-to_target.x, -to_target.z), 0.0)
 	_pitch = clampf(atan2(to_target.y, horizontal), -MAX_PITCH_RADIANS, MAX_PITCH_RADIANS)
 	_head.rotation = Vector3(_pitch, 0.0, 0.0)
+
+
+## 視野角 fov_deg の時に、元の視野角の時と比べて視点の回る角度に掛ける倍率を返す (純粋計算。元の広さで 1)
+static func look_scale(fov_deg: float) -> float:
+	return tan(deg_to_rad(fov_deg) * 0.5) / tan(deg_to_rad(CAMERA_FOV_DEG) * 0.5)
+
+
+## 視野角を current_deg から target_deg へ delta 秒分だけ近づけた値を返す (純粋計算)
+static func next_view_fov(current_deg: float, target_deg: float, delta: float) -> float:
+	var speed: float = (CAMERA_FOV_DEG - ZOOM_FOV_DEG) / ZOOM_TRANSITION_SEC
+	return move_toward(current_deg, target_deg, speed * minf(delta, ZOOM_MAX_STEP_SEC))
+
+
+## 拡大の操作を受け付けて押しているか (操作を受け付けない間と、マウスで視点を動かせない間は拡大しない)
+func is_zoom_held() -> bool:
+	return (
+		controls_enabled
+		and should_apply_mouse_motion(Input.get_mouse_mode(), allow_uncaptured_look)
+		and Input.is_action_pressed(ACTION_ZOOM)
+	)
+
+
+## 拡大の操作で動かしている今の視野角 (度) を返す
+func get_view_fov() -> float:
+	return _view_fov
 
 
 ## 現在のピッチ角 (ラジアン) を返す
@@ -130,6 +170,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif should_release_mouse(event):
 		if DisplayServer.get_name() != "headless":
 			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+
+## 拡大の操作の押下に合わせて、視野角を拡大と元の広さの間でなめらかに動かす
+func _process(delta: float) -> void:
+	var target: float = ZOOM_FOV_DEG if is_zoom_held() else CAMERA_FOV_DEG
+	if _view_fov == target:
+		return
+	_ensure_rig()
+	_view_fov = next_view_fov(_view_fov, target, delta)
+	_camera.fov = _view_fov
 
 
 ## 重力と WASD / 矢印キー入力から移動ベクトルを更新し衝突付きで移動する

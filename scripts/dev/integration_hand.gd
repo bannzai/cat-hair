@@ -50,6 +50,8 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	main.hand.allow_uncaptured_pluck = false
 	Input.action_release(HandController.ACTION_PLUCK)
 	await checker.process_frame
+	# 押している間だけ視点を拡大する操作 (拡大したまま毛を取る検証を含む)
+	await load("res://scripts/dev/integration_zoom.gd").run_all(checker, main, game_state)
 
 
 ## 検証結果を integration 本体へ記録する
@@ -357,11 +359,14 @@ func _verify_play_guide(main: Node3D) -> void:
 	var guide: PlayGuideHud = main.play_guide
 	var text: String = guide.get_controls_guide_text()
 	var listed: bool = true
-	for needle: String in ["歩く", "視点", "毛を取る", "持ち替える", "T: 道具を買う", "R: 掃除ロボット", "Esc: マウスを放す"]:
+	for needle: String in [
+		"歩く", "視点", "毛を取る", "右クリック (押している間): 拡大", "持ち替える",
+		"T: 道具を買う", "R: 掃除ロボット", "Esc: マウスを放す",
+	]:
 		listed = listed and text.contains(needle)
 	_check(
 		guide.is_controls_guide_visible() and listed,
-		"屋敷に入った時に操作の一覧が出ていて、歩く・視点・1 回押して取る・持ち替え・道具を買う・掃除ロボット・マウスを放すが書いてある",
+		"屋敷に入った時に操作の一覧が出ていて、歩く・視点・1 回押して取る・右クリックで拡大・持ち替え・道具を買う・掃除ロボット・マウスを放すが書いてある",
 	)
 	await _checker._press_physical_key(MainScript.TOGGLE_GUIDE_KEY)
 	_check(not guide.is_controls_guide_visible(), "H キーで操作の一覧が閉じる")
