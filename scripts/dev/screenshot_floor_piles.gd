@@ -9,6 +9,8 @@ const ViewPoint := preload("res://scripts/dev/view_point.gd")
 const LAYER_HAIR_COUNT: int = 9999999
 ## 扉の開口・スーツ掛けを撮る時に立つ距離 (m)。開口の両側の床と、スーツ掛けの台から上着までが 1 枚に入る距離
 const VIEW_DISTANCE_M: float = 1.4
+## 部屋の隅を撮る時に隅から離れる水平の距離 (m)。隅で交わる 2 枚の壁の際が 1 m ほどずつ入る距離
+const CORNER_VIEW_DISTANCE_M: float = 2.0
 
 
 ## 既定の本数の屋敷で撮った後に、描く上限を超える本数で作り直して同じ画角を撮り、既定の本数に戻す。撮れたら true
@@ -43,6 +45,19 @@ static func _capture_views(
 	await tree.physics_frame
 	player.look_at_point(Vector3(-2.25, 0.25, -1.65))
 	if not await snapshot.call("tmp/screenshot-pile-sofa%s.png" % suffix):
+		return false
+	# 壁際と部屋の隅に吹きだまる毛 (issue #135)。最初の部屋の北西の隅を、部屋の中ほどの側から見下ろす
+	var hall: MansionLayout.RoomDef = layout.rooms[0]
+	var inner: Vector2 = (
+		Vector2(hall.size.x, hall.size.z) * 0.5 - Vector2.ONE * MansionWorld.WALL_THICKNESS_M
+	)
+	var corner: Vector3 = hall.center + Vector3(-inner.x, 0.0, -inner.y)
+	player.set_spawn(ViewPoint.clear_spot(
+		layout, hall, corner, CORNER_VIEW_DISTANCE_M, (hall.center - corner).normalized()
+	), 0.0)
+	await tree.physics_frame
+	player.look_at_point(corner + Vector3.UP * 0.15)
+	if not await snapshot.call("tmp/screenshot-pile-corner%s.png" % suffix):
 		return false
 	var doorway: MansionLayout.SurfaceDef = _first_doorway(layout)
 	if doorway == null:
