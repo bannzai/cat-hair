@@ -278,6 +278,16 @@ func _capture_guide_toggle(main: Node3D) -> String:
 	return ""
 
 
+## まだ持っていない道具 (ゴム手袋とスポンジ) を数字キーで選んだ時の知らせを撮り、知らせを消して戻す。
+## 撮れたら空文字、失敗したら理由を返す
+func _capture_tool_not_owned(main: Node3D) -> String:
+	if main.tools.select_tool(ToolCatalogScript.TOOL_RUBBER_GLOVE):
+		return "まだ買っていないゴム手袋とスポンジを選べてしまう"
+	var ok: bool = await _capture("tmp/screenshot-tool-not-owned.png")
+	main.tool_message_label.text = ""
+	return "" if ok else "持っていない道具を選んだ時の画面を保存できない"
+
+
 ## 歩行中の目線と真下まで見た時の床を撮る
 func _capture_player_views(main: Node3D) -> bool:
 	Input.action_press("move_forward")
@@ -304,6 +314,8 @@ func _capture_mansion_scenes(main: Node3D) -> String:
 		capture_error = await _capture_perf_overlay(main)
 	if capture_error.is_empty():
 		capture_error = await _capture_guide_toggle(main)
+	if capture_error.is_empty():
+		capture_error = await _capture_tool_not_owned(main)
 	if capture_error.is_empty():
 		capture_error = await _capture_distant_hair(main)
 	if capture_error.is_empty():
