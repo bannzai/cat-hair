@@ -8,6 +8,8 @@ const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
 ## 面ごとの毛データ型スクリプト
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
+## 物の毛の面の決まり (ニット椅子の座面の横の面の位置)
+const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
 ## 毛を 1 本ずつ持って描くノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 物の種別ごとの既製の 3D モデルと、物の箱に合わせて置く関数
@@ -52,18 +54,8 @@ const BASEBOARD_DEPTH_EXTRA_M: float = 0.03
 const DOOR_FRAME_WIDTH_M: float = 0.08
 ## ドア枠を壁面からわずかに張り出して Z-fighting を防ぐ厚み加算 (m)
 const DOOR_FRAME_DEPTH_EXTRA_M: float = 0.04
-## テーブル天板の衝突体の厚み (m。木製テーブルとして自然な強度に見える厚み。モデルの天板の上面と衝突体の上面をそろえ、
-## 天板の下からは毛を遮らない)
-const TABLE_TOP_THICKNESS_M: float = 0.08
-## 椅子に掛けたニットの、座面の前の縁から下へ垂らす長さ (物の高さに対する比率)。座面の高さ (KNIT_THROW の下端) の
-## 半分ほど垂らし、掛け布が座面に乗っているだけの板に見えないようにする
-const KNIT_DRAPE_LENGTH_RATIO: float = 0.2
 ## スーツのラックの柱の太さ (m)。家庭用の金属のハンガーラックの柱 (径 2.5〜3 cm) の見当
 const SUIT_RACK_POLE_WIDTH_M: float = 0.03
-## スーツのラックの台の高さ (m)。床に置く金属の台の板の厚みの見当
-const SUIT_RACK_BASE_HEIGHT_M: float = 0.04
-## スーツの上着の袖の太さ (m)。大人の上着の袖口の幅 (13〜15 cm) より少し細い見当で、上着の前身頃の幅に比べて袖と分かる太さ
-const SUIT_SLEEVE_WIDTH_M: float = 0.11
 ## 買取業者の札の字 (Label3D は UI の theme のフォントを引かないため、日本語の字形を持つフォントを渡す)
 const SIGN_FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
 ## 買取業者を立たせる所の、最初の部屋の西の壁からの距離 (m)
@@ -151,8 +143,9 @@ func rebuild(layout: MansionLayout, progress: BuildingProgress) -> void:
 	for obj: MansionLayout.ObjectDef in layout.objects:
 		_build_object_node(obj)
 
-	_build_trader(layout)
+	# 人物 (買取業者) は毛を置いた後に、毛の層の上に立たせる (issue #133)。毛は買取業者の足元を layout から決まる位置で避ける
 	_build_hairs(layout, progress)
+	_build_trader(layout)
 
 
 ## 買取業者が立っている所 (足元) を返す。部屋が無い屋敷では原点
@@ -172,7 +165,24 @@ func intersect_trader(from: Vector3, direction: Vector3) -> Variant:
 	return bounds.intersects_ray(from, direction)
 
 
-## 最初の部屋の南西の隅 (裏口の側) に買取業者を立たせる
+## 買取業者を、足元の毛の層の今の高さに立たせ続ける。層は毛を取ると下がり (取り切ると消え)、下げる処理が次のフレームに
+## 回ることもあるため、毎フレーム高さを合わせる
+func _process(_delta: float) -> void:
+	if _trader != null and _hair_field != null:
+		_trader.position.y = _hair_field.floor_height_at(_trader.position)
+
+
+## 買取業者を立たせる床の位置 (最初の部屋の南西の隅。裏口の側)。部屋が無い屋敷では原点
+static func trader_spot(layout: MansionLayout) -> Vector3:
+	if layout.rooms.is_empty():
+		return Vector3.ZERO
+	var room: MansionLayout.RoomDef = layout.rooms[0]
+	return room.center + Vector3(
+		-room.size.x * 0.5 + TRADER_WEST_OFFSET_M, 0.0, room.size.z * 0.5 - TRADER_SOUTH_OFFSET_M
+	)
+
+
+## trader_spot に買取業者を、足元の毛の層の上に立たせる
 func _build_trader(layout: MansionLayout) -> void:
 	if layout.rooms.is_empty():
 		return
@@ -180,9 +190,8 @@ func _build_trader(layout: MansionLayout) -> void:
 	_trader = Node3D.new()
 	_trader.name = "Trader"
 	add_child(_trader)
-	_trader.position = room.center + Vector3(
-		-room.size.x * 0.5 + TRADER_WEST_OFFSET_M, 0.0, room.size.z * 0.5 - TRADER_SOUTH_OFFSET_M
-	)
+	_trader.position = trader_spot(layout)
+	_trader.position.y = _hair_field.floor_height_at(_trader.position)
 	_build_trader_body(_trader)
 	var sign_label: Label3D = Label3D.new()
 	sign_label.name = "Sign"
@@ -377,6 +386,12 @@ func _build_room_node(room: MansionLayout.RoomDef, room_idx: int) -> void:
 	)
 
 
+## 長さ wall_span の壁に開ける扉の開口の幅 (m)。両脇の壁の幅を残せる範囲で DOOR_WIDTH_M にする。
+## MansionBuilder の開口の床の面の幅も同じ値にする
+static func door_opening_width(wall_span: float) -> float:
+	return minf(MansionLayoutScript.DOOR_WIDTH_M, wall_span - DOOR_SIDE_WALL_MIN_TOTAL_M)
+
+
 ## 1 面分の壁 (閉壁またはドア開口付きの分割壁) を生成する
 func _build_wall(
 	parent_node: Node3D,
@@ -413,10 +428,7 @@ func _build_wall(
 		)
 		return
 
-	var door_width: float = minf(
-		MansionLayoutScript.DOOR_WIDTH_M,
-		wall_span - DOOR_SIDE_WALL_MIN_TOTAL_M,
-	)
+	var door_width: float = door_opening_width(wall_span)
 	var door_height: float = minf(
 		MansionLayoutScript.DOOR_HEIGHT_M,
 		wall_height - DOOR_HEADER_MIN_CLEARANCE_M,
@@ -518,8 +530,11 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 		_add_collision_box(
 			object_root,
 			"Seat",
-			Vector3(0.0, seat_height * 0.5, 0.0),
-			Vector3(object_width, seat_height, object_depth),
+			# 前の端は座面の前の毛の面にそろえる (ObjectFaceRules.SOFA_FRONT_Z_RATIO)
+			Vector3(0.0, seat_height * 0.5, object_depth * (ObjectFaceRules.SOFA_FRONT_Z_RATIO - 0.5) * 0.5),
+			Vector3(
+				object_width, seat_height, object_depth * (0.5 + ObjectFaceRules.SOFA_FRONT_Z_RATIO)
+			),
 		)
 		_add_collision_box(
 			object_root,
@@ -545,12 +560,16 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 				false,
 			)
 		else:
-			# 台の奥行は物の奥行の 6 割 (上着の奥行 5.5 割より少し広く、上着が台からはみ出さずに立って見える)
+			var base_height: float = MansionBuilderScript.SUIT_RACK_BASE_HEIGHT_M
 			_add_static_box(
 				object_root,
 				"Base",
-				Vector3(0.0, SUIT_RACK_BASE_HEIGHT_M * 0.5, 0.0),
-				Vector3(object_width, SUIT_RACK_BASE_HEIGHT_M, object_depth * 0.6),
+				Vector3(0.0, base_height * 0.5, 0.0),
+				Vector3(
+					object_width,
+					base_height,
+					object_depth * MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO,
+				),
 				_material_metal,
 				true,
 			)
@@ -580,9 +599,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 		)
 		# 上着を掛けるハンガーの横棒と、上着の左右に垂れる袖。袖は前身頃 (毛の面) の左右の外に置き、前の毛を遮らない。
 		# 横棒は肩 (高さの 0.88) の少し上の 0.95 に、物の幅の 95% で置き、柱の上端から左右に張り出して見える長さにする。
-		# 袖の長さと中心の上げ幅は、袖の下端を上着の裾にそろえ、上端を上着の上端より上の横棒のすぐ下まで届かせる値
-		# (袖が横棒から垂れて見える)。
-		# 袖の奥行は上着の奥行の 7 割 (前身頃の面より奥に収め、前から見て前身頃の毛に被らない)
+		# 袖の太さ・長さ・上げ幅・奥行は MansionBuilder の SUIT_SLEEVE_* (袖の毛の面と同じ値)
 		var jacket_size: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size
 		_add_static_box(
 			object_root,
@@ -592,17 +609,22 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_metal,
 			false,
 		)
+		var sleeve_width: float = MansionBuilderScript.SUIT_SLEEVE_WIDTH_M
 		for side: float in [-1.0, 1.0]:
 			_add_static_box(
 				object_root,
 				"SleeveLeft" if side < 0.0 else "SleeveRight",
 				Vector3(
-					side * (jacket_size.x * 0.5 + SUIT_SLEEVE_WIDTH_M * 0.5),
+					side * (jacket_size.x * 0.5 + sleeve_width * 0.5),
 					MansionBuilderScript.SUIT_JACKET_CENTER_RATIO.y * object_height
-					+ jacket_size.y * 0.05,
+					+ jacket_size.y * MansionBuilderScript.SUIT_SLEEVE_LIFT_RATIO,
 					0.0,
 				),
-				Vector3(SUIT_SLEEVE_WIDTH_M, jacket_size.y * 1.1, jacket_size.z * 0.7),
+				Vector3(
+					sleeve_width,
+					jacket_size.y * MansionBuilderScript.SUIT_SLEEVE_LENGTH_RATIO,
+					jacket_size.z * MansionBuilderScript.SUIT_SLEEVE_DEPTH_RATIO,
+				),
 				_material_suit,
 				false,
 			)
@@ -615,7 +637,9 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			object_root,
 			"ChairSeat",
 			Vector3(0.0, seat_top * 0.5, 0.0),
-			Vector3(object_width, seat_top, object_depth),
+			Vector3(
+				object_width * ObjectFaceRules.KNIT_CHAIR_SIDE_BACK_X_RATIO * 2.0, seat_top, object_depth
+			),
 		)
 		_add_collision_box(
 			object_root,
@@ -627,7 +651,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			object_root, "KnitThrow", throw_center, throw_size, _material_knit, false
 		)
 		# 座面の前の縁から下へ垂らした掛け布の端
-		var drape_length: float = object_height * KNIT_DRAPE_LENGTH_RATIO
+		var drape_length: float = object_height * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO
 		_add_static_box(
 			object_root,
 			"KnitDrape",
@@ -640,19 +664,18 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_knit,
 			false,
 		)
-	elif obj.object_kind == MansionLayoutScript.OBJECT_SIDEBOARD:
-		_add_collision_box(
-			object_root,
-			"Cabinet",
-			Vector3(0.0, object_height * 0.5, 0.0),
-			Vector3(object_width, object_height, object_depth),
-		)
+	elif MansionBuilderScript.SOLID_BOX_RATIOS.has(obj.object_kind):
+		# 衝突体は縦の毛の面と同じ箱にし、面の毛を衝突体が遮らない
+		var box: Array = MansionBuilderScript.SOLID_BOX_RATIOS[obj.object_kind]
+		var box_min: Vector3 = (box[0] as Vector3) * obj.size
+		var box_max: Vector3 = (box[1] as Vector3) * obj.size
+		_add_collision_box(object_root, "Cabinet", (box_min + box_max) * 0.5, box_max - box_min)
 	else:
 		_add_collision_box(
 			object_root,
 			"TableTop",
-			Vector3(0.0, object_height - TABLE_TOP_THICKNESS_M * 0.5, 0.0),
-			Vector3(object_width, TABLE_TOP_THICKNESS_M, object_depth),
+			Vector3(0.0, object_height - MansionBuilderScript.TABLE_TOP_THICKNESS_M * 0.5, 0.0),
+			Vector3(object_width, MansionBuilderScript.TABLE_TOP_THICKNESS_M, object_depth),
 		)
 
 
@@ -711,8 +734,14 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 		var exclusions: Array[Dictionary] = []
 		if surface.surface_type in FLOOR_LIKE_SURFACE_TYPES:
 			exclusions = _object_footprints_in_room(layout, surface)
-			if _trader != null and surface.room_id == layout.rooms[0].room_id:
-				exclusions.append({"inverse": _trader.transform.affine_inverse(), "half": TRADER_HALF_SIZE})
+			if surface.room_id == layout.rooms[0].room_id:
+				# 個々の毛は足元に置かない。毛の層 (FloorFur) は足元も覆い、買取業者はその上に立つ
+				exclusions.append({
+					"inverse": Transform3D(Basis.IDENTITY, trader_spot(layout)).affine_inverse(),
+					"half": TRADER_HALF_SIZE,
+					"height": 0.0,
+					"keep_clear": true,
+				})
 		_hair_field.add_oriented_surface(
 			String(surface.surface_id),
 			surface.frame(),
@@ -738,7 +767,16 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 		counts_by_surface, HairFieldScript.DEFAULT_SEED, initial_totals)
 
 
-## 表面と同じ部屋に置いた物 (その表面自身の物を除く) の床の上の占有範囲を、HairField の除外範囲の形で返す
+## 物 obj が床の上を占める高さ (m)。床に置くスーツ掛けは足元の台の高さ (柱は細く、上着は宙に掛かる)、ほかは物の高さ。
+## 床の毛の層 (FloorFur) は、これが層より低い所では物を埋める
+static func floor_height_of(obj: MansionLayout.ObjectDef) -> float:
+	if obj.object_kind == MansionLayoutScript.OBJECT_SUIT_RACK:
+		return MansionBuilderScript.SUIT_RACK_BASE_HEIGHT_M
+	return obj.size.y
+
+
+## 表面と同じ部屋に置いた物 (その表面自身の物を除く) の床の上の占有範囲を、HairField の除外範囲の形で返す。
+## 要素は {"inverse": 物の枠の逆変換, "half": 占有範囲の半分の幅, "height": floor_height_of}
 static func _object_footprints_in_room(
 	layout: MansionLayout, surface: MansionLayout.SurfaceDef
 ) -> Array[Dictionary]:
@@ -749,8 +787,15 @@ static func _object_footprints_in_room(
 			or MansionBuilderScript.object_surface_id(obj.object_id) == surface.surface_id
 		):
 			continue
+		# 床置きのスーツ掛けが床を占めるのは足元の台 (奥行の SUIT_RACK_BASE_DEPTH_RATIO) だけ。上着は宙に掛かる
+		var depth_ratio: float = (
+			MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO
+			if obj.object_kind == MansionLayoutScript.OBJECT_SUIT_RACK
+			else 1.0
+		)
 		footprints.append({
 			"inverse": Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position).affine_inverse(),
-			"half": Vector2(obj.size.x * 0.5, obj.size.z * 0.5),
+			"half": Vector2(obj.size.x * 0.5, obj.size.z * 0.5 * depth_ratio),
+			"height": floor_height_of(obj),
 		})
 	return footprints

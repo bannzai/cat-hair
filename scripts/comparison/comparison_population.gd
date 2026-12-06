@@ -26,14 +26,13 @@ func setup(layout: MansionLayout) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = HairField.DEFAULT_SEED
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
-		if surface.surface_type != MansionLayout.SURFACE_FLOOR:
+		# 比較の画面は部屋の床にだけ毛を置く。扉の開口の床の面 (issue #133) には置かず、置き方を変えない
+		if (surface.surface_type != MansionLayout.SURFACE_FLOOR
+				or String(surface.surface_id).ends_with(MansionBuilder.DOORWAY_SURFACE_SUFFIX)):
 			continue
 		var exclusions := MansionWorld._object_footprints_in_room(layout, surface)
 		if surface.room_id == layout.rooms[0].room_id:
-			var room := layout.rooms[0]
-			var trader := room.center + Vector3(
-				-room.size.x * 0.5 + MansionWorld.TRADER_WEST_OFFSET_M, 0.0,
-				room.size.z * 0.5 - MansionWorld.TRADER_SOUTH_OFFSET_M)
+			var trader := MansionWorld.trader_spot(layout)
 			exclusions.append({"inverse": Transform3D(Basis.IDENTITY, -trader),
 				"half": MansionWorld.TRADER_HALF_SIZE})
 		_place_on_floor(surface, exclusions, rng)

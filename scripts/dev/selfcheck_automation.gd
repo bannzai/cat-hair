@@ -25,6 +25,9 @@ const ViewPointScript := preload("res://scripts/dev/view_point.gd")
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## selfcheck が使う一時セーブファイルパス (GameState の初期化だけに使い、保存はしない)
 const TEST_SAVE_PATH: String = "user://selfcheck_automation_save_data.json"
+## 猫が屋敷を作った直後から毛を落とせる毛の本数 (100 本) を渡す起動の引数。4 部屋に分けて、猫が立ち止まる床の最初の本数が
+## CatRules.MIN_SURFACE_CAP (40 本) より少なくなる本数 (降らせる配分では床が部屋の本数の大半を受け止める。issue #133)
+const FEW_HAIR_ARGS: PackedStringArray = ["--hair-count=100"]
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null
@@ -304,10 +307,12 @@ func _check_robot_rules() -> void:
 
 ## GameState の時計を進めると、猫が通り道の面に毛を落とし (面の上限まで)、時間の刻み方で落ちる量が変わらないか
 func _check_game_state_cats() -> void:
+	# 猫は面の最初の本数 (と CatRules.MIN_SURFACE_CAP の大きい方) までしか落とさない。屋敷を作った直後に落ちるよう、
+	# 猫が立ち止まる床の最初の本数が MIN_SURFACE_CAP より少ない本数 (4 部屋に 100 本) にする
 	var stepped: Node = GameStateScript.new()
-	stepped.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300"]))
+	stepped.initialize_from_storage(TEST_SAVE_PATH, FEW_HAIR_ARGS)
 	var whole: Node = GameStateScript.new()
-	whole.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300"]))
+	whole.initialize_from_storage(TEST_SAVE_PATH, FEW_HAIR_ARGS)
 	var before: int = whole.get_total_remaining_hairs()
 	var notified: Array[int] = [0, 0]
 	whole.state_changed.connect(func() -> void: notified[0] += 1)
@@ -455,7 +460,7 @@ func _check_game_state_robots() -> void:
 ## ブラシで猫をブラッシングすると落ちる前の毛が在庫に入り、休んでいる間は毛を落とさず、ブラシもかけられないか
 func _check_game_state_brush() -> void:
 	var state: Node = GameStateScript.new()
-	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300"]))
+	state.initialize_from_storage(TEST_SAVE_PATH, FEW_HAIR_ARGS)
 	var automation: RefCounted = state.automation
 	var cat_id: StringName = automation.get_cat_routes()[0]["cat_id"]
 	_check(

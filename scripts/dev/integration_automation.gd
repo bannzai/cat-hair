@@ -461,7 +461,9 @@ func _verify_pick_nearest(main: Node3D, game_state: Node, room: MansionLayout.Ro
 			surfaces[index].room_id == room.room_id
 			and surfaces[index].surface_type == MansionLayoutScript.SURFACE_FLOOR
 		):
+			# 部屋の床 (部屋の最初の床の面)。後に続く扉の開口の床の面は選ばない
 			floor_index = index
+			break
 	var nearest_id: int = -1
 	var nearest_color: StringName = &""
 	for hair_id: int in hair_field.find_hairs_near(

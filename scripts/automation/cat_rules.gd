@@ -182,7 +182,9 @@ static func surface_under(
 		if surface.room_id != room_id:
 			continue
 		if surface.surface_type == MansionLayoutScript.SURFACE_FLOOR:
-			floor_surface = surface
+			# 部屋の床 (部屋の最初の床の面)。扉の開口の床の面 (後に続く) は選ばない
+			if floor_surface == null:
+				floor_surface = surface
 		elif surface.surface_type == MansionLayoutScript.SURFACE_CARPET and _contains(surface, point):
 			return surface
 	return floor_surface

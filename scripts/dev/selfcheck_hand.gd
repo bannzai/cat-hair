@@ -469,6 +469,7 @@ func _check_object_surface_faces() -> void:
 
 
 ## MansionWorld の毛 (HairField) が SurfaceHair と面ごと・色ごとに同じ本数で、床の毛が物の真下に無いか
+## (層より低い物の上に積もった毛は真下に数えない)
 func _check_world_hairs_match_progress() -> void:
 	var tuning: MansionTuning = MansionTuningScript.new()
 	tuning.room_count = 4
@@ -507,6 +508,7 @@ func _check_world_hairs_match_progress() -> void:
 		"床とカーペットの毛が同じ部屋のほかの物の真下に置かれない",
 	)
 	_check_entrance_floor_coverage(layout, hair_field)
+	_check_hairs_over_low_objects(layout, hair_field)
 	var first_hair: int = hair_field.get_hair_id_at_slot(0, 0)
 	_check(
 		world.get_hair_color_id(first_hair)
@@ -533,6 +535,85 @@ func _check_world_hairs_match_progress() -> void:
 		"物を 12 個置いた部屋でも、床とカーペットの毛がほかの物の真下に無く、本数は 3000 本のまま",
 	)
 	world.free()
+
+
+## 1 本ずつ描く屋敷で、層より低い物 (敷物・床置きのスーツ掛けの台) の範囲にも床の毛が積もり、根元が物の上面から
+## 層の上端までにあるか (物が毛に埋もれる。issue #133)
+func _check_hairs_over_low_objects(layout: MansionLayout, field: Node3D) -> void:
+	var lift_limit: float = HairFieldScript.HairLook.HAIR_LENGTH_M * 0.5 + 0.002
+	for kind: StringName in [MansionLayout.OBJECT_CARPET, MansionLayout.OBJECT_SUIT_RACK]:
+		var inside: int = 0
+		var in_range: bool = true
+		for obj: MansionLayout.ObjectDef in layout.objects:
+			if obj.object_kind != kind or obj.wall_mounted:
+				continue
+			var top: float = MansionWorldScript.floor_height_of(obj)
+			var half_depth: float = obj.size.z * 0.5 * (
+				MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO
+				if kind == MansionLayout.OBJECT_SUIT_RACK else 1.0
+			)
+			var inverse: Transform3D = (
+				Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position).affine_inverse()
+			)
+			for surface_idx: int in range(layout.surfaces.size()):
+				var surface: MansionLayout.SurfaceDef = layout.surfaces[surface_idx]
+				if surface.surface_type != MansionLayout.SURFACE_FLOOR or surface.room_id != obj.room_id:
+					continue
+				for slot: int in range(field.get_surface_visible_instance_count(surface_idx)):
+					var root: Vector3 = field.get_hair_transform(
+						field.get_hair_id_at_slot(surface_idx, slot)
+					).origin
+					var local: Vector3 = inverse * root
+					if absf(local.x) < obj.size.x * 0.5 - 0.001 and absf(local.z) < half_depth - 0.001:
+						inside += 1
+						in_range = in_range and root.y >= top - 0.001 and (
+							root.y <= LooseHairPiles.LAYER_HEIGHT_M + lift_limit
+						)
+		_check(inside > 0 and in_range,
+			"1 本ずつ描く屋敷で、%s の上に床の毛が積もり、根元が物の上面から層の上端までにある (%d 本)"
+			% [kind, inside])
+	_check_dropped_hair_over_carpet(layout, field)
+
+
+## 敷物の上 (ほかの物の真下でない所) に猫が毛を落とす経路 (HairField.add_hair) で 1 本足すと、根元が敷物の上面より上に
+## 乗り、敷物の中に入らないか (issue #133)
+func _check_dropped_hair_over_carpet(layout: MansionLayout, field: Node3D) -> void:
+	for carpet: MansionLayout.ObjectDef in layout.objects:
+		if carpet.object_kind != MansionLayout.OBJECT_CARPET:
+			continue
+		var floor_index: int = -1
+		for index: int in range(layout.surfaces.size()):
+			if layout.surfaces[index].surface_id == StringName("%s_floor" % carpet.room_id):
+				floor_index = index
+		var frame := Transform3D(Basis(Vector3.UP, carpet.rotation_y), carpet.position)
+		for fx: float in [-0.3, 0.0, 0.3]:
+			for fz: float in [-0.3, 0.0, 0.3]:
+				var point: Vector3 = frame * Vector3(carpet.size.x * fx, 0.0, carpet.size.z * fz)
+				if _under_other_object(layout, carpet, point):
+					continue
+				var id: int = HairFieldScript.add_hair(
+					field, floor_index, point, 0.0, 0, RandomNumberGenerator.new()
+				)
+				var root: Vector3 = field.get_hair_transform(id).origin
+				_check(id >= 0 and root.y >= MansionWorldScript.floor_height_of(carpet) - 0.001,
+					"敷物 %s の上に落ちた毛は敷物の上面 (%.2f m) より上に乗る (根元 %.3f m)"
+					% [carpet.object_id, MansionWorldScript.floor_height_of(carpet), root.y])
+				return
+	_check(false, "毛を落とせる敷物の上の点がある")
+
+
+## point が物 except 以外の、床に置いた物 (壁掛けを除く) の範囲に入るか
+func _under_other_object(
+	layout: MansionLayout, except: MansionLayout.ObjectDef, point: Vector3
+) -> bool:
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if obj == except or obj.wall_mounted or obj.room_id != except.room_id:
+			continue
+		var frame := Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position)
+		var local: Vector3 = frame.affine_inverse() * point
+		if absf(local.x) <= obj.size.x * 0.5 and absf(local.z) <= obj.size.z * 0.5:
+			return true
+	return false
 
 
 ## 塊の隙間に床板を残しながら、玄関の四方に毛があり、半数以上は床に置かれるか。
@@ -583,9 +664,18 @@ func _floor_hairs_clear_of_objects(layout: MansionLayout, hair_field: Node3D) ->
 					Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position).affine_inverse()
 					* root
 				)
+				# 層より低い物 (敷物・床置きのスーツ掛けの台) の上は、物の上面より上に積もった毛なら真下ではない (issue #133)
+				var low: bool = MansionWorldScript.floor_height_of(obj) < LooseHairPiles.LAYER_HEIGHT_M
+				# 床置きのスーツ掛けが床を占めるのは足元の台だけ (上着は宙に掛かる)
+				var depth_ratio: float = (
+					MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO
+					if obj.object_kind == MansionLayout.OBJECT_SUIT_RACK
+					else 1.0
+				)
 				if (
 					absf(local.x) < obj.size.x * 0.5 - 0.001
-					and absf(local.z) < obj.size.z * 0.5 - 0.001
+					and absf(local.z) < obj.size.z * 0.5 * depth_ratio - 0.001
+					and not (low and root.y >= MansionWorldScript.floor_height_of(obj) - 0.001)
 				):
 					return false
 	return true

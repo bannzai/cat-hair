@@ -76,9 +76,15 @@ static func aim_at_surface_hair(tree: SceneTree, main: Node3D, surface_indices: 
 	return -1
 
 
-## 最初の部屋の指定面で実際につまめる毛を照準に入れ、その ID を返す。床では最も急な見下ろし角に近づける
-static func aim_at_first_room_hair(tree: SceneTree, main: Node3D, surface_type: StringName) -> int:
-	return await _aim(tree, main, surface_type, HandRulesScript.grab_radius(surface_type, 0), 0, true)
+## 最初の部屋の指定面で実際につまめる毛を照準に入れ、その ID を返す。床では最も急な見下ろし角に近づける。
+## excluded の毛 (前に試して使えなかった毛) は候補にしない
+static func aim_at_first_room_hair(
+	tree: SceneTree, main: Node3D, surface_type: StringName,
+	excluded: PackedInt32Array = PackedInt32Array(),
+) -> int:
+	return await _aim(
+		tree, main, surface_type, HandRulesScript.grab_radius(surface_type, 0), 0, true, -INF, excluded
+	)
 
 
 ## 毛を順に試して目線を向ける。min_hairs が 0 の時は狙った表面の手前の 1 本をつまめる所、
@@ -86,6 +92,7 @@ static func aim_at_first_room_hair(tree: SceneTree, main: Node3D, surface_type: 
 static func _aim(
 	tree: SceneTree, main: Node3D, surface_type: StringName, radius: float,
 	min_hairs: int, first_room: bool, min_height: float = -INF,
+	excluded: PackedInt32Array = PackedInt32Array(),
 ) -> int:
 	var world: MansionWorld = main.get_node("MansionWorld")
 	var player: FirstPersonPlayer = main.get_node("Player")
@@ -105,7 +112,7 @@ static func _aim(
 				return -1
 			var hair_id: int = hair_field.get_hair_id_at_slot(surface_idx, slot)
 			var root: Vector3 = hair_field.get_hair_transform(hair_id).origin
-			if root.y - surface.center.y < min_height:
+			if root.y - surface.center.y < min_height or excluded.has(hair_id):
 				continue
 			tried += 1
 			player.set_spawn(_stand_position(surface, root, first_room), 0.0)
@@ -119,7 +126,7 @@ static func _aim(
 			var near: PackedInt32Array = hair_field.find_hairs_near(
 				surface_idx, target["point"], radius, maxi(1, min_hairs)
 			)
-			if min_hairs <= 0 and near.size() == 1:
+			if min_hairs <= 0 and near.size() == 1 and not excluded.has(near[0]):
 				if hair_field.get_hair_transform(near[0]).origin.y - surface.center.y >= min_height:
 					return near[0]
 			if min_hairs > 0 and near.size() >= min_hairs:

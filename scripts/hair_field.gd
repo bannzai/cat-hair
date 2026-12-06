@@ -317,6 +317,7 @@ func populate_with_group_counts(
 	if initial_totals.is_empty():
 		initial_totals = PackedInt32Array(Array(totals))
 	var initial_drawn := _drawn_counts(PackedFloat32Array(Array(initial_totals)), _sum(initial_totals))
+	_share_layer_density(initial_totals, initial_drawn)
 	# 0 本の時も表面ごとの枠を作る (毛を取り切った屋敷を開き直した後も、猫が落とした毛を add_hair で足せるようにする)
 	_prepare_shared_resources(_sum(drawn_by_surface))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -363,6 +364,7 @@ func populate(total_count: int, seed_value: int = DEFAULT_SEED) -> int:
 		return 0
 	var drawn_by_surface: PackedInt32Array = _drawn_counts(
 		PackedFloat32Array(Array(counts)), actual_total)
+	_share_layer_density(counts, drawn_by_surface)
 
 	_prepare_shared_resources(_sum(drawn_by_surface))
 
@@ -485,6 +487,36 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	_place_hair(surface_index, xform, pick_hair_color_in_group(_refill_rng, group))
 
 
+## 床の毛の層 (FloorFur) を作る面 (floor_fur の面) の spec に、屋敷全体の床の埋もれた本数の密度 (本/m2) を
+## "layer_density" として入れる。FloorFur は面ごとの密度ではなくこの値で層の厚みを決め、部屋の床と扉の開口の床の
+## 継ぎ目に段を作らない (issue #133)。initial_totals は面ごとの最初の本数、initial_drawn はそのうち描いた本数
+func _share_layer_density(
+	initial_totals: PackedInt32Array, initial_drawn: PackedInt32Array
+) -> void:
+	var buried: float = 0.0
+	var area: float = 0.0
+	for index: int in range(_surfaces.size()):
+		var spec: Dictionary = _surfaces[index]
+		if spec.get("floor_fur", false):
+			buried += maxi(0, initial_totals[index] - initial_drawn[index])
+			var size: Vector2 = (spec["rect_max"] as Vector2) - (spec["rect_min"] as Vector2)
+			area += absf(size.x * size.y)
+	for spec: Dictionary in _surfaces:
+		if spec.get("floor_fur", false):
+			spec["layer_density"] = buried / area if area > 0.0 else 0.0
+
+
+## field の床の毛の層 (FloorFur) の、point (ワールド座標) の真上の高さ (m)。層の無い所・層が見えない時は 0。
+## 毛を置いた後に置く人物 (買取業者) の足元を決める
+func floor_height_at(point: Vector3) -> float:
+	var height: float = 0.0
+	for spec: Dictionary in _surfaces:
+		var fur: FloorFur = spec.get("fur")
+		if fur != null and fur.visible:
+			height = maxf(height, fur.height_at(point))
+	return height
+
+
 ## 埋もれた毛を実際に取れた本数だけ、その回収位置の山から引く。
 func _remove_buried(surface_index: int, group: int, count: int, point: Vector3) -> int:
 	if (
@@ -556,7 +588,12 @@ func _add_hair(
 		xform = surface_transform * local_xform
 		if not LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]):
 			break
+	# 層より低い物 (敷物・床置きのスーツ掛けの台) の上に落ちた毛は、層の上か物の上面の高い方に乗せる (issue #133)
+	var on_object: float = xform.origin.y + maxf(
+		0.0, LooseHairPiles.covered_height(xform.origin, spec.get("low_objects", []))
+	)
 	xform = FloorFur.drape(xform, spec.get("fur"))
+	xform.origin.y = maxf(xform.origin.y, on_object)
 	var hair_id: int = _place_hair(surface_index, xform, pick_hair_color_in_group(rng, group))
 	_change_floor_count(surface_index, xform.origin, -1)
 	return hair_id
@@ -857,10 +894,25 @@ func _create_surface_bucket(
 	initial_drawn: int,
 ) -> Dictionary:
 	var fur: FloorFur = null
+	if spec.has("layer_exclusions"):
+		spec["exclusions"] = spec["layer_exclusions"]
 	if spec.get("floor_fur", false) and initial_count > initial_drawn:
+		# 物の範囲の全部 (層が覆う低い物を含む) を "layer_exclusions" に残し、作り直しても同じ層になるようにする
+		if not spec.has("layer_exclusions"):
+			spec["layer_exclusions"] = spec["exclusions"]
 		fur = FloorFur.new()
 		fur.build(spec, initial_count, initial_count - initial_drawn, count + _sum(buried))
 		spec["fur"] = fur
+		# 層に埋もれた低い物 (敷物・台) の上にも 1 本ずつの毛を置き、層を手で取れるようにする (issue #133)。
+		# 人物の足元 ("keep_clear") は層が覆っても避ける
+		spec["exclusions"] = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool:
+				return footprint.get("keep_clear", false) or not fur.covers(footprint)
+		)
+		# 層が薄くなった後に落ちた毛も物の上面より下に入れない (_add_hair)
+		spec["low_objects"] = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool: return not spec["exclusions"].has(footprint)
+		)
 	var multimesh: MultiMesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
@@ -875,9 +927,27 @@ func _create_surface_bucket(
 	var colors: PackedColorArray = PackedColorArray()
 	colors.resize(count)
 
-	var piles := LooseHairPiles.new()
-	if spec.get("floor_fur", false) and fur == null and count > 0:
-		piles.build(spec, count, rng)
+	# 山の面を作らない床 (描く上限に収まる本数の床) では、毛を床から LooseHairPiles.LAYER_HEIGHT_M までの一様な層に重ねる
+	var layered: bool = spec.get("floor_fur", false) and fur == null
+	# 層より低い物 (敷物・床置きのスーツ掛けの台) の上にも毛を重ね、物を層に埋める。物の上では物の上面から層の上端までに
+	# 置く。人物の足元 ("keep_clear") と層より高い物の下は今までどおり避ける (issue #133)
+	var low_objects: Array = []
+	if layered:
+		if not spec.has("layer_exclusions"):
+			spec["layer_exclusions"] = spec["exclusions"]
+		low_objects = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool:
+				return (
+					not footprint.get("keep_clear", false)
+					and float(footprint.get("height", INF)) < LooseHairPiles.LAYER_HEIGHT_M
+				)
+		)
+		spec["exclusions"] = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool: return not low_objects.has(footprint)
+		)
+	# 後から足す毛 (猫が落とす毛) も低い物の上面に乗せる (_add_hair)。層の面の床は上の分岐で入れる
+	if fur == null:
+		spec["low_objects"] = low_objects
 	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot
@@ -885,14 +955,10 @@ func _create_surface_bucket(
 		_id_to_surface[hair_id] = surface_idx
 		_id_to_slot[hair_id] = slot
 
-		var xform: Transform3D
-		if piles.has_space():
-			var basis: Basis = random_hair_basis(rng)
-			var point: Vector3 = piles.sample(rng)
-			point.y += hair_lift(basis, _hair_aabb, rng)
-			xform = spec["transform"] * Transform3D(basis, point)
-		else:
-			xform = _random_hair_transform(spec, _hair_aabb, rng)
+		var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, rng)
+		if layered:
+			var bottom: float = maxf(0.0, LooseHairPiles.covered_height(xform.origin, low_objects))
+			xform.origin.y += bottom + rng.randf() * (LooseHairPiles.LAYER_HEIGHT_M - bottom)
 		var color: Color = (
 			pick_hair_color(rng)
 			if groups.is_empty()
@@ -922,5 +988,5 @@ func _create_surface_bucket(
 		"buried": buried,
 		"draw_cap": count,
 		"nearby": nearby,
-		"piled": piles.has_space(),
+		"piled": layered,
 	}

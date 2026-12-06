@@ -76,9 +76,19 @@ func _check_mansion_builder_default() -> void:
 	_check(layout.found_item_spots.size() == tuning.found_item_count, "探し物の置き場所数が一致する")
 	_check(progress.found_items.size() == tuning.found_item_count, "初期進捗の探し物数が一致する")
 	_check(progress.total_remaining_hairs() == tuning.hair_count, "毛の総本数が調整値と一致する")
+	# 物ごとの主な面 (座面・天面・前身頃) と、部屋ごとの床の面がそろう。ほかの面 (四方の面と扉の開口の床) は
+	# selfcheck_hair_fall.gd が確かめる
+	var primary_faces: int = 0
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if layout.find_surface(MansionBuilderScript.object_surface_id(obj.object_id)) != null:
+			primary_faces += 1
+	var room_floors: int = 0
+	for room: MansionLayout.RoomDef in layout.rooms:
+		if layout.find_surface(StringName("%s_floor" % room.room_id)) != null:
+			room_floors += 1
 	_check(
-		layout.surfaces.size() == tuning.room_count + tuning.object_count,
-		"表面数が部屋数 + 物の数と一致する",
+		primary_faces == tuning.object_count and room_floors == tuning.room_count,
+		"物ごとの主な面と部屋ごとの床の面がある (主な面 %d・床 %d)" % [primary_faces, room_floors],
 	)
 	var found_types: Dictionary = {}
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:

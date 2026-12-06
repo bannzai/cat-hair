@@ -7,6 +7,10 @@ extends RefCounted
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
 ## 屋敷レイアウト型スクリプト
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
+## 物の毛の面の決まり (上を向いた面か・壁に向いた面か・既製のモデルの実測の位置)
+const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
+## 降らせた毛を各面が受け止める割合の計算
+const HairFall := preload("res://scripts/mansion/hair_fall.gd")
 ## 建物進行データ型スクリプト
 const BuildingProgressScript := preload("res://scripts/data/building_progress.gd")
 ## 面ごとの毛データ型スクリプト
@@ -14,8 +18,11 @@ const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 ## 探し物進捗データ型スクリプト
 const FoundItemProgressScript := preload("res://scripts/data/found_item_progress.gd")
 
-## 床の毛分配重み。部屋全面を占める最大面積のため家具・布より大きく設定
+## 部屋ごとの毛の重みの合計に床が足す分 (部屋の合計は、これと部屋の物の weight の合計)。部屋全面を占める最大面積のため
+## 家具・布より大きく設定。部屋の中の面への分け方は HairFall が降らせた毛を受け止める量で決める
 const FLOOR_HAIR_WEIGHT: float = 2.5
+## 床・金属の台の面積あたりの毛の付きやすさ (物の weight と同じ尺度。毛が引っかからない硬い面で、木の机・棚の 1.0 と同じ)
+const HARD_SURFACE_DENSITY: float = 1.0
 ## 玄関の壁にスーツを掛ける床からの持ち上げ量 (m)。肩が立った人の目の高さにくるようにする
 const JACKET_WALL_LIFT_M: float = 0.30
 ## 住人の初期機嫌 (0.0 不機嫌 〜 1.0 ご機嫌の中間値。開始時点で増減の余地を残す)
@@ -57,6 +64,36 @@ const CHAIR_BACK_SIZE_RATIO: Vector3 = Vector3(1.0, 0.56, 0.16)
 const FRONT_FACING_BASIS: Basis = Basis(
 	Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, -1.0, 0.0)
 )
+## 毛の面の下端の高さ (物の高さに対する比率)。サイドボードの脚の部分 (床から高さの 1 割ほど) に縦の面の毛を浮かせない
+const SOLID_FACE_BOTTOM_RATIO: float = 0.12
+## 中まで詰まった物 (天板の下が箱の物) の、衝突体と縦の面に使う箱 (最小の角・最大の角。物の幅・高さ・奥行に対する比率で、
+## 底面の中心が原点)。サイドボード (ClassicConsole_01) は天板と前の幕板 (高さ 0.80〜0.96、前の面は奥行の 0.33 倍、
+## 側面は幅の 0.40 倍) だけで脚の間が空いている (glTF の三角形に横から当てた線が最初に当たる位置を 8x8 の格子で測った。PR #125)
+const SOLID_BOX_RATIOS: Dictionary = {
+	MansionLayoutScript.OBJECT_SIDEBOARD: [Vector3(-0.40, 0.78, -0.33), Vector3(0.40, 1.0, 0.33)],
+}
+## テーブルの天板の厚み (m)。MansionWorld の天板の衝突体と、天板の縁の毛の面の単一情報源。木製テーブルとして自然な強度に
+## 見える厚みで、モデルの天板の上面と衝突体の上面をそろえ、天板の下からは毛を遮らない
+const TABLE_TOP_THICKNESS_M: float = 0.08
+## 椅子に掛けたニットの、座面の前の縁から下へ垂らす長さ (物の高さに対する比率)。MansionWorld の KnitDrape と前の面の
+## 単一情報源。座面の高さ (KNIT_THROW の下端) の半分ほど垂らし、掛け布が座面に乗っているだけの板に見えないようにする
+const KNIT_DRAPE_LENGTH_RATIO: float = 0.2
+## スーツの袖の幅 (m)。MansionWorld の袖と、袖の毛の面の単一情報源。大人の上着の袖口の幅 (13〜15 cm) より少し細い見当で、
+## 上着の前身頃の幅に比べて袖と分かる太さ
+const SUIT_SLEEVE_WIDTH_M: float = 0.11
+## スーツの袖の中心を上着の中心から上げる量 (上着の高さに対する比率)。袖の長さ SUIT_SLEEVE_LENGTH_RATIO と合わせて、
+## 袖の下端を上着の裾にそろえ、上端をハンガーの横棒のすぐ下まで届かせる値
+const SUIT_SLEEVE_LIFT_RATIO: float = 0.05
+## スーツの袖の長さ (上着の高さに対する比率)
+const SUIT_SLEEVE_LENGTH_RATIO: float = 1.1
+## スーツの袖の奥行 (上着の奥行に対する比率)。前身頃の面より奥に収め、前から見て前身頃の毛に被らない値
+const SUIT_SLEEVE_DEPTH_RATIO: float = 0.7
+## 床に置くスーツ掛けの台の高さ (m)。MansionWorld の台と、台の上の毛の面の単一情報源。床に置く金属の台の板の厚みの見当
+const SUIT_RACK_BASE_HEIGHT_M: float = 0.04
+## 床に置くスーツ掛けの台の奥行 (物の奥行に対する比率)。上着の奥行 5.5 割より少し広く、上着が台からはみ出さずに立って見える
+const SUIT_RACK_BASE_DEPTH_RATIO: float = 0.6
+## 扉の開口の床の面の id の末尾 (隣り合う 2 部屋の id の後ろに付ける)
+const DOORWAY_SURFACE_SUFFIX: String = "doorway"
 ## 3 色分配で面インデックスに応じて主色・次点色へ割り振る比率 (3 色すべてが混ざりつつ偏りが見える値)
 const PRIMARY_COLOR_RATIO_STANDARD: float = 0.50
 ## 3 色分配で標準パターンの次点色へ割り振る比率
@@ -107,8 +144,10 @@ const MIN_OBJECT_FOOTPRINT_M: float = 0.5
 const MIN_OBJECT_OFFSET_LIMIT_M: float = 0.1
 ## 家具表面の毛配置範囲が極端に狭まらない最小幅 (m)
 const MIN_SURFACE_EXTENT_M: float = 0.3
-## ゼロ除算を防ぎつつ表面ごとに正の分配比率を保証する毛重みの下限
-const MIN_HAIR_WEIGHT: float = 0.01
+## ゼロ除算を防ぎつつ表面ごとに正の分配比率を保証する毛重みの下限。降らせる配分 (HairFall) では細い面 (肘掛けの上・袖) の
+## 重みが 0.001〜0.01 になるため、それより十分小さくし、下限で細い面の本数が広い面より密にならないようにする (issue #133。
+## 0.01 では既定の屋敷のどの面にも約 30 本が配られ、縦の細い面が上を向いた面より密になった)
+const MIN_HAIR_WEIGHT: float = 0.0001
 
 ## 屋敷 1 階の部屋名プリセット (先頭から順に使用し、9 部屋目以降は連番)
 const ROOM_PRESETS: Array[Dictionary] = [
@@ -187,7 +226,12 @@ static func build_layout(raw_tuning: MansionTuning) -> MansionLayout:
 	var layout: MansionLayout = MansionLayoutScript.new()
 	layout.tuning = safe_tuning
 	_build_rooms(layout, safe_tuning)
-	_build_objects_and_surfaces(layout, safe_tuning)
+	_build_doorway_surfaces(layout)
+	var faces: Dictionary = _build_objects_and_surfaces(layout, safe_tuning)
+	for surface: MansionLayout.SurfaceDef in layout.surfaces:
+		if surface.surface_type == MansionLayoutScript.SURFACE_FLOOR:
+			faces["densities"][surface.surface_id] = HARD_SURFACE_DENSITY
+	HairFall.assign_weights(layout, _room_budgets(layout), faces["densities"], faces["owners"])
 	_build_found_item_spots(layout, safe_tuning)
 	_configure_spawn(layout, safe_tuning)
 	return layout
@@ -252,15 +296,76 @@ static func _build_rooms(layout: MansionLayout, tuning: MansionTuning) -> void:
 			maxf(MIN_FLOOR_HAIR_EXTENT_M, room_width - 2.0 * MansionWorld.WALL_THICKNESS_M),
 			maxf(MIN_FLOOR_HAIR_EXTENT_M, room_width - 2.0 * MansionWorld.WALL_THICKNESS_M),
 		)
-		floor_surface.hair_weight = FLOOR_HAIR_WEIGHT
 		layout.surfaces.append(floor_surface)
 
 
-## 物を各部屋へ決定論的に配置し、それぞれの表面を登録する
-static func _build_objects_and_surfaces(layout: MansionLayout, tuning: MansionTuning) -> void:
+## 隣り合う部屋の間の扉の開口の床 (2 部屋の床の面の間に空く、壁の厚み 2 枚分の帯のうち扉の幅の所) を床の面として登録する。
+## 面は北か東の扉を持つ部屋に属し、id は「<その部屋の id>_<隣の部屋の id>_doorway」
+static func _build_doorway_surfaces(layout: MansionLayout) -> void:
+	var rooms_by_cell: Dictionary = {}
+	for room: MansionLayout.RoomDef in layout.rooms:
+		rooms_by_cell[Vector2i(room.grid_x, room.grid_z)] = room
+	for room: MansionLayout.RoomDef in layout.rooms:
+		var gap: float = 2.0 * MansionWorld.WALL_THICKNESS_M
+		if room.open_north:
+			_add_doorway_surface(
+				layout, room, rooms_by_cell[Vector2i(room.grid_x, room.grid_z + 1)],
+				Vector3(0.0, 0.0, -room.size.z * 0.5),
+				Vector2(MansionWorld.door_opening_width(room.size.x), gap),
+			)
+		if room.open_east:
+			_add_doorway_surface(
+				layout, room, rooms_by_cell[Vector2i(room.grid_x + 1, room.grid_z)],
+				Vector3(room.size.x * 0.5, 0.0, 0.0),
+				Vector2(gap, MansionWorld.door_opening_width(room.size.z)),
+			)
+
+
+## 部屋 room と隣の部屋 neighbor の間の開口の床の面 (room の中心から offset の所、全幅 extents) を登録する
+static func _add_doorway_surface(
+	layout: MansionLayout,
+	room: MansionLayout.RoomDef,
+	neighbor: MansionLayout.RoomDef,
+	offset: Vector3,
+	extents: Vector2,
+) -> void:
+	var surface: MansionLayout.SurfaceDef = MansionLayoutScript.SurfaceDef.new()
+	surface.surface_id = StringName(
+		"%s_%s_%s" % [String(room.room_id), String(neighbor.room_id), DOORWAY_SURFACE_SUFFIX]
+	)
+	surface.room_id = room.room_id
+	surface.surface_type = MansionLayoutScript.SURFACE_FLOOR
+	surface.center = Vector3(room.center.x, 0.0, room.center.z) + offset
+	surface.extents = extents
+	layout.surfaces.append(surface)
+
+
+## 部屋ごとの毛の重みの合計 (room_id -> float)。床の FLOOR_HAIR_WEIGHT と、部屋に置いた物の種類の weight の合計
+static func _room_budgets(layout: MansionLayout) -> Dictionary:
+	var budgets: Dictionary = {}
+	for room: MansionLayout.RoomDef in layout.rooms:
+		budgets[room.room_id] = FLOOR_HAIR_WEIGHT
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		var weight: float = float(preset_for_kind(obj.object_kind)["weight"])
+		budgets[obj.room_id] = float(budgets[obj.room_id]) + weight
+	return budgets
+
+
+## 物の種類 object_kind の OBJECT_PRESETS の要素 (無ければ空の辞書)
+static func preset_for_kind(object_kind: StringName) -> Dictionary:
+	for preset: Dictionary in OBJECT_PRESETS:
+		if preset["kind"] == object_kind:
+			return preset
+	return {}
+
+
+## 物を各部屋へ決定論的に配置し、それぞれの毛の面を登録する。
+## 戻り値は {"densities": 物の面 id -> 面積あたりの付きやすさ, "owners": 物の面 id -> 面を持つ物 (ObjectDef)}
+static func _build_objects_and_surfaces(layout: MansionLayout, tuning: MansionTuning) -> Dictionary:
+	var faces: Dictionary = {"densities": {}, "owners": {}}
 	var room_count: int = layout.rooms.size()
 	if room_count == 0 or tuning.object_count <= 0:
-		return
+		return faces
 	var per_room_counts: Array[int] = []
 	per_room_counts.resize(room_count)
 	per_room_counts.fill(0)
@@ -336,43 +441,48 @@ static func _build_objects_and_surfaces(layout: MansionLayout, tuning: MansionTu
 			obj.position.y += JACKET_WALL_LIFT_M
 		obj.rotation_y = rot_y
 		layout.objects.append(obj)
+		_add_object_surfaces(layout, room, obj, float(preset["weight"]), faces)
+	return faces
 
+
+## 物 obj の毛が付く面 (object_local_faces のうち、壁に向いた面・壁に掛けた物の後ろ向きの面と台を除く面) を layout に登録し、
+## faces の "densities" に面積あたりの付きやすさ (面の素材。物の種類の weight か、金属の台なら HARD_SURFACE_DENSITY) を、
+## "owners" に物を記録する
+static func _add_object_surfaces(
+	layout: MansionLayout,
+	room: MansionLayout.RoomDef,
+	obj: MansionLayout.ObjectDef,
+	object_weight: float,
+	faces: Dictionary,
+) -> void:
+	var object_basis: Basis = Basis(Vector3.UP, obj.rotation_y)
+	var primary: bool = true
+	for local_face: Dictionary in object_local_faces(obj.object_kind, obj.size):
 		var surface: MansionLayout.SurfaceDef = MansionLayoutScript.SurfaceDef.new()
-		surface.surface_id = object_surface_id(obj.object_id)
+		surface.surface_id = object_face_surface_id(obj.object_id, local_face["name"])
 		surface.room_id = room.room_id
-		surface.surface_type = obj.surface_type
-		var local_face: Dictionary = object_surface_local_face(obj.object_kind, obj.size)
-		var object_basis: Basis = Basis(Vector3.UP, obj.rotation_y)
+		surface.surface_type = local_face.get("type", obj.surface_type)
 		surface.center = obj.position + object_basis * (local_face["center"] as Vector3)
 		surface.basis = object_basis * (local_face["basis"] as Basis)
-		var face_size: Vector2 = local_face["size"]
-		surface.extents = Vector2(
-			maxf(MIN_SURFACE_EXTENT_M, face_size.x * SURFACE_HAIR_EXTENT_RATIO),
-			maxf(MIN_SURFACE_EXTENT_M, face_size.y * SURFACE_HAIR_EXTENT_RATIO),
+		surface.extents = (local_face["size"] as Vector2) * SURFACE_HAIR_EXTENT_RATIO
+		if primary:
+			# 主な面 (座面・天面・前身頃) は、狭い部屋で物が縮んでも毛を散らす幅が残るよう下限を付ける。
+			# ほかの面は肘掛けの上のように細い面があり、下限で広げると物の外に毛が浮くため付けない
+			surface.extents = surface.extents.max(Vector2.ONE * MIN_SURFACE_EXTENT_M)
+		elif (
+			ObjectFaceRules.faces_wall(room, surface)
+			or (obj.wall_mounted and (
+				(local_face["basis"] as Basis).y.z < -0.5 or local_face["name"] == &"base_top"
+			))
+		):
+			# 壁に掛けた物の後ろ向きの面は、壁との間が空いていても見えず手が届かない。壁に掛けた物には台が無い
+			continue
+		primary = false
+		faces["densities"][surface.surface_id] = (
+			HARD_SURFACE_DENSITY if local_face.has("type") else object_weight
 		)
-		surface.hair_weight = float(preset["weight"])
+		faces["owners"][surface.surface_id] = obj
 		layout.surfaces.append(surface)
-
-	_spread_entrance_hairs(layout)
-
-
-## 玄関の各面に、布への付きやすさと広さの両方に応じて毛を配る。
-## 初期構築時の重みを素材の係数として一度だけ広さで換算し、玄関全体が受け持つ本数を保つ。
-static func _spread_entrance_hairs(layout: MansionLayout) -> void:
-	var entrance_surfaces: Array[MansionLayout.SurfaceDef] = []
-	var original_weight: float = 0.0
-	var weighted_area: float = 0.0
-	for surface: MansionLayout.SurfaceDef in layout.surfaces:
-		if surface.room_id == layout.rooms[0].room_id:
-			entrance_surfaces.append(surface)
-			original_weight += surface.hair_weight
-			var density: float = surface.hair_weight
-			if surface.surface_type == MansionLayoutScript.SURFACE_FLOOR:
-				density = 1.0
-			surface.hair_weight = surface.extents.x * surface.extents.y * density
-			weighted_area += surface.hair_weight
-	for surface: MansionLayout.SurfaceDef in entrance_surfaces:
-		surface.hair_weight *= original_weight / weighted_area
 
 
 ## 衝突あり家具がいずれかの開口ドア正面通路と重なっているか判定する
@@ -443,10 +553,10 @@ static func _keep_clear_of_open_doors(
 static func _build_found_item_spots(layout: MansionLayout, tuning: MansionTuning) -> void:
 	if layout.surfaces.is_empty() or tuning.found_item_count <= 0:
 		return
+	# 探し物は物ごとの主な面 (座面・天面・前身頃) に埋める。背面や肘掛けの上には埋めない
 	var candidate_surfaces: Array[MansionLayout.SurfaceDef] = []
-	for surface: MansionLayout.SurfaceDef in layout.surfaces:
-		if surface.surface_type != MansionLayoutScript.SURFACE_FLOOR:
-			candidate_surfaces.append(surface)
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		candidate_surfaces.append(layout.find_surface(object_surface_id(obj.object_id)))
 	if candidate_surfaces.is_empty():
 		candidate_surfaces = layout.surfaces
 
@@ -565,8 +675,36 @@ static func object_surface_id(object_id: StringName) -> StringName:
 	return StringName("%s_surface" % String(object_id))
 
 
-## 物の種別と大きさから、毛が乗る面を物の局所座標 (底面中心が原点・回転前) で返す。
-## 戻り値は {"center": 面の中心 Vector3, "basis": 面の向き Basis (局所 +Y が法線), "size": 面の全幅 Vector2}。
+## 物の face_name の面の表面の id を返す。主な面 (face_name が空) は object_surface_id と同じ id にし、
+## 面が 1 つだった頃の保存データの面の id と変わらないようにする
+static func object_face_surface_id(object_id: StringName, face_name: StringName) -> StringName:
+	if face_name.is_empty():
+		return object_surface_id(object_id)
+	return StringName("%s_%s" % [String(object_surface_id(object_id)), String(face_name)])
+
+
+## 物の種別と大きさから、毛が乗る面の一覧を物の局所座標 (底面中心が原点・回転前・前が +Z) で返す。先頭が主な面
+## (object_surface_local_face)。要素は object_surface_local_face の戻り値の形で、金属の台の上の面だけ "type" (面の種類) を持つ。
+## 壁に向いた面・壁に掛けた物の後ろ向きの面と台を除くのは呼び出し側 (_add_object_surfaces)
+static func object_local_faces(object_kind: StringName, object_size: Vector3) -> Array[Dictionary]:
+	var faces: Array[Dictionary] = [object_surface_local_face(object_kind, object_size)]
+	for spec: Dictionary in _extra_face_specs(object_kind, object_size):
+		faces.append(_face_from_corners(spec, object_size))
+	if object_kind == MansionLayoutScript.OBJECT_SUIT_RACK:
+		# 床に置くスーツ掛けの金属の台の上面 (MansionWorld の Base)。毛を受ける硬い面で、柱の所も含めた全面
+		faces.append({
+			"name": &"base_top",
+			"type": MansionLayoutScript.SURFACE_FURNITURE,
+			"center": Vector3(0.0, SUIT_RACK_BASE_HEIGHT_M, 0.0),
+			"basis": Basis.IDENTITY,
+			"size": Vector2(object_size.x, object_size.z * SUIT_RACK_BASE_DEPTH_RATIO),
+		})
+	return faces
+
+
+## 物の主な面 (座面・天面・前身頃) を、物の局所座標 (底面中心が原点・回転前) で返す。
+## 戻り値は {"name": 面の名前 (主な面は空), "center": 面の中心 Vector3, "basis": 面の向き Basis (局所 +Y が法線),
+## "size": 面の全幅 Vector2}。
 ## 面の位置は MansionWorld が描くメッシュの面そのもの (上の比率の定数を両方が使う)
 static func object_surface_local_face(object_kind: StringName, object_size: Vector3) -> Dictionary:
 	var width: float = object_size.x
@@ -579,6 +717,7 @@ static func object_surface_local_face(object_kind: StringName, object_size: Vect
 			(SOFA_BACKREST_OFFSET_RATIO + SOFA_BACKREST_DEPTH_RATIO * 0.5) * depth
 		)
 		return {
+			"name": &"",
 			"center": Vector3(
 				0.0, height * SOFA_SEAT_HEIGHT_RATIO, (back_front_z + depth * 0.5) * 0.5
 			),
@@ -589,6 +728,7 @@ static func object_surface_local_face(object_kind: StringName, object_size: Vect
 		# 上着の前身頃 (物の前 +Z を向く縦の面)
 		var jacket_size: Vector3 = SUIT_JACKET_SIZE_RATIO * object_size
 		return {
+			"name": &"",
 			"center": SUIT_JACKET_CENTER_RATIO * object_size + Vector3(0.0, 0.0, jacket_size.z * 0.5),
 			"basis": FRONT_FACING_BASIS,
 			"size": Vector2(jacket_size.x, jacket_size.y),
@@ -602,6 +742,7 @@ static func object_surface_local_face(object_kind: StringName, object_size: Vect
 		)
 		var throw_front_z: float = throw_center.z + throw_size.z * 0.5
 		return {
+			"name": &"",
 			"center": Vector3(
 				0.0, throw_center.y + throw_size.y * 0.5, (back_front_z + throw_front_z) * 0.5
 			),
@@ -609,9 +750,121 @@ static func object_surface_local_face(object_kind: StringName, object_size: Vect
 			"size": Vector2(throw_size.x, throw_front_z - back_front_z),
 		}
 	return {
+		"name": &"",
 		"center": Vector3(0.0, height, 0.0),
 		"basis": Basis.IDENTITY,
 		"size": Vector2(width, depth),
+	}
+
+
+## 物の主な面以外の面 (背もたれ・肘掛けの上・側面・前の面・背面) の、_face_from_corners が読む形の一覧。
+## 既製のモデルの面は ObjectFaceRules.measured_extra_specs、箱の物は SOLID_BOX_RATIOS、
+## MansionWorld が描く自作の形 (ニットの垂れ・上着の袖と背・テーブルの天板) に合わせる面は形の比率の定数から作る
+static func _extra_face_specs(object_kind: StringName, object_size: Vector3) -> Array[Dictionary]:
+	var specs: Array[Dictionary] = []
+	specs.assign(ObjectFaceRules.measured_extra_specs(object_kind))
+	if SOLID_BOX_RATIOS.has(object_kind):
+		var box: Array = SOLID_BOX_RATIOS[object_kind]
+		var box_min: Vector3 = box[0]
+		specs.append_array(_box_side_specs(
+			Vector3(box_min.x, maxf(box_min.y, SOLID_FACE_BOTTOM_RATIO), box_min.z), box[1]
+		))
+	if object_kind == MansionLayoutScript.OBJECT_KNIT_CHAIR:
+		# 座面の前の縁から垂らしたニット (MansionWorld の KnitDrape) の前の面。
+		# 垂れの厚みは掛け布の厚み (高さの比率) と同じ長さで、奥行の比率に直して足す
+		var front_z: float = (
+			KNIT_THROW_CENTER_RATIO.z + KNIT_THROW_SIZE_RATIO.z * 0.5
+			+ KNIT_THROW_SIZE_RATIO.y * object_size.y / object_size.z
+		)
+		var top_y: float = KNIT_THROW_CENTER_RATIO.y + KNIT_THROW_SIZE_RATIO.y * 0.5
+		var half_x: float = KNIT_THROW_SIZE_RATIO.x * 0.5
+		specs.append(ObjectFaceRules.rect_spec(
+			&"front",
+			Vector3(-half_x, top_y - KNIT_DRAPE_LENGTH_RATIO, front_z),
+			Vector3(half_x, top_y - KNIT_DRAPE_LENGTH_RATIO, front_z),
+			Vector3(-half_x, top_y, front_z),
+			Vector3.BACK,
+		))
+	elif object_kind == MansionLayoutScript.OBJECT_SUIT_RACK:
+		specs.append_array(_suit_extra_face_specs(object_size))
+	elif object_kind == MansionLayoutScript.OBJECT_TABLE:
+		# 天板 (MansionWorld の TableTop。厚み TABLE_TOP_THICKNESS_M) の前後左右の縁
+		var bottom_y: float = 1.0 - TABLE_TOP_THICKNESS_M / object_size.y
+		specs.append_array(_box_side_specs(Vector3(-0.5, bottom_y, -0.5), Vector3(0.5, 1.0, 0.5)))
+	return specs
+
+
+## スーツ掛けの上着の背と、左右の袖 (MansionWorld の SleeveLeft / SleeveRight) の前と外側の面
+static func _suit_extra_face_specs(object_size: Vector3) -> Array[Dictionary]:
+	var jacket_size: Vector3 = SUIT_JACKET_SIZE_RATIO
+	var jacket_bottom: float = SUIT_JACKET_CENTER_RATIO.y - jacket_size.y * 0.5
+	var jacket_top: float = SUIT_JACKET_CENTER_RATIO.y + jacket_size.y * 0.5
+	var specs: Array[Dictionary] = [
+		ObjectFaceRules.rect_spec(
+			&"back",
+			Vector3(-jacket_size.x * 0.5, jacket_bottom, -jacket_size.z * 0.5),
+			Vector3(jacket_size.x * 0.5, jacket_bottom, -jacket_size.z * 0.5),
+			Vector3(-jacket_size.x * 0.5, jacket_top, -jacket_size.z * 0.5),
+			Vector3.FORWARD,
+		),
+	]
+	var sleeve_width: float = SUIT_SLEEVE_WIDTH_M / object_size.x
+	var sleeve_center_y: float = SUIT_JACKET_CENTER_RATIO.y + jacket_size.y * SUIT_SLEEVE_LIFT_RATIO
+	var sleeve_half_y: float = jacket_size.y * SUIT_SLEEVE_LENGTH_RATIO * 0.5
+	var sleeve_half_z: float = jacket_size.z * SUIT_SLEEVE_DEPTH_RATIO * 0.5
+	for side: float in [-1.0, 1.0]:
+		var inner_x: float = side * jacket_size.x * 0.5
+		var outer_x: float = side * (jacket_size.x * 0.5 + sleeve_width)
+		var prefix: String = "sleeve_left" if side < 0.0 else "sleeve_right"
+		specs.append(ObjectFaceRules.rect_spec(
+			StringName(prefix + "_front"),
+			Vector3(inner_x, sleeve_center_y - sleeve_half_y, sleeve_half_z),
+			Vector3(outer_x, sleeve_center_y - sleeve_half_y, sleeve_half_z),
+			Vector3(inner_x, sleeve_center_y + sleeve_half_y, sleeve_half_z),
+			Vector3.BACK,
+		))
+		specs.append(ObjectFaceRules.rect_spec(
+			StringName(prefix + "_outer"),
+			Vector3(outer_x, sleeve_center_y - sleeve_half_y, -sleeve_half_z),
+			Vector3(outer_x, sleeve_center_y - sleeve_half_y, sleeve_half_z),
+			Vector3(outer_x, sleeve_center_y + sleeve_half_y, -sleeve_half_z),
+			Vector3(side, 0.0, 0.0),
+		))
+	return specs
+
+
+## 比率の箱 (最小の角 low・最大の角 high) の前・背・左・右の 4 つの縦の面の、_face_from_corners が読む形の一覧
+static func _box_side_specs(low: Vector3, high: Vector3) -> Array[Dictionary]:
+	return [
+		ObjectFaceRules.rect_spec(&"front", Vector3(low.x, low.y, high.z),
+			Vector3(high.x, low.y, high.z), Vector3(low.x, high.y, high.z), Vector3.BACK),
+		ObjectFaceRules.rect_spec(&"back", Vector3(low.x, low.y, low.z),
+			Vector3(high.x, low.y, low.z), Vector3(low.x, high.y, low.z), Vector3.FORWARD),
+		ObjectFaceRules.rect_spec(&"side_left", Vector3(low.x, low.y, low.z),
+			Vector3(low.x, low.y, high.z), Vector3(low.x, high.y, low.z), Vector3.LEFT),
+		ObjectFaceRules.rect_spec(&"side_right", Vector3(high.x, low.y, low.z),
+			Vector3(high.x, low.y, high.z), Vector3(high.x, high.y, low.z), Vector3.RIGHT),
+	]
+
+
+## 比率の長方形の面 spec を、大きさ object_size の物の局所座標の面 (object_local_faces の要素の形) にする。
+## 面の局所 X / Z は 2 辺の向き、局所 +Y は spec の "out" の側を向く法線
+static func _face_from_corners(spec: Dictionary, object_size: Vector3) -> Dictionary:
+	var corners: Array = spec["corners"]
+	var corner: Vector3 = (corners[0] as Vector3) * object_size
+	var edge_a: Vector3 = (corners[1] as Vector3) * object_size - corner
+	var edge_b: Vector3 = (corners[2] as Vector3) * object_size - corner
+	var axis_x: Vector3 = edge_a.normalized()
+	var axis_z: Vector3 = edge_b.normalized()
+	var normal: Vector3 = axis_z.cross(axis_x)
+	if normal.dot(spec["out"]) < 0.0:
+		axis_x = -axis_x
+		normal = -normal
+	return {
+		"name": spec["name"],
+		"center": corner + edge_a * 0.5 + edge_b * 0.5,
+		"basis": Basis(axis_x, normal, axis_z),
+		"size": Vector2(edge_a.length(), edge_b.length()),
 	}
 
 

@@ -1,70 +1,32 @@
 class_name LooseHairPiles
 extends RefCounted
-## 床の空いている場所に個々の毛を重ねるための塊の中心と半径。描画と取得の対象は個々の毛だけ。
+## 床に個々の毛を重ねる層の決まり (照準が最初に当たる根元・家具の下を空ける範囲) と、描き方の比較 (comparison) の画面が
+## 床に並べる毛の塊の間隔。屋敷の床では、毛を物の無い所に床から LAYER_HEIGHT_M までの一様な層で重ね、塊にしない
+## (下に物の無い盛り上がりを作らない。issue #133)。
 
-## 6 m 幅の部屋を約 5 区画に分け、家具の間に床板が見える距離を残す (m)。
+## 比較の画面の塊の間隔。6 m 幅の部屋を約 5 区画に分け、家具の間に床板が見える距離を残す (m)
 const SPACING: float = 1.15
-## 大きい塊でも隣の区画や家具へ食い込まない半径 (m)。
+## 比較の画面の塊が隣の区画や家具へ食い込まない半径 (m)
 const MAX_RADIUS: float = 0.20
-## 中心を区画の中央約 1/3 でずらす。端からこの割合を空け、狭い床の外に毛を置かない。
+## 比較の画面の塊の中心を区画の中央約 1/3 でずらす。端からこの割合を空け、狭い床の外に毛を置かない
 const CELL_MARGIN: float = 0.32
 ## 根元の近くを通る照準が手前の毛を拾う幅 (m)。
 const HIT_RADIUS: float = 0.012
-## 根元の持ち上げを含めて、照準の候補を調べる高さの上限。
+## 屋敷の床に重ねる毛の層の厚み (m)。床に置くスーツ掛けの台の高さ (MansionBuilder.SUIT_RACK_BASE_HEIGHT_M 0.04 m) より
+## 厚くし、台と物の足元を毛に埋もれさせる。まわりより 10 cm 以上高い盛り上がりを作らない厚み
+const LAYER_HEIGHT_M: float = 0.05
+## 根元の持ち上げを含めて、照準の候補を調べる高さの上限。比較の画面の塊 (半径 MAX_RADIUS) の上まで調べ、屋敷の床の層
+## (LAYER_HEIGHT_M と根元を浮かせる高さ) もこの中に収まる
 const MAX_HEIGHT: float = MAX_RADIUS + 0.02
 
-## 家具を避けて床に置ける塊の中心。
-var _centers := PackedVector2Array()
-## 各中心へ毛を割り当てる抽選の重み。
-var _weights := PackedFloat32Array()
-## 割当本数に応じた底面の長半径 (m)。
-var _radii := PackedFloat32Array()
 
-
-## 家具の際では塊全体が収まる場所を使う。十分な空きがない床は通常の配置に戻す。
-func build(spec: Dictionary, count: int, rng: RandomNumberGenerator) -> void:
-	_centers.clear()
-	_weights.clear()
-	_radii.clear()
-	var low: Vector2 = spec["rect_min"]
-	var size: Vector2 = spec["rect_max"] - low
-	var grid := Vector2i((size / SPACING).floor()).max(Vector2i.ONE)
-	var step := size / Vector2(grid)
-	var weight_sum: float = 0.0
-	for z: int in range(grid.y):
-		for x: int in range(grid.x):
-			var offset := Vector2(rng.randf_range(CELL_MARGIN, 1.0 - CELL_MARGIN),
-				rng.randf_range(CELL_MARGIN, 1.0 - CELL_MARGIN))
-			var center: Vector2 = low + (Vector2(x, z) + offset) * step
-			var world: Vector3 = spec["transform"] * Vector3(center.x, 0, center.y)
-			if is_excluded(world, spec["exclusions"], MAX_RADIUS):
-				continue
-			_centers.append(center)
-			# 二乗した重みで最大 16 倍の差をつけ、100 本取ると形が変わる小さな塊も作る。
-			var weight: float = rng.randf_range(0.25, 1.0)
-			_weights.append(weight * weight)
-			weight_sum += weight * weight
-	var radius_limit := minf(MAX_RADIUS, minf(step.x, step.y) * CELL_MARGIN)
-	for weight: float in _weights:
-		# 半径は 600 本なら約 7 cm。100 本取った差と、根元の重なりを横から比べられる大きさ。
-		_radii.append(minf(radius_limit, sqrt(count * weight / weight_sum) * 0.0028))
-
-
-## 空き場所のある床だけが塊を持つ。
-func has_space() -> bool:
-	return not _centers.is_empty()
-
-
-## 半径を均等に引いて中心ほど密にし、楕円の周辺に向かって低くなる塊にする。
-## 玄関の横からの撮影で、面積を均等にした配置では中心にも床板が透けた。
-func sample(rng: RandomNumberGenerator) -> Vector3:
-	var index: int = rng.rand_weighted(_weights)
-	var radial: float = rng.randf()
-	var angle: float = rng.randf_range(0.0, TAU)
-	var radius: float = _radii[index]
-	# 真円を避け、幅と高さを長半径の約 8 割にして、横からも毛の重なりが見えるようにする。
-	var point: Vector2 = _centers[index] + Vector2(cos(angle), 0.82 * sin(angle)) * radial * radius
-	return Vector3(point.x, rng.randf() * radius * 0.86 * (1.0 - radial * radial), point.y)
+## world が入る範囲 (exclusions の要素の形) のうち、いちばん高い物の高さ "height" (m)。どの範囲にも入らなければ -1
+static func covered_height(world: Vector3, exclusions: Array) -> float:
+	var height: float = -1.0
+	for exclusion: Dictionary in exclusions:
+		if is_excluded(world, [exclusion]):
+			height = maxf(height, float(exclusion.get("height", 0.0)))
+	return height
 
 
 ## 家具の向きに合わせた矩形までの余白を調べる。単独の毛は根元、塊は外周までを空ける。

@@ -29,9 +29,12 @@ const SMALL_BUDGET: int = 10
 const FUR_FLOOR_SIZE := Vector2(2.0, 2.0)
 ## この床で毛の層が最も厚くなる本数。
 const SATURATED_COUNT := ceili(FUR_FLOOR_SIZE.x * FUR_FLOOR_SIZE.y * FloorFur.FULL_DENSITY)
-## 屋敷を組む検証で使う描く本数の上限。既定の屋敷 (4 部屋・数十の面) の全部の面に数本ずつ配られて描く毛が残り、
-## 吸引車が 1 面で触れる本数 (max_hairs) より描いている毛が少ない面ができて埋もれた毛の経路を通る本数
-const WORLD_BUDGET: int = 100
+## 屋敷を組む検証で使う描く本数の上限。既定の屋敷 (4 部屋・物 16 個の四方の面と扉の開口の床で百数十の面。issue #133) の
+## 全部の面に数本ずつ配られて描く毛が残り、吸引車が 1 面で触れる本数 (max_hairs) より描いている毛が少ない面ができて
+## 埋もれた毛の経路を通る本数
+const WORLD_BUDGET: int = 250
+## 埋もれた毛が描いている毛より少ない屋敷の毛の本数 (描く上限 WORLD_BUDGET より 50 本多い)
+const FEW_BURIED_HAIR_COUNT: int = WORLD_BUDGET + 50
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null
@@ -68,42 +71,53 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_remove_buried_out_of_range()
 	# 埋もれた毛が十分にある屋敷と、描いている毛より少ない屋敷 (描き足しで先に尽きやすい) の両方で確かめる
 	suite._check_room_tool_takes_buried(6000)
-	suite._check_room_tool_takes_buried(130)
+	suite._check_room_tool_takes_buried(FEW_BURIED_HAIR_COUNT)
 	suite._check_robot_pick_takes_buried()
 	suite._check_drop_on_fully_drawn_surface()
 	suite._check_bench_budget_rules()
 
 
-## 同じ床に家具を置く前後で、塊の外周までの余白と、置ける場所がなくなる場合を確かめる。
+## 描く上限に収まる本数の床は、毛を塊にせず床から LooseHairPiles.LAYER_HEIGHT_M までの一様な層に重ねるか (issue #133)。
+## 根元はどれも床の範囲に収まり、高さは層の厚みと毛を浮かせる高さ (毛の長さの半分) の和を超えない。床を 4 つに分けた
+## どの区画にも 1/4 に近い本数がある
 func _check_loose_pile_space() -> void:
-	var piles := LooseHairPiles.new()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 97
-	# 幅 2 m の家具の右隣に、根元なら置ける幅 10 cm の床を用意する。
-	var strip := {
-		"transform": Transform3D.IDENTITY, "rect_min": Vector2(1.02, -0.05),
-		"rect_max": Vector2(1.12, 0.05), "exclusions": []
-	}
-	piles.build(strip, 200, rng)
-	_check(piles.has_space(), "家具のない床には毛の塊を置ける")
-	# 多数の毛を置くときも、塊の裾まで幅 10 cm の床に収まる。
-	piles.build(strip, 99999, rng)
-	var within_floor: bool = true
-	for _sample: int in range(1000):
-		var root := piles.sample(rng)
-		if (root.x < strip["rect_min"].x or root.x > strip["rect_max"].x
-				or root.z < strip["rect_min"].y or root.z > strip["rect_max"].y):
-			within_floor = false
-			break
-	_check(within_floor, "狭い床の塊も根元が床の外に出ない")
+	var field := HairFieldScript.new()
+	field.draw_budget = 4000
+	field.add_oriented_surface("floor", Transform3D.IDENTITY, FUR_FLOOR_SIZE, 1.0, [], true)
+	field.populate_with_group_counts(
+		_counts([PackedInt32Array([2000, 0, 0])]), HairFieldScript.DEFAULT_SEED
+	)
+	var quarters: PackedInt32Array = [0, 0, 0, 0]
+	var inside: bool = true
+	var top: float = 0.0
+	for slot: int in range(field.get_surface_visible_instance_count(0)):
+		var root: Vector3 = field.get_hair_transform(field.get_hair_id_at_slot(0, slot)).origin
+		inside = (
+			inside and absf(root.x) <= FUR_FLOOR_SIZE.x * 0.5
+			and absf(root.z) <= FUR_FLOOR_SIZE.y * 0.5
+		)
+		top = maxf(top, root.y)
+		quarters[int(root.x > 0.0) + 2 * int(root.z > 0.0)] += 1
+	var lift_limit: float = HairFieldScript.HairLook.HAIR_LENGTH_M * 0.5 + 0.002
+	_check(inside and top <= LooseHairPiles.LAYER_HEIGHT_M + lift_limit,
+		"描く上限に収まる床の毛は床の範囲に収まり、層の厚みより高く盛り上がらない (最高 %.3f m)" % top)
+	var even: bool = true
+	for count: int in quarters:
+		even = even and absf(count - 500) < 100
+	_check(even, "描く上限に収まる床の毛は塊にならず、床の 4 つの区画に同じくらいずつ重なる (%s)" % [quarters])
+	_check(LooseHairPiles.LAYER_HEIGHT_M > MansionBuilder.SUIT_RACK_BASE_HEIGHT_M
+		and FloorFur.LAYER_HEIGHT_M > MansionBuilder.SUIT_RACK_BASE_HEIGHT_M,
+		"床の毛の層の厚み (1 本ずつ描く %.2f m・層の面 %.2f m) は床置きのスーツ掛けの台 (%.2f m) より厚い"
+		% [
+			LooseHairPiles.LAYER_HEIGHT_M, FloorFur.LAYER_HEIGHT_M,
+			MansionBuilder.SUIT_RACK_BASE_HEIGHT_M,
+		])
+	field.free()
 	var furniture := [{"inverse": Transform3D.IDENTITY, "half": Vector2.ONE}]
-	strip["exclusions"] = furniture
-	piles.build(strip, 200, rng)
-	_check(not piles.has_space(), "家具際に塊の半径分の余白がない床は、塊を置けない")
 	_check(not LooseHairPiles.is_excluded(Vector3(1.1, 0, 0), furniture)
 		and LooseHairPiles.is_excluded(Vector3(1.1, 0, 0), furniture, 0.2)
 		and not LooseHairPiles.is_excluded(Vector3(1.21, 0, 0), furniture, 0.2),
-		"家具から 10 cm で単独の毛は置けて、余白 20 cm の塊は 21 cm 離れると置ける")
+		"家具から 10 cm の所は家具の範囲の外で、余白 20 cm を足すと 21 cm 離れた所から外になる")
 
 
 ## 高さ 12.5 cm の根元を真上から狙い、手がちょうど届く距離と照準の幅の内外を確かめる。
@@ -718,7 +732,7 @@ static func _surface_counts_match(state: Node, world: MansionWorld) -> bool:
 	return true
 
 
-## 吸引車が埋もれた毛からも取る時、GameState と HairField の本数が面ごと・色ごとに合うか (hair_count 本の屋敷。130 本では
+## 吸引車が埋もれた毛からも取る時、GameState と HairField の本数が面ごと・色ごとに合うか (hair_count 本の屋敷。FEW_BURIED_HAIR_COUNT 本では
 ## 埋もれた毛が描いている毛より少なく、描いている毛を先に消すと描き足しが計画した埋もれた毛を使い切る)
 func _check_room_tool_takes_buried(hair_count: int) -> void:
 	var state: Node = _make_budget_state(hair_count)
