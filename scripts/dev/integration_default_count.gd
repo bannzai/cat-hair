@@ -15,6 +15,10 @@ const PilePick := preload("res://scripts/dev/floor_pile_pick.gd")
 const MIN_HAIRS_IN_RANGE: int = 2
 ## 取りこぼしの抽選の乱数のシード (結果を固定する)
 const TOOL_RNG_SEED: int = 20261127
+## 塊を調べる床の区画の幅 (m)。20 cm では、通り道 (FloorDrift.PATH_LEVEL 0.5 倍) の区画の見込みが 7 本ほどで、塊の無い床
+## でも偶然の多い区画が平均の 2.5 倍を超えた (issue #140。CI run 47710674492 で、最多の区画の中の 21 本が区画の中に散らばって
+## いることを確かめた)。40 cm にして区画あたりの本数を 4 倍にし、偶然の揺れを小さくする
+const PILE_CELL_M: float = 0.4
 ## 道具を買う時に持たせるお金 (粘着ローラーの値段より多い額)
 const TEST_MONEY: int = 1000
 ## 脚の間が開いた物の下を狙う時に、物の縁から立つ所までの水平の距離 (m)。天板の下を見通せ、手の届く距離に収まる長さ
@@ -126,7 +130,7 @@ func _verify_fresh_counts(main: Node3D, game_state: Node) -> void:
 
 
 ## 玄関ホールの床の毛が塊にならず、床から層に重なるか (issue #133)。根元はどれも床から、吹きだまりで厚くした層の上端と
-## 毛を浮かせる高さの和より低い。20 cm 四方ごとの本数を吹きだまりの倍率 (FloorDrift。issue #135。横に流した分を含めた
+## 毛を浮かせる高さの和より低い。PILE_CELL_M 四方ごとの本数を吹きだまりの倍率 (FloorDrift。issue #135。横に流した分を含めた
 ## 見込み _expected_shape) で割ったばらつきが、
 ## 塊のある床 (区画の本数が平均の数倍) より小さい
 func _verify_individual_piles(main: Node3D) -> void:
@@ -138,7 +142,7 @@ func _verify_individual_piles(main: Node3D) -> void:
 		var point: Vector3 = field.get_hair_transform(id).origin
 		if point.y > highest.y:
 			highest = point
-		var cell := Vector2i((Vector2(point.x, point.z) / 0.2).floor())
+		var cell := Vector2i((Vector2(point.x, point.z) / PILE_CELL_M).floor())
 		counts[cell] = counts.get(cell, 0) + 1
 	if highest.is_finite():
 		var hit: Dictionary = field.intersect_surfaces(highest + Vector3.UP * 0.5, Vector3.DOWN, 0.6)
@@ -160,34 +164,21 @@ func _verify_individual_piles(main: Node3D) -> void:
 	var densest: float = 0.0
 	var densest_cell := Vector2i.ZERO
 	for cell: Vector2i in counts:
-		var area := Rect2(Vector2(cell) * 0.2, Vector2.ONE * 0.2)
+		var area := Rect2(Vector2(cell) * PILE_CELL_M, Vector2.ONE * PILE_CELL_M)
 		var even: float = counts[cell] / _expected_shape(drift, drift._bounds, area)
 		total += even
 		if even > densest:
 			densest = even
 			densest_cell = cell
 	var mean: float = total / maxi(counts.size(), 1)
-	# 調査用 (issue #140): 最多の区画のまわり 5 x 5 の本数と見込み
-	for dz: int in range(-2, 3):
-		var row: String = ""
-		for dx: int in range(-2, 3):
-			var c: Vector2i = densest_cell + Vector2i(dx, dz)
-			var near: Rect2 = Rect2(Vector2(c) * 0.2, Vector2.ONE * 0.2)
-			row += " %3d/%.2f" % [counts.get(c, 0), _expected_shape(drift, drift._bounds, near)]
-		print("区画のまわり z%+d:%s" % [dz, row])
-	var shown: int = 0
-	for slot: int in range(field.get_surface_visible_instance_count(0)):
-		var at: Vector3 = field.get_hair_transform(field.get_hair_id_at_slot(0, slot)).origin
-		if Vector2i((Vector2(at.x, at.z) / 0.2).floor()) == densest_cell and shown < 25:
-			print("区画の毛 %s" % at)
-			shown += 1
-	print("床の範囲 %s・通り道 %s・半幅 %.2f" % [drift._bounds, drift._paths, drift._path_half_width])
 	_check(densest < mean * 2.5,
-		"玄関ホールの床の 20 cm 四方の本数は吹きだまりの倍率どおりで塊が無い (倍率で割って最多 %.1f・平均 %.1f。"
+		"玄関ホールの床の 40 cm 四方の本数は吹きだまりの倍率どおりで塊が無い (倍率で割って最多 %.1f・平均 %.1f。"
 		% [densest, mean] + "最多の区画 %s は %d 本・倍率 %.2f・区画の見込み %.2f)" % [
 			densest_cell, counts.get(densest_cell, 0),
-			drift.shape_at((Vector2(densest_cell) + Vector2.ONE * 0.5) * 0.2),
-			_expected_shape(drift, drift._bounds, Rect2(Vector2(densest_cell) * 0.2, Vector2.ONE * 0.2)),
+			drift.shape_at((Vector2(densest_cell) + Vector2.ONE * 0.5) * PILE_CELL_M),
+			_expected_shape(
+				drift, drift._bounds, Rect2(Vector2(densest_cell) * PILE_CELL_M, Vector2.ONE * PILE_CELL_M)
+			),
 		])
 
 
