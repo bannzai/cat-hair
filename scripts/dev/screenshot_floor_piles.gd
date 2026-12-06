@@ -1,5 +1,6 @@
 extends RefCounted
-## 床に積もった毛を撮る: 部屋に入った時の見渡し・ソファの前・扉の開口・床置きのスーツ掛けの台 (issue #133)。
+## 床に積もった毛を撮る: 部屋に入った時の見渡し・ソファの前・扉の開口・床置きのスーツ掛けの台 (issue #133)、
+## 机の下を横から・ソファを上から (issue #140)。
 ## 既定の本数 (1 本ずつ描く毛の層) と、描く上限を超える本数 (層の面) の両方で同じ画角を撮る。owner が
 ## https://github.com/bannzai/cat-hair/issues/133 に貼った 3 枚 (下に物の無い盛り上がり・扉の開口・スーツ掛けの台) と並べて見比べる。
 
@@ -9,6 +10,10 @@ const ViewPoint := preload("res://scripts/dev/view_point.gd")
 const LAYER_HAIR_COUNT: int = 9999999
 ## 扉の開口・スーツ掛けを撮る時に立つ距離 (m)。開口の両側の床と、スーツ掛けの台から上着までが 1 枚に入る距離
 const VIEW_DISTANCE_M: float = 1.4
+## 机の下を横から撮る時に、机の中心から立つ所までの水平の距離 (m)。天板の下の奥の床と、机の脇の床が 1 枚に入る距離
+const TABLE_VIEW_DISTANCE_M: float = 1.7
+## ソファの座面を上から撮る時に、ソファの中心から立つ所までの水平の距離 (m)。座面を見下ろし、まわりの床も入る距離
+const SOFA_TOP_VIEW_DISTANCE_M: float = 1.0
 ## 部屋の隅を撮る時に隅から離れる水平の距離 (m)。隅で交わる 2 枚の壁の際が 1 m ほどずつ入る距離
 const CORNER_VIEW_DISTANCE_M: float = 2.0
 
@@ -72,6 +77,28 @@ static func _capture_views(
 	player.look_at_point(doorway.center)
 	if not await snapshot.call("tmp/screenshot-pile-doorway%s.png" % suffix):
 		return false
+	# 脚の間が開いた机の下を横から、ソファの座面を上から撮る (issue #140。owner が issue に貼った 2 枚と同じ向き)
+	var table: MansionLayout.ObjectDef = _first_object(layout, MansionLayout.OBJECT_TABLE)
+	var sofa: MansionLayout.ObjectDef = _first_object(layout, MansionLayout.OBJECT_SOFA)
+	if table == null or sofa == null:
+		push_error("机かソファが無い")
+		return false
+	var table_front: Vector3 = Basis(Vector3.UP, table.rotation_y) * Vector3.BACK
+	player.set_spawn(ViewPoint.clear_spot(
+		layout, _room(layout, table.room_id), table.position, TABLE_VIEW_DISTANCE_M, table_front
+	), 0.0)
+	await tree.physics_frame
+	player.look_at_point(table.position + Vector3.UP * 0.2)
+	if not await snapshot.call("tmp/screenshot-pile-table%s.png" % suffix):
+		return false
+	var sofa_front: Vector3 = Basis(Vector3.UP, sofa.rotation_y) * Vector3.BACK
+	player.set_spawn(ViewPoint.clear_spot(
+		layout, _room(layout, sofa.room_id), sofa.position, SOFA_TOP_VIEW_DISTANCE_M, sofa_front
+	), 0.0)
+	await tree.physics_frame
+	player.look_at_point(sofa.position + Vector3.UP * 0.4)
+	if not await snapshot.call("tmp/screenshot-pile-sofa-top%s.png" % suffix):
+		return false
 	var rack: MansionLayout.ObjectDef = _first_standing_rack(layout)
 	if rack == null:
 		push_error("床に置いたスーツ掛けが無い")
@@ -91,6 +118,14 @@ static func _first_doorway(layout: MansionLayout) -> MansionLayout.SurfaceDef:
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
 		if String(surface.surface_id).ends_with(MansionBuilder.DOORWAY_SURFACE_SUFFIX):
 			return surface
+	return null
+
+
+## layout の最初の種類 kind の物 (無ければ null)
+static func _first_object(layout: MansionLayout, kind: StringName) -> MansionLayout.ObjectDef:
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if obj.object_kind == kind:
+			return obj
 	return null
 
 
