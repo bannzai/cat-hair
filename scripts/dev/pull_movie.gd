@@ -15,6 +15,8 @@ const SAVE_PATH: String = "user://pull_movie_save_data.json"
 const AUDIO_SETTINGS: String = "res://tmp/pull-movie-audio.cfg"
 ## つまめる位置の少し後ろから、数歩を撮って停止する距離 (m)
 const APPROACH_DISTANCE: float = 0.65
+## 歩いた後の照準が狙った毛から外れた時に、別の毛で試し直す回数の上限
+const MAX_AIM_ATTEMPTS: int = 8
 
 
 ## シーンツリーの初期化後に録画を開始する。
@@ -56,30 +58,38 @@ func _run() -> void:
 	quit(0 if ok else 1)
 
 
-## 本物の照準とクリックで毛が取れた前後を撮り、対応するコマの番号を残す
+## 本物の照準とクリックで毛が取れた前後を撮り、対応するコマの番号を残す。歩いた後の照準が別の面 (毛の近くの物の
+## 縦の面。issue #133 で物の四方に毛の面を足した) に当たった毛は除き、MAX_AIM_ATTEMPTS 本まで別の毛で試す
 func _record_surface(main: Node3D, surface: StringName) -> bool:
-	var hair: int = await HandAim.aim_at_first_room_hair(self, main, surface)
-	if hair < 0:
-		push_error("撮影対象の毛を照準に合わせられない")
-		return false
 	var field: Node3D = main.mansion_world.get_hair_field()
-	var target: Vector3 = field.get_hair_transform(hair).origin
 	var player: FirstPersonPlayer = main.player
-	if not await _walk_and_aim(player, target):
+	var radius: float = main.hand.HandRulesScript.grab_radius(surface, 0)
+	var excluded := PackedInt32Array()
+	var target: Vector3
+	var ids := PackedInt32Array()
+	for _attempt: int in range(MAX_AIM_ATTEMPTS):
+		var hair: int = await HandAim.aim_at_first_room_hair(self, main, surface, excluded)
+		if hair < 0:
+			push_error("撮影対象の毛を照準に合わせられない")
+			return false
+		excluded.append(hair)
+		target = field.get_hair_transform(hair).origin
+		if not await _walk_and_aim(player, target):
+			return false
+		await process_frame
+		# 歩いて視線が変わると元の毛を別の毛や物の面が遮る。押す直前に見えている根元を記録する。
+		var hit: Dictionary = main.hand.aim_target()
+		if (hit.is_empty()
+				or main.mansion_world.get_surface_def(hit["surface_index"]).surface_type != surface):
+			continue
+		ids = field.find_hairs_near(hit["surface_index"], hit["point"], radius, 1)
+		if not ids.is_empty() and field.get_hair_transform(ids[0]).origin.distance_to(target) <= radius:
+			break
+		ids = PackedInt32Array()
+	if ids.is_empty():
+		push_error("歩いた後の照準が %d 本とも狙った毛から外れた" % MAX_AIM_ATTEMPTS)
 		return false
 	var before: int = main.get_game_state().get_total_remaining_hairs()
-	await process_frame
-	# 歩いて視線が変わると元の毛を別の毛が遮る。押す直前に見えている根元を記録する。
-	var hit: Dictionary = main.hand.aim_target()
-	if (hit.is_empty()
-			or main.mansion_world.get_surface_def(hit["surface_index"]).surface_type != surface):
-		push_error("歩いた後の照準が撮影対象の面から外れた")
-		return false
-	var radius: float = main.hand.HandRulesScript.grab_radius(surface, 0)
-	var ids: PackedInt32Array = field.find_hairs_near(hit["surface_index"], hit["point"], radius, 1)
-	if ids.is_empty() or field.get_hair_transform(ids[0]).origin.distance_to(target) > radius:
-		push_error("歩いた後の照準が狙った毛の周囲から外れた")
-		return false
 	_mark(surface, "before")
 	_mouse_button(true)
 	_mouse_button(false)
