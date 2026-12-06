@@ -1,9 +1,11 @@
 extends SceneTree
 ## 屋敷の 1 フレームの時間のベンチマーク (描画付きで起動)。
-## メインシーンで屋敷に入り、毛の本数を既定 (MansionTuning.DEFAULT_HAIR_COUNT) のまま、1 本ずつ描く本数の上限
+## メインシーンで屋敷に入り、毛の本数を既定 (MansionTuning.DEFAULT_HAIR_COUNT。環境変数 SCENEBENCH_HAIR_COUNT で
+## 上書きできる) にして、1 本ずつ描く本数の上限
 ## (MansionWorld.hair_draw_budget) を変えながら「部屋に入った直後」(最初の部屋の入口から見下ろす) と
 ## 「掃除ロボットが動いている間」(最初の部屋に掃除ロボット 4 台を置き、時計を進める) の 2 つの場面で、
-## 1 フレームの時間・処理 (スクリプト) の時間・描画の CPU / GPU の時間・描いた三角形とドローコールの数を計る。
+## 1 フレームの時間・処理 (スクリプト) の時間・描画の CPU / GPU の時間・描いた三角形とドローコールの数と、
+## 屋敷を作り直す時間・作り直した後のメモリ (Performance.MEMORY_STATIC) を計る。
 ## 結果を JSON (既定 tmp/scenebench.json) に、上限ごとの部屋に入った直後の画面を tmp/scenebench-<上限>.png に書き、
 ## 全部の上限を終えたら「scenebench OK」を出して quit(0) する。CI のソフトウェア描画の数字は実機の fps ではなく、
 ## 変更の前後・上限の間の比として読む。
@@ -95,6 +97,9 @@ func _run() -> void:
 	var json_path: String = HairbenchScript.env_or_default(
 		OS.get_environment("SCENEBENCH_JSON"), DEFAULT_JSON_PATH
 	)
+	var hair_count: int = HairbenchScript.parse_counts(
+		OS.get_environment("SCENEBENCH_HAIR_COUNT"), [MansionTuningScript.DEFAULT_HAIR_COUNT]
+	)[0]
 	var settings_path: String = ProjectSettings.globalize_path("res://tmp/scenebench-audio.cfg")
 	var audio_handle: Dictionary = HeadlessCheck.prepare_audio_manager(self, settings_path)
 	SaveStorageScript.delete_save_file(BENCH_SAVE_PATH)
@@ -118,7 +123,7 @@ func _run() -> void:
 	}
 	var failed: bool = false
 	for budget: int in budgets:
-		var entry: Dictionary = await _measure_budget(main, game_state, budget)
+		var entry: Dictionary = await _measure_budget(main, game_state, budget, hair_count)
 		results.append(entry)
 		if not HairbenchScript.write_json(json_path, report) or not bool(entry["ok"]):
 			failed = true
@@ -148,15 +153,15 @@ static func is_budget_entry_ok(placed: int, count: int, drawn: int, budget: int)
 	return placed == count and drawn <= budget
 
 
-## 既定の毛の本数・描く本数の上限 budget で屋敷を作り直し、2 つの場面を計って結果の辞書を返す
-func _measure_budget(main: Node3D, game_state: Node, budget: int) -> Dictionary:
-	var count: int = MansionTuningScript.DEFAULT_HAIR_COUNT
+## 毛の本数 count・描く本数の上限 budget で屋敷を作り直し、2 つの場面を計って結果の辞書を返す
+func _measure_budget(main: Node3D, game_state: Node, budget: int, count: int) -> Dictionary:
 	var tuning: MansionTuning = MansionTuningScript.new()
 	tuning.hair_count = count
 	main.mansion_world.hair_draw_budget = budget
 	var rebuild_start: int = Time.get_ticks_usec()
 	game_state.apply_tuning_and_rebuild(tuning, false)
 	var rebuild_ms: float = float(Time.get_ticks_usec() - rebuild_start) / 1000.0
+	var memory_mb: float = Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
 	var placed: int = hair_field.get_remaining_count()
 	var drawn: int = HairFieldScript.count_drawn_hairs(hair_field)
@@ -186,11 +191,12 @@ func _measure_budget(main: Node3D, game_state: Node, budget: int) -> Dictionary:
 	var ok: bool = is_budget_entry_ok(placed, count, drawn, budget) and save_status == OK and robots_ok
 	print(
 		(
-			"scenebench budget=%d count=%d placed=%d drawn=%d ok=%s rebuild_ms=%.1f enter_frame_ms=%.1f"
+			"scenebench budget=%d count=%d placed=%d drawn=%d ok=%s rebuild_ms=%.1f memory_mb=%.1f"
+			+ " enter_frame_ms=%.1f"
 			+ " enter_primitives=%d robots_frame_ms=%.1f robots_advance_ms=%.2f"
 		)
 		% [
-			budget, count, placed, drawn, str(ok), rebuild_ms,
+			budget, count, placed, drawn, str(ok), rebuild_ms, memory_mb,
 			float(enter_metrics["frame_ms"]["median"]), int(enter_metrics["primitives"]["median"]),
 			float(robots_metrics["frame_ms"]["median"]), float(robots_metrics["advance_ms"]["median"]),
 		]
@@ -203,6 +209,8 @@ func _measure_budget(main: Node3D, game_state: Node, budget: int) -> Dictionary:
 		"ok": ok,
 		# 作り直しは数十〜数百 ms で、1 回だけ計るため 0.1 ms より細かい桁は意味を持たない
 		"rebuild_ms": snappedf(rebuild_ms, 0.1),
+		# 作り直した後に Godot が確保しているメモリ (MB)。変更の前後で数 MB の差を見るため 0.1 MB に丸める
+		"memory_static_mb": snappedf(memory_mb, 0.1),
 		"png_path": png_path,
 		"enter": enter_metrics,
 		"robots": robots_metrics,

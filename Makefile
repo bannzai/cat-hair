@@ -47,6 +47,8 @@ PLAYTEST_STEPS_PER_FRAME ?= 2
 HAIRBENCH_COUNTS ?=
 # scenebench target の計測する描く本数の上限の上書き (カンマ区切り。未指定時は scripts/dev/scenebench.gd の DEFAULT_DRAW_BUDGETS が SSOT)
 SCENEBENCH_DRAW_BUDGETS ?=
+# scenebench target の屋敷の毛の本数の上書き (未指定時は scripts/data/mansion_tuning.gd の DEFAULT_HAIR_COUNT)
+SCENEBENCH_HAIR_COUNT ?=
 
 .PHONY: import check selfcheck integration failure-path lint check-generated uid uidcheck test verify screenshot movie movie-pull movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web build-all clean
 
@@ -272,7 +274,7 @@ hairbench: import
 # (上限の既定は scripts/dev/scenebench.gd の DEFAULT_DRAW_BUDGETS)
 scenebench: import
 	rm -f $(LOG_DIR)/scenebench-*.png $(LOG_DIR)/scenebench.json
-	SCENEBENCH_DRAW_BUDGETS="$(SCENEBENCH_DRAW_BUDGETS)" "$(GODOT)" $(ENGINE_LOG) --path . $(WINDOWED_FLAGS) $(SCRIPT_FLAGS) --script res://scripts/dev/scenebench.gd > $(LOG_DIR)/scenebench.log 2>&1; \
+	SCENEBENCH_DRAW_BUDGETS="$(SCENEBENCH_DRAW_BUDGETS)" SCENEBENCH_HAIR_COUNT="$(SCENEBENCH_HAIR_COUNT)" "$(GODOT)" $(ENGINE_LOG) --path . $(WINDOWED_FLAGS) $(SCRIPT_FLAGS) --script res://scripts/dev/scenebench.gd > $(LOG_DIR)/scenebench.log 2>&1; \
 	echo "exit=$$?" >> $(LOG_DIR)/scenebench.log; \
 	grep -q '^scenebench OK$$' $(LOG_DIR)/scenebench.log
 	tail -n 1 $(LOG_DIR)/scenebench.log | grep -q '^exit=0$$'
