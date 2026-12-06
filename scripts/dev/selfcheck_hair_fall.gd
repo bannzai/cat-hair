@@ -9,12 +9,24 @@ const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 const HairFall := preload("res://scripts/mansion/hair_fall.gd")
 ## 物の毛の面の決まり
 const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
+## 屋敷の調整値
+const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
+## 保存データ
+const SaveDataScript := preload("res://scripts/data/save_data.gd")
+## 保存データの読み書き
+const SaveStorageScript := preload("res://scripts/state/save_storage.gd")
+## ゲームの状態 (保存データを読んで屋敷を作る)
+const GameStateScript := preload("res://scripts/state/game_state.gd")
+## 前の面の持ち方の保存データを置く検証用の保存先
+const TEST_SAVE_PATH: String = "user://selfcheck_hair_fall_save_data.json"
 
 
 ## 降らせた毛の配分と物の面の検証をすべて実行する
 static func run_all(checker: SceneTree) -> void:
 	_check_box_fall(checker)
 	_check_default_layout(checker, MansionBuilderScript.build_layout(null))
+	_check_same_seed_same_hairs(checker)
+	_check_old_save_without_faces(checker)
 
 
 ## 4 m 四方の床に 1 m 四方・高さ 0.5 m の箱 1 つを置き、上から降らせると、床は箱の真下を除いた 15 m2 分、箱の天面は
@@ -122,6 +134,62 @@ static func _check_default_layout(checker: SceneTree, layout: MansionLayout) -> 
 				"扉の開口 %s は毛の積もる床の面" % surface.surface_id)
 	checker._check(doorways >= layout.rooms.size() - 1,
 		"隣り合う部屋の間の扉の開口ごとに床の面がある (%d 面・%d 部屋)" % [doorways, layout.rooms.size()])
+
+
+## 同じ調整値から 2 回作った屋敷は、面の並びと面ごと・色ごとの本数が同じで、毛の合計が調整値の毛の本数と一致するか
+static func _check_same_seed_same_hairs(checker: SceneTree) -> void:
+	var tuning: MansionTuning = MansionTuningScript.new()
+	var first: BuildingProgress = MansionBuilderScript.build_initial_progress(
+		MansionBuilderScript.build_layout(tuning), tuning
+	)
+	var second: BuildingProgress = MansionBuilderScript.build_initial_progress(
+		MansionBuilderScript.build_layout(tuning), tuning
+	)
+	var same: bool = first.surface_hairs.size() == second.surface_hairs.size()
+	var total: int = 0
+	for index: int in range(first.surface_hairs.size()):
+		if not same:
+			break
+		var a: SurfaceHair = first.surface_hairs[index]
+		var b: SurfaceHair = second.surface_hairs[index]
+		same = a.surface_id == b.surface_id and a.to_dict() == b.to_dict()
+		total += a.total_count()
+	checker._check(same, "同じ調整値から作った屋敷は、面ごと・色ごとの毛の本数が同じ")
+	checker._check(total == tuning.hair_count,
+		"屋敷の毛の合計 %d 本が調整値の毛の本数 %d 本と一致する" % [total, tuning.hair_count])
+
+
+## 物の面が主な面 1 つだった頃の保存データ (物ごとに主な面の毛だけを持ち、扉の開口の床の面も無い) を読んでも失敗せず、
+## 今の面の屋敷を作り直して毛の総本数が調整値と一致し、「続きから」を出さないか
+static func _check_old_save_without_faces(checker: SceneTree) -> void:
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+	var tuning: MansionTuning = MansionTuningScript.new()
+	var layout: MansionLayout = MansionBuilderScript.build_layout(tuning)
+	var old_save: SaveData = SaveDataScript.new()
+	old_save.tuning = tuning
+	old_save.building_progress = MansionBuilderScript.build_initial_progress(layout, tuning)
+	var old_surface_hairs: Array[SurfaceHair] = []
+	for entry: SurfaceHair in old_save.building_progress.surface_hairs:
+		var entry_id: String = String(entry.surface_id)
+		if entry_id.ends_with(MansionBuilderScript.DOORWAY_SURFACE_SUFFIX):
+			continue
+		if entry_id.ends_with("_surface") or not entry_id.begins_with("obj_"):
+			old_surface_hairs.append(entry)
+	old_save.building_progress.surface_hairs = old_surface_hairs
+	checker._check(old_surface_hairs.size() < layout.surfaces.size(),
+		"前の面の持ち方の保存データの面の数が、今の屋敷の面の数より少ない (検証の前提)")
+	SaveStorageScript.save_to_path(old_save, TEST_SAVE_PATH)
+	var state: Node = GameStateScript.new()
+	state.initialize_from_storage(TEST_SAVE_PATH)
+	checker._check(
+		state.save_data != null
+		and not state.loaded_from_save
+		and state.save_data.building_progress.surface_hairs.size() == state.current_layout.surfaces.size()
+		and state.get_total_remaining_hairs() == tuning.hair_count,
+		"前の面の持ち方の保存データを読むと、今の面の屋敷を作り直し毛の総本数が調整値と一致する",
+	)
+	state.free()
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
 
 
 ## layout の room_id の部屋
