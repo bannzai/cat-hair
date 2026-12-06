@@ -97,9 +97,15 @@ func _run() -> void:
 	var json_path: String = HairbenchScript.env_or_default(
 		OS.get_environment("SCENEBENCH_JSON"), DEFAULT_JSON_PATH
 	)
-	var hair_count: int = HairbenchScript.parse_counts(
-		OS.get_environment("SCENEBENCH_HAIR_COUNT"), [MansionTuningScript.DEFAULT_HAIR_COUNT]
-	)[0]
+	# 0 本も屋敷の本数として受け付ける (parse_counts は 0 以下を捨てる)。整数でない値は既定の本数で計らずに失敗させる
+	var hair_count_text: String = OS.get_environment("SCENEBENCH_HAIR_COUNT").strip_edges()
+	if not hair_count_text.is_empty() and not hair_count_text.is_valid_int():
+		push_error("SCENEBENCH_HAIR_COUNT が整数ではない: %s" % hair_count_text)
+		quit(1)
+		return
+	var hair_count: int = (
+		MansionTuningScript.DEFAULT_HAIR_COUNT if hair_count_text.is_empty() else hair_count_text.to_int()
+	)
 	var settings_path: String = ProjectSettings.globalize_path("res://tmp/scenebench-audio.cfg")
 	var audio_handle: Dictionary = HeadlessCheck.prepare_audio_manager(self, settings_path)
 	SaveStorageScript.delete_save_file(BENCH_SAVE_PATH)

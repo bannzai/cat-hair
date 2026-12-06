@@ -37,6 +37,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_reveal_next_to_pluck()
 	suite._check_reveal_depends_on_column_and_depth()
+	suite._check_reveal_keeps_distance_at_edge()
 	await suite._check_dig_column_to_floor()
 	suite._check_old_save_digs()
 
@@ -146,6 +147,32 @@ func _check_reveal_depends_on_column_and_depth() -> void:
 	first.free()
 	later.free()
 	other_seed.free()
+
+
+## 床の端と隅で取っても、真下の毛は取った根元から水平に REVEAL_MIN_M 以上離れた所に出るか (置き場が無い時は根元の
+## 真上)。範囲に収める丸めで根元に近づいた候補を使わないか
+func _check_reveal_keeps_distance_at_edge() -> void:
+	var field: Node3D = _make_floor()
+	var layer: FloorFur = _layer(field)
+	var spec: Dictionary = field._surfaces[0]
+	var half: Vector2 = FLOOR_SIZE * 0.5
+	var too_close: int = 0
+	var tried: int = 0
+	var roots: Array[Vector3] = [
+		Vector3(half.x, 0.0, 0.0), Vector3(half.x, 0.0, half.y), Vector3(-half.x, 0.0, -half.y)
+	]
+	for root: Vector3 in roots:
+		for depth: int in range(50):
+			var placed: Transform3D = layer.reveal(
+				spec, root, Basis.IDENTITY, 0.0, layer.strand_rng(layer.column_at(root), depth))
+			var moved: float = Vector2(placed.origin.x - root.x, placed.origin.z - root.z).length()
+			tried += 1
+			if moved > 0.0001 and moved < FloorFur.REVEAL_MIN_M - 0.0001:
+				too_close += 1
+	_check(too_close == 0,
+		"床の端と隅で取っても、真下の毛は根元から %.3f m 以上離れる (%d 回中 %d 回近すぎた)"
+		% [FloorFur.REVEAL_MIN_M, tried, too_close])
+	field.free()
 
 
 ## 1 つの列を手で取り続けると、その列に積もっていた本数 (高さ × 面積 ÷ 1 本分の体積) を取った時にちょうど高さが 0 に

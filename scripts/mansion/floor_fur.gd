@@ -220,8 +220,11 @@ func reveal(
 		local.x = clampf(local.x, spec["rect_min"].x, spec["rect_max"].x)
 		local.z = clampf(local.z, spec["rect_min"].y, spec["rect_max"].y)
 		var candidate: Transform3D = frame * Transform3D(basis, local)
+		# 面の端で範囲に収めると取った根元に近づくため、収めた後の水平の距離で下限を確かめる
+		var moved: float = Vector2(local.x - center.x, local.z - center.z).length()
 		if (
-			height_at(candidate.origin) > 0.0
+			moved >= REVEAL_MIN_M
+			and height_at(candidate.origin) > 0.0
 			and not LooseHairPiles.is_excluded(candidate.origin, spec["exclusions"])
 		):
 			placed = candidate
