@@ -38,6 +38,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_reveal_next_to_pluck()
 	suite._check_reveal_depends_on_column_and_depth()
 	suite._check_reveal_keeps_distance_at_edge()
+	suite._check_reveal_skips_column_emptied_by_pluck()
 	await suite._check_dig_column_to_floor()
 	suite._check_old_save_digs()
 
@@ -149,8 +150,8 @@ func _check_reveal_depends_on_column_and_depth() -> void:
 	other_seed.free()
 
 
-## 床の端と隅で取っても、真下の毛は取った根元から水平に REVEAL_MIN_M 以上離れた所に出るか (置き場が無い時は根元の
-## 真上)。範囲に収める丸めで根元に近づいた候補を使わないか
+## 床の端と隅で取っても、真下の毛は取った根元から水平に REVEAL_MIN_M 以上離れた所に出るか (置き場が無い時は出さず、
+## 呼ぶ側が表面のどこかに出す)。範囲に収める丸めで根元に近づいた候補を使わないか
 func _check_reveal_keeps_distance_at_edge() -> void:
 	var field: Node3D = _make_floor()
 	var layer: FloorFur = _layer(field)
@@ -167,11 +168,40 @@ func _check_reveal_keeps_distance_at_edge() -> void:
 				spec, root, Basis.IDENTITY, 0.0, layer.strand_rng(layer.column_at(root), depth))
 			var moved: float = Vector2(placed.origin.x - root.x, placed.origin.z - root.z).length()
 			tried += 1
-			if moved > 0.0001 and moved < FloorFur.REVEAL_MIN_M - 0.0001:
+			if placed.origin.is_finite() and moved < FloorFur.REVEAL_MIN_M - 0.0001:
 				too_close += 1
 	_check(too_close == 0,
 		"床の端と隅で取っても、真下の毛は根元から %.3f m 以上離れる (%d 回中 %d 回近すぎた)"
 		% [FloorFur.REVEAL_MIN_M, tried, too_close])
+	field.free()
+
+
+## 取った列に 1 本分しか残っていない (今取った 1 本で空になる) 時、真下の毛をその列の上に出さず、隣の列に出せる候補は
+## 出すか。高さは次の描画
+## まで下がらないため、引いた後の残りで確かめているか
+func _check_reveal_skips_column_emptied_by_pluck() -> void:
+	var field: Node3D = _make_floor()
+	var layer: FloorFur = _layer(field)
+	var spec: Dictionary = field._surfaces[0]
+	var column: Vector2i = layer.column_at(Vector3(0.3, 0.0, -0.2))
+	var step: Vector2 = layer._bounds.size / Vector2(layer._grid - Vector2i.ONE)
+	var corner: Vector2 = layer._bounds.position + Vector2(column) * step
+	# 頂点から 4 cm ずらした所で取り、出す候補の一部が隣の列に入るようにする
+	var root := Vector3(corner.x + 0.04, 0.0, corner.y)
+	var index: int = column.y * layer._grid.x + column.x
+	layer._heights[index] = layer._volume_per_hair / layer._areas[index]
+	var landed_on_empty: int = 0
+	var placed_away: int = 0
+	for depth: int in range(50):
+		var placed: Transform3D = layer.reveal(
+			spec, root, Basis.IDENTITY, 0.0, layer.strand_rng(column, depth))
+		if placed.origin.is_finite():
+			placed_away += 1
+			if layer.column_at(placed.origin) == column:
+				landed_on_empty += 1
+	_check(placed_away > 0 and landed_on_empty == 0,
+		"今取った 1 本で空になる列の上には真下の毛を出さない (脇に出した %d 回中 %d 回がその列だった)"
+		% [placed_away, landed_on_empty])
 	field.free()
 
 

@@ -471,12 +471,12 @@ func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
 	var spec: Dictionary = _surfaces[surface_index]
 	var fur: FloorFur = spec.get("fur")
 	var rng: RandomNumberGenerator = _refill_rng
-	var xform: Transform3D = plucked
+	var xform := Transform3D(Basis.IDENTITY, Vector3.INF)
 	if fur != null and fur.height_at(plucked.origin) > 0.0:
 		rng = fur.take_strand_rng(plucked.origin)
 		var basis: Basis = random_hair_basis(rng)
 		xform = fur.reveal(spec, plucked.origin, basis, hair_lift(basis, _hair_aabb, rng), rng)
-	else:
+	if not xform.origin.is_finite():
 		# 取った直後の跡に別の根元を出さない。極小の検証用の面でも上限回数で描き足す。
 		for _attempt: int in range(EXCLUSION_RETRY_LIMIT):
 			xform = _random_hair_transform(spec, _hair_aabb, rng)

@@ -205,14 +205,15 @@ func take_strand_rng(point: Vector3) -> RandomNumberGenerator:
 
 ## point で取った毛の真下に埋もれていた毛を、取った根元から水平に REVEAL_MIN_M〜REVEAL_MAX_M 離れた所に置いた姿勢を返す。
 ## basis は面の局所座標の向きと大きさ、lift は面から根元を持ち上げる高さで、rng は take_strand_rng の乱数。物の下と
-## 層の無い所は選び直し、見つからなければ取った根元の真上に置く。高さは今の層の面に乗せる
+## 層の無い所・今取った 1 本で空になる列は選び直し、見つからなければ origin が Vector3.INF の姿勢を返す (呼ぶ側は
+## 層の無い所と同じに表面のどこかへ出す)。高さは今の層の面に乗せる
 func reveal(
 	spec: Dictionary, point: Vector3, basis: Basis, lift: float, rng: RandomNumberGenerator
 ) -> Transform3D:
 	var frame: Transform3D = spec["transform"]
 	var center: Vector3 = frame.affine_inverse() * point
 	center.y = lift
-	var placed: Transform3D = frame * Transform3D(basis, center)
+	var root_column: Vector2i = column_at(point)
 	for _attempt: int in range(REVEAL_RETRY_LIMIT):
 		var angle: float = rng.randf_range(0.0, TAU)
 		var distance: float = rng.randf_range(REVEAL_MIN_M, REVEAL_MAX_M)
@@ -225,11 +226,20 @@ func reveal(
 		if (
 			moved >= REVEAL_MIN_M
 			and height_at(candidate.origin) > 0.0
+			and _left_after_cuts(column_at(candidate.origin), root_column)
+				> _volume_per_hair * EMPTY_EPSILON_HAIRS
 			and not LooseHairPiles.is_excluded(candidate.origin, spec["exclusions"])
 		):
-			placed = candidate
-			break
-	return drape(placed, self)
+			return drape(candidate, self)
+	return Transform3D(basis, Vector3.INF)
+
+
+## 列 column に、次の描画で引く体積 (_cuts の半径 0 の分) と、取った列 taken_column なら今取った 1 本の体積を引いた後に
+## 残る体積。高さは次の描画まで下がらないため、今取った 1 本で空になる列に真下の毛を出さないよう、引いた後で確かめる
+func _left_after_cuts(column: Vector2i, taken_column: Vector2i) -> float:
+	var i: int = column.y * _grid.x + column.x
+	var left: float = _heights[i] * _areas[i] - _cuts.get(Vector3i(column.x, column.y, 0), 0.0)
+	return left - (_volume_per_hair if column == taken_column else 0.0)
 
 
 ## 実際に床から減った本数を 1 回だけ山へ反映する。猫の落とした毛は負の本数で同じ体積を戻す。
@@ -326,10 +336,14 @@ func _update_mesh(dirty: Rect2i) -> void:
 			vertices[i].y = _heights[i] if _heights[i] > 0.0 else (
 				-EMPTY_SINK_M if _full_heights[i] > 0.0 else -0.0001)
 			_surface[i] = vertices[i].y
-			var dx: float = _heights[z * _grid.x + mini(x + 1, _grid.x - 1)]
-			dx -= _heights[z * _grid.x + maxi(x - 1, 0)]
-			var dz: float = _heights[mini(z + 1, _grid.y - 1) * _grid.x + x]
-			dz -= _heights[maxi(z - 1, 0) * _grid.x + x]
+	# 法線は描いた面 (掘り切って沈めた頂点を含む) の傾きからとる。隣の頂点を先に描き直してから計る
+	for z: int in range(dirty.position.y, dirty.end.y):
+		for x: int in range(dirty.position.x, dirty.end.x):
+			var i: int = z * _grid.x + x
+			var dx: float = _surface[z * _grid.x + mini(x + 1, _grid.x - 1)]
+			dx -= _surface[z * _grid.x + maxi(x - 1, 0)]
+			var dz: float = _surface[mini(z + 1, _grid.y - 1) * _grid.x + x]
+			dz -= _surface[maxi(z - 1, 0) * _grid.x + x]
 			normals[i] = Vector3(-dx / (2.0 * step.x), 1.0, -dz / (2.0 * step.y)).normalized()
 	_arrays[Mesh.ARRAY_VERTEX] = vertices
 	_arrays[Mesh.ARRAY_NORMAL] = normals
