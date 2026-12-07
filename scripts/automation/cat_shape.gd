@@ -62,10 +62,16 @@ const EYE_Y_M: float = 0.309
 const EYE_HALF_SPAN_M: float = 0.032
 ## 目の半径 (m)。家猫の目の径 2.5 cm 前後の見当
 const EYE_RADIUS_M: float = 0.013
+## 目の球の中心を顔の面 (face_surface_z) から奥へ下げる量 (m)。半径 13 mm のうち前の 5 mm だけを出し、目が頭から
+## 飛び出して見えない量
+const EYE_DEPTH_M: float = 0.008
 ## 鼻の高さ (m)
 const NOSE_Y_M: float = 0.289
 ## 鼻の半径 (m)。家猫の鼻の幅 1.5 cm 前後の見当
 const NOSE_RADIUS_M: float = 0.008
+## 鼻の球の中心を顔の面から奥へ下げる量 (m。負は前へ出す)。顔の面は鼻の高さより目の高さの方が前に出るため、鼻の前の端が
+## 目の前の端より前に来るよう、鼻は半分より多くを面の前に出す
+const NOSE_DEPTH_M: float = -0.001
 ## 耳の内側の色 (薄い桃色)
 const INNER_EAR_COLOR: Color = Color(0.86, 0.6, 0.6)
 ## 毛の色ごとの体の色。白・黒は毛の色そのもの、三毛は白地に茶と黒のぶち
@@ -86,6 +92,8 @@ const EYE_COLORS: Dictionary = {
 static var _body_meshes: Dictionary = {}
 ## 毛の色 -> 作った脚のメッシュ
 static var _leg_meshes: Dictionary = {}
+## 顔の面の位置を求めるための、体のメッシュの三角形 (face_surface_z が初めて呼ばれた時に作る)
+static var _body_triangles: TriangleMesh = null
 
 
 ## 毛の色 color の猫の体 (頭から尻・耳・尻尾) のメッシュ
@@ -172,21 +180,14 @@ static func spine_section_at(z: float) -> Array:
 	return [0.0, Vector2.ZERO]
 
 
-## 顔の前 (-Z) から見て、横 x・高さ y の点が体の面に出る Z (面の最も前の点)。体に当たらなければ INF
+## 顔の前 (-Z) から見て、横 x・高さ y の点が体のメッシュ (body_mesh) の面に出る Z (面の最も前の点)。体に当たらなければ INF。
+## 断面を滑らかにつなぎ進む向きに傾けて掃いた面は、SPINE の断面を直線でつないだ楕円より前に出るため、作ったメッシュに当てて求める
 static func face_surface_z(x: float, y: float) -> float:
-	var back: float = (SPINE[-1][0] as Vector2).y
-	# 1 mm ずつ前から下がり、楕円の断面の中に入った最初の Z を面とする
-	var z: float = (SPINE[0][0] as Vector2).y
-	while z <= back:
-		var section: Array = spine_section_at(z)
-		var radius: Vector2 = section[1]
-		if radius.x > 0.0 and radius.y > 0.0:
-			var dx: float = x / radius.x
-			var dy: float = (y - float(section[0])) / radius.y
-			if dx * dx + dy * dy <= 1.0:
-				return z
-		z += 0.001
-	return INF
+	if _body_triangles == null:
+		# 形は毛の色によらず同じで、色は頂点の色だけが違う
+		_body_triangles = body_mesh(SurfaceHairScript.COLOR_WHITE).generate_triangle_mesh()
+	var hit: Dictionary = _body_triangles.intersect_ray(Vector3(x, y, -1.0), Vector3.BACK)
+	return INF if hit.is_empty() else (hit["position"] as Vector3).z
 
 
 ## 片側 side (-1 は左・1 は右) の耳を、大きさ scale で足す。shift は耳全体をずらす量 (m)

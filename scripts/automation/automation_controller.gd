@@ -258,12 +258,18 @@ func _build_cat(route: Dictionary) -> Node3D:
 		var eye_x: float = side * CatShape.EYE_HALF_SPAN_M
 		_add_part(
 			body, _sphere(CatShape.EYE_RADIUS_M),
-			Vector3(eye_x, CatShape.EYE_Y_M, CatShape.face_surface_z(eye_x, CatShape.EYE_Y_M) + 0.004),
+			Vector3(
+				eye_x, CatShape.EYE_Y_M,
+				CatShape.face_surface_z(eye_x, CatShape.EYE_Y_M) + CatShape.EYE_DEPTH_M,
+			),
 			Vector3.ZERO, eye_color,
 		)
 	_add_part(
 		body, _sphere(CatShape.NOSE_RADIUS_M),
-		Vector3(0.0, CatShape.NOSE_Y_M, CatShape.face_surface_z(0.0, CatShape.NOSE_Y_M) + 0.003),
+		Vector3(
+			0.0, CatShape.NOSE_Y_M,
+			CatShape.face_surface_z(0.0, CatShape.NOSE_Y_M) + CatShape.NOSE_DEPTH_M,
+		),
 		Vector3.ZERO, CatShape.INNER_EAR_COLOR.darkened(0.15),
 	)
 	var legs: MeshInstance3D = MeshInstance3D.new()

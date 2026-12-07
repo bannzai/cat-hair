@@ -64,7 +64,7 @@ func _check(condition: bool, label: String) -> void:
 
 ## 猫の形 (CatShape) を確かめる。尻尾の付け根が尻の胴の中に埋まり先が後ろ上に伸び、体のメッシュに尻尾の頂点があること、
 ## 体の面の法線が外を向くこと (三角形の向きを取り違えると光が裏から当たって黒く見える)、三毛猫の体に地の色とぶちの 2 色が出ること、
-## CatShape.face_surface_z が目と鼻の位置で頭の前の面に当たり、鼻が目より前になること
+## 目と鼻の前の端が頭の面に埋もれず前に出て、鼻が目より前になること
 func _check_cat_shape() -> void:
 	var base: Vector3 = CatShape.TAIL_PATH[0]
 	var tip: Vector3 = CatShape.TAIL_PATH[-1]
@@ -122,12 +122,22 @@ func _check_cat_shape() -> void:
 		if not found:
 			missing_colors.append(expected)
 	_check(missing_colors.is_empty(), "三毛猫の体に地の色とぶちの 2 色が出る (出ない色 %s)" % [missing_colors])
-	var eye_z: float = CatShape.face_surface_z(CatShape.EYE_HALF_SPAN_M, CatShape.EYE_Y_M)
-	var nose_z: float = CatShape.face_surface_z(0.0, CatShape.NOSE_Y_M)
-	_check(
-		eye_z < -0.2 and nose_z < eye_z,
-		"猫の目と鼻が頭の前の面に当たり、鼻が目より前に出る (目 %.3f、鼻 %.3f)" % [eye_z, nose_z],
-	)
+	# 目と鼻の球の前の端が、球の半径の半分の内にある体の頂点 (face_surface_z と別の求め方の頭の面) より前に出る
+	var fronts: Array[float] = []
+	for part: Array in [
+		[
+			Vector2(CatShape.EYE_HALF_SPAN_M, CatShape.EYE_Y_M), CatShape.EYE_DEPTH_M,
+			CatShape.EYE_RADIUS_M,
+		],
+		[Vector2(0.0, CatShape.NOSE_Y_M), CatShape.NOSE_DEPTH_M, CatShape.NOSE_RADIUS_M],
+	]:
+		var head: float = INF
+		for point: Vector3 in vertices:
+			if Vector2(point.x, point.y).distance_to(part[0]) <= float(part[2]) * 0.5:
+				head = minf(head, point.z)
+		fronts.append(CatShape.face_surface_z(part[0].x, part[0].y) + float(part[1]) - float(part[2]))
+		_check(fronts[-1] < head, "猫の顔の %s の球が頭の面より前に出る (%.4f / 頭 %.4f)" % [part[0], fronts[-1], head])
+	_check(fronts[1] < fronts[0], "猫の鼻が目より前に出る (目 %.4f、鼻 %.4f)" % fronts)
 
 
 ## 猫の脚の足先の下端が床 (局所の Y 0) に着き、掃除ロボットの底が床に着いて上蓋の上端が ROBOT_HEIGHT_M にそろうことを
