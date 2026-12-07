@@ -277,13 +277,10 @@ static func migrate_progress(
 	for entry: SurfaceHair in saved.surface_hairs:
 		if not kept_surfaces.has(entry.surface_id):
 			kept_surfaces[entry.surface_id] = entry
-	if (
-		saved.surface_hairs.size() != layout.surfaces.size()
-		or layout.surfaces.any(
-			func(surface: MansionLayout.SurfaceDef) -> bool:
-				return not kept_surfaces.has(surface.surface_id)
-		)
-	):
+	var surfaces_match: bool = saved.surface_hairs.size() == layout.surfaces.size()
+	for surface: MansionLayout.SurfaceDef in layout.surfaces:
+		surfaces_match = surfaces_match and kept_surfaces.has(surface.surface_id)
+	if not surfaces_match:
 		_migrate_surface_hairs(saved, layout, initial, kept_surfaces)
 	_migrate_found_items_and_moods(saved, initial)
 
