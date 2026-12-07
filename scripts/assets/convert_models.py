@@ -49,9 +49,10 @@ FACE_PART_COLORS = {
     "sclera": SCLERA_COLOR,
 }
 # 頭の髪の生え際。目の中心の高さからの上げ幅と、顔の前の面 (目の前の端) からの奥行 (どちらも blend の単位。
-# 目の中心の間隔 0.136 が人の 6.3 cm に当たるため、1 単位はおよそ 46 cm)。額の生え際は眉の上 5 cm ほど、
+# 目の中心の間隔 0.136 が人の 6.3 cm に当たるため、1 単位はおよそ 46 cm)。額の生え際は、額の上の端の面
+# (目の中心から 0.11〜0.13 上。面の中心の高さを出して測った) を髪にする高さ、
 # こめかみは目の高さの少し上、耳より後ろは首の付け根まで
-HAIRLINE_FRONT_RISE = 0.13
+HAIRLINE_FRONT_RISE = 0.11
 HAIRLINE_TEMPLE_DEPTH = 0.11
 HAIRLINE_TEMPLE_RISE = 0.03
 HAIRLINE_BACK_DEPTH = 0.18
@@ -215,10 +216,6 @@ def paint_hair(hair: bpy.types.Material, eye_z: float, face_front_y: float) -> N
                 or (depth > HAIRLINE_BACK_DEPTH and center.z > eye_z - HAIRLINE_BACK_DROP)):
             polygon.material_index = hair_index
             painted += 1
-    for polygon in head.data.polygons:
-        center = head.matrix_world @ polygon.center
-        if center.z > eye_z + 0.04 and polygon.material_index != hair_index:
-            print("HAIR skin", tuple(round(v, 4) for v in center), "depth", round(center.y - face_front_y, 4))
     low, high = world_bounds(head)
     print("HAIR painted", painted, "of", len(head.data.polygons), "head bounds", tuple(round(v, 4) for v in low),
           tuple(round(v, 4) for v in high))
