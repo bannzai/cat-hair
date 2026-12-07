@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>Oh My Fur! 画面のデザイン (issue #148)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&display=swap">
+<style>body{margin:0;padding:24px;background:#2b2b2b;color:#eee;font-family:'Noto Sans JP',sans-serif}section{margin:0 0 40px}h2{font-size:18px}.frame{width:1280px;height:720px;overflow:hidden}</style>
+</head><body>
+<aside class="session-origin" style="font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;border:1px solid #d0d7de;border-radius:6px;padding:8px 12px;margin:0 0 16px">
+<div>tmux window: issue-146-148 (cat-hair:16)</div>
+<div>セッション再開:</div>
+<pre style="margin:4px 0 0;white-space:pre-wrap">cd /Users/bannzai/worktrees/bannzai/cat-hair/issue-146-148
+claude --resume 17451bd4-6bef-478d-ad19-059dfce775a8</pre>
+</aside>
+<h1>Oh My Fur! 画面のデザイン (issue #148)</h1>
+<p>Claude Design の canvas (https://claude.ai/artifact/5E6qVUYsF2WPziME1PLpDY) と同じ画面を、ブラウザだけで開ける形にしたもの。canvas の元の形は同じ場所の canvas/project/ にある。</p>
+<section><h2>タイトル</h2><div class="frame ab-Main">
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: repeating-linear-gradient(90deg, #4f5a48 0 22px, #5d6a55 22px 44px); font-family: 'Noto Sans JP', sans-serif; color: #f2ede3">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 260px; background: repeating-linear-gradient(90deg, #5a3a26 0 70px, #4a2f1f 70px 140px)"></div>
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
+<div style="position: absolute; left: 320px; top: 240px; width: 640px; display: flex; flex-direction: column; gap: 12px; align-items: stretch">
+<h1 style="margin: 0 0 8px; text-align: center; font-size: 72px; font-weight: 700; letter-spacing: 0.01em">Oh My Fur!</h1>
+<button style="height: 44px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: #332e29; color: #f2ede3; font: 700 17px 'Noto Sans JP', sans-serif">はじめる</button>
+<button style="height: 44px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: #332e29; color: #f2ede3; font: 700 17px 'Noto Sans JP', sans-serif">設定</button>
+</div>
+</div>
+</div></section><section><h2>遊んでいる間の表示 (明るい壁)</h2><div class="frame ab-Hud">
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: repeating-linear-gradient(90deg, #b9c2a6 0 22px, #cdd5ba 22px 44px); font-family: 'Noto Sans JP', sans-serif; color: #f2ede3">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 200px; background: repeating-linear-gradient(90deg, #9a6a45 0 70px, #8a5c3b 70px 140px)"></div>
+<div style="position: absolute; left: 18px; top: 18px; width: 272px; box-sizing: border-box; padding: 4px 12px; border-radius: 4px; background: rgba(18,15,13,0.82); display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 17px; font-weight: 700">玄関ホール</div>
+<div style="font-size: 15px">きれいさ</div>
+<div style="height: 8px; border-radius: 4px; background: #332e29"><div style="width: 30%; height: 8px; border-radius: 4px; background: #c2baad"></div></div>
+<div style="font-size: 15px">機嫌</div>
+<div style="height: 8px; border-radius: 4px; background: #332e29"><div style="width: 50%; height: 8px; border-radius: 4px; background: #c2baad"></div></div>
+<div style="font-size: 15px; color: #c2baad">掃除代 15 円 / 60 秒ごと</div>
+</div>
+<div style="position: absolute; right: 18px; top: 18px; width: 302px; display: flex; flex-direction: column; gap: 8px">
+<div style="height: 50px; box-sizing: border-box; padding: 0 12px; border-radius: 4px; background: rgba(18,15,13,0.82); display: flex; align-items: center; justify-content: flex-end; font-size: 20px; font-weight: 700">残り毛本数: 99,996 本</div>
+<div style="height: 50px; box-sizing: border-box; padding: 0 12px; border-radius: 4px; background: rgba(18,15,13,0.82); display: flex; align-items: center; justify-content: flex-end; font-size: 20px; font-weight: 700">在庫: 3 本</div>
+</div>
+<div style="position: absolute; left: 490px; top: 470px; padding: 4px 12px; border-radius: 4px; background: rgba(18,15,13,0.82); font-size: 17px">粘着ローラー: +24 本</div>
+<div style="position: absolute; left: 18px; bottom: 60px; font-size: 15px; font-weight: 700; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000">クリック: マウスを取る / H: 操作の案内</div>
+<div style="position: absolute; right: 18px; bottom: 96px; font-size: 20px; font-weight: 700; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000">所持金 0 円</div>
+<div style="position: absolute; right: 18px; bottom: 24px; display: flex; gap: 8px">
+<div style="width: 56px; height: 56px; box-sizing: border-box; border-radius: 4px; border: 2px solid #edad4d; background: rgba(18,15,13,0.82); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700">1 手</div>
+<div style="width: 56px; height: 56px; box-sizing: border-box; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: rgba(18,15,13,0.82); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700">2</div>
+</div>
+</div>
+</div></section><section><h2>遊んでいる間の表示 (毛の層)</h2><div class="frame ab-HudFur">
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: repeating-radial-gradient(circle at 30% 40%, #cdb8a0 0 3px, #8f7a66 3px 5px, #e4d6c4 5px 8px); font-family: 'Noto Sans JP', sans-serif; color: #f2ede3">
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 200px; background: repeating-radial-gradient(circle at 60% 20%, #d9c8b2 0 2px, #7d6a58 2px 4px, #efe3d2 4px 7px)"></div>
+<div style="position: absolute; left: 18px; top: 18px; width: 272px; box-sizing: border-box; padding: 4px 12px; border-radius: 4px; background: rgba(18,15,13,0.82); display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 17px; font-weight: 700">玄関ホール</div>
+<div style="font-size: 15px">きれいさ</div>
+<div style="height: 8px; border-radius: 4px; background: #332e29"><div style="width: 30%; height: 8px; border-radius: 4px; background: #c2baad"></div></div>
+<div style="font-size: 15px">機嫌</div>
+<div style="height: 8px; border-radius: 4px; background: #332e29"><div style="width: 50%; height: 8px; border-radius: 4px; background: #c2baad"></div></div>
+<div style="font-size: 15px; color: #c2baad">掃除代 15 円 / 60 秒ごと</div>
+</div>
+<div style="position: absolute; right: 18px; top: 18px; width: 302px; display: flex; flex-direction: column; gap: 8px">
+<div style="height: 50px; box-sizing: border-box; padding: 0 12px; border-radius: 4px; background: rgba(18,15,13,0.82); display: flex; align-items: center; justify-content: flex-end; font-size: 20px; font-weight: 700">残り毛本数: 99,996 本</div>
+<div style="height: 50px; box-sizing: border-box; padding: 0 12px; border-radius: 4px; background: rgba(18,15,13,0.82); display: flex; align-items: center; justify-content: flex-end; font-size: 20px; font-weight: 700">在庫: 3 本</div>
+</div>
+<div style="position: absolute; left: 490px; top: 470px; padding: 4px 12px; border-radius: 4px; background: rgba(18,15,13,0.82); font-size: 17px">粘着ローラー: +24 本</div>
+<div style="position: absolute; left: 18px; bottom: 60px; font-size: 15px; font-weight: 700; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000">クリック: マウスを取る / H: 操作の案内</div>
+<div style="position: absolute; right: 18px; bottom: 96px; font-size: 20px; font-weight: 700; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 3px #000">所持金 0 円</div>
+<div style="position: absolute; right: 18px; bottom: 24px; display: flex; gap: 8px">
+<div style="width: 56px; height: 56px; box-sizing: border-box; border-radius: 4px; border: 2px solid #edad4d; background: rgba(18,15,13,0.82); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700">1 手</div>
+<div style="width: 56px; height: 56px; box-sizing: border-box; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: rgba(18,15,13,0.82); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700">2</div>
+</div>
+</div>
+</div></section><section><h2>道具を買う画面</h2><div class="frame ab-ToolShop">
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: repeating-linear-gradient(90deg, #b9c2a6 0 22px, #cdd5ba 22px 44px); font-family: 'Noto Sans JP', sans-serif; color: #f2ede3">
+<div style="position: absolute; right: 18px; top: 18px; width: 302px; height: 50px; box-sizing: border-box; padding: 0 12px; border-radius: 4px; background: rgba(18,15,13,0.82); display: flex; align-items: center; justify-content: flex-end; font-size: 20px; font-weight: 700">残り毛本数: 99,972 本</div>
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
+<div style="position: absolute; left: 171px; top: 32px; width: 938px; height: 656px; box-sizing: border-box; padding: 24px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: rgba(26,23,20,0.96); display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">道具を買う</h1>
+<div style="font-size: 17px; font-weight: 700">所持金: 91200 円 / 在庫の毛: 27 本 (売ると 36 円)</div>
+<button style="width: 100%">毛と加工品を売る (+36 円)</button>
+<div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 8px">
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: #262220">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="flex: none"><rect x="8" y="8" width="24" height="24" rx="4" fill="none" stroke="#f2ede3" stroke-width="2"></rect></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="font-size: 17px; font-weight: 700">ピンセット  Lv 1</div>
+<div style="font-size: 15px; color: #c2baad">取りこぼし 15% / 得意: ニット・カーペット / 不得意: 床</div>
+</div>
+<button>レベルを上げる (250 円)</button>
+
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: #262220">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="flex: none"><rect x="8" y="8" width="24" height="24" rx="4" fill="none" stroke="#f2ede3" stroke-width="2"></rect></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="font-size: 17px; font-weight: 700">ガムテープ  Lv 1</div>
+<div style="font-size: 15px; color: #c2baad">取りこぼし 45% / 得意: ソファ・スーツ / 不得意: カーペット・ニット / 探し物を傷める</div>
+</div>
+<button>レベルを上げる (300 円)</button>
+
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: #262220">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="flex: none"><rect x="8" y="8" width="24" height="24" rx="4" fill="none" stroke="#f2ede3" stroke-width="2"></rect></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="font-size: 17px; font-weight: 700">ゴム手袋とスポンジ  Lv 1</div>
+<div style="font-size: 15px; color: #c2baad">取りこぼし 40% / 得意: ソファ・カーペット / 不得意: スーツ</div>
+</div>
+<button>レベルを上げる (600 円)</button>
+
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: #262220">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="flex: none"><rect x="8" y="8" width="24" height="24" rx="4" fill="none" stroke="#f2ede3" stroke-width="2"></rect></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="font-size: 17px; font-weight: 700">粘着ローラー  Lv 1</div>
+<div style="font-size: 15px; color: #c2baad">取りこぼし 35% / 得意: スーツ・ソファ・ニット / 不得意: 床 / 紙: 19 枚</div>
+</div>
+<button>レベルを上げる (750 円)</button>
+<button>紙を 20 枚買い足す (10 円)</button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: #262220">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="flex: none"><rect x="8" y="8" width="24" height="24" rx="4" fill="none" stroke="#f2ede3" stroke-width="2"></rect></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="font-size: 17px; font-weight: 700">掃除機  Lv 1</div>
+<div style="font-size: 15px; color: #c2baad">取りこぼし 40% / 得意: 床・カーペット / 不得意: ニット・スーツ / パックの空き: 25 回 / 探し物を傷める</div>
+</div>
+<button>レベルを上げる (6000 円)</button>
+<button>パックを交換する (30 円)</button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: #262220">
+<svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" style="flex: none"><rect x="8" y="8" width="24" height="24" rx="4" fill="none" stroke="#f2ede3" stroke-width="2"></rect></svg>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="font-size: 17px; font-weight: 700">毛を光らせるライト  Lv 1</div>
+<div style="font-size: 15px; color: #c2baad">点けると毛が見つけやすくなる</div>
+</div>
+<button>持っている</button>
+
+</div>
+
+</div>
+<button style="width: 100%">閉じる (T)</button>
+</div>
+</div>
+</div></section><section><h2>掃除ロボットの画面</h2><div class="frame ab-Robot">
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: repeating-linear-gradient(90deg, #b9c2a6 0 22px, #cdd5ba 22px 44px); font-family: 'Noto Sans JP', sans-serif; color: #f2ede3">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
+<div style="position: absolute; left: 171px; top: 82px; width: 938px; box-sizing: border-box; padding: 24px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: rgba(26,23,20,0.96); display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">掃除ロボットの回る順</h1>
+<div style="font-size: 17px; font-weight: 700">所持金: 88200 円 / 掃除ロボット: 2 台 (上限 4 台)</div>
+<div style="font-size: 15px; color: #c2baad">掃除ロボットは回る順の部屋に 20 秒ずつ留まり、床とカーペットの毛を 1 秒に 1 本取って在庫に入れる</div>
+<button style="text-align: center">掃除ロボットを買う (1500 円。今いる部屋から回る)</button>
+<button style="border: 2px solid #edad4d">1 台目: 玄関ホール → 居間 → (最初に戻る)</button>
+<button>2 台目: 玄関ホール → (最初に戻る)</button>
+<div style="font-size: 15px; color: #c2baad">選んだ台の回る順に部屋を足す (押した順に回る)</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button disabled>+ 玄関ホール</button><button disabled>+ 居間</button><button>+ 書斎</button><button>+ 食堂</button>
+</div>
+<div style="display: flex; gap: 8px"><button>最後の部屋を外す</button><button>順を空にして止める</button></div>
+<button style="text-align: center">閉じる (R)</button>
+</div>
+</div>
+</div></section><section><h2>図鑑</h2><div class="frame ab-HairBook">
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: repeating-linear-gradient(90deg, #b9c2a6 0 22px, #cdd5ba 22px 44px); font-family: 'Noto Sans JP', sans-serif; color: #f2ede3">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
+<div style="position: absolute; left: 400px; top: 190px; width: 480px; height: 340px; box-sizing: border-box; padding: 24px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: rgba(26,23,20,0.96); display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">珍しい毛の図鑑</h1>
+<div style="font-size: 17px; font-weight: 700">見つけた珍しい毛: 0 / 3 種類</div>
+<div style="font-size: 20px">・？？？</div>
+<div style="font-size: 20px">・？？？</div>
+<div style="font-size: 20px">・？？？</div>
+<div style="font-size: 15px; color: #c2baad">珍しい毛は手でつまんだ時にだけ見分けられる</div>
+<button style="font: 700 17px 'Noto Sans JP', sans-serif; color: #f2ede3; background: #332e29; border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; padding: 8px 16px">閉じる (B)</button>
+</div>
+</div>
+</div></section><section><h2>音の設定</h2><div class="frame ab-Settings">
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: repeating-linear-gradient(90deg, #4f5a48 0 22px, #5d6a55 22px 44px); font-family: 'Noto Sans JP', sans-serif; color: #f2ede3">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
+<div style="position: absolute; left: 430px; top: 196px; width: 420px; box-sizing: border-box; padding: 24px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: rgba(26,23,20,0.96); display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; text-align: center; font-size: 28px; font-weight: 700">設定</h1>
+<label style="display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 700">BGM <input type="checkbox" checked></label>
+<label style="display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 17px">BGM の大きさ <input type="range" value="100" style="width: 236px"></label>
+<label style="display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 700">効果音 <input type="checkbox" checked></label>
+<label style="display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 17px">効果音の大きさ <input type="range" value="100" style="width: 236px"></label>
+<button style="font: 700 17px 'Noto Sans JP', sans-serif; color: #f2ede3; background: #332e29; border: 1px solid rgba(255,255,255,0.12); border-radius: 4px; padding: 8px 16px">閉じる</button>
+</div>
+</div>
+</div></section><section><h2>色・文字・余白の決まり</h2><div class="frame ab-Tokens">
+<div style="width: 1280px; height: 720px; box-sizing: border-box; padding: 48px; background: #1a1714; font-family: 'Noto Sans JP', sans-serif; color: #f2ede3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">色</h1>
+
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #f2ede3"></div>
+<div style="flex: 1">文字</div>
+<div style="color: #c2baad">#f2ede3</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #c2baad"></div>
+<div style="flex: 1">補足の文字</div>
+<div style="color: #c2baad">#c2baad</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #857f78"></div>
+<div style="flex: 1">押せない物の文字</div>
+<div style="color: #c2baad">#857f78</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #edad4d"></div>
+<div style="flex: 1">強い色 (持っている道具の枠と選んでいる印だけ)</div>
+<div style="color: #c2baad">#edad4d</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #1a1714"></div>
+<div style="flex: 1">メニューの面 (不透明度 96%)</div>
+<div style="color: #c2baad">#1a1714</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #262220"></div>
+<div style="flex: 1">札 (道具 1 つ分)</div>
+<div style="color: #c2baad">#262220</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #332e29"></div>
+<div style="flex: 1">押せる物</div>
+<div style="color: #c2baad">#332e29</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #120f0d"></div>
+<div style="flex: 1">遊んでいる間の面 (不透明度 82%)</div>
+<div style="color: #c2baad">#120f0d</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: #000000"></div>
+<div style="flex: 1">メニューの後ろの幕 (黒・不透明度 55%)</div>
+<div style="color: #c2baad">#000000</div>
+</div>
+
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">文字と余白</h1>
+<div style="font-size: 28px; font-weight: 700">見出し 28 px 太さ 700</div>
+<div style="font-size: 20px; font-weight: 700">大 20 px (残り毛本数・在庫)</div>
+<div style="font-size: 17px">本文 17 px 太さ 500 (押せる物は 700)</div>
+<div style="font-size: 15px; color: #c2baad">補足 15 px 補足の色</div>
+<div style="font-size: 15px">書体: Noto Sans JP (同梱の可変フォント)</div>
+<div style="font-size: 15px">余白の段: 4 / 8 / 12 / 16 / 24 px</div>
+<div style="font-size: 15px">角の丸み: 4 px (面・札・押せる物で同じ)</div>
+<div style="font-size: 15px">メニューの面の内側: 24 px / 札の内側: 左右 12 px 上下 8 px</div>
+<div style="font-size: 15px">遊んでいる間の面を持たない文字: 黒の縁取り 5 px</div>
+</div>
+</div>
+</div></section>
+</body></html>

@@ -45,6 +45,12 @@ const HUD_SURFACE_COLOR: Color = Color(0.07, 0.06, 0.05, 0.82)
 ## 遊んでいる間の画面の、面を持たない文字の縁取りの色と太さ (px)。明るい床・毛の上でも字の形が潰れない最小の太さ
 const HUD_OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
 const HUD_OUTLINE_SIZE: int = 5
+## メニューを開いている間に、後ろの屋敷と遊んでいる間の表示を暗くする幕の色 (issue #148)。明るい壁の部屋でも
+## メニューの面の外側が面より明るく浮かず、右上の残り毛本数・在庫の表示とメニューの文字が重なって読めないのを防ぐ濃さ
+const SCRIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
+## メニューの中で 1 件ずつ区切る札 (道具を買う画面の道具 1 つ分) の面の色。メニューの面より 1 段明るくし、押せる物
+## (BUTTON_COLOR) より暗くして、札の中のボタンが札の上で見分けられるようにする
+const CARD_COLOR: Color = Color(0.15, 0.135, 0.12)
 ## 押せる物の面の色 (ふだん・指している・押している・押せない)
 const BUTTON_COLOR: Color = Color(0.2, 0.18, 0.16)
 const BUTTON_HOVER_COLOR: Color = Color(0.28, 0.26, 0.23)
@@ -117,6 +123,20 @@ static func panel_style() -> StyleBoxFlat:
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(CORNER_RADIUS)
 	style.set_content_margin_all(SPACE_XL)
+	return style
+
+
+## メニューの中で 1 件ずつ区切る札の面 (道具を買う画面の道具 1 つ分)
+static func card_style() -> StyleBoxFlat:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = CARD_COLOR
+	style.border_color = BORDER_COLOR
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(CORNER_RADIUS)
+	style.content_margin_left = SPACE_M
+	style.content_margin_right = SPACE_M
+	style.content_margin_top = SPACE_S
+	style.content_margin_bottom = SPACE_S
 	return style
 
 

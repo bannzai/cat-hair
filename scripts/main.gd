@@ -77,6 +77,9 @@ var comparison: ComparisonSession
 var hand: HandController = null
 ## 珍しい毛の図鑑の画面
 var hair_book_panel: HairBookPanel = null
+## メニュー (図鑑・道具を買う・掃除ロボットの回る順・開発者調整) を開いている間、後ろの屋敷と遊んでいる間の表示を
+## 暗くする幕。メニューの面を背景から切り離し、右上の残り毛本数・在庫の表示とメニューが重なって読めなくなるのを防ぐ
+var menu_scrim: ColorRect = null
 ## 在庫にある毛のままの本数の表示
 var stock_label: Label = null
 ## 画面中央の照準 (横と縦の線の親。画面全体に広げ、線を中央に置く)
@@ -436,6 +439,8 @@ func get_pluck_popup_text() -> String:
 
 ## プレイ中は遊んだ時間を進め (機嫌と掃除代)、今いる部屋のゲージを描き直し、「+N 本」の表示を残り時間に合わせて消す
 func _process(delta: float) -> void:
+	if menu_scrim != null:
+		menu_scrim.visible = not _no_panel_open_except(null)
 	if comparison != null:
 		return
 	if _is_playing and _game_state != null:
@@ -710,6 +715,15 @@ func _build_hand_ui() -> void:
 	stock_label = stock_panel.get_child(0) as Label
 	stock_label.name = "StockLabel"
 
+	menu_scrim = ColorRect.new()
+	menu_scrim.name = "MenuScrim"
+	menu_scrim.color = UiTheme.SCRIM_COLOR
+	menu_scrim.visible = false
+	menu_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ui_root.add_child(menu_scrim)
+	# 幕はメニューの面より後ろに置く (開発者調整の画面はシーンに置いてあるため、その手前へ動かす)
+	ui_root.move_child(menu_scrim, dev_tuning_panel.get_index())
 	hair_book_panel = HairBookPanel.new()
 	hair_book_panel.name = "HairBookPanel"
 	hair_book_panel.visible = false

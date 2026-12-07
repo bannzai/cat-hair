@@ -106,7 +106,8 @@ func _init(spec: Dictionary, seed_value: int) -> void:
 		var avoid: Dictionary = (geometry["mound_avoid"] as Dictionary).duplicate()
 		avoid["paths"] = _paths
 		avoid["path_half_width"] = _path_half_width
-		_mounds = FloorMounds.sites(_bounds, _tall + _clear, avoid)
+		# 層が覆う低い物 (_low) の上にも山を載せない。物が山に埋もれて見えなくなるため
+		_mounds = FloorMounds.sites(_bounds, _tall + _clear + _low, avoid)
 	_build_cells()
 
 
