@@ -53,7 +53,7 @@ var save_path: String = SaveStorageScript.DEFAULT_SAVE_PATH
 var save_data: SaveData = null
 ## 現在の調整値から組み立てた屋敷レイアウト
 var current_layout: MansionLayout = null
-## 起動時に有効なセーブデータを整合したまま読み込めたか
+## 起動時に有効なセーブデータを読み込めたか (今のレイアウトに合わない進行は今の作りに移して読み込む)
 var loaded_from_save: bool = false
 ## コマンドライン引数で調整値を上書き起動したか (既存セーブの意図しない終了時上書きを防ぐ)
 var launched_with_cmdline_override: bool = false
