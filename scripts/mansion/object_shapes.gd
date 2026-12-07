@@ -9,11 +9,12 @@ extends RefCounted
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
 ## 上着の前の合わせ・襟の縁の筒の半径 (m)。濃い色の縁取りとして遊ぶ距離から見える太さ
 const SUIT_EDGE_RADIUS_M: float = 0.003
-## 上着の縁取り・ボタンとニットの縁の丸みが、毛の付く面から出る高さの上限 (m)。毛の根元は面から
+## 上着の縁取り・ボタンが、前身頃の毛の面から出る高さ (m)。毛の根元は面から
 ## HairField.SURFACE_LIFT_M 以上浮くため、それより低くして根元を足した形の中に埋めない
 const TRIM_PROTRUSION_M: float = 0.001
 ## ニットの縁 (座面の前の角と垂れの裾) の筒の半径の、掛け布の厚みに対する比。筒の中心は厚みの中心のため、
-## 面から出る高さは厚みの 5% (掛け布の厚み 2 cm で 1 mm) で TRIM_PROTRUSION_M に収まり、角は丸く見える
+## 面から出る高さは厚みの 5% (掛け布の厚み約 2 cm で約 1 mm) で、毛の根元の浮き (HairField.SURFACE_LIFT_M) より低い。
+## 箱の角は筒の外に残り、筒は角に沿う浅い盛り上がりに見える (角を覆う半径にすると面から出て根元を埋める)
 const KNIT_EDGE_RADIUS_RATIO: float = 0.55
 ## シャツの襟の、上着の上端から上へ出る高さ (m) と厚み (m)。上着の四角い輪郭の上に白い襟が立って見える大きさ
 const SHIRT_COLLAR_RISE_M: float = 0.04
