@@ -34,7 +34,7 @@ const TEXT_COLOR: Color = Color(0.95, 0.93, 0.89)
 const TEXT_MUTED_COLOR: Color = Color(0.76, 0.73, 0.68)
 ## 押せない物の文字の色
 const TEXT_DISABLED_COLOR: Color = Color(0.52, 0.5, 0.47)
-## 強い色 (琥珀)。手に持っている道具の枠と、押せる物の選んでいる印 (キーボードで選んだ時の線) にだけ使う
+## 強い色 (琥珀)。手に持っている道具の枠と、押せる物の選んでいる印 (キーボードで選んだ時の線と、入った状態の線) にだけ使う
 const ACCENT_COLOR: Color = Color(0.93, 0.68, 0.3)
 ## メニューの面の色。屋敷のどの部屋を背景にしても文字が読めるよう、ほぼ不透明の暖かい炭色にする
 const SURFACE_COLOR: Color = Color(0.1, 0.09, 0.08, 0.96)
@@ -93,8 +93,9 @@ static func build_theme() -> Theme:
 	var button_states: Dictionary = {
 		&"normal": _button_style(BUTTON_COLOR, BORDER_COLOR, 1),
 		&"hover": _button_style(BUTTON_HOVER_COLOR, BORDER_COLOR, 1),
-		&"pressed": _button_style(BUTTON_PRESSED_COLOR, BORDER_COLOR, 1),
-		&"hover_pressed": _button_style(BUTTON_PRESSED_COLOR, BORDER_COLOR, 1),
+		# 入った状態 (掃除ロボットの画面で選んでいる台) は強い色の線で囲み、ほかの行と見分けられるようにする (issue #148)
+		&"pressed": _button_style(BUTTON_PRESSED_COLOR, ACCENT_COLOR, 1),
+		&"hover_pressed": _button_style(BUTTON_PRESSED_COLOR, ACCENT_COLOR, 1),
 		&"disabled": _button_style(BUTTON_DISABLED_COLOR, Color.TRANSPARENT, 1),
 	}
 	for state: StringName in button_states:
