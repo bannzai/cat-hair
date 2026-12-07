@@ -39,7 +39,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_route_clock()
 	suite._check_cat_rules()
-	suite._check_cat_tail()
+	suite._check_cat_shape()
 	suite._check_shape_ground()
 	suite._check_robot_rules()
 	suite._check_game_state_cats()
@@ -62,9 +62,10 @@ func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
 
 
-## 猫の形 (CatShape) の尻尾の付け根が尻の胴の中に埋まり先が後ろ上に伸びること、体の面の法線が外を向くこと
-## (三角形の向きを取り違えると光が裏から当たって黒く見える)、目と鼻が顔の面の前に出ることを確かめる
-func _check_cat_tail() -> void:
+## 猫の形 (CatShape) を確かめる。尻尾の付け根が尻の胴の中に埋まり先が後ろ上に伸び、体のメッシュに尻尾の頂点があること、
+## 体の面の法線が外を向くこと (三角形の向きを取り違えると光が裏から当たって黒く見える)、三毛猫の体に地の色とぶちの 2 色が出ること、
+## CatShape.face_surface_z が目と鼻の位置で頭の前の面に当たり、鼻が目より前になること
+func _check_cat_shape() -> void:
 	var base: Vector3 = CatShape.TAIL_PATH[0]
 	var tip: Vector3 = CatShape.TAIL_PATH[-1]
 	var section: Array = CatShape.spine_section_at(base.z)

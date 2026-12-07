@@ -206,7 +206,7 @@ static func _add_ear(
 	SweptMesh.sweep(tool, centers, radii, paint)
 
 
-## 毛の色 color の体の頂点の色の決め方 (位置 -> 色)。三毛猫は背の右と頭の左上と尻の左にぶちを置く
+## 毛の色 color の体の頂点の色の決め方 (位置 -> 色)。三毛猫は背の右・頭の左上・尻の左と、尻から後ろ (尻尾の側) にぶちを置く
 static func _paint_for(color: StringName) -> Callable:
 	var body_color: Color = BODY_COLORS.get(color, Color.WHITE)
 	if color != SurfaceHairScript.COLOR_CALICO:
