@@ -48,9 +48,10 @@ jobs:
       - name: Convert buyer
         run: |
           blender -b --disable-autoexec --python-exit-code 1 tmp/sources/buyer/steve_npc1.blend \
-            -P scripts/assets/convert_models.py -- buyer tmp/models/buyer.glb tmp/sources/buyer \
+            -P scripts/assets/convert_models.py -- buyer tmp/models/buyer.glb tmp/sources/buyer tmp/models \
             | tee tmp/models/buyer.log
           test -s tmp/models/buyer.glb
+          test -s tmp/models/buyer-face.png
       - name: Upload models
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
