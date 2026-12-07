@@ -78,10 +78,12 @@ static func _capture_cats(
 ## 猫の顔の向き (-Z) から右へ 40 度ずらした斜め前、猫の目より少し上にカメラを置き、胴を狙う
 static func _aim_at_cat(camera: Camera3D, cat: Node3D) -> void:
 	var center: Vector3 = cat.global_position + Vector3.UP * CatRulesScript.BODY_CENTER_HEIGHT_M
-	var direction: Vector3 = (
-		cat.global_basis * Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(-40.0))
-	).normalized()
-	camera.global_position = center + direction * CAT_CAMERA_DISTANCE_M + Vector3.UP * 0.18
+	camera.global_position = (
+		center
+		+ (cat.global_basis * Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(-40.0))).normalized()
+		* CAT_CAMERA_DISTANCE_M
+		+ Vector3.UP * 0.18
+	)
 	camera.look_at(center)
 
 
@@ -103,8 +105,7 @@ static func _capture_trader(main: Node3D, camera: Camera3D, snapshot: Callable) 
 static func _capture_robot(main: Node3D, camera: Camera3D, snapshot: Callable) -> String:
 	if main.automation.get_robot_node_count() == 0:
 		return "掃除ロボットが屋敷にいない"
-	var robot: Node3D = main.automation.get_robot_node(0)
-	var target: Vector3 = robot.global_position + Vector3.UP * 0.05
+	var target: Vector3 = main.automation.get_robot_node(0).global_position + Vector3.UP * 0.05
 	camera.global_position = target + Vector3(0.4, 0.32, 0.4)
 	camera.look_at(target)
 	if not await snapshot.call(main, "tmp/screenshot-prop-robot.png"):
@@ -153,15 +154,17 @@ static func _aim_close(camera: Camera3D, obj: MansionLayout.ObjectDef) -> void:
 	var target: Vector3 = Vector3.ZERO
 	var direction: Vector3 = Vector3(0.0, 0.3, 1.0)
 	if obj.object_kind == MansionLayoutScript.OBJECT_SUIT_RACK:
-		var jacket: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size
 		target = (
-			MansionBuilderScript.SUIT_JACKET_CENTER_RATIO * obj.size + Vector3.UP * jacket.y * 0.25
+			MansionBuilderScript.SUIT_JACKET_CENTER_RATIO * obj.size
+			+ Vector3.UP * (MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size).y * 0.25
 		)
 		direction = Vector3(0.15, 0.2, 1.0)
 	elif obj.object_kind == MansionLayoutScript.OBJECT_KNIT_CHAIR:
-		var throw_center: Vector3 = MansionBuilderScript.KNIT_THROW_CENTER_RATIO * obj.size
 		var throw_size: Vector3 = MansionBuilderScript.KNIT_THROW_SIZE_RATIO * obj.size
-		target = throw_center + Vector3(throw_size.x * 0.3, 0.0, throw_size.z * 0.3)
+		target = (
+			MansionBuilderScript.KNIT_THROW_CENTER_RATIO * obj.size
+			+ Vector3(throw_size.x * 0.3, 0.0, throw_size.z * 0.3)
+		)
 		direction = Vector3(0.6, 0.9, 0.8)
 	else:
 		# 房は長い向きの両端 (短い辺) に付く

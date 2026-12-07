@@ -37,22 +37,22 @@ const TAIL_PATH: Array[Vector3] = [
 	Vector3(0.0, 0.470, 0.360),
 	Vector3(0.0, 0.520, 0.335),
 ]
-## 尻尾の付け根と先の半径 (m)
+## 尻尾の付け根と先の半径 (m)。家猫の尻尾の付け根の太さ 4〜5 cm の見当で、先は撮影で棒に見えない細さまで絞った
 const TAIL_RADIUS_M: Vector2 = Vector2(0.024, 0.013)
 ## 耳の付け根の中心 (片側。反対の耳は X を反転する)・付け根の横と前後の半径・高さ (m)・外への傾き (度)
 const EAR_BASE: Vector3 = Vector3(0.042, 0.362, -0.222)
 ## 耳の付け根の横と前後の半径 (m)
 const EAR_BASE_RADIUS_M: Vector2 = Vector2(0.032, 0.016)
-## 耳の高さ (m)
+## 耳の高さ (m)。家猫の耳の高さ 5〜6 cm の見当
 const EAR_HEIGHT_M: float = 0.06
-## 耳を外へ傾ける角度 (度)
+## 耳を外へ傾ける角度 (度)。正面の撮影で耳が真上に立たず、猫の頭の三角の輪郭に見える角度
 const EAR_TILT_DEG: float = 22.0
 ## 脚の付け根の位置 (片側の X と Z) と付け根の半径 (m)。前脚は細く、後ろ脚は腿を太くする
 const LEGS: Array[Dictionary] = [
 	{"x": 0.048, "z": -0.110, "top_y": 0.215, "top_radius": 0.030},
 	{"x": 0.050, "z": 0.135, "top_y": 0.215, "top_radius": 0.042},
 ]
-## 脚の先 (足首) の半径 (m)
+## 脚の先 (足首) の半径 (m)。家猫の足首の太さ 3〜4 cm の見当
 const LEG_BOTTOM_RADIUS_M: float = 0.017
 ## 足先の高さの中心 (m)。床に着く丸い足先の半径と同じ
 const PAW_RADIUS_M: float = 0.021
@@ -60,11 +60,11 @@ const PAW_RADIUS_M: float = 0.021
 const EYE_Y_M: float = 0.309
 ## 目の左右の間隔の半分 (m)
 const EYE_HALF_SPAN_M: float = 0.032
-## 目の半径 (m)
+## 目の半径 (m)。家猫の目の径 2.5 cm 前後の見当
 const EYE_RADIUS_M: float = 0.013
 ## 鼻の高さ (m)
 const NOSE_Y_M: float = 0.289
-## 鼻の半径 (m)
+## 鼻の半径 (m)。家猫の鼻の幅 1.5 cm 前後の見当
 const NOSE_RADIUS_M: float = 0.008
 ## 耳の内側の色 (薄い桃色)
 const INNER_EAR_COLOR: Color = Color(0.86, 0.6, 0.6)

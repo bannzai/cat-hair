@@ -16,11 +16,11 @@ const SHIRT_COLLAR_RISE_M: float = 0.04
 const SHIRT_COLLAR_THICKNESS_M: float = 0.006
 ## 上着のボタンの半径 (m)。背広のボタンの径 2 cm の見当
 const SUIT_BUTTON_RADIUS_M: float = 0.01
-## ハンガーの針金の半径 (m)
+## ハンガーの針金の半径 (m)。撮影の距離 (1〜2 m) で線として見える太さ (針金のハンガーの実物 2〜3 mm では消える)
 const HANGER_WIRE_RADIUS_M: float = 0.005
-## ハンガーの首 (左右の腕が合う所) の、上着の上端からの高さ (m)
+## ハンガーの首 (左右の腕が合う所) の、上着の上端からの高さ (m)。シャツの襟 (SHIRT_COLLAR_RISE_M) より上に出て見える高さ
 const HANGER_NECK_RISE_M: float = 0.06
-## ハンガーのフックが巻く横棒の、ハンガーの首からの高さ (m)
+## ハンガーのフックが巻く横棒の、ハンガーの首からの高さ (m)。フックの曲がりが横棒を包んで見える高さ
 const HANGER_HOOK_RISE_M: float = 0.045
 ## 床に置くスーツ掛けの横棒の半径 (m)。柱 (太さ 3 cm) より細い、フックが掛かる棒
 const RACK_BAR_RADIUS_M: float = 0.008
@@ -75,16 +75,18 @@ static func suit_shoulders(size: Vector3) -> ArrayMesh:
 	var tool: SurfaceTool = SweptMesh.begin()
 	var centers: Array[Vector3] = []
 	var radii: Array[Vector2] = []
+	# 区切りの数は、肩の丸みが撮影で折れ線に見えない数
 	var steps: int = 12
 	for step: int in range(steps + 1):
 		var x: float = lerpf(-reach, reach, float(step) / float(steps))
 		var from_neck: float = absf(x) / reach
 		# 肩は首の付け根で 5 cm 盛り上がり、肩先で袖の上へなで下ろす。両端は丸く閉じる
 		centers.append(Vector3(x, top + 0.05 * (1.0 - from_neck * from_neck) - 0.01, 0.0))
-		var closing: float = sqrt(maxf(1.0 - pow(from_neck, 8.0), 0.0))
 		# 前後の半径は袖の前の毛の面より 5% 奥に収め、袖の前の毛を隠さない
-		var depth: float = jacket.z * MansionBuilderScript.SUIT_SLEEVE_DEPTH_RATIO * 0.5 * 0.95
-		radii.append(Vector2(0.04, depth) * closing)
+		radii.append(
+			Vector2(0.04, jacket.z * MansionBuilderScript.SUIT_SLEEVE_DEPTH_RATIO * 0.5 * 0.95)
+			* sqrt(maxf(1.0 - pow(from_neck, 8.0), 0.0))
+		)
 	SweptMesh.sweep(tool, centers, radii, _white(), Vector3.UP)
 	return SweptMesh.finish(tool, SweptMesh.OVERRIDDEN_ROUGHNESS)
 
@@ -132,6 +134,7 @@ static func shirt_collar(size: Vector3) -> ArrayMesh:
 	var tool: SurfaceTool = SweptMesh.begin()
 	var collar: Array[Vector3] = []
 	var collar_radii: Array[Vector2] = []
+	# 区切りの数は、首の回りの楕円が撮影で角張って見えない数
 	var collar_steps: int = 24
 	for step: int in range(collar_steps + 1):
 		var angle: float = TAU * float(step) / float(collar_steps)
@@ -192,14 +195,20 @@ static func knit_edges(size: Vector3) -> ArrayMesh:
 	var front: float = throw_center.z + throw_size.z * 0.5
 	var thickness: float = throw_size.y
 	var half_x: float = throw_size.x * 0.5
-	var drape_bottom: float = top - size.y * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO
 	var tool: SurfaceTool = SweptMesh.begin()
 	# 角の丸み: 掛け布の上面と垂れの前の面が交わる角の、厚みの中心を通る筒。半径は角を丸く覆い、面から 4 mm ほど出る値
-	var corner: Vector3 = Vector3(0.0, top - thickness * 0.5, front + thickness * 0.5)
-	_add_rod_along_x(tool, corner, half_x, thickness * 0.72)
+	_add_rod_along_x(
+		tool, Vector3(0.0, top - thickness * 0.5, front + thickness * 0.5), half_x, thickness * 0.72
+	)
 	# 裾の丸み: 垂れの下端を厚みの半分の筒で丸める
-	var hem: Vector3 = Vector3(0.0, drape_bottom, front + thickness * 0.5)
-	_add_rod_along_x(tool, hem, half_x, thickness * 0.55)
+	_add_rod_along_x(
+		tool,
+		Vector3(
+			0.0, top - size.y * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO, front + thickness * 0.5
+		),
+		half_x,
+		thickness * 0.55,
+	)
 	return SweptMesh.finish(tool, SweptMesh.OVERRIDDEN_ROUGHNESS)
 
 
@@ -208,13 +217,14 @@ static func knit_edges(size: Vector3) -> ArrayMesh:
 static func knit_tassels(size: Vector3) -> ArrayMesh:
 	var throw_center: Vector3 = MansionBuilderScript.KNIT_THROW_CENTER_RATIO * size
 	var throw_size: Vector3 = MansionBuilderScript.KNIT_THROW_SIZE_RATIO * size
-	var top: float = throw_center.y + throw_size.y * 0.5
 	var bottom: float = throw_center.y - throw_size.y * 0.5
 	var front: float = throw_center.z + throw_size.z * 0.5
 	var back: float = throw_center.z - throw_size.z * 0.5
 	var thickness: float = throw_size.y
 	var half_x: float = throw_size.x * 0.5
-	var drape_bottom: float = top - size.y * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO
+	var drape_bottom: float = (
+		throw_center.y + throw_size.y * 0.5 - size.y * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO
+	)
 	var tool: SurfaceTool = SweptMesh.begin()
 	var count: int = int(floor(throw_size.x / KNIT_TASSEL_SPACING_M))
 	for index: int in range(count + 1):
