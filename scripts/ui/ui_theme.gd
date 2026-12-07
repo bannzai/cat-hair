@@ -34,7 +34,7 @@ const TEXT_COLOR: Color = Color(0.95, 0.93, 0.89)
 const TEXT_MUTED_COLOR: Color = Color(0.76, 0.73, 0.68)
 ## 押せない物の文字の色
 const TEXT_DISABLED_COLOR: Color = Color(0.52, 0.5, 0.47)
-## 強い色 (琥珀)。手に持っている道具の枠と、押せる物の選んでいる印 (キーボードで選んだ時の線) にだけ使う
+## 強い色 (琥珀)。手に持っている道具の枠と、押せる物の選んでいる印 (キーボードで選んだ時の線と、入った状態の線) にだけ使う
 const ACCENT_COLOR: Color = Color(0.93, 0.68, 0.3)
 ## メニューの面の色。屋敷のどの部屋を背景にしても文字が読めるよう、ほぼ不透明の暖かい炭色にする
 const SURFACE_COLOR: Color = Color(0.1, 0.09, 0.08, 0.96)
@@ -45,6 +45,12 @@ const HUD_SURFACE_COLOR: Color = Color(0.07, 0.06, 0.05, 0.82)
 ## 遊んでいる間の画面の、面を持たない文字の縁取りの色と太さ (px)。明るい床・毛の上でも字の形が潰れない最小の太さ
 const HUD_OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
 const HUD_OUTLINE_SIZE: int = 5
+## メニューを開いている間に、後ろの屋敷と遊んでいる間の表示を暗くする幕の色 (issue #148)。明るい壁の部屋でも
+## メニューの面の外側が面より明るく浮かず、右上の残り毛本数・在庫の表示とメニューの文字が重なって読めないのを防ぐ濃さ
+const SCRIM_COLOR: Color = Color(0.0, 0.0, 0.0, 0.55)
+## メニューの中で 1 件ずつ区切る札 (道具を買う画面の道具 1 つ分) の面の色。メニューの面より 1 段明るくし、押せる物
+## (BUTTON_COLOR) より暗くして、札の中のボタンが札の上で見分けられるようにする
+const CARD_COLOR: Color = Color(0.15, 0.135, 0.12)
 ## 押せる物の面の色 (ふだん・指している・押している・押せない)
 const BUTTON_COLOR: Color = Color(0.2, 0.18, 0.16)
 const BUTTON_HOVER_COLOR: Color = Color(0.28, 0.26, 0.23)
@@ -87,8 +93,9 @@ static func build_theme() -> Theme:
 	var button_states: Dictionary = {
 		&"normal": _button_style(BUTTON_COLOR, BORDER_COLOR, 1),
 		&"hover": _button_style(BUTTON_HOVER_COLOR, BORDER_COLOR, 1),
-		&"pressed": _button_style(BUTTON_PRESSED_COLOR, BORDER_COLOR, 1),
-		&"hover_pressed": _button_style(BUTTON_PRESSED_COLOR, BORDER_COLOR, 1),
+		# 入った状態 (掃除ロボットの画面で選んでいる台) は強い色の線で囲み、ほかの行と見分けられるようにする (issue #148)
+		&"pressed": _button_style(BUTTON_PRESSED_COLOR, ACCENT_COLOR, 1),
+		&"hover_pressed": _button_style(BUTTON_PRESSED_COLOR, ACCENT_COLOR, 1),
 		&"disabled": _button_style(BUTTON_DISABLED_COLOR, Color.TRANSPARENT, 1),
 	}
 	for state: StringName in button_states:
@@ -117,6 +124,20 @@ static func panel_style() -> StyleBoxFlat:
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(CORNER_RADIUS)
 	style.set_content_margin_all(SPACE_XL)
+	return style
+
+
+## メニューの中で 1 件ずつ区切る札の面 (道具を買う画面の道具 1 つ分)
+static func card_style() -> StyleBoxFlat:
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = CARD_COLOR
+	style.border_color = BORDER_COLOR
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(CORNER_RADIUS)
+	style.content_margin_left = SPACE_M
+	style.content_margin_right = SPACE_M
+	style.content_margin_top = SPACE_S
+	style.content_margin_bottom = SPACE_S
 	return style
 
 

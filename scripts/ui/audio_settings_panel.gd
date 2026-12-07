@@ -50,6 +50,8 @@ func _ready() -> void:
 		"panel", UiTheme.panel_style()
 	)
 	UiTheme.make_heading(get_node(TITLE_LABEL_PATH) as Label)
+	# 後ろを暗くする幕は、ほかのメニューを開いている間の幕と同じ色にする (issue #148)
+	($Backdrop as ColorRect).color = UiTheme.SCRIM_COLOR
 	_bgm_toggle = get_node(BGM_TOGGLE_PATH) as CheckButton
 	_sfx_toggle = get_node(SFX_TOGGLE_PATH) as CheckButton
 	_bgm_volume_slider = get_node(BGM_VOLUME_SLIDER_PATH) as HSlider

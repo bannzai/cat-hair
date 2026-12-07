@@ -230,6 +230,19 @@ func _check_tweezers_yield() -> void:
 		text.contains("取りこぼし 15%") and text.contains("得意: ") and text.contains("不得意: 床"),
 		"道具を買う画面のピンセットの説明は変えた後の取りこぼし 15%% と得意・不得意を出す (実際: %s)" % text,
 	)
+	# 札の 2 段 (issue #148): 上の段は名前と買っていない印、下の段は残りの説明を区切りのまま並べる
+	var lines: PackedStringArray = ToolShopPanelScript.card_lines(text)
+	_check(
+		lines.size() == 2 and lines[0] == "ピンセット  未購入"
+		and lines[1].begins_with("取りこぼし 15%") and lines[1].contains(" / 不得意: 床")
+		and not lines[1].contains("ピンセット"),
+		"道具を買う画面の札は、上の段に名前と未購入、下の段に取りこぼし・得意・不得意を分ける (実際: %s)" % [lines],
+	)
+	var hand_lines: PackedStringArray = ToolShopPanelScript.card_lines("手")
+	_check(
+		hand_lines == PackedStringArray(["手", ""]),
+		"説明が名前だけの道具の札は、上の段が名前だけで下の段が空 (実際: %s)" % [hand_lines],
+	)
 
 
 ## 毛が十分にある tool_id の道具をレベル 1 で surface_type に 1 回かけた時に取れる本数の見込み
