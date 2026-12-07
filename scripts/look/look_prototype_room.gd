@@ -114,6 +114,7 @@ const NODE_MATERIAL_KINDS: Dictionary = {
 	"CarpetTrim": &"carpet_trim",
 	"KnitThrow": &"knit",
 	"KnitDrape": &"knit",
+	"KnitEdges": &"knit",
 	"SuitJacket": &"suit",
 	"SuitShoulders": &"suit",
 	"SleeveLeft": &"suit",
@@ -121,8 +122,12 @@ const NODE_MATERIAL_KINDS: Dictionary = {
 	"Base": &"metal",
 	"Pole": &"metal",
 	"Hanger": &"metal",
+	"RackBar": &"metal",
 	"WallHook": &"metal",
 }
+
+## 掃除ロボットの部位の名前 -> メッシュ (_build_robot_meshes。台数に依らず 1 回だけ作って使い回す)
+static var _robot_meshes: Dictionary = {}
 
 ## 掃除ロボットの置き物を置く部屋 (レイアウトの ROBOT_ROOM_INDEX の部屋。無い時は null)
 var _robot_room: MansionLayout.RoomDef = null
@@ -515,32 +520,99 @@ static func add_robot_body(robot: Node3D) -> void:
 	body_material.clearcoat_roughness = 0.2
 	# 緩衝材と床との隙間: 光をほぼ返さない黒いゴム
 	var rubber_material: StandardMaterial3D = make_material(Color(0.03, 0.03, 0.03), 0.95)
-	# 床との隙間・本体・上蓋は下から隙間なく積み、上蓋の上端を ROBOT_HEIGHT_M にそろえる (各部の高さと中心の比率は
-	# この条件から決めた)。床との隙間の黒い縁は本体より内側に引っ込めて本体の下の影に見せ、上蓋は本体より一回り小さく
-	# して蓋の段差を見せる。センサーは上蓋から少し突き出す小さな突起にして後ろ寄りに置く。緩衝材は外側の面を本体の
-	# 前の縁にそろえ、前の弧を覆う幅にする
-	_add_cylinder(
-		robot, "Skirt", ROBOT_RADIUS_M * 0.94, ROBOT_HEIGHT_M * 0.12,
-		Vector3(0.0, ROBOT_HEIGHT_M * 0.06, 0.0), rubber_material,
+	if _robot_meshes.is_empty():
+		_robot_meshes = _build_robot_meshes()
+	# 本体は下の縁を内へ丸めた円盤 (床との隙間の黒い縁は本体より内側の影に見せる)、上蓋は本体より一回り小さい
+	# 丸い蓋で蓋の段差を見せる。センサーは上蓋から突き出す丸い塔で後ろ寄りに置き、緩衝材は前 (+X) の弧を覆う帯にする。
+	# 上蓋の上端を ROBOT_HEIGHT_M にそろえる (形の寸法は _build_robot_meshes)
+	_add_robot_part(robot, "Skirt", _robot_meshes["skirt"], rubber_material)
+	_add_robot_part(robot, "Body", _robot_meshes["body"], body_material)
+	# 上蓋: つや消しの明るい灰色の樹脂。本体との艶の差で蓋の継ぎ目を見せる
+	_add_robot_part(robot, "Lid", _robot_meshes["lid"], make_material(Color(0.42, 0.43, 0.44), 0.6))
+	_add_robot_part(robot, "Sensor", _robot_meshes["sensor"], body_material)
+	_add_robot_part(robot, "Bumper", _robot_meshes["bumper"], rubber_material)
+	# 緩衝材のノードの原点は前の弧の真ん中 (体の前の縁) に置き、ノードの位置で前の向きが分かるようにする
+	(robot.get_node("Bumper") as Node3D).position = Vector3(ROBOT_RADIUS_M, 0.0, 0.0)
+	# 前の左右の下に付いた回転ブラシ: 毛先の明るい灰色
+	_add_robot_part(
+		robot, "SideBrushes", _robot_meshes["brushes"], make_material(Color(0.55, 0.55, 0.52), 0.9)
 	)
-	_add_cylinder(
-		robot, "Body", ROBOT_RADIUS_M, ROBOT_HEIGHT_M * 0.7,
-		Vector3(0.0, ROBOT_HEIGHT_M * 0.47, 0.0), body_material,
-	)
-	_add_cylinder(
-		robot, "Lid", ROBOT_RADIUS_M * 0.88, ROBOT_HEIGHT_M * 0.18,
-		Vector3(0.0, ROBOT_HEIGHT_M * 0.91, 0.0),
-		# 上蓋: つや消しの明るい灰色の樹脂。本体との艶の差で蓋の継ぎ目を見せる
-		make_material(Color(0.42, 0.43, 0.44), 0.6),
-	)
-	_add_cylinder(
-		robot, "Sensor", ROBOT_RADIUS_M * 0.22, ROBOT_HEIGHT_M * 0.25,
-		Vector3(-ROBOT_RADIUS_M * 0.45, ROBOT_HEIGHT_M * 1.1, 0.0), body_material,
-	)
-	_add_box(
-		robot, "Bumper", Vector3(ROBOT_RADIUS_M * 0.82, ROBOT_HEIGHT_M * 0.4, 0.0),
-		Vector3(0.06, ROBOT_HEIGHT_M * 0.4, ROBOT_RADIUS_M * 1.3), rubber_material,
-	)
+
+
+## 掃除ロボットの部位の名前 -> メッシュ。体の前は +X、床に置く底が原点
+static func _build_robot_meshes() -> Dictionary:
+	var meshes: Dictionary = {}
+	var white: Callable = func(_point: Vector3) -> Color: return Color.WHITE
+	var radius: float = ROBOT_RADIUS_M
+	var height: float = ROBOT_HEIGHT_M
+	var profiles: Dictionary = {
+		"skirt": [Vector2(0.0, 0.0), Vector2(0.001, radius * 0.9), Vector2(height * 0.14, radius * 0.94),
+			Vector2(height * 0.15, 0.0)],
+		"body": [Vector2(height * 0.10, 0.0), Vector2(height * 0.11, radius * 0.93),
+			Vector2(height * 0.20, radius), Vector2(height * 0.72, radius),
+			Vector2(height * 0.80, radius * 0.97),
+			Vector2(height * 0.84, radius * 0.9), Vector2(height * 0.85, 0.0)],
+		"lid": [Vector2(height * 0.80, 0.0), Vector2(height * 0.81, radius * 0.87),
+			Vector2(height * 0.95, radius * 0.85), Vector2(height * 0.99, radius * 0.78),
+			Vector2(height * 1.0, 0.0)],
+		"sensor": [Vector2(height * 0.9, 0.0), Vector2(height * 0.91, radius * 0.21),
+			Vector2(height * 1.16, radius * 0.21), Vector2(height * 1.2, radius * 0.17),
+			Vector2(height * 1.21, 0.0)],
+	}
+	for part: String in profiles:
+		var tool: SurfaceTool = SweptMesh.begin()
+		var profile: Array[Vector2] = []
+		profile.assign(profiles[part])
+		# センサーは後ろ寄り (中心から半径の 0.45 倍後ろ)
+		SweptMesh.lathe(
+			tool, Vector3(-radius * 0.45, 0.0, 0.0) if part == "sensor" else Vector3.ZERO, profile, white
+		)
+		meshes[part] = SweptMesh.finish(tool, SweptMesh.OVERRIDDEN_ROUGHNESS)
+	# 緩衝材 (原点は体の前の縁。add_robot_body が前の縁に置く): 前の弧 (前から左右 75 度ずつ) を本体の側面の外に沿って覆う、縦長の楕円の断面の帯。両端は細くして閉じる
+	var bumper: SurfaceTool = SweptMesh.begin()
+	var centers: Array[Vector3] = []
+	var radii: Array[Vector2] = []
+	# 区切りの数は、150 度の弧が撮影で折れ線に見えない数
+	var steps: int = 16
+	for step: int in range(steps + 1):
+		var angle: float = deg_to_rad(lerpf(-75.0, 75.0, float(step) / float(steps)))
+		centers.append(
+			Vector3(cos(angle), 0.0, sin(angle)) * (radius + 0.004) + Vector3.UP * height * 0.45
+			- Vector3(radius, 0.0, 0.0)
+		)
+		# 断面の横 (基準の上向き) を帯の高さ、縦を厚みにする。両端は半径 0 で閉じる
+		radii.append(
+			Vector2(height * 0.22, 0.006) * (0.0 if step == 0 or step == steps else 1.0)
+		)
+	SweptMesh.sweep(bumper, centers, radii, white, Vector3.UP)
+	meshes["bumper"] = SweptMesh.finish(bumper, SweptMesh.OVERRIDDEN_ROUGHNESS)
+	# 回転ブラシ: 前の左右の縁の下に、床に沿って 3 本の毛を 120 度おきに張り出す
+	var brushes: SurfaceTool = SweptMesh.begin()
+	for side: float in [-1.0, 1.0]:
+		var hub: Vector3 = Vector3(radius * 0.62, height * 0.06, side * radius * 0.6)
+		for bristle: int in range(3):
+			var angle: float = deg_to_rad(120.0 * bristle + 20.0 * side)
+			var reach: Vector3 = Vector3(cos(angle), 0.0, sin(angle)) * radius * 0.42
+			SweptMesh.sweep(
+				brushes,
+				[hub, hub + reach * 0.5, hub + reach + Vector3.DOWN * 0.004] as Array[Vector3],
+				[Vector2(0.004, 0.004), Vector2(0.003, 0.003), Vector2.ZERO] as Array[Vector2],
+				white,
+				Vector3.UP,
+			)
+	meshes["brushes"] = SweptMesh.finish(brushes, SweptMesh.OVERRIDDEN_ROUGHNESS)
+	return meshes
+
+
+## 掃除ロボットの部位 mesh を、名前 node_name・材質 surface_material で robot の子に置く
+static func _add_robot_part(
+	robot: Node3D, node_name: String, mesh: Mesh, surface_material: Material
+) -> void:
+	var part: MeshInstance3D = MeshInstance3D.new()
+	part.name = node_name
+	part.mesh = mesh
+	part.material_override = surface_material
+	robot.add_child(part)
 
 
 ## 掃除ロボットが走り始めた壁際に、形だけの充電台を置く
@@ -558,27 +630,6 @@ func _add_dock(parent_node: Node3D) -> void:
 		# 色はロボットの本体と同じ系統の濃い灰色で、本体より 1 段明るくして形の境目を見せる。粗さは本体と同じ艶消し
 		make_material(Color(0.18, 0.18, 0.19), 0.6),
 	)
-
-
-## 円柱メッシュのノードを parent_node の子に置く
-static func _add_cylinder(
-	parent_node: Node3D,
-	node_name: String,
-	radius: float,
-	height: float,
-	mesh_position: Vector3,
-	surface_material: Material,
-) -> void:
-	var cylinder: CylinderMesh = CylinderMesh.new()
-	cylinder.top_radius = radius
-	cylinder.bottom_radius = radius
-	cylinder.height = height
-	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
-	mesh_instance.name = node_name
-	mesh_instance.mesh = cylinder
-	mesh_instance.material_override = surface_material
-	mesh_instance.position = mesh_position
-	parent_node.add_child(mesh_instance)
 
 
 ## 直方体メッシュのノードを parent_node の子に置く

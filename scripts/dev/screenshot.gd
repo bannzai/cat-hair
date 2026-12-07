@@ -22,6 +22,8 @@ const HandAim := preload("res://scripts/dev/hand_aim.gd")
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 猫・人物・形を自作した物の寄りの撮影
+const ScreenshotProps := preload("res://scripts/dev/screenshot_props.gd")
 ## 大型の道具の撮影
 const ScreenshotBigTools := preload("res://scripts/dev/screenshot_big_tools.gd")
 ## 撮影で、見たい所との間に家具を挟まずに立つ所を選ぶ手順
@@ -410,6 +412,9 @@ func _capture_tool_scenes(main: Node3D) -> String:
 	var automation_error: String = await _capture_automation(main)
 	if not automation_error.is_empty():
 		return automation_error
+	var props_error: String = await ScreenshotProps.capture(main, _capture_frozen)
+	if not props_error.is_empty():
+		return props_error
 	return await ScreenshotBigTools.capture_all(self, main)
 
 

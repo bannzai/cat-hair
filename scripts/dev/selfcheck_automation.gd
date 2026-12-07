@@ -39,7 +39,8 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_route_clock()
 	suite._check_cat_rules()
-	suite._check_cat_tail()
+	suite._check_cat_shape()
+	suite._check_shape_ground()
 	suite._check_robot_rules()
 	suite._check_game_state_cats()
 	suite._check_game_state_robots()
@@ -61,44 +62,107 @@ func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
 
 
-## 描くメッシュの端から、尻尾の付け根が頭の反対の側の胴に接し、先が背後に向くことを確かめる。
-func _check_cat_tail() -> void:
-	var controller: AutomationController = AutomationController.new()
-	var cat: Node3D = controller._build_cat({
-		"cat_id": &"black", "name": "くろまめ", "color": SurfaceHairScript.COLOR_BLACK,
-	})
-	var body: Node3D = cat.get_node("Body")
-	var capsules: Array[MeshInstance3D] = []
-	var head: MeshInstance3D = null
-	for part: Node in body.get_children():
-		var mesh_part := part as MeshInstance3D
-		if mesh_part == null:
+## 猫の形 (CatShape) を確かめる。尻尾の付け根が尻の胴の中に埋まり先が後ろ上に伸び、体のメッシュに尻尾の頂点があること、
+## 体の面の法線が外を向くこと (三角形の向きを取り違えると光が裏から当たって黒く見える)、三毛猫の体に地の色とぶちの 2 色が出ること、
+## 目と鼻の前の端が頭の面に埋もれず前に出て、鼻が目より前になること
+func _check_cat_shape() -> void:
+	var base: Vector3 = CatShape.TAIL_PATH[0]
+	var tip: Vector3 = CatShape.TAIL_PATH[-1]
+	var section: Array = CatShape.spine_section_at(base.z)
+	var radius: Vector2 = section[1]
+	_check(
+		(
+			pow(base.x / radius.x, 2.0) + pow((base.y - float(section[0])) / radius.y, 2.0)
+			if radius.x > 0.0 else INF
+		) < 1.0
+		and tip.z > base.z and tip.y > base.y,
+		"猫の尻尾の付け根が尻の胴の中にあり、先が後ろ上に伸びる (付け根 %s、先 %s)" % [base, tip],
+	)
+	var arrays: Array = CatShape.body_mesh(SurfaceHairScript.COLOR_BLACK).surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var outward: int = 0
+	var counted: int = 0
+	for index: int in range(vertices.size()):
+		var point: Vector3 = vertices[index]
+		# 胴の中ほど (尻尾と耳の無い区間) の頂点だけを、背骨から離れる向きと比べる
+		if point.z < -0.1 or point.z > 0.1:
 			continue
-		if mesh_part.mesh is CapsuleMesh:
-			capsules.append(mesh_part)
-		elif mesh_part.mesh is SphereMesh:
-			head = mesh_part
-	if capsules.size() >= 2 and head != null:
-		var torso: MeshInstance3D = capsules[0]
-		var tail: MeshInstance3D = capsules[1]
-		var tail_half: Vector3 = tail.basis.y * (tail.mesh as CapsuleMesh).height * 0.5
-		var base: Vector3 = tail.position - tail_half
-		var tip: Vector3 = tail.position + tail_half
-		var forward: Vector3 = head.position - torso.position
-		forward.y = 0.0
-		forward = forward.normalized()
-		var rump: Vector3 = torso.position - forward * (torso.mesh as CapsuleMesh).height * 0.5
-		_check(
-			(base - torso.position).dot(forward) < 0.0
-			and base.distance_to(rump) < (torso.mesh as CapsuleMesh).radius * 0.65
-			and (tip - base).dot(forward) < 0.0,
-			"猫の尻尾の付け根が頭と反対側の胴の後端に接し、先が後ろに伸びる (付け根 %s、胴の後端 %s)"
-			% [base, rump],
-		)
-	else:
-		_check(false, "猫の胴・頭・尻尾のメッシュがある")
-	cat.free()
-	controller.free()
+		var spine: Vector3 = Vector3(0.0, float(CatShape.spine_section_at(point.z)[0]), point.z)
+		counted += 1
+		if normals[index].dot(point - spine) > 0.0:
+			outward += 1
+	_check(
+		counted > 0 and outward == counted,
+		"猫の胴の面の法線が外を向く (%d / %d)" % [outward, counted],
+	)
+	# 作った体のメッシュに、尻 (背骨の後ろの端) より後ろで、尻尾の先の高さまで上がる頂点がある (尻尾を掃いている)
+	var tail_tip_found: bool = false
+	for point: Vector3 in vertices:
+		if point.z > (CatShape.SPINE[-1][0] as Vector2).y + 0.05 and point.y > tip.y - 0.03:
+			tail_tip_found = true
+			break
+	_check(tail_tip_found, "猫の体のメッシュに、尻より後ろで上へ反った尻尾の頂点がある")
+	# 三毛猫の体の頂点の色に、地の白とぶちの 2 色がすべて出る (塗り分けの条件が当たらないと地の色だけになる)
+	var calico_colors: PackedColorArray = (
+		CatShape.body_mesh(SurfaceHairScript.COLOR_CALICO).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	)
+	var expected_colors: Array[Color] = [CatShape.BODY_COLORS[SurfaceHairScript.COLOR_CALICO]]
+	expected_colors.append_array(CatShape.CALICO_PATCH_COLORS)
+	var missing_colors: Array[Color] = []
+	for expected: Color in expected_colors:
+		# 頂点の色は 8 bit で持つため、1 / 255 の丸めを許して比べる
+		var found: bool = false
+		for actual: Color in calico_colors:
+			if Vector4(actual.r, actual.g, actual.b, 0.0).distance_to(
+				Vector4(expected.r, expected.g, expected.b, 0.0)
+			) < 0.01:
+				found = true
+				break
+		if not found:
+			missing_colors.append(expected)
+	_check(missing_colors.is_empty(), "三毛猫の体に地の色とぶちの 2 色が出る (出ない色 %s)" % [missing_colors])
+	# 目と鼻の球の前の端が、球の半径の半分の内にある体の頂点 (face_surface_z と別の求め方の頭の面) より前に出る
+	var fronts: Array[float] = []
+	for part: Array in [
+		[
+			Vector2(CatShape.EYE_HALF_SPAN_M, CatShape.EYE_Y_M), CatShape.EYE_DEPTH_M,
+			CatShape.EYE_RADIUS_M,
+		],
+		[Vector2(0.0, CatShape.NOSE_Y_M), CatShape.NOSE_DEPTH_M, CatShape.NOSE_RADIUS_M],
+	]:
+		var head: float = INF
+		for point: Vector3 in vertices:
+			if Vector2(point.x, point.y).distance_to(part[0]) <= float(part[2]) * 0.5:
+				head = minf(head, point.z)
+		fronts.append(CatShape.face_surface_z(part[0].x, part[0].y) + float(part[1]) - float(part[2]))
+		_check(fronts[-1] < head, "猫の顔の %s の球が頭の面より前に出る (%.4f / 頭 %.4f)" % [part[0], fronts[-1], head])
+	_check(fronts[1] < fronts[0], "猫の鼻が目より前に出る (目 %.4f、鼻 %.4f)" % fronts)
+
+
+## 猫の脚の足先の下端が床 (局所の Y 0) に着き、掃除ロボットの底が床に着いて上蓋の上端が ROBOT_HEIGHT_M にそろうことを
+## 確かめる (ずれると猫と掃除ロボットが床から浮くか床に埋まる。毛の通り道と照準は寸法の定数で決まるため形とずれる)
+func _check_shape_ground() -> void:
+	var leg_bounds: AABB = CatShape.leg_mesh(SurfaceHairScript.COLOR_WHITE).get_aabb()
+	_check(
+		absf(leg_bounds.position.y) < 0.001,
+		"猫の足先の下端が床に着く (下端 %.4f m)" % leg_bounds.position.y,
+	)
+	var robot_meshes: Dictionary = LookPrototypeRoom._build_robot_meshes()
+	var skirt_bottom: float = (robot_meshes["skirt"] as ArrayMesh).get_aabb().position.y
+	var lid_bounds: AABB = (robot_meshes["lid"] as ArrayMesh).get_aabb()
+	_check(
+		absf(skirt_bottom) < 0.001
+		and absf(lid_bounds.end.y - LookPrototypeRoom.ROBOT_HEIGHT_M) < 0.001,
+		"掃除ロボットの底が床に着き、上蓋の上端が ROBOT_HEIGHT_M (%.3f m) にそろう (底 %.4f m、上端 %.4f m)"
+		% [LookPrototypeRoom.ROBOT_HEIGHT_M, skirt_bottom, lid_bounds.end.y],
+	)
+	# 緩衝材は本体の側面を縦に覆う帯 (高さは本体の 0.44 倍、厚み 12 mm)。断面の横と縦を取り違えると高さ 12 mm の平たい板になる
+	var bumper_height: float = (robot_meshes["bumper"] as ArrayMesh).get_aabb().size.y
+	_check(
+		bumper_height > LookPrototypeRoom.ROBOT_HEIGHT_M * 0.4,
+		"掃除ロボットの緩衝材が縦に長い帯になる (高さ %.4f m)" % bumper_height,
+	)
 
 
 ## 一巡の秒数・時刻ごとの留まる所・移る途中の位置・出来事の回数 (区間の分け方で変わらない) を確かめる

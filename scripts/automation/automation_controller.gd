@@ -16,24 +16,11 @@ const HairFieldScript := preload("res://scripts/hair_field.gd")
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 ## 猫の名札の字 (日本語の字形を持つ。出典は assets/CREDITS.md)
 const FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
-## 猫の毛の色ごとの体の色。白・黒は毛の色そのもの、三毛は白地 (茶と黒のぶちは別に付ける)
-const CAT_BODY_COLORS: Dictionary = {
-	SurfaceHairScript.COLOR_WHITE: Color(0.93, 0.92, 0.88),
-	SurfaceHairScript.COLOR_BLACK: Color(0.09, 0.08, 0.08),
-	SurfaceHairScript.COLOR_CALICO: Color(0.95, 0.93, 0.88),
-}
-## 三毛猫のぶちの色 (茶・黒)
-const CALICO_PATCH_COLORS: Array[Color] = [Color(0.82, 0.47, 0.18), Color(0.12, 0.1, 0.09)]
 ## 猫が落とした毛を、立ち止まった所から面に沿って散らす半径 (m)。猫の体の大きさほどの範囲
 const DROP_SPREAD_M: float = 0.35
-## 猫の体の長さ (m。家猫の頭を除いた胴の標準 45 cm 前後)
-const CAT_BODY_LENGTH_M: float = 0.42
-## 猫の胴の半径 (m。家猫の胴回りの標準 60 cm 前後を円にした半径より少し細い、遠目で猫の形に見える太さ)
-const CAT_BODY_RADIUS_M: float = 0.1
-## 猫の脚の長さ (m。家猫の肩までの高さの標準 25 cm 前後から胴の太さを引いた長さ)
-const CAT_LEG_LENGTH_M: float = 0.12
-## 昼寝している猫の胴を下げる高さ (m。脚をたたんで伏せた形)
-const NAP_LOWER_M: float = CAT_LEG_LENGTH_M * 0.85
+## 昼寝している猫の胴を下げる高さ (m。脚をたたんで伏せた形)。CatShape の胴の腹の下端 (床から約 0.13 m) を、
+## 床から 2〜3 cm の高さまで下げる量
+const NAP_LOWER_M: float = 0.105
 ## 掃除ロボットの半径 (m。見た目の試作の置き物と同じ大きさ)
 const ROBOT_RADIUS_M: float = LookPrototypeRoom.ROBOT_RADIUS_M
 ## 掃除ロボットの高さ (m。見た目の試作の置き物と同じ大きさ)
@@ -254,67 +241,41 @@ static func remove_picked_hairs(
 		hair_field.remove_hair(hair_id)
 
 
-## 猫 1 匹の形 (胴・頭・耳・尾・脚と、三毛猫のぶち、頭の上の名札) を作る。足元が原点で、-Z が顔の向き
+## 猫 1 匹の形 (頭から尻までつながった体・耳・尻尾・目・鼻・脚と、頭の上の名札) を作る。足元が原点で、-Z が顔の向き
 func _build_cat(route: Dictionary) -> Node3D:
 	var cat: Node3D = Node3D.new()
 	cat.name = "Cat_%s" % String(route["cat_id"])
-	var body_color: Color = CAT_BODY_COLORS.get(route["color"], Color.WHITE)
+	var color: StringName = route["color"]
 	var body: Node3D = Node3D.new()
 	body.name = "Body"
 	cat.add_child(body)
-	var torso_height: float = CAT_LEG_LENGTH_M + CAT_BODY_RADIUS_M
-	var torso: CapsuleMesh = CapsuleMesh.new()
-	torso.radius = CAT_BODY_RADIUS_M
-	torso.height = CAT_BODY_LENGTH_M
-	_add_part(body, torso, Vector3(0.0, torso_height, 0.0), Vector3(-90.0, 0.0, 0.0), body_color)
-	# 頭・耳・尾・ぶち・脚の寸法は、胴 (CAT_BODY_*) に対する家猫の見た目の比率で決め、撮影の目視で猫に見えることを確かめた
-	var head: SphereMesh = SphereMesh.new()
-	head.radius = 0.085
-	head.height = 0.16
-	var head_center: Vector3 = Vector3(0.0, torso_height + 0.08, -CAT_BODY_LENGTH_M * 0.5)
-	_add_part(body, head, head_center, Vector3.ZERO, body_color)
+	var body_part: MeshInstance3D = MeshInstance3D.new()
+	body_part.name = "Shape"
+	body_part.mesh = CatShape.body_mesh(color)
+	body.add_child(body_part)
+	var eye_color: Color = CatShape.EYE_COLORS.get(color, Color.BLACK)
 	for side: float in [-1.0, 1.0]:
-		var ear: CylinderMesh = CylinderMesh.new()
-		ear.top_radius = 0.0
-		ear.bottom_radius = 0.032
-		ear.height = 0.06
+		var eye_x: float = side * CatShape.EYE_HALF_SPAN_M
 		_add_part(
-			body, ear, head_center + Vector3(side * 0.045, 0.075, 0.0), Vector3(0.0, 0.0, -side * 15.0),
-			body_color
+			body, _sphere(CatShape.EYE_RADIUS_M),
+			Vector3(
+				eye_x, CatShape.EYE_Y_M,
+				CatShape.face_surface_z(eye_x, CatShape.EYE_Y_M) + CatShape.EYE_DEPTH_M,
+			),
+			Vector3.ZERO, eye_color,
 		)
-	var tail: CapsuleMesh = CapsuleMesh.new()
-	tail.radius = 0.022
-	tail.height = 0.3
-	# 丸い尻に付け根を少し埋め、そこから背後に伸ばす。カプセルの原点は長さの中央にある。
-	var tail_base := Vector3(0.0, torso_height + 0.035, CAT_BODY_LENGTH_M * 0.5 - tail.radius)
-	var tail_tilt: float = 50.0
-	var tail_axis: Vector3 = Vector3.UP.rotated(Vector3.RIGHT, deg_to_rad(tail_tilt))
 	_add_part(
-		body, tail, tail_base + tail_axis * tail.height * 0.5,
-		Vector3(tail_tilt, 0.0, 0.0), body_color
+		body, _sphere(CatShape.NOSE_RADIUS_M),
+		Vector3(
+			0.0, CatShape.NOSE_Y_M,
+			CatShape.face_surface_z(0.0, CatShape.NOSE_Y_M) + CatShape.NOSE_DEPTH_M,
+		),
+		Vector3.ZERO, CatShape.INNER_EAR_COLOR.darkened(0.15),
 	)
-	if route["color"] == SurfaceHairScript.COLOR_CALICO:
-		var patch_spots: Array[Vector3] = [
-			Vector3(0.05, torso_height + 0.06, 0.05), Vector3(-0.05, torso_height + 0.05, -0.08)
-		]
-		for patch_index: int in range(patch_spots.size()):
-			var patch: SphereMesh = SphereMesh.new()
-			patch.radius = 0.07
-			patch.height = 0.1
-			_add_part(body, patch, patch_spots[patch_index], Vector3.ZERO, CALICO_PATCH_COLORS[patch_index])
-	var legs: Node3D = Node3D.new()
+	var legs: MeshInstance3D = MeshInstance3D.new()
 	legs.name = "Legs"
+	legs.mesh = CatShape.leg_mesh(color)
 	cat.add_child(legs)
-	for leg_spot: Vector2 in [
-		Vector2(-0.05, -0.13), Vector2(0.05, -0.13), Vector2(-0.05, 0.13), Vector2(0.05, 0.13)
-	]:
-		var leg: CylinderMesh = CylinderMesh.new()
-		leg.top_radius = 0.02
-		leg.bottom_radius = 0.018
-		leg.height = CAT_LEG_LENGTH_M
-		_add_part(
-			legs, leg, Vector3(leg_spot.x, CAT_LEG_LENGTH_M * 0.5, leg_spot.y), Vector3.ZERO, body_color
-		)
 	var name_label: Label3D = Label3D.new()
 	name_label.name = "NameTag"
 	name_label.text = str(route["name"])
@@ -324,8 +285,8 @@ func _build_cat(route: Dictionary) -> Node3D:
 	name_label.outline_size = 10
 	name_label.pixel_size = 0.0022
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	# 名札は耳の先 (胴の上 0.2 m ほど) より上の 0.32 m に浮かせ、頭と重ならない高さにする
-	name_label.position = Vector3(0.0, torso_height + 0.32, 0.0)
+	# 名札は耳の先 (床から 0.43 m ほど) より上の 0.54 m に浮かせ、頭と重ならない高さにする
+	name_label.position = Vector3(0.0, 0.54, 0.0)
 	body.add_child(name_label)
 	return cat
 
@@ -361,6 +322,14 @@ func _build_robot(robot_index: int) -> Node3D:
 	tag.position = Vector3(0.0, ROBOT_HEIGHT_M + 0.12, 0.0)
 	robot.add_child(tag)
 	return robot
+
+
+## 半径 radius の球のメッシュ
+static func _sphere(radius: float) -> SphereMesh:
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	return sphere
 
 
 ## 形を 1 つ足す (衝突体は付けない。歩く邪魔をしないため)。rotation_deg は度
