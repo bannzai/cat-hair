@@ -22,6 +22,8 @@ const AUDIO_MANAGER_AUTOLOAD: String = "*res://scripts/audio/audio_manager.gd"
 const GAME_STATE_AUTOLOAD: String = "*res://scripts/state/game_state.gd"
 ## 毛の描画ノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 毛の本数を面ごとに分ける計算
+const HairShareScript := preload("res://scripts/hair_share.gd")
 ## ベンチマークスクリプト (純粋関数の単体検証用)
 const HairbenchScript := preload("res://scripts/dev/hairbench.gd")
 ## 開発者向け調整値データ型 (既定の毛の本数の検証用)
@@ -64,6 +66,8 @@ const SelfcheckHairFall := preload("res://scripts/dev/selfcheck_hair_fall.gd")
 const SelfcheckFloorDrift := preload("res://scripts/dev/selfcheck_floor_drift.gd")
 ## 床の毛の層を手で掘る検証 (issue #136)
 const SelfcheckFloorDig := preload("res://scripts/dev/selfcheck_floor_dig.gd")
+## 落ちた毛の横への流れ・物の上の毛・床のむらの強さの検証
+const SelfcheckHairSpread := preload("res://scripts/dev/selfcheck_hair_spread.gd")
 
 
 ## 検証をすべて実行して終える
@@ -93,6 +97,7 @@ func _initialize() -> void:
 	SelfcheckHuman.run_all(self)
 	SelfcheckHairFall.run_all(self)
 	SelfcheckFloorDrift.run_all(self)
+	SelfcheckHairSpread.run_all(self)
 	await SelfcheckFloorDig.run_all(self)
 	await SelfcheckHairBudget.run_all(self)
 	_finish()
@@ -195,13 +200,13 @@ func _check_hair_prototype_loads() -> void:
 ## 表面ごとの本数配分 (正常系・端数・境界値・非正重み混在・異常系)
 func _check_hair_allocate_counts() -> void:
 	var weights: PackedFloat32Array = PackedFloat32Array([0.82, 0.18])
-	var normal: PackedInt32Array = HairFieldScript.allocate_counts(1000, weights)
+	var normal: PackedInt32Array = HairShareScript.allocate_counts(1000, weights)
 	_check(
 		normal.size() == 2 and normal[0] == 820 and normal[1] == 180,
 		"1000 本を 0.82:0.18 で配分すると [820, 180] (実際: %s)" % [str(normal)]
 	)
 
-	var fractional_counts: PackedInt32Array = HairFieldScript.allocate_counts(7, weights)
+	var fractional_counts: PackedInt32Array = HairShareScript.allocate_counts(7, weights)
 	_check(
 		fractional_counts.size() == 2
 		and fractional_counts[0] + fractional_counts[1] == 7
@@ -210,7 +215,7 @@ func _check_hair_allocate_counts() -> void:
 		"端数のある 7 本の合計が 7 で [6, 1] (実際: %s)" % [str(fractional_counts)]
 	)
 
-	var single_hair_counts: PackedInt32Array = HairFieldScript.allocate_counts(1, weights)
+	var single_hair_counts: PackedInt32Array = HairShareScript.allocate_counts(1, weights)
 	_check(
 		single_hair_counts.size() == 2
 		and single_hair_counts[0] == 1
@@ -218,24 +223,24 @@ func _check_hair_allocate_counts() -> void:
 		"1 本の時は重みが大きい面に配分され合計 1 (実際: %s)" % [str(single_hair_counts)]
 	)
 
-	var zero: PackedInt32Array = HairFieldScript.allocate_counts(0, weights)
+	var zero: PackedInt32Array = HairShareScript.allocate_counts(0, weights)
 	_check(
 		zero.size() == 2 and zero[0] == 0 and zero[1] == 0,
 		"0 本の時は [0, 0] (実際: %s)" % [str(zero)]
 	)
 
-	var negative: PackedInt32Array = HairFieldScript.allocate_counts(-10, weights)
+	var negative: PackedInt32Array = HairShareScript.allocate_counts(-10, weights)
 	_check(
 		negative.size() == 2 and negative[0] == 0 and negative[1] == 0,
 		"負の本数の時は [0, 0] (実際: %s)" % [str(negative)]
 	)
 
 	_check(
-		HairFieldScript.allocate_counts(100, PackedFloat32Array()).is_empty(),
+		HairShareScript.allocate_counts(100, PackedFloat32Array()).is_empty(),
 		"重み配列が空なら空配列を返す"
 	)
 
-	var zero_weights: PackedInt32Array = HairFieldScript.allocate_counts(
+	var zero_weights: PackedInt32Array = HairShareScript.allocate_counts(
 		100, PackedFloat32Array([0.0, 0.0])
 	)
 	_check(
@@ -244,7 +249,7 @@ func _check_hair_allocate_counts() -> void:
 	)
 
 	# 非正の重み (0 や負) と正の重みが混在しても端数が非正の面に配られないこと
-	var mixed_weights: PackedInt32Array = HairFieldScript.allocate_counts(
+	var mixed_weights: PackedInt32Array = HairShareScript.allocate_counts(
 		5, PackedFloat32Array([0.0, -2.0, 1.0, 1.0])
 	)
 	_check(

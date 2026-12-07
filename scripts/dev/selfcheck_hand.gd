@@ -469,7 +469,7 @@ func _check_object_surface_faces() -> void:
 
 
 ## MansionWorld の毛 (HairField) が SurfaceHair と面ごと・色ごとに同じ本数で、床の毛が物の真下に無いか
-## (層より低い物の上に積もった毛は真下に数えない)
+## (層より低い物の上に積もった毛は真下に数えない。脚の間が開いた物の下の床は除く)
 func _check_world_hairs_match_progress() -> void:
 	var tuning: MansionTuning = MansionTuningScript.new()
 	tuning.room_count = 4
@@ -505,7 +505,7 @@ func _check_world_hairs_match_progress() -> void:
 	)
 	_check(
 		_floor_hairs_clear_of_objects(layout, hair_field),
-		"床とカーペットの毛が同じ部屋のほかの物の真下に置かれない",
+		"床とカーペットの毛が同じ部屋のほかの物 (床では脚の間が開いた物を除く) の真下に置かれない",
 	)
 	_check_entrance_floor_coverage(layout, hair_field)
 	_check_hairs_over_low_objects(layout, hair_field)
@@ -658,6 +658,12 @@ func _floor_hairs_clear_of_objects(layout: MansionLayout, hair_field: Node3D) ->
 				if (
 					obj.room_id != surface.room_id or obj.wall_mounted
 					or MansionBuilderScript.object_surface_id(obj.object_id) == surface.surface_id
+				):
+					continue
+				# 脚の間が開いた物 (机・サイドボード) の下の床には、横に流れた毛を置く (issue #140)
+				if (
+					surface.surface_type == MansionLayout.SURFACE_FLOOR
+					and MansionBuilderScript.OPEN_UNDER_KINDS.has(obj.object_kind)
 				):
 					continue
 				var local: Vector3 = (

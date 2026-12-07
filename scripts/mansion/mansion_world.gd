@@ -750,6 +750,7 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 			exclusions,
 			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR,
 			floor_drift_geometry(layout, surface),
+			surface.surface_type in FLOOR_LIKE_SURFACE_TYPES,
 		)
 		var group_counts: PackedInt32Array = PackedInt32Array()
 		var surface_hair: SurfaceHair = (
@@ -824,7 +825,8 @@ static func floor_height_of(obj: MansionLayout.ObjectDef) -> float:
 
 
 ## 表面と同じ部屋に置いた物 (その表面自身の物を除く) の床の上の占有範囲を、HairField の除外範囲の形で返す。
-## 要素は {"inverse": 物の枠の逆変換, "half": 占有範囲の半分の幅, "height": floor_height_of}
+## 要素は {"inverse": 物の枠の逆変換, "half": 占有範囲の半分の幅, "height": floor_height_of,
+## "open_under": 脚の間が開いた物 (MansionBuilder.OPEN_UNDER_KINDS) か}
 static func _object_footprints_in_room(
 	layout: MansionLayout, surface: MansionLayout.SurfaceDef
 ) -> Array[Dictionary]:
@@ -845,5 +847,6 @@ static func _object_footprints_in_room(
 			"inverse": Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position).affine_inverse(),
 			"half": Vector2(obj.size.x * 0.5, obj.size.z * 0.5 * depth_ratio),
 			"height": floor_height_of(obj),
+			"open_under": MansionBuilderScript.OPEN_UNDER_KINDS.has(obj.object_kind),
 		})
 	return footprints

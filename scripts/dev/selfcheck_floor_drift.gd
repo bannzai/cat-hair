@@ -22,6 +22,11 @@ const HairFieldScript := preload("res://scripts/hair_field.gd")
 const BUMP_CLEARANCE_M: float = 0.5
 ## まわりよりこれ以上高い所を、独立した盛り上がりとする (m)
 const BUMP_HEIGHT_M: float = 0.10
+## 開けた床のむらを調べる、壁から離れた距離 (m)。壁際の吹きだまりが 1/e 以下に下がる距離 (FloorDrift.WALL_FALLOFF_M の 2 倍余り)
+const OPEN_WALL_CLEARANCE_M: float = 1.0
+## 開けた床の層の最大が最小の何倍以上か。むらを強める前 (issue #140 の前) の値 (模様 0.3・通り道 0.7) では 2.34 倍
+## (0.131 m / 0.056 m。CI run 47715385575 の selfcheck で測った) で、届かない値
+const OPEN_FLOOR_RATIO: float = 3.0
 
 
 ## 床の毛のむらの検証をすべて実行する
@@ -130,7 +135,8 @@ static func _check_default_layout(checker: SceneTree, layout: MansionLayout) -> 
 
 
 ## 毛が上限の密度まで積もった屋敷 (1,000 万本の屋敷の層) の玄関ホールの床で、物の無い所の層の厚みの最大が最小の
-## 2 倍以上あり、いちばん厚い所がひざの高さ (40 cm) 以上か。壁と物から BUMP_CLEARANCE_M 以上離れた所に、半径
+## 4 倍以上あり、壁から OPEN_WALL_CLEARANCE_M・物から BUMP_CLEARANCE_M 以上離れた開けた床だけでも最大が最小の
+## OPEN_FLOOR_RATIO 倍以上あり (issue #140)、いちばん厚い所がひざの高さ (40 cm) 以上か。壁と物から BUMP_CLEARANCE_M 以上離れた所に、半径
 ## BUMP_CLEARANCE_M のまわりのどこよりも BUMP_HEIGHT_M 以上高い所 (独立した盛り上がり) が無いか
 static func _check_saturated_layer(checker: SceneTree, layout: MansionLayout) -> void:
 	var surface: MansionLayout.SurfaceDef = layout.surfaces[0]
@@ -143,6 +149,9 @@ static func _check_saturated_layer(checker: SceneTree, layout: MansionLayout) ->
 	fur.build(spec, 1, 1, 1)
 	var thickest: float = 0.0
 	var thinnest: float = INF
+	var open_thickest: float = 0.0
+	var open_thinnest: float = INF
+	var open_floor: Rect2 = fur._bounds.grow(-OPEN_WALL_CLEARANCE_M)
 	var bump: Vector2 = Vector2.INF
 	var inner: Rect2 = fur._bounds.grow(-BUMP_CLEARANCE_M)
 	for z: int in range(fur._grid.y):
@@ -157,6 +166,9 @@ static func _check_saturated_layer(checker: SceneTree, layout: MansionLayout) ->
 				continue
 			thickest = maxf(thickest, h)
 			thinnest = minf(thinnest, h)
+			if open_floor.has_point(p) and clear >= BUMP_CLEARANCE_M:
+				open_thickest = maxf(open_thickest, h)
+				open_thinnest = minf(open_thinnest, h)
 			if not inner.has_point(p) or clear < BUMP_CLEARANCE_M:
 				continue
 			var around: float = 0.0
@@ -165,9 +177,12 @@ static func _check_saturated_layer(checker: SceneTree, layout: MansionLayout) ->
 				around = maxf(around, fur.height_at(Vector3(q.x, 0.0, q.y)))
 			if h - around >= BUMP_HEIGHT_M:
 				bump = p
-	checker._check(thinnest > 0.0 and thickest >= thinnest * 2.0,
-		"上限まで積もった玄関ホールの床の層は、物の無い所の最大 (%.3f m) が最小 (%.3f m) の 2 倍以上ある"
+	checker._check(thinnest > 0.0 and thickest >= thinnest * 4.0,
+		"上限まで積もった玄関ホールの床の層は、物の無い所の最大 (%.3f m) が最小 (%.3f m) の 4 倍以上ある"
 		% [thickest, thinnest])
+	checker._check(open_thinnest > 0.0 and open_thickest >= open_thinnest * OPEN_FLOOR_RATIO,
+		"壁と物から離れた開けた床でも、層の最大 (%.3f m) が最小 (%.3f m) の %.1f 倍以上ある"
+		% [open_thickest, open_thinnest, OPEN_FLOOR_RATIO])
 	checker._check(thickest >= 0.4, "上限まで積もった床のいちばん厚い所はひざの高さ 40 cm 以上ある (%.3f m)" % thickest)
 	checker._check(not bump.is_finite(),
 		"壁と物から離れた所に、まわりより %.2f m 以上高い独立した盛り上がりが無い (%s)" % [BUMP_HEIGHT_M, bump])

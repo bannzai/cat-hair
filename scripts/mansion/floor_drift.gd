@@ -17,20 +17,32 @@ const OBJECT_GAIN: float = 1.0
 const OBJECT_FALLOFF_M: float = 0.3
 ## これより高い物の脇に毛が吹きだまる (m)。層に埋もれる敷物 (0.03 m) と床置きのスーツ掛けの台 (0.04 m) は含めない
 const OBSTACLE_MIN_HEIGHT_M: float = 0.1
-## 何も無い所のゆるい模様が平らな層に足す倍率の最大。層の厚み 8 cm で 2.4 cm にとどめ、まわりより 10 cm 以上高い
-## 盛り上がりを作らない
-const NOISE_GAIN: float = 0.3
+## 何も無い所のゆるい模様が平らな層に足す倍率の最大。owner の指摘「ムラもうちょっとあってもいい」(issue #140) で 0.3 から
+## 上げた。層の厚み 8 cm で 7.2 cm にとどめ、約 2.5 m の濃淡の中で、まわりより 10 cm 以上高い盛り上がりを作らない
+const NOISE_GAIN: float = 0.9
 ## 模様の細かさ (1/m)。約 2.5 m ごとに濃淡が変わり、部屋の中で 2〜3 か所の厚い所と薄い所ができる
 const NOISE_FREQUENCY: float = 0.4
-## 扉の開口と、そこから部屋へ入る通り道の倍率。平らな層より薄いが、床板は見せない
-const PATH_LEVEL: float = 0.7
+## 扉の開口と、そこから部屋へ入る通り道の倍率。平らな層より薄いが、床板は見せない。むらを強めるため (issue #140) 0.7 から
+## 下げ、通り道と模様の厚い所の差を一目で分かる 4 倍近くにする
+const PATH_LEVEL: float = 0.5
 ## 通り道の薄い所から周りの量へ移る幅 (m)
 const PATH_FADE_M: float = 0.6
 ## 1 本ずつ重ねる毛の層 (描く上限に収まる屋敷) の上端に掛ける倍率の上限。本数が少ない床で毛が宙に浮いて見えないよう、
 ## 吹きだまりでも平らな層の 2 倍 (10 cm) までにする
 const LOOSE_SHAPE_MAX: float = 2.0
+## 落ちた毛のうち、床の上を横に流れる割合 (owner の指定「動かない毛もあって良い」。issue #140)。残りは落ちた所に留まる
+const SCATTER_CHANCE: float = 0.5
+## 横に流れる距離の平均 (m。指数分布で毛ごとに違う)。机の縁から下の奥 (奥行の半分 0.36 m) まで入る毛も出る長さ
+const SCATTER_MEAN_M: float = 0.25
+## 横に流れる距離の上限 (m)
+const SCATTER_MAX_M: float = 1.0
 ## 1 本ずつの毛を置く場所を選ぶ区画の幅 (m)。床の毛の層 (FloorFur) の格子と同じ細かさ
 const PICK_CELL_M: float = 0.1
+## 脚の間が開いた物 (机) の下の奥で、縁の外の量に掛ける倍率。上からは落ちず、脇から流れ込んだ毛だけが積もるため薄い
+## が、床板は見せない (issue #140)
+const UNDER_LEVEL: float = 0.4
+## 脚の間が開いた物の縁から、下の奥の薄さ (UNDER_LEVEL) に移るまでの幅 (m)。縁で層を垂直に切らず斜面にする
+const UNDER_FADE_M: float = 0.3
 
 ## 床の面の範囲 (ワールド座標の XZ) と、面の枠の原点 (局所座標へ戻す)
 var _bounds: Rect2
@@ -41,8 +53,10 @@ var _walls_z: PackedVector2Array
 ## 通り道の中心線 (ワールド座標の XZ。2 点ずつ) と、平らに薄くする半幅 (m)
 var _paths: PackedVector2Array
 var _path_half_width: float
-## 吹きだまりを作る高い物と、層に埋める低い物と、人物が立つ所 ("keep_clear") の範囲 (HairField の除外範囲の形)
+## 吹きだまりを作る高い物と、層に埋める低い物と、人物が立つ所 ("keep_clear") の範囲 (HairField の除外範囲の形)。
+## _tall のうち脚の間が開いた物 ("open_under") は _open にも入れ、下にも薄く積もらせる
 var _tall: Array[Dictionary] = []
+var _open: Array[Dictionary] = []
 var _low: Array[Dictionary] = []
 var _clear: Array[Dictionary] = []
 var _noise: FastNoiseLite = FastNoiseLite.new()
@@ -71,6 +85,8 @@ func _init(spec: Dictionary, seed_value: int) -> void:
 			_clear.append(footprint)
 		elif float(footprint.get("height", 0.0)) >= OBSTACLE_MIN_HEIGHT_M:
 			_tall.append(footprint)
+			if footprint.get("open_under", false):
+				_open.append(footprint)
 		else:
 			_low.append(footprint)
 	_noise.seed = seed_value
@@ -88,6 +104,61 @@ static func place(local: Transform3D, spec: Dictionary, rng: RandomNumberGenerat
 	var point: Vector2 = drift._pick(rng) - drift._origin
 	local.origin = Vector3(point.x, local.origin.y, point.y)
 	return local
+
+
+## 面 spec に落ちる毛 1 本の局所の姿勢 local の根元を決める。吹きだまりのある床は量の多い所ほど選び (place。issue #135)、
+## 上から落ちる毛を受け止める物の範囲 ("fall_exclusions"。無ければ "exclusions") に当たれば retry_limit 回まで X・Z を
+## 引き直す。吹きだまりのある床では落ちた後に横に流す (scatter)。脚の間が開いた物の天板にも当たり、下へは横に流れた毛
+## だけが入る (issue #140)
+static func land(
+	local: Transform3D, spec: Dictionary, rng: RandomNumberGenerator, retry_limit: int
+) -> Transform3D:
+	var frame: Transform3D = spec["transform"]
+	var rect_min: Vector2 = spec["rect_min"]
+	var rect_max: Vector2 = spec["rect_max"]
+	var blockers: Array = spec.get("fall_exclusions", spec["exclusions"])
+	var landed: Transform3D = place(local, spec, rng)
+	for _retry: int in range(retry_limit):
+		if not LooseHairPiles.is_excluded(frame * landed.origin, blockers):
+			break
+		local.origin.x = rng.randf_range(rect_min.x, rect_max.x)
+		local.origin.z = rng.randf_range(rect_min.y, rect_max.y)
+		landed = place(local, spec, rng)
+	return scatter(landed, spec, rng) if spec.get("drift") != null else landed
+
+
+## 床の面 spec に落ちた毛 1 本の局所の姿勢 local を、SCATTER_CHANCE の確率で乱数の向きと距離 (平均 SCATTER_MEAN_M の
+## 指数分布、上限 SCATTER_MAX_M) だけ床の上を横に流した姿勢を返す。流した先が面の外か、毛を置かない範囲
+## (spec["exclusions"]。脚の間が開いた物の下は含まない) なら落ちた所に留める。高さ (局所 Y) は変えない。乱数は流すか
+## どうかに関わらず 3 回引き、同じ種からは同じ置かれ方になる (issue #140)
+static func scatter(
+	local: Transform3D, spec: Dictionary, rng: RandomNumberGenerator
+) -> Transform3D:
+	var chance: float = rng.randf()
+	var angle: float = rng.randf_range(0.0, TAU)
+	var spread: float = rng.randf()
+	if chance >= SCATTER_CHANCE:
+		return local
+	var distance: float = minf(SCATTER_MAX_M, -SCATTER_MEAN_M * log(maxf(1.0 - spread, 1e-6)))
+	var moved: Vector3 = local.origin + Vector3(cos(angle), 0.0, sin(angle)) * distance
+	var rect_min: Vector2 = spec["rect_min"]
+	var rect_max: Vector2 = spec["rect_max"]
+	if (
+		not Rect2(rect_min, rect_max - rect_min).has_point(Vector2(moved.x, moved.z))
+		or LooseHairPiles.is_excluded((spec["transform"] as Transform3D) * moved, spec["exclusions"])
+	):
+		return local
+	local.origin = moved
+	return local
+
+
+## 床の面 spec の毛を置かない範囲 ("exclusions") のうち、脚の間が開いた物 ("open_under") の範囲を、上から落ちる毛だけを
+## 受け止める範囲 ("fall_exclusions") に分ける。下の床には横に流れた毛・取った後に現れる毛・猫が落とす毛を置ける (issue #140)
+static func split_open_under(spec: Dictionary) -> void:
+	spec["fall_exclusions"] = spec["exclusions"]
+	spec["exclusions"] = (spec["exclusions"] as Array).filter(
+		func(footprint: Dictionary) -> bool: return not footprint.get("open_under", false)
+	)
 
 
 ## 面 spec の、1 本ずつ重ねる毛の層の上端に掛ける倍率 (world はワールド座標)。吹きだまりの無い面は 1
@@ -121,10 +192,16 @@ func shape_at(point: Vector2) -> float:
 	for footprint: Dictionary in _low:
 		if _distance_to(point, footprint) <= 0.0:
 			return maxf(shape, 1.0)
+	# 脚の間が開いた物の下は、縁で縁の外と同じ量から、奥ほど UNDER_LEVEL 倍へ薄くなる (issue #140)
+	for footprint: Dictionary in _open:
+		var depth: float = depth_inside(point, footprint)
+		if depth > 0.0:
+			shape *= lerpf(1.0, UNDER_LEVEL, smoothstep(0.0, UNDER_FADE_M, depth))
 	return shape
 
 
-## point が高い物の範囲の中なら true (置き場所を選ばない)
+## point が高い物の範囲の中なら true (置き場所を選ばない。脚の間が開いた物の下も、上から落ちる毛は天板が受けるため
+## 選ばない。下へは FloorDrift.scatter で横に流れた毛だけが入る)
 func _under_tall(point: Vector2) -> bool:
 	for footprint: Dictionary in _tall:
 		if _distance_to(point, footprint) <= 0.0:
@@ -149,6 +226,13 @@ static func _distance_to(point: Vector2, footprint: Dictionary) -> float:
 		Vector2(absf(local.x), absf(local.z)) - (footprint["half"] as Vector2)
 	).max(Vector2.ZERO)
 	return outside.length()
+
+
+## point (ワールド座標の XZ) が物の範囲 footprint の縁からどれだけ内側にあるか (m)。範囲の外は 0
+static func depth_inside(point: Vector2, footprint: Dictionary) -> float:
+	var local: Vector3 = footprint["inverse"] * Vector3(point.x, 0.0, point.y)
+	var inside: Vector2 = (footprint["half"] as Vector2) - Vector2(absf(local.x), absf(local.z))
+	return maxf(0.0, minf(inside.x, inside.y))
 
 
 ## 面を PICK_CELL_M ごとの区画に分け、区画の中ほどの倍率の累積和を作る

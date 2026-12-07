@@ -20,6 +20,8 @@ enum HairColorGroup {
 const SurfaceHit := preload("res://scripts/hair_surface_hit.gd")
 ## 猫の毛の見た目 (毛 1 本の形と素材)
 const HairLook := preload("res://scripts/hair_look.gd")
+## 毛の本数を面ごとに分ける計算
+const HairShare := preload("res://scripts/hair_share.gd")
 
 ## 再現性のある配置に使う既定シード (試作決定日 2026-11-26 を採用し実行ごとにぶれない配置にする)
 const DEFAULT_SEED: int = 20261126
@@ -81,56 +83,6 @@ var _hair_mesh: ArrayMesh = null
 var _hair_aabb: AABB = AABB()
 ## 全表面で共有する毛マテリアル
 var _hair_material: StandardMaterial3D = null
-
-
-## 総本数を表面ごとの重みに応じて整数配分する (合計は必ず total_count と一致)。
-## total_count <= 0 や重みの合計が 0 以下の時はすべて 0 を返す。
-static func allocate_counts(
-	total_count: int, weights: PackedFloat32Array
-) -> PackedInt32Array:
-	var result: PackedInt32Array = PackedInt32Array()
-	var surface_count: int = weights.size()
-	if surface_count == 0:
-		return result
-	result.resize(surface_count)
-	if total_count <= 0:
-		for i: int in range(surface_count):
-			result[i] = 0
-		return result
-
-	var weight_sum: float = 0.0
-	for i: int in range(surface_count):
-		weight_sum += maxf(weights[i], 0.0)
-	if weight_sum <= 0.0:
-		for i: int in range(surface_count):
-			result[i] = 0
-		return result
-
-	var remainders: PackedFloat32Array = PackedFloat32Array()
-	remainders.resize(surface_count)
-	var assigned: int = 0
-	for i: int in range(surface_count):
-		var exact: float = float(total_count) * (maxf(weights[i], 0.0) / weight_sum)
-		var floor_val: int = int(floor(exact))
-		result[i] = floor_val
-		remainders[i] = exact - float(floor_val)
-		assigned += floor_val
-
-	var leftover: int = total_count - assigned
-	while leftover > 0:
-		var best_idx: int = -1
-		var best_rem: float = -1.0
-		for i: int in range(surface_count):
-			if weights[i] > 0.0 and remainders[i] > best_rem:
-				best_rem = remainders[i]
-				best_idx = i
-		if best_idx < 0:
-			break
-		result[best_idx] += 1
-		remainders[best_idx] = -1.0
-		leftover -= 1
-
-	return result
 
 
 ## 白・黒・三毛 (茶・こげ茶・クリーム白) の 3 系統から毛の色を 1 つ選ぶ
@@ -271,7 +223,9 @@ func add_surface(
 
 ## 向きの付いた表面を登録する。surface_transform の原点が面の中心、局所 +Y が面の外向きの法線、
 ## size が局所 X / Z の全幅。exclusions は毛を置かない範囲 (家具の下の床等) で、
-## 各要素は {"inverse": ワールド → 範囲の局所の Transform3D, "half": 局所 X / Z の半幅 Vector2}
+## 各要素は {"inverse": ワールド → 範囲の局所の Transform3D, "half": 局所 X / Z の半幅 Vector2}。
+## floor_like は床と同じ高さの面 (敷物) か。床と床と同じ高さの面には、描く上限を本数の比より多く割り当てない
+## (HairShare.OBJECT_DRAW_BOOST。敷物は本数の多い屋敷で床の層に埋もれて見えないため。issue #140)
 func add_oriented_surface(
 	surface_name: String,
 	surface_transform: Transform3D,
@@ -280,6 +234,7 @@ func add_oriented_surface(
 	exclusions: Array[Dictionary] = [],
 	floor_fur: bool = false,
 	drift_geometry: Dictionary = {},
+	floor_like: bool = false,
 ) -> void:
 	_surfaces.append({
 		"name": surface_name,
@@ -290,6 +245,7 @@ func add_oriented_surface(
 		"exclusions": exclusions,
 		"floor_fur": floor_fur,
 		"drift_geometry": drift_geometry,
+		"floor_like": floor_fur or floor_like,
 	})
 
 
@@ -333,7 +289,7 @@ func populate_with_group_counts(
 		var drawn_groups: PackedInt32Array = (
 			group_counts
 			if drawn >= int(totals[surface_idx])
-			else allocate_counts(drawn, PackedFloat32Array(Array(group_counts)))
+			else HairShare.allocate_counts(drawn, PackedFloat32Array(Array(group_counts)))
 		)
 		var groups: PackedInt32Array = PackedInt32Array()
 		var buried: PackedInt32Array = PackedInt32Array()
@@ -360,7 +316,7 @@ func populate(total_count: int, seed_value: int = DEFAULT_SEED) -> int:
 	for i: int in range(_surfaces.size()):
 		weights[i] = float(_surfaces[i]["weight"])
 
-	var counts: PackedInt32Array = allocate_counts(total_count, weights)
+	var counts: PackedInt32Array = HairShare.allocate_counts(total_count, weights)
 	var actual_total: int = _sum(counts)
 	if actual_total <= 0:
 		return 0
@@ -385,7 +341,7 @@ func populate(total_count: int, seed_value: int = DEFAULT_SEED) -> int:
 		var drawn: int = drawn_by_surface[surface_idx]
 		_buckets.append(_create_surface_bucket(
 			surface_idx, _surfaces[surface_idx], drawn, rng, next_id, PackedInt32Array(),
-			allocate_counts(counts[surface_idx] - drawn, group_weights), counts[surface_idx], drawn
+			HairShare.allocate_counts(counts[surface_idx] - drawn, group_weights), counts[surface_idx], drawn
 		))
 		next_id += drawn
 
@@ -817,23 +773,12 @@ func _prepare_shared_resources(total: int) -> void:
 	_id_to_slot.resize(total)
 
 
-## 表面ごとの本数 totals (合計 total) から、表面ごとに 1 本ずつ描く本数を返す。合計が draw_budget 以下 (か上限なし)
-## なら全部描き、超える時は毛のある面に 1 本ずつ配ってから、残りの枠を表面の本数に比例して分ける
-## (比例だけで分けると本数の少ない面の枠が 0 本になり、その面の毛を手でも狙った所にかける道具でも取れなくなるため)。
-## 毛のある面が draw_budget より多い時は、描く本数が draw_budget を超えても各面に 1 本ずつ描く
+## 表面ごとの本数 totals (合計 total) から、表面ごとに 1 本ずつ描く本数を返す (分け方は HairShare.drawn_counts)
 func _drawn_counts(totals: PackedFloat32Array, total: int) -> PackedInt32Array:
-	var all_counts: PackedInt32Array = PackedInt32Array()
-	for count: float in totals:
-		all_counts.append(int(count))
-	if draw_budget <= 0 or total <= draw_budget:
-		return all_counts
-	var drawn: PackedInt32Array = allocate_counts(
-		maxi(0, draw_budget - (all_counts.size() - all_counts.count(0))), totals
-	)
-	for surface_idx: int in range(drawn.size()):
-		if all_counts[surface_idx] > 0:
-			drawn[surface_idx] = mini(drawn[surface_idx] + 1, all_counts[surface_idx])
-	return drawn
+	var floor_flags: Array[bool] = []
+	for surface: Dictionary in _surfaces:
+		floor_flags.append(surface.get("floor_like", false))
+	return HairShare.drawn_counts(draw_budget, totals, total, floor_flags)
 
 
 ## 表面 surface_index の埋もれた毛の HairColorGroup ごとの本数 (範囲外・未配置は 0 の 3 要素)
@@ -858,30 +803,22 @@ static func _sum(values: PackedInt32Array) -> int:
 	return total
 
 
-## 表面 spec の矩形のどこかに置く毛 1 本の Transform3D を乱数で決める (除外範囲に当たれば EXCLUSION_RETRY_LIMIT 回まで
-## 置き直す)。乱数を引く順 (向き・X・持ち上げ・Z、置き直しは X・Z) を変えると同じ種で置く毛の位置が変わるため、順を文で固定する
+## 表面 spec の矩形のどこかに置く毛 1 本の Transform3D を乱数で決める (落ちる所の決め方は FloorDrift.land。除外範囲に
+## 当たれば EXCLUSION_RETRY_LIMIT 回まで置き直す)。乱数を引く順 (向き・X・持ち上げ・Z、置き直しは X・Z) を変えると同じ種で置く毛の位置が変わるため、順を文で固定する
 static func _random_hair_transform(
 	spec: Dictionary, local_aabb: AABB, rng: RandomNumberGenerator
 ) -> Transform3D:
 	var surface_transform: Transform3D = spec["transform"]
 	var rect_min: Vector2 = spec["rect_min"]
 	var rect_max: Vector2 = spec["rect_max"]
-	var exclusions: Array = spec["exclusions"]
 	var basis: Basis = random_hair_basis(rng)
 	var local_xform: Transform3D = Transform3D(basis, Vector3(
 		rng.randf_range(rect_min.x, rect_max.x),
 		hair_lift(basis, local_aabb, rng),
 		rng.randf_range(rect_min.y, rect_max.y)
 	))
-	# 吹きだまりのある床は、量の多い所ほど根元を置きやすくする (issue #135)
-	var xform: Transform3D = surface_transform * FloorDrift.place(local_xform, spec, rng)
-	var retries: int = 0
-	while retries < EXCLUSION_RETRY_LIMIT and LooseHairPiles.is_excluded(xform.origin, exclusions):
-		local_xform.origin.x = rng.randf_range(rect_min.x, rect_max.x)
-		local_xform.origin.z = rng.randf_range(rect_min.y, rect_max.y)
-		xform = surface_transform * FloorDrift.place(local_xform, spec, rng)
-		retries += 1
-	return FloorFur.drape(xform, spec.get("fur"))
+	var landed: Transform3D = FloorDrift.land(local_xform, spec, rng, EXCLUSION_RETRY_LIMIT)
+	return FloorFur.drape(surface_transform * landed, spec.get("fur"))
 
 
 ## 1 表面分の MultiMeshInstance3D とバケットを生成し、乱数シードに従って count 本の毛を描く。
@@ -955,6 +892,8 @@ func _create_surface_bucket(
 	# 後から足す毛 (猫が落とす毛) も低い物の上面に乗せる (_add_hair)。層の面の床は上の分岐で入れる
 	if fur == null:
 		spec["low_objects"] = low_objects
+	if spec.has("layer_exclusions"):
+		FloorDrift.split_open_under(spec)
 	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot

@@ -104,6 +104,7 @@ func covers(footprint: Dictionary) -> bool:
 
 ## 水平な床に残っている、1 本ずつは描かない毛の層を作る。spec["exclusions"] の各範囲の "height" (床の上の物の高さ) が
 ## 層より低い所は層が物を埋め、高い所は、縁から格子 1 つ分の内側 (物の足元の縁を埋める) より奥を 0 にする。
+## 脚の間が開いた物 ("open_under") の下は 0 にしない
 func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) -> void:
 	var frame: Transform3D = spec["transform"]
 	var corner: Vector2 = spec["rect_min"] + Vector2(frame.origin.x, frame.origin.z)
@@ -139,7 +140,8 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 			var drift: FloorDrift = spec.get("drift")
 			var h: float = thickness * (1.0 if drift == null else drift.shape_at(p))
 			for footprint: Dictionary in spec.get("layer_exclusions", spec["exclusions"]):
-				if covers(footprint):
+				# 脚の間が開いた物 (机) の下は 0 にせず、吹きだまり (FloorDrift) が奥ほど薄くした厚みにする (issue #140)
+				if covers(footprint) or footprint.get("open_under", false):
 					continue
 				var local: Vector3 = footprint["inverse"] * Vector3(p.x, frame.origin.y, p.y)
 				var inside: Vector2 = (footprint["half"] as Vector2) - Vector2(absf(local.x), absf(local.z))
