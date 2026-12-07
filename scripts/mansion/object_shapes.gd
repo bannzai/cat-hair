@@ -116,7 +116,7 @@ static func suit_front(size: Vector3) -> ArrayMesh:
 				Vector2(SUIT_BUTTON_RADIUS_M, SUIT_BUTTON_RADIUS_M) * 0.85,
 				Vector2.ZERO,
 			] as Array[Vector2],
-			_plain,
+			_white(),
 			Vector3.UP,
 		)
 	return SweptMesh.finish(tool, 0.8)
