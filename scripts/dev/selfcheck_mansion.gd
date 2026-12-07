@@ -33,6 +33,8 @@ const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 const SaveStorageScript := preload("res://scripts/state/save_storage.gd")
 ## 状態管理 autoload スクリプト
 const GameStateScript := preload("res://scripts/state/game_state.gd")
+## 屋敷の作りが変わった保存データの読み込みの検証
+const SelfcheckSaveMigration := preload("res://scripts/dev/selfcheck_save_migration.gd")
 
 ## selfcheck が使う一時セーブファイルパス
 const TEST_SAVE_PATH: String = "user://selfcheck_save_data.json"
@@ -826,46 +828,35 @@ func _check_game_state_override_reconcile_and_notifications() -> void:
 	)
 	state_consistent.free()
 
-	# 5. _reconcile_progress_with_layout: 面の件数過多 / 面 ID 不一致 / 探し物不一致 / 住人不一致
+	# 5. _reconcile_progress_with_layout: 面・探し物・住人の重複と不一致を、進行を保って直す
 	var extra_surface_save: SaveData = _create_rich_save_fixture()
 	var dup_surface: SurfaceHair = SurfaceHairScript.new()
 	dup_surface.surface_id = extra_surface_save.building_progress.surface_hairs[0].surface_id
 	extra_surface_save.building_progress.surface_hairs.append(dup_surface)
-	_assert_reconcile_resets("面 ID 重複あり", extra_surface_save)
+	_migrates("面 ID 重複あり", extra_surface_save)
 	var wrong_surface_id_save: SaveData = _create_rich_save_fixture()
 	wrong_surface_id_save.building_progress.surface_hairs[0].surface_id = &"unknown_surface"
-	_assert_reconcile_resets("面 ID 不一致", wrong_surface_id_save)
+	_migrates("面 ID 不一致", wrong_surface_id_save)
 	var extra_item_save: SaveData = _create_rich_save_fixture()
 	var dup_item: FoundItemProgress = FoundItemProgressScript.new()
 	dup_item.found_item_id = extra_item_save.building_progress.found_items[0].found_item_id
 	extra_item_save.building_progress.found_items.append(dup_item)
-	_assert_reconcile_resets("探し物 ID 重複あり", extra_item_save)
+	_migrates("探し物 ID 重複あり", extra_item_save)
 	var wrong_item_id_save: SaveData = _create_rich_save_fixture()
 	wrong_item_id_save.building_progress.found_items[0].found_item_id = &"unknown_item"
-	_assert_reconcile_resets("探し物 ID 不一致", wrong_item_id_save)
+	_migrates("探し物 ID 不一致", wrong_item_id_save)
 	var extra_resident_save: SaveData = _create_rich_save_fixture()
 	extra_resident_save.building_progress.resident_moods[&"resident_extra"] = 0.5
-	_assert_reconcile_resets("住人件数過多", extra_resident_save)
+	_migrates("住人件数過多", extra_resident_save)
 	var wrong_resident_save: SaveData = _create_rich_save_fixture()
 	wrong_resident_save.building_progress.resident_moods.erase(&"resident_hall")
 	wrong_resident_save.building_progress.resident_moods[&"resident_unknown"] = 0.5
-	_assert_reconcile_resets("住人キー不一致", wrong_resident_save)
+	_migrates("住人キー不一致", wrong_resident_save)
 
 
-## 不整合な保存データを読み込んだ時に進行が作り直され loaded_from_save=false になることを検証する
-func _assert_reconcile_resets(case_label: String, broken_save: SaveData) -> void:
-	broken_save.building_progress.money = 888
-	_check(
-		SaveStorageScript.save_to_path(broken_save, TEST_SAVE_PATH) == OK,
-		"不整合フィクスチャ (%s) の保存が成功する" % case_label,
-	)
-	var state_reconciled: Node = GameStateScript.new()
-	state_reconciled.initialize_from_storage(TEST_SAVE_PATH)
-	_check(
-		not state_reconciled.loaded_from_save and state_reconciled.get_money() == 0,
-		"レイアウト不整合 (%s) で進行を作り直し loaded_from_save=false にする" % case_label,
-	)
-	state_reconciled.free()
+## 不整合な保存データ broken_save を読み込むと、進行を保ったまま今の屋敷に合わせるか
+func _migrates(case_label: String, broken_save: SaveData) -> void:
+	SelfcheckSaveMigration.assert_reconcile_migrates(_checker, case_label, broken_save, TEST_SAVE_PATH)
 
 
 ## GameState / SaveStorage / MansionBuilder の null・エラー・未保存分岐を検証する

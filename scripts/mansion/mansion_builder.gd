@@ -263,6 +263,88 @@ static func build_initial_progress(
 	return progress
 
 
+## 前の屋敷の作りで保存した進行 saved を、今のレイアウトの面・探し物・住人に合わせて直す (所持金・道具・在庫は変えない)。
+## 残っていた面は保存した本数を今の最初の本数までに抑えて残し、足りない面はその部屋の残っていた面の残りの割合で最初の本数を
+## 減らして足す (掃除し終えた部屋に毛を増やさないため)。面の一覧が今のレイアウトと一致する時は面の毛を変えない。
+## 今のレイアウトに無い面・探し物・住人と、重なった 2 件目以降は捨てる。一致している進行に呼んでも変わらない
+static func migrate_progress(
+	saved: BuildingProgress,
+	layout: MansionLayout,
+	tuning: MansionTuning,
+) -> void:
+	var initial: BuildingProgress = build_initial_progress(layout, tuning)
+	var kept_surfaces: Dictionary = {}
+	for entry: SurfaceHair in saved.surface_hairs:
+		if not kept_surfaces.has(entry.surface_id):
+			kept_surfaces[entry.surface_id] = entry
+	var surfaces_match: bool = saved.surface_hairs.size() == layout.surfaces.size()
+	for surface: MansionLayout.SurfaceDef in layout.surfaces:
+		surfaces_match = surfaces_match and kept_surfaces.has(surface.surface_id)
+	if not surfaces_match:
+		_migrate_surface_hairs(saved, layout, initial, kept_surfaces)
+	_migrate_found_items_and_moods(saved, initial)
+
+
+## migrate_progress のうち面の毛: 残っていた面は今の最初の本数までに抑え、足りない面は部屋の残りの割合で足す
+static func _migrate_surface_hairs(
+	saved: BuildingProgress,
+	layout: MansionLayout,
+	initial: BuildingProgress,
+	kept_surfaces: Dictionary,
+) -> void:
+	var room_remaining: Dictionary = {}
+	var room_initial: Dictionary = {}
+	for surface: MansionLayout.SurfaceDef in layout.surfaces:
+		if not kept_surfaces.has(surface.surface_id):
+			continue
+		var start: SurfaceHair = initial.find_surface_hair(surface.surface_id)
+		var entry: SurfaceHair = kept_surfaces[surface.surface_id]
+		for color_key: Variant in entry.hair_counts.keys():
+			entry.hair_counts[color_key] = mini(
+				entry.count_for_color(color_key), start.count_for_color(color_key)
+			)
+		room_remaining[surface.room_id] = (
+			int(room_remaining.get(surface.room_id, 0)) + entry.total_count()
+		)
+		room_initial[surface.room_id] = (
+			int(room_initial.get(surface.room_id, 0)) + start.total_count()
+		)
+	var surfaces: Array[SurfaceHair] = []
+	for surface: MansionLayout.SurfaceDef in layout.surfaces:
+		if kept_surfaces.has(surface.surface_id):
+			surfaces.append(kept_surfaces[surface.surface_id])
+			continue
+		var added: SurfaceHair = initial.find_surface_hair(surface.surface_id)
+		var start_total: int = int(room_initial.get(surface.room_id, 0))
+		if start_total > 0:
+			var left: int = int(room_remaining[surface.room_id])
+			for color_key: Variant in added.hair_counts.keys():
+				added.hair_counts[color_key] = added.count_for_color(color_key) * left / start_total
+		surfaces.append(added)
+	saved.surface_hairs = surfaces
+
+
+## migrate_progress のうち探し物と住人: 今の屋敷にある物は保存した状態を、無かった物は最初の状態を使う
+static func _migrate_found_items_and_moods(
+	saved: BuildingProgress, initial: BuildingProgress
+) -> void:
+	var kept_items: Dictionary = {}
+	for item: FoundItemProgress in saved.found_items:
+		if not kept_items.has(item.found_item_id):
+			kept_items[item.found_item_id] = item
+	var items: Array[FoundItemProgress] = []
+	for item: FoundItemProgress in initial.found_items:
+		items.append(kept_items.get(item.found_item_id, item))
+	saved.found_items = items
+
+	var moods: Dictionary = {}
+	for resident_key: Variant in initial.resident_moods.keys():
+		moods[resident_key] = saved.resident_moods.get(
+			resident_key, initial.resident_moods[resident_key]
+		)
+	saved.resident_moods = moods
+
+
 ## 部屋グリッドと隣接ドア開口および床表面を組み立てる
 static func _build_rooms(layout: MansionLayout, tuning: MansionTuning) -> void:
 	var room_total: int = tuning.room_count
