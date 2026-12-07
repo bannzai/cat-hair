@@ -566,7 +566,7 @@ static func _build_robot_meshes() -> Dictionary:
 		# センサーは後ろ寄り (中心から半径の 0.45 倍後ろ)
 		var origin: Vector3 = Vector3(-radius * 0.45, 0.0, 0.0) if part == "sensor" else Vector3.ZERO
 		SweptMesh.lathe(tool, origin, profile, white)
-		meshes[part] = SweptMesh.finish(tool, 0.5)
+		meshes[part] = SweptMesh.finish(tool, SweptMesh.OVERRIDDEN_ROUGHNESS)
 	# 緩衝材 (原点は体の前の縁。add_robot_body が前の縁に置く): 前の弧 (前から左右 75 度ずつ) を本体の側面の外に沿って覆う、縦長の楕円の断面の帯。両端は細くして閉じる
 	var bumper: SurfaceTool = SweptMesh.begin()
 	var centers: Array[Vector3] = []
@@ -581,7 +581,7 @@ static func _build_robot_meshes() -> Dictionary:
 		var closing: float = 0.0 if step == 0 or step == steps else 1.0
 		radii.append(Vector2(0.006, height * 0.22) * closing)
 	SweptMesh.sweep(bumper, centers, radii, white, Vector3.UP)
-	meshes["bumper"] = SweptMesh.finish(bumper, 0.9)
+	meshes["bumper"] = SweptMesh.finish(bumper, SweptMesh.OVERRIDDEN_ROUGHNESS)
 	# 回転ブラシ: 前の左右の縁の下に、床に沿って 3 本の毛を 120 度おきに張り出す
 	var brushes: SurfaceTool = SweptMesh.begin()
 	for side: float in [-1.0, 1.0]:
@@ -596,7 +596,7 @@ static func _build_robot_meshes() -> Dictionary:
 				Vector2(0.004, 0.004), Vector2(0.003, 0.003), Vector2.ZERO,
 			]
 			SweptMesh.sweep(brushes, bristle_centers, bristle_radii, white, Vector3.UP)
-	meshes["brushes"] = SweptMesh.finish(brushes, 0.9)
+	meshes["brushes"] = SweptMesh.finish(brushes, SweptMesh.OVERRIDDEN_ROUGHNESS)
 	return meshes
 
 

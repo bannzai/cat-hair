@@ -87,8 +87,10 @@ static func _aim_at_cat(camera: Camera3D, cat: Node3D) -> void:
 
 ## 買取業者の顔を正面の少し横から撮る
 static func _capture_trader(main: Node3D, camera: Camera3D, snapshot: Callable) -> String:
-	var trader: Vector3 = main.mansion_world.get_trader_position()
-	var face: Vector3 = trader + Vector3.UP * MansionWorld.TRADER_HEIGHT_M * TRADER_FACE_HEIGHT_RATIO
+	var face: Vector3 = (
+		main.mansion_world.get_trader_position()
+		+ Vector3.UP * MansionWorld.TRADER_HEIGHT_M * TRADER_FACE_HEIGHT_RATIO
+	)
 	# 買取業者は部屋の中 (北。-Z) を向いて立つ
 	camera.global_position = face + Vector3(0.18, 0.0, -TRADER_FACE_DISTANCE_M)
 	camera.look_at(face)
@@ -135,13 +137,12 @@ static func _capture_objects(main: Node3D, camera: Camera3D, snapshot: Callable)
 
 ## 物 obj の前の斜め上にカメラを置き、物の中心を狙う。敷物 (高さの低い物) は上から見下ろす
 static func _aim_at_object(camera: Camera3D, obj: MansionLayout.ObjectDef) -> void:
-	var basis: Basis = Basis(Vector3.UP, obj.rotation_y)
 	var center: Vector3 = obj.position + Vector3.UP * obj.size.y * 0.5
 	var reach: float = maxf(obj.size.x, obj.size.y) * 1.3 + 0.3
 	var offset: Vector3 = Vector3(0.25, 0.35, 1.0).normalized() * reach
 	if obj.size.y < 0.2:
 		offset = Vector3(0.3, 1.1, 1.0).normalized() * reach
-	camera.global_position = center + basis * offset
+	camera.global_position = center + Basis(Vector3.UP, obj.rotation_y) * offset
 	camera.look_at(center)
 
 

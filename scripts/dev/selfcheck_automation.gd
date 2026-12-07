@@ -40,6 +40,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_route_clock()
 	suite._check_cat_rules()
 	suite._check_cat_tail()
+	suite._check_shape_ground()
 	suite._check_robot_rules()
 	suite._check_game_state_cats()
 	suite._check_game_state_robots()
@@ -99,6 +100,25 @@ func _check_cat_tail() -> void:
 	_check(
 		eye_z < -0.2 and nose_z < eye_z,
 		"猫の目と鼻が頭の前の面に当たり、鼻が目より前に出る (目 %.3f、鼻 %.3f)" % [eye_z, nose_z],
+	)
+
+
+## 猫の脚の足先の下端が床 (局所の Y 0) に着き、掃除ロボットの底が床に着いて上蓋の上端が ROBOT_HEIGHT_M にそろうことを
+## 確かめる (ずれると猫と掃除ロボットが床から浮くか床に埋まる。毛の通り道と照準は寸法の定数で決まるため形とずれる)
+func _check_shape_ground() -> void:
+	var leg_bounds: AABB = CatShape.leg_mesh(SurfaceHairScript.COLOR_WHITE).get_aabb()
+	_check(
+		absf(leg_bounds.position.y) < 0.001,
+		"猫の足先の下端が床に着く (下端 %.4f m)" % leg_bounds.position.y,
+	)
+	var robot_meshes: Dictionary = LookPrototypeRoom._build_robot_meshes()
+	var skirt_bottom: float = (robot_meshes["skirt"] as ArrayMesh).get_aabb().position.y
+	var lid_bounds: AABB = (robot_meshes["lid"] as ArrayMesh).get_aabb()
+	_check(
+		absf(skirt_bottom) < 0.001
+		and absf(lid_bounds.end.y - LookPrototypeRoom.ROBOT_HEIGHT_M) < 0.001,
+		"掃除ロボットの底が床に着き、上蓋の上端が ROBOT_HEIGHT_M (%.3f m) にそろう (底 %.4f m、上端 %.4f m)"
+		% [LookPrototypeRoom.ROBOT_HEIGHT_M, skirt_bottom, lid_bounds.end.y],
 	)
 
 

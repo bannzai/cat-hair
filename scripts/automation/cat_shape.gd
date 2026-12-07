@@ -118,6 +118,7 @@ static func body_mesh(color: StringName) -> ArrayMesh:
 				tool, side, 0.72, Vector3(0.0, 0.004, -0.006),
 				func(_point: Vector3) -> Color: return INNER_EAR_COLOR
 			)
+		# 粗さ 0.85 は、毛並みが艶で白く光らず、写実の部屋の布の家具 (ソファ) と並んで浮かない見当
 		_body_meshes[color] = SweptMesh.finish(tool, 0.85)
 	return _body_meshes[color]
 
@@ -152,6 +153,7 @@ static func leg_mesh(color: StringName) -> ArrayMesh:
 					Vector2.ZERO,
 				]
 				SweptMesh.sweep(tool, centers, radii, paint)
+		# 粗さは胴と同じ毛並み (body_mesh の値の根拠)
 		_leg_meshes[color] = SweptMesh.finish(tool, 0.85)
 	return _leg_meshes[color]
 
@@ -172,10 +174,9 @@ static func spine_section_at(z: float) -> Array:
 
 ## 顔の前 (-Z) から見て、横 x・高さ y の点が体の面に出る Z (面の最も前の点)。体に当たらなければ INF
 static func face_surface_z(x: float, y: float) -> float:
-	var front: float = (SPINE[0][0] as Vector2).y
 	var back: float = (SPINE[-1][0] as Vector2).y
 	# 1 mm ずつ前から下がり、楕円の断面の中に入った最初の Z を面とする
-	var z: float = front
+	var z: float = (SPINE[0][0] as Vector2).y
 	while z <= back:
 		var section: Array = spine_section_at(z)
 		var radius: Vector2 = section[1]

@@ -149,6 +149,7 @@ def face_surface(x: float, z: float) -> tuple:
 def add_face_part(name: str, location: mathutils.Vector, scale: tuple, rotation: tuple,
                   material: bpy.types.Material) -> None:
     """半径 1 の球を scale で伸縮した部位を location に置き、material を貼る"""
+    # 16 x 10 は、顔の寄りの撮影 (85 mm) で目・唇の輪郭が角張って見えず、部位が小さいため頂点を増やしても見た目が変わらない数
     bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=1.0, location=location)
     part = bpy.context.active_object
     part.name = name
@@ -159,7 +160,7 @@ def add_face_part(name: str, location: mathutils.Vector, scale: tuple, rotation:
 
 
 def add_face_features() -> None:
-    """単色の顔に、黒目・眉・唇 (と出っ張りの足りない時は鼻) の形を足し、頭の上と後ろの面を髪の色にする。
+    """単色の顔に、白目・黒目・眉・唇 (と出っ張りの足りない時は鼻) の形を足し、頭の上と後ろの面を髪の色にする。
     位置は目の材質の物の範囲と、顔の前から当てた線で測った面から決める"""
     materials = {name: flat_material(name, color) for name, color in FACE_PART_COLORS.items()}
     eyes = sorted([obj for obj in bpy.data.objects if obj.type == "MESH" and obj.name.startswith("eye.")],
@@ -183,10 +184,10 @@ def add_face_features() -> None:
         add_face_part("iris.%d" % index, mathutils.Vector((center.x, socket_y - 0.007, center.z)),
                       (iris_radius, 0.003, iris_radius), (0.0, 0.0, 0.0), materials["iris"])
         # 眉は目の上の端から目の高さ分ほど上に、目の幅より少し長く置き、外側の端を少し下げる
-        side = -1.0 if center.x < 0.0 else 1.0
         brow_location, brow_normal = face_surface(center.x, high.z + height * 0.9)
         add_face_part("brow.%d" % index, brow_location + brow_normal * 0.004,
-                      ((high.x - low.x) * 0.62, 0.006, 0.0065), (0.0, side * 0.18, 0.0), materials["hair"])
+                      ((high.x - low.x) * 0.62, 0.006, 0.0065),
+                      (0.0, (-0.18 if center.x < 0.0 else 0.18), 0.0), materials["hair"])
     nose_profile = [face_surface(0.0, eye_z - step * 0.01)[0].y for step in range(3, 12)]
     protrusion = face_surface(0.0, eye_z)[0].y - min(nose_profile)
     print("FACE eye_z", round(eye_z, 4), "front_y", round(face_front_y, 4), "nose protrusion", round(protrusion, 4),
@@ -217,21 +218,24 @@ def paint_hair(hair: bpy.types.Material, eye_z: float, face_front_y: float) -> N
             polygon.material_index = hair_index
             painted += 1
     low, high = world_bounds(head)
-    print("HAIR painted", painted, "of", len(head.data.polygons), "head bounds", tuple(round(v, 4) for v in low),
-          tuple(round(v, 4) for v in high))
+    print("HAIR painted", painted, "of", len(head.data.polygons), "head bounds", tuple(round(axis, 4) for axis in low),
+          tuple(round(axis, 4) for axis in high))
 
 
 def render_preview(out_dir: str) -> None:
-    """顔の寄りと全身を Cycles (CPU) で描き、out_dir に buyer-face.png と buyer-body.png を置く"""
+    """顔の寄り・全身・頭の横・頭の後ろを Cycles (CPU) で描き、out_dir に buyer-face.png・buyer-body.png・
+    buyer-head-side.png・buyer-head-back.png を置く"""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     # 32 は肌と髪の面の粒が目視の邪魔にならず、ランナーで 1 枚 1 分以内に描ける見当
     scene.cycles.samples = 32
+    # 640 四方は、顔の寄りで目・眉・唇の形が見分けられ、4 枚を描く時間がランナーで数分に収まる大きさ
     scene.render.resolution_x = 640
     scene.render.resolution_y = 640
     scene.render.resolution_percentage = 100
     bpy.ops.object.light_add(type="SUN", location=(1.0, -3.0, 4.0))
+    # 強さ 3 と向きは、顔の前の左上から当て、肌が白く飛ばず目の穴と鼻の下に影が出る見当 (確認の絵を見て決めた)
     bpy.context.active_object.data.energy = 3.0
     bpy.context.active_object.rotation_euler = (0.9, 0.2, 0.3)
     head_low, head_high = world_bounds(bpy.data.objects["headHDmale"])

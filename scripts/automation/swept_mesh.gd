@@ -7,6 +7,9 @@ extends RefCounted
 const RING_SEGMENTS: int = 20
 ## SurfaceTool に足した頂点の数を持たせる meta の名前 (SurfaceTool は足した数を返さず、次の筒の頂点の添字を決めるため)
 const VERTEX_COUNT_META: StringName = &"swept_mesh_vertex_count"
+## 呼び出し側が material_override で材質を差し替えるメッシュ (屋敷の物・掃除ロボット) の finish に渡す粗さ。
+## 描画には使われないため、StandardMaterial3D の既定の粗さ 1.0 にそろえる
+const OVERRIDDEN_ROUGHNESS: float = 1.0
 
 
 ## 三角形を足し始めた SurfaceTool
@@ -18,7 +21,7 @@ static func begin() -> SurfaceTool:
 
 
 ## 中心の並び centers に沿って、半径 radii (横・縦) の楕円の断面を掃いた筒を tool に足す。
-## 両端は半径 0 の断面で閉じる。断面の横の向きは reference (既定は局所の X) を進む向きに直交させた向き、縦の向きは
+## 端に蓋は足さないため、閉じる端は呼び出し側が半径 0 の断面を渡す (渡さない端は開いたまま)。断面の横の向きは reference (既定は局所の X) を進む向きに直交させた向き、縦の向きは
 ## 進む向きと横の向きに直交する向き。進む向きが reference と平行になる筒 (X に沿う棒) には別の reference を渡す
 ## (渡し忘れても、平行に近い所は別の向きを基準にする)。
 ## 頂点の色は paint (頂点の位置 -> 色) で決める。三角形は Godot の表の面の向き (時計回り) で並べる
@@ -28,9 +31,9 @@ static func sweep(
 ) -> void:
 	var first_index: int = int(tool.get_meta(VERTEX_COUNT_META, 0))
 	for ring: int in range(centers.size()):
-		var ahead: Vector3 = centers[mini(ring + 1, centers.size() - 1)]
-		var behind: Vector3 = centers[maxi(ring - 1, 0)]
-		var tangent: Vector3 = (ahead - behind).normalized()
+		var tangent: Vector3 = (
+			centers[mini(ring + 1, centers.size() - 1)] - centers[maxi(ring - 1, 0)]
+		).normalized()
 		# 進む向きが基準とほぼ平行な所 (針金の曲がり目) では、別の向きを基準にする。円の断面ではねじれが見えない
 		var basis_hint: Vector3 = reference
 		if absf(tangent.dot(reference)) > 0.95:
@@ -46,9 +49,8 @@ static func sweep(
 			tool.add_vertex(point)
 	for ring: int in range(centers.size() - 1):
 		for segment: int in range(RING_SEGMENTS):
-			var next_segment: int = (segment + 1) % RING_SEGMENTS
 			var a: int = first_index + ring * RING_SEGMENTS + segment
-			var b: int = first_index + ring * RING_SEGMENTS + next_segment
+			var b: int = first_index + ring * RING_SEGMENTS + (segment + 1) % RING_SEGMENTS
 			var c: int = b + RING_SEGMENTS
 			var d: int = a + RING_SEGMENTS
 			for index: int in [a, c, b, a, d, c]:
