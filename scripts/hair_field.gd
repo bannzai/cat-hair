@@ -848,14 +848,12 @@ func _create_surface_bucket(
 		fur.build(spec, initial_count, initial_count - initial_drawn, count + _sum(buried))
 		spec["fur"] = fur
 		# 層に埋もれた低い物 (敷物・台) の上にも 1 本ずつの毛を置き、層を手で取れるようにする (issue #133)。
-		# 人物の足元 ("keep_clear") は層が覆っても避ける
+		# 人物の足元 ("keep_clear") は層が覆っても避ける。層が物の上面より薄くなった後の毛の高さは FloorFur.drape が
+		# 物の上面に乗せる (issue #141)
+		var covered: Array = fur.low_objects()
+		spec["low_objects"] = covered
 		spec["exclusions"] = (spec["layer_exclusions"] as Array).filter(
-			func(footprint: Dictionary) -> bool:
-				return footprint.get("keep_clear", false) or not fur.covers(footprint)
-		)
-		# 層が薄くなった後に落ちた毛も物の上面より下に入れない (_add_hair)
-		spec["low_objects"] = (spec["layer_exclusions"] as Array).filter(
-			func(footprint: Dictionary) -> bool: return not spec["exclusions"].has(footprint)
+			func(footprint: Dictionary) -> bool: return not covered.has(footprint)
 		)
 	var multimesh: MultiMesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
