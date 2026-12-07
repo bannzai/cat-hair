@@ -103,8 +103,15 @@ func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 	await _checker._press_physical_key(KEY_9)
 	_check(
 		main.tools.get_selected_tool_id() == truck and main.tools.is_in_driver_seat()
-		and main.look_hud.get_tool_slot_texts()[8] == "9 業務用の吸引車",
+		and main.look_hud.get_tool_slot_texts().has("9 業務用の吸引車"),
 		"9 キーで吸引車を選ぶと運転席からの眺めになり、9 番目の枠に吸引車が出る",
+	)
+	await _checker.process_frame
+	var detail: Label = main.tool_detail_label
+	_check(
+		detail.text.ends_with(")") and detail.get_line_count() <= detail.max_lines_visible,
+		"様子のいちばん長い吸引車でも、右下の様子の行は末尾 (T / R の案内) まで切れずに出る (行数: %d / 上限 %d)"
+		% [detail.get_line_count(), detail.max_lines_visible],
 	)
 	var room_before: int = int(game_state.get_room_status(room.room_id)["hair_count"])
 	var field_before: int = main.mansion_world.get_hair_field().get_remaining_count()

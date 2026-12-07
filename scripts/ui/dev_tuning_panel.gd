@@ -92,13 +92,7 @@ func _ensure_ui() -> void:
 		return
 	_built = true
 
-	var panel_style: StyleBoxFlat = StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.11, 0.11, 0.14, 0.94)
-	panel_style.border_color = Color(0.55, 0.52, 0.46, 1.0)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(8)
-	panel_style.set_content_margin_all(20)
-	add_theme_stylebox_override("panel", panel_style)
+	add_theme_stylebox_override("panel", UiTheme.panel_style())
 
 	var content_box: VBoxContainer = VBoxContainer.new()
 	content_box.name = "Content"
@@ -108,7 +102,7 @@ func _ensure_ui() -> void:
 	var title_label: Label = Label.new()
 	title_label.name = "PanelTitle"
 	title_label.text = "開発者向け 調整値"
-	title_label.add_theme_font_size_override("font_size", 24)
+	UiTheme.make_heading(title_label)
 	content_box.add_child(title_label)
 
 	var fields_grid: GridContainer = GridContainer.new()

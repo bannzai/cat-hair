@@ -26,30 +26,25 @@ const CONTROLS_LINES: Array[String] = [
 	"B: 図鑑 / F5: セーブ",
 	RELEASE_MOUSE_TEXT + " (クリックで戻す)",
 ]
-## マウスの案内の行の下端の、画面の下端からの高さ (px)。今やることの案内 (LookPrototypeHud の GuideLabel) の上端
-## (余白・道具の枠・間隔・1 行の高さの和) に合わせ、その上に置く
+## マウスの案内の行の下端の、画面の下端からの高さ (px)。今やることの案内 (LookPrototypeHud の GuideLabel。左下の
+## 一番下の段) の上端から間隔を空けた高さに置く
 const MOUSE_HINT_BOTTOM_PX: float = (
-	LookPrototypeHud.SCREEN_MARGIN_PX + LookPrototypeHud.TOOL_SLOT_SIZE_PX.y
-	+ LookPrototypeHud.ROW_GAP_PX + LookPrototypeHud.LABEL_LINE_HEIGHT_PX
+	LookPrototypeHud.SCREEN_MARGIN_PX + LookPrototypeHud.LABEL_LINE_HEIGHT_PX
+	+ LookPrototypeHud.ROW_GAP_PX
 )
-## マウスの案内の文字の大きさ (px)。道具の枠の名前 (LookPrototypeHud の ToolName) と同じ 16 にし、すぐ下の今やることの
-## 案内 (18) より小さくして、今やることの方を先に読ませる
+## マウスの案内の文字の大きさ (px)。すぐ下の今やることの案内 (LookPrototypeHud の GuideLabel。20) より小さくして、
+## 今やることの方を先に読ませる
 const HINT_FONT_SIZE_PX: int = 16
-## 操作の一覧の文字の大きさ (px)。操作一覧を、1280x720 の画面で住人の様子の枠 (左上) と今やることの案内 (左下) の間に
-## 収めるため、マウスの案内より 1 小さい 15 にする
+## 操作の一覧の文字の大きさ (px)。操作一覧を、1280x720 の画面で左上の開発者向けの住人の枠と今やることの案内 (左下)
+## の間に収めるため、マウスの案内より 1 小さい 15 にする
 const CONTROLS_FONT_SIZE_PX: int = 15
 ## マウスの案内の行の高さ (px)。16 px の文字 1 行に上下の余白を足した高さ
 const MOUSE_HINT_HEIGHT_PX: float = 26.0
-## マウスの案内の行と操作の一覧の枠の幅 (px)。1280 px の幅で、右下の道具の様子の行 (main.gd の ToolDetail。
-## 右端から 918 px までの右寄せ) の箱の左端 (画面の左から 362 px) に届かない幅
+## マウスの案内の行と操作の一覧の枠の幅 (px)。1280 px の幅で、画面の下の中央の道具の知らせ (HudNotices の ToolMessage)
+## と、右下の手に持っている道具の行 (LookPrototypeHud の ToolDetail) に届かない幅
 const LEFT_COLUMN_WIDTH_PX: float = 340.0
 ## 操作の一覧の枠の高さ (px)。15 px の文字と上下の余白が収まる高さ (収まらない時は上へ伸びる)
 const CONTROLS_PANEL_HEIGHT_PX: float = 270.0
-## 操作の一覧の枠の内側の余白 (px)。枠の外の左端の余白 (LookPrototypeHud.SCREEN_MARGIN_PX = 18) の半分弱にし、
-## 文字を枠の縁から離しつつ、操作一覧を枠の高さに収める
-const PANEL_PADDING_PX: float = 8.0
-## 操作の一覧の枠の背景の色。LookPrototypeHud の道具の枠と同じく、3D の絵を透かして文字を読める濃さ
-const PANEL_BACKGROUND_COLOR: Color = Color(0.0, 0.0, 0.0, 0.45)
 
 ## 操作の一覧の枠
 var _controls_panel: PanelContainer = null
@@ -79,9 +74,9 @@ func _init() -> void:
 	_controls_panel = PanelContainer.new()
 	_controls_panel.name = "ControlsGuide"
 	_controls_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = PANEL_BACKGROUND_COLOR
-	style.set_content_margin_all(PANEL_PADDING_PX)
+	# 面は遊んでいる間の知らせと同じ (屋敷のどの場所を背景にしても文字が読める濃さ)。内側の余白は上下左右 12 px
+	var style: StyleBoxFlat = UiTheme.hud_style()
+	style.set_content_margin_all(UiTheme.SPACE_M)
 	_controls_panel.add_theme_stylebox_override("panel", style)
 	# 文字が枠に収まらない時に、下の今やることの案内に重ならないよう上へ伸ばす
 	_controls_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -94,6 +89,8 @@ func _init() -> void:
 	_controls_label = LookPrototypeHud.make_label(
 		"ControlsText", CONTROLS_FONT_SIZE_PX, HORIZONTAL_ALIGNMENT_LEFT
 	)
+	# 面の中の文字は縁取りを付けない (面が背景を隠すため)
+	_controls_label.add_theme_constant_override("outline_size", 0)
 	_controls_label.text = "\n".join(CONTROLS_LINES)
 	_controls_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_controls_panel.add_child(_controls_label)

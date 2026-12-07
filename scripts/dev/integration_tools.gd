@@ -3,6 +3,8 @@ extends RefCounted
 ## メインシーンを動かし、道具を買う → 1〜8 キーで選ぶ → つまむ入力で使うと毛が減り取りこぼしが残る → 買取業者に売るとお金が増える
 ## 流れと、8 つの道具を 1 回ずつ使った時の振る舞い、紙が 0 枚の粘着ローラー、掃除代が入ること、道具を買う画面の開閉を確かめる。
 
+## 遊んでいる間の画面の表示の入力統合テスト
+const IntegrationHudScript := preload("res://scripts/dev/integration_hud.gd")
 ## 目線を床の毛へ向ける手順
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 手に持って使う道具の定義
@@ -47,6 +49,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	main.tools.allow_uncaptured_use = true
 	main.hand.allow_uncaptured_pluck = true
 	main.tools.set_rng_seed(TOOL_RNG_SEED)
+	await IntegrationHudScript.run_all(checker, main, game_state)
 	await suite._verify_unowned_tool_and_shop_screen(main, game_state)
 	await suite._verify_buy_use_and_sell(main, game_state)
 	await suite._verify_empty_consumable(main, game_state)
@@ -119,11 +122,8 @@ func _verify_unowned_tool_and_shop_screen(main: Node3D, game_state: Node) -> voi
 	)
 	var slot_texts: Array[String] = main.look_hud.get_tool_slot_texts()
 	_check(
-		slot_texts.size() == 10 and slot_texts[0] == "1 手" and slot_texts[1] == "2 —"
-		and slot_texts[8] == "9 —" and slot_texts[9] == "0 —"
-		and main.look_hud.get_selected_tool_slot_index() == 0,
-		"右下の道具の枠はキーで選ぶ 10 (1〜9・0) で、手の枠が選ばれ、持っていない道具は「—」で出る (実際: %s)"
-		% str(slot_texts),
+		slot_texts == ["1 手"] and main.look_hud.get_selected_tool_slot_index() == 0,
+		"右下の道具の枠は持っている道具 (手) だけで、手の枠が選ばれている (実際: %s)" % str(slot_texts),
 	)
 	await _checker._press_physical_key(KEY_T)
 	_check(
@@ -173,10 +173,10 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 	_check(
 		tools.get_selected_tool_id() == roller and not main.hand.enabled
 		and not main.look_hud.get_node("ToolSlots").is_visible_in_tree()
-		and main.look_hud.get_tool_slot_texts()[4] == "5 粘着ローラー"
-		and main.look_hud.get_selected_tool_slot_index() == 4
+		and main.look_hud.get_tool_slot_texts() == ["1 手", "5 粘着ローラー"]
+		and main.look_hud.get_selected_tool_slot_index() == 1
 		and main.tool_detail_label.text.contains("紙: 20 枚"),
-		"番号枠を隠したまま 5 キーで粘着ローラーを選ぶと手の操作が止まり、5 番目の枠が選ばれ、紙の残りが出る",
+		"番号枠を隠したまま 5 キーで粘着ローラーを選ぶと手の操作が止まり、粘着ローラーの枠が選ばれ、紙の残りが出る",
 	)
 
 	var result: Dictionary = await _use_on_floor(main, game_state)
@@ -497,7 +497,7 @@ func _verify_talk_to_trader(main: Node3D) -> void:
 	await _checker.physics_frame
 	await _checker.physics_frame
 	await _checker._press_physical_key(KEY_E)
-	_check(not (guide.is_visible_in_tree() and guide.text.contains("毛を売る"))
+	_check(not (guide.is_visible_in_tree() and guide.text == LookPrototypeHud.TALK_GUIDE_TEXT)
 		and not main.tool_shop_panel.visible, "間に壁があると買取業者の案内と販売画面が出ない")
 	blocker.queue_free()
 	await _checker.physics_frame
@@ -505,9 +505,9 @@ func _verify_talk_to_trader(main: Node3D) -> void:
 	await _checker.process_frame
 	await _checker.process_frame
 	_check(
-		guide.is_visible_in_tree() and guide.text.contains("E") and guide.text.contains("毛を売る")
+		guide.is_visible_in_tree() and guide.text == LookPrototypeHud.TALK_GUIDE_TEXT
 		and main.crosshair.is_visible_in_tree(),
-		"近くの買取業者に照準を合わせると、E で毛を売る案内が見える",
+		"近くの買取業者に照準を合わせると、E / 左クリックで話しかける案内が見える (実際: %s)" % guide.text,
 	)
 	await _checker._press_physical_key(KEY_E)
 	_check(
@@ -521,7 +521,7 @@ func _verify_talk_to_trader(main: Node3D) -> void:
 	await _checker.process_frame
 	await _checker._press_physical_key(KEY_E)
 	_check(
-		not (guide.is_visible_in_tree() and guide.text.contains("毛を売る"))
+		not (guide.is_visible_in_tree() and guide.text == LookPrototypeHud.TALK_GUIDE_TEXT)
 		and not main.tool_shop_panel.visible, "照準を外すと売る案内が消え、E で販売画面が開かない",
 	)
 	main.player.set_spawn(trader + Vector3.FORWARD * 2.5, 0.0)
@@ -531,7 +531,7 @@ func _verify_talk_to_trader(main: Node3D) -> void:
 	await _checker.process_frame
 	await _checker._press_physical_key(KEY_E)
 	_check(
-		not (guide.is_visible_in_tree() and guide.text.contains("毛を売る"))
+		not (guide.is_visible_in_tree() and guide.text == LookPrototypeHud.TALK_GUIDE_TEXT)
 		and not main.tool_shop_panel.visible, "離れた買取業者を狙っても売る案内と販売画面が出ない",
 	)
 
