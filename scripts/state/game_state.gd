@@ -574,65 +574,13 @@ func _create_fresh_save(target_tuning: MansionTuning) -> void:
 	)
 
 
-## 読み込んだ進行の面・探し物・住人の ID 一覧が現在レイアウトと一致しない場合は
-## 進行を作り直し、タイトルで「続きから」を出さないよう loaded_from_save を降ろす
+## 読み込んだ進行の面・探し物・住人を、所持金・道具・在庫を保ったまま今のレイアウトに合わせる
 func _reconcile_progress_with_layout() -> void:
 	if save_data == null or save_data.building_progress == null or current_layout == null:
 		return
-	if (
-		not _surface_ids_match_layout()
-		or not _found_item_ids_match_layout()
-		or not _resident_ids_match_layout()
-	):
-		save_data.building_progress = MansionBuilderScript.build_initial_progress(
-			current_layout,
-			save_data.tuning,
-		)
-		loaded_from_save = false
-
-
-## 保存データの surface_hairs の件数と ID 集合が現在レイアウトの surfaces と完全一致するか
-func _surface_ids_match_layout() -> bool:
-	if save_data.building_progress.surface_hairs.size() != current_layout.surfaces.size():
-		return false
-	var expected_ids: Dictionary = {}
-	for surface: MansionLayout.SurfaceDef in current_layout.surfaces:
-		expected_ids[surface.surface_id] = true
-	var actual_ids: Dictionary = {}
-	for entry: SurfaceHair in save_data.building_progress.surface_hairs:
-		actual_ids[entry.surface_id] = true
-	return _id_sets_equal(expected_ids, actual_ids)
-
-
-## 保存データの found_items の件数と ID 集合が現在レイアウトの found_item_spots と完全一致するか
-func _found_item_ids_match_layout() -> bool:
-	if save_data.building_progress.found_items.size() != current_layout.found_item_spots.size():
-		return false
-	var expected_ids: Dictionary = {}
-	for spot: MansionLayout.FoundItemSpotDef in current_layout.found_item_spots:
-		expected_ids[spot.found_item_id] = true
-	var actual_ids: Dictionary = {}
-	for item: FoundItemProgress in save_data.building_progress.found_items:
-		actual_ids[item.found_item_id] = true
-	return _id_sets_equal(expected_ids, actual_ids)
-
-
-## 保存データの resident_moods の件数と住人 ID 集合が現在レイアウトの rooms と完全一致するか
-func _resident_ids_match_layout() -> bool:
-	var expected_ids: Dictionary = {}
-	for room: MansionLayout.RoomDef in current_layout.rooms:
-		expected_ids[MansionBuilderScript.resident_id_for_room(room.room_id)] = true
-	return _id_sets_equal(expected_ids, save_data.building_progress.resident_moods)
-
-
-## 2 つの辞書のキー集合が件数・要素ともに一致するか
-static func _id_sets_equal(expected_keys: Dictionary, actual_keys: Dictionary) -> bool:
-	if expected_keys.size() != actual_keys.size():
-		return false
-	for expected_key: Variant in expected_keys.keys():
-		if not actual_keys.has(expected_key):
-			return false
-	return true
+	MansionBuilderScript.migrate_progress(
+		save_data.building_progress, current_layout, save_data.tuning
+	)
 
 
 ## 起動時のユーザー引数 (`--` 以降) を返す
