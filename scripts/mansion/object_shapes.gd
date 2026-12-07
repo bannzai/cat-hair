@@ -7,9 +7,14 @@ extends RefCounted
 
 ## 毛の面の比率と、上着・ニットの形の比率の単一情報源
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
-## 上着の前の合わせ・襟の縁の筒の半径 (m)。前身頃の面から出る高さで、毛の根元を隠す幅が 6 mm に収まり、
-## 濃い色の縁取りとして遊ぶ距離から見える太さ
+## 上着の前の合わせ・襟の縁の筒の半径 (m)。濃い色の縁取りとして遊ぶ距離から見える太さ
 const SUIT_EDGE_RADIUS_M: float = 0.003
+## 上着の縁取り・ボタンとニットの縁の丸みが、毛の付く面から出る高さの上限 (m)。毛の根元は面から
+## HairField.SURFACE_LIFT_M 以上浮くため、それより低くして根元を足した形の中に埋めない
+const TRIM_PROTRUSION_M: float = 0.001
+## ニットの縁 (座面の前の角と垂れの裾) の筒の半径の、掛け布の厚みに対する比。筒の中心は厚みの中心のため、
+## 面から出る高さは厚みの 5% (掛け布の厚み 2 cm で 1 mm) で TRIM_PROTRUSION_M に収まり、角は丸く見える
+const KNIT_EDGE_RADIUS_RATIO: float = 0.55
 ## シャツの襟の、上着の上端から上へ出る高さ (m) と厚み (m)。上着の四角い輪郭の上に白い襟が立って見える大きさ
 const SHIRT_COLLAR_RISE_M: float = 0.04
 ## シャツの襟の厚み (m)
@@ -98,24 +103,26 @@ static func suit_front(size: Vector3) -> ArrayMesh:
 	var top: float = center_y + jacket.y * 0.5
 	var bottom: float = center_y - jacket.y * 0.5
 	var front: float = jacket.z * 0.5
+	# 縁の筒の中心は、前身頃の面から TRIM_PROTRUSION_M だけ出る奥に置く
+	var edge_z: float = front + TRIM_PROTRUSION_M - SUIT_EDGE_RADIUS_M
 	var tool: SurfaceTool = SweptMesh.begin()
 	# 左右の襟の縁が前身頃の上の角から胸の V の底 (高さの 3 割下) で合い、そこから前の合わせが裾へ下りる
-	var v_point: Vector3 = Vector3(0.0, top - jacket.y * 0.3, front)
+	var v_point: Vector3 = Vector3(0.0, top - jacket.y * 0.3, edge_z)
 	for side: float in [-1.0, 1.0]:
 		_add_wire(tool, [
-			Vector3(side * jacket.x * 0.17, top, front),
-			Vector3(side * jacket.x * 0.08, top - jacket.y * 0.15, front),
+			Vector3(side * jacket.x * 0.17, top, edge_z),
+			Vector3(side * jacket.x * 0.08, top - jacket.y * 0.15, edge_z),
 			v_point,
 		], SUIT_EDGE_RADIUS_M)
 	_add_wire(tool, [
-		v_point, Vector3(0.0, bottom + jacket.y * 0.1, front), Vector3(jacket.x * 0.06, bottom, front),
+		v_point, Vector3(0.0, bottom + jacket.y * 0.1, edge_z), Vector3(jacket.x * 0.06, bottom, edge_z),
 	], SUIT_EDGE_RADIUS_M)
-	# ボタン: 前の合わせの上に、V の底の下と裾の少し上に 1 つずつ。前身頃の面から 4 mm 出る平たい円盤
+	# ボタン: 前の合わせの上に、V の底の下と裾の少し上に 1 つずつ。前身頃の面から TRIM_PROTRUSION_M だけ出る平たい円盤
 	for button_y: float in [v_point.y - jacket.y * 0.08, v_point.y - jacket.y * 0.35]:
-		var button: Vector3 = Vector3(0.0, button_y, front)
+		var tip: Vector3 = Vector3(0.0, button_y, front + TRIM_PROTRUSION_M)
 		SweptMesh.sweep(
 			tool,
-			[button, button + Vector3.BACK * 0.002, button + Vector3.BACK * 0.004] as Array[Vector3],
+			[tip + Vector3.FORWARD * 0.003, tip + Vector3.FORWARD * 0.0005, tip] as Array[Vector3],
 			[
 				Vector2(SUIT_BUTTON_RADIUS_M, SUIT_BUTTON_RADIUS_M),
 				Vector2(SUIT_BUTTON_RADIUS_M, SUIT_BUTTON_RADIUS_M) * 0.85,
@@ -159,14 +166,19 @@ static func suit_hanger(size: Vector3) -> ArrayMesh:
 		Vector3(-reach, top + 0.01, 0.0), Vector3(-reach * 0.5, top + 0.035, 0.0), neck,
 		Vector3(reach * 0.5, top + 0.035, 0.0), Vector3(reach, top + 0.01, 0.0),
 	], HANGER_WIRE_RADIUS_M)
-	# フックは首から上へ出て、横棒 (rack_bar。首の上 HANGER_HOOK_RISE_M) を前から後ろへ巻く
-	var bar: Vector3 = neck + Vector3.UP * HANGER_HOOK_RISE_M
-	_add_wire(tool, [
-		neck, bar + Vector3(0.0, -0.025, 0.012), bar + Vector3(0.0, 0.0, 0.015),
-		bar + Vector3(0.0, 0.016, 0.0), bar + Vector3(0.0, 0.004, -0.014),
-		bar + Vector3(0.0, -0.01, -0.012),
-	], HANGER_WIRE_RADIUS_M)
+	add_hanger_hook(tool, size)
 	return SweptMesh.finish(tool, SweptMesh.OVERRIDDEN_ROUGHNESS)
+
+
+## 大きさ size の物のハンガーのフックを tool に足す。フックはハンガーの首から上へ出て、横棒 (rack_bar。首の上
+## HANGER_HOOK_RISE_M) を前から後ろへ巻く。フックは YZ の面を通るため、断面の基準にその面に直交する X を渡す
+static func add_hanger_hook(tool: SurfaceTool, size: Vector3) -> void:
+	var bar: Vector3 = Vector3(0.0, hook_bar_height(size), 0.0)
+	_add_wire(tool, [
+		bar + Vector3.DOWN * HANGER_HOOK_RISE_M, bar + Vector3(0.0, -0.025, 0.012),
+		bar + Vector3(0.0, 0.0, 0.015), bar + Vector3(0.0, 0.016, 0.0),
+		bar + Vector3(0.0, 0.004, -0.014), bar + Vector3(0.0, -0.01, -0.012),
+	], HANGER_WIRE_RADIUS_M, Vector3.RIGHT)
 
 
 ## ハンガーのフックが巻く棒 (床に置く物は横棒、壁に掛ける物は壁の掛け具) の中心の高さ (m)
@@ -196,18 +208,21 @@ static func knit_edges(size: Vector3) -> ArrayMesh:
 	var thickness: float = throw_size.y
 	var half_x: float = throw_size.x * 0.5
 	var tool: SurfaceTool = SweptMesh.begin()
-	# 角の丸み: 掛け布の上面と垂れの前の面が交わる角の、厚みの中心を通る筒。半径は角を丸く覆い、面から 4 mm ほど出る値
+	# 角の丸み: 掛け布の上面と垂れの前の面が交わる角の、厚みの中心を通る筒
 	_add_rod_along_x(
-		tool, Vector3(0.0, top - thickness * 0.5, front + thickness * 0.5), half_x, thickness * 0.72
+		tool,
+		Vector3(0.0, top - thickness * 0.5, front + thickness * 0.5),
+		half_x,
+		thickness * KNIT_EDGE_RADIUS_RATIO,
 	)
-	# 裾の丸み: 垂れの下端を厚みの半分の筒で丸める
+	# 裾の丸み: 垂れの下端を、厚みの中心を通る筒で丸める
 	_add_rod_along_x(
 		tool,
 		Vector3(
 			0.0, top - size.y * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO, front + thickness * 0.5
 		),
 		half_x,
-		thickness * 0.55,
+		thickness * KNIT_EDGE_RADIUS_RATIO,
 	)
 	return SweptMesh.finish(tool, SweptMesh.OVERRIDDEN_ROUGHNESS)
 
@@ -275,14 +290,18 @@ static func carpet_fringe(size: Vector3) -> ArrayMesh:
 	return SweptMesh.finish(tool, SweptMesh.OVERRIDDEN_ROUGHNESS)
 
 
-## 中心の並び centers を通る、太さ radius の一様な針金を足す (両端は丸めずに切る)
-static func _add_wire(tool: SurfaceTool, centers: Array, radius: float) -> void:
+## 中心の並び centers を通る、太さ radius の一様な針金を足す (両端は丸めずに切る)。
+## reference は針金が通る面に直交する向き (既定は前後の向きで、XY の面を通る針金)。面に直交する向きを渡すと、
+## 進む向きが基準と平行になる所が無く、隣り合う断面の向きが入れ替わって筒がくびれない
+static func _add_wire(
+	tool: SurfaceTool, centers: Array, radius: float, reference: Vector3 = Vector3.BACK
+) -> void:
 	var path: Array[Vector3] = []
 	path.assign(centers)
 	var radii: Array[Vector2] = []
 	for _point: Vector3 in path:
 		radii.append(Vector2(radius, radius))
-	SweptMesh.sweep(tool, path, radii, _white(), Vector3.BACK)
+	SweptMesh.sweep(tool, path, radii, _white(), reference)
 
 
 ## 中心の並び centers を通り、先を丸く閉じた同じ太さ (半径 radius) の房を 1 本足す
