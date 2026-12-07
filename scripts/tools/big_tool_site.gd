@@ -182,9 +182,7 @@ func get_models_root() -> Node3D:
 	return _models_root
 
 
-## アンドロイドを立たせる所を返す。最後に掃除した部屋 (掃除する前は最初の部屋) の中央と、中央から 4 隅へ部屋の 4 分の 1
-## 寄った所を順に見て、物 (家具・敷物) の足元の範囲に入らない最初の所にする (家具の上に立って見えないため)。
-## どこも物と重なる時は中央
+## アンドロイドを立たせる所を返す。最後に掃除した部屋 (掃除する前は最初の部屋) の android_spot
 func _android_position() -> Vector3:
 	var layout: MansionLayout = _game_state.current_layout
 	if layout.rooms.is_empty():
@@ -193,6 +191,13 @@ func _android_position() -> Vector3:
 	for room: MansionLayout.RoomDef in layout.rooms:
 		if room.room_id == _android_room_id:
 			target = room
+	return android_spot(layout, target)
+
+
+## 部屋 target でアンドロイドを立たせる所。中央と、中央から 4 隅へ部屋の 4 分の 1 寄った所を順に見て、物 (家具・敷物) の
+## 足元の範囲に入らない最初の所にする (家具の上に立って見えないため)。どこも物と重なる時は中央。床の毛の山 (FloorMounds)
+## もこの所を避ける
+static func android_spot(layout: MansionLayout, target: MansionLayout.RoomDef) -> Vector3:
 	for ratio: Vector2 in ANDROID_SPOT_RATIOS:
 		var spot: Vector3 = target.center + Vector3(
 			target.size.x * ratio.x, 0.0, target.size.z * ratio.y
@@ -203,7 +208,7 @@ func _android_position() -> Vector3:
 
 
 ## 部屋 room_id の物のどれかの足元の範囲 (アンドロイドの体の幅の余白を足した範囲) に spot が入るか
-func _is_on_object(layout: MansionLayout, room_id: StringName, spot: Vector3) -> bool:
+static func _is_on_object(layout: MansionLayout, room_id: StringName, spot: Vector3) -> bool:
 	for obj: MansionLayout.ObjectDef in layout.objects:
 		if obj.room_id != room_id:
 			continue

@@ -243,10 +243,15 @@ func _verify_empty_mansion(main: Node3D, state: Node) -> void:
 		and field.get_remaining_count() == 0, "全部取り切ると屋敷の残数・描画本数が 0 になる")
 
 
-## 実際に部屋を囲む壁から測り、2 部屋の床の層の厚みを検査する。層は壁際に吹きだまっていちばん厚く (issue #135)、
-## 高い物の真下で 0 にし、床に置いた低い台を埋める (issue #133)
+## 実際に部屋を囲む壁から測り、2 部屋の床の層の厚みを検査する。層はわざと置いた毛の山 (issue #146) の外では壁際に
+## 吹きだまっていちばん厚く (issue #135)、高い物の真下で 0 にし、床に置いた低い台を埋める (issue #133)
 func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 	var field: Node3D = main.mansion_world.get_hair_field()
+	var mounds: Array[Dictionary] = []
+	for entry: Dictionary in field._surfaces:
+		var drift: FloorDrift = entry.get("drift")
+		if drift != null:
+			mounds.append_array(drift.mounds())
 	for room: MansionLayout.RoomDef in layout.rooms.slice(0, 2):
 		var wall_x: float = room.center.x - room.size.x * 0.5 + MansionWorld.WALL_THICKNESS_M
 		var edge := Vector3(wall_x + 0.05, 2, room.center.z + 1.0)
@@ -261,6 +266,8 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		var peak := Vector3.ZERO
 		var thinnest: float = INF
 		for vertex: Vector3 in vertices:
+			if FloorMounds.rise_at(Vector2(vertex.x, vertex.z), mounds) > 0.0:
+				continue
 			if vertex.y > peak.y:
 				peak = vertex
 			if vertex.y > 0.0:
@@ -281,7 +288,7 @@ func _verify_floor_piles(main: Node3D, layout: MansionLayout) -> void:
 		var offset: Vector2 = (Vector2(peak.x, peak.z) - Vector2(room.center.x, room.center.z)).abs()
 		var from_wall: float = minf(inner.x - offset.x, inner.y - offset.y)
 		_check(peak.y + layer.position.y <= limit + 0.0001 and peak.y > 0.0 and from_wall < 0.5,
-			"%s の床の層は壁際 (%.2f m) がいちばん厚く、%.2f m 以下 (最高 %.3f m)"
+			"%s の床の層は毛の山の外では壁際 (%.2f m) がいちばん厚く、%.2f m 以下 (最高 %.3f m)"
 			% [room.display_name, from_wall, limit, peak.y + layer.position.y])
 	_verify_layer_under_objects(main.mansion_world, field, layout)
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>色・文字・余白の決まり</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&amp;display=swap">
+<style>
+body{margin:0;font-family:'Noto Sans JP',sans-serif}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; padding: 48px; background: #1a1714; font-family: 'Noto Sans JP', sans-serif; color: #f2ede3; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">色</h1>
+<sc-for list="{{colors}}" as="c" hint-placeholder-count="9">
+<div style="display: flex; align-items: center; gap: 12px; font-size: 15px">
+<div style="width: 40px; height: 28px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.2); background: {{c.value}}"></div>
+<div style="flex: 1">{{c.name}}</div>
+<div style="color: #c2baad">{{c.value}}</div>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">文字と余白</h1>
+<div style="font-size: 28px; font-weight: 700">見出し 28 px 太さ 700</div>
+<div style="font-size: 20px; font-weight: 700">大 20 px (残り毛本数・在庫)</div>
+<div style="font-size: 17px">本文 17 px 太さ 500 (押せる物は 700)</div>
+<div style="font-size: 15px; color: #c2baad">補足 15 px 補足の色</div>
+<div style="font-size: 15px">書体: Noto Sans JP (同梱の可変フォント)</div>
+<div style="font-size: 15px">余白の段: 4 / 8 / 12 / 16 / 24 px</div>
+<div style="font-size: 15px">角の丸み: 4 px (面・札・押せる物で同じ)</div>
+<div style="font-size: 15px">メニューの面の内側: 24 px / 札の内側: 左右 12 px 上下 8 px</div>
+<div style="font-size: 15px">遊んでいる間の面を持たない文字: 黒の縁取り 5 px</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+return { colors: [
+{ name: '文字', value: '#f2ede3' },
+{ name: '補足の文字', value: '#c2baad' },
+{ name: '押せない物の文字', value: '#857f78' },
+{ name: '強い色 (持っている道具の枠と選んでいる印だけ)', value: '#edad4d' },
+{ name: 'メニューの面 (不透明度 96%)', value: '#1a1714' },
+{ name: '札 (道具 1 つ分)', value: '#262220' },
+{ name: '押せる物', value: '#332e29' },
+{ name: '遊んでいる間の面 (不透明度 82%)', value: '#120f0d' },
+{ name: 'メニューの後ろの幕 (黒・不透明度 55%)', value: '#000000' }
+] };
+}
+}
+</script>
+</body>
+</html>

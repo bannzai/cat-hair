@@ -3,6 +3,7 @@ extends RefCounted
 ## 机の下を横から・ソファを上から (issue #140)。
 ## 既定の本数 (1 本ずつ描く毛の層) と、描く上限を超える本数 (層の面) の両方で同じ画角を撮る。owner が
 ## https://github.com/bannzai/cat-hair/issues/133 に貼った 3 枚 (下に物の無い盛り上がり・扉の開口・スーツ掛けの台) と並べて見比べる。
+## 上限を超える本数では、わざと置いた毛の山 (issue #146) も撮る。
 
 ## 家具に遮られないカメラ位置を探す。
 const ViewPoint := preload("res://scripts/dev/view_point.gd")
@@ -29,6 +30,8 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 	game_state.apply_tuning_and_rebuild(tuning, false)
 	await tree.process_frame
 	var ok: bool = await _capture_views(tree, main, snapshot, "-layer")
+	if ok:
+		ok = await preload("res://scripts/dev/screenshot_floor_mounds.gd").capture(tree, main, snapshot)
 	if ok:
 		ok = await preload("res://scripts/dev/screenshot_floor_dig.gd").capture(tree, main, snapshot)
 	game_state.apply_tuning_and_rebuild(MansionTuning.new(), false)
