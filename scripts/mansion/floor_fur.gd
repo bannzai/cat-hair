@@ -57,8 +57,11 @@ var _volume_per_hair: float
 var _initial_count: int
 ## 積もった毛の平らな層の厚み (m。build で屋敷全体の床の埋もれた本数の密度から決める)。物を層に埋めるかの判定に使う
 var _thickness: float = 0.0
-## 層の面のいちばん高い所 (m。照準が層を探し始める高さ)
+## 層の面と、層に埋もれた低い物の上面のいちばん高い所 (m。照準が層を探し始める高さ)
 var _max_height: float = 0.0
+## 層が覆う低い物 (敷物・床置きのスーツ掛けの台) の範囲 (HairField の除外範囲の形。人物の足元 "keep_clear" を除く)。
+## 層がこの上面より薄くなった所では、1 本ずつの毛の根元と照準を物の上面に乗せ、物の中に沈めない (issue #141)
+var _low_objects: Array = []
 ## 次の描画までに同じ場所から取った体積。猫が落とした分は負。キーは (列の x, 列の z, 配り始める半径の格子数) で、
 ## 部屋全体の道具は格子外の列を使う。
 var _cuts: Dictionary[Vector3i, float] = {}
@@ -73,11 +76,12 @@ var _remaining_after_cuts: int
 var _arrays: Array = []
 
 
-## 山の上では毛の根元を山肌に乗せて傾ける。ほかの面の毛はそのまま返す。
+## 山の上では毛の根元を山肌に乗せて傾ける。層に埋もれた低い物の上で層が上面より薄い所は、物の上面に乗せる。
+## ほかの面の毛はそのまま返す。
 static func drape(strand: Transform3D, fur: FloorFur) -> Transform3D:
 	if fur == null or not fur.visible:
 		return strand
-	var h: float = fur.height_at(strand.origin)
+	var h: float = fur._rest_height(Vector2(strand.origin.x, strand.origin.z), fur._surface)
 	if h <= 0:
 		return strand
 	strand.basis = fur._slope_at(strand.origin, h, fur._surface) * strand.basis
@@ -85,11 +89,12 @@ static func drape(strand: Transform3D, fur: FloorFur) -> Transform3D:
 	return strand
 
 
-## 露出している山肌の高さの差から、水平な床の法線を山の法線へ向ける回転を返す。
+## 露出している山肌の高さの差から、水平な床の法線を山の法線へ向ける回転を返す。height は _rest_height の値で、層より
+## 高い (層に埋もれた物の上面に乗っている) 所は物の平らな上面に沿わせて傾けない
 func _slope_at(point: Vector3, height: float, heights: PackedFloat64Array) -> Basis:
-	if height <= 0.0:
-		return Basis.IDENTITY
 	var p: Vector2 = Vector2(point.x, point.z)
+	if height <= 0.0 or height > _surface_height(p, heights):
+		return Basis.IDENTITY
 	var step: float = SLOPE_SAMPLE_M
 	var dx: float = _surface_height(p + Vector2.RIGHT * step, heights) - height
 	var dz: float = _surface_height(p + Vector2.DOWN * step, heights) - height
@@ -100,6 +105,11 @@ func _slope_at(point: Vector3, height: float, heights: PackedFloat64Array) -> Ba
 ## (敷物・床置きのスーツ掛けの台) は層に埋もれ、その上にも層と 1 本ずつの毛が積もる。build の後に使う
 func covers(footprint: Dictionary) -> bool:
 	return float(footprint.get("height", INF)) < _thickness
+
+
+## 層が覆う低い物の範囲 (_low_objects)。build の後に使う
+func low_objects() -> Array:
+	return _low_objects
 
 
 ## 水平な床に残っている、1 本ずつは描かない毛の層を作る。spec["exclusions"] の各範囲の "height" (床の上の物の高さ) が
@@ -130,6 +140,12 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	var density: float = minf(1.0, buried_density / FULL_DENSITY)
 	var thickness: float = snappedf(density * LAYER_HEIGHT_M, 0.01)
 	_thickness = thickness
+	_low_objects = (spec.get("layer_exclusions", spec["exclusions"]) as Array).filter(
+		func(footprint: Dictionary) -> bool:
+			return not footprint.get("keep_clear", false) and covers(footprint)
+	)
+	for footprint: Dictionary in _low_objects:
+		_max_height = maxf(_max_height, float(footprint["height"]))
 	# 再開時は保存された本数の割合で体積を復元する。
 	var fraction: float = clampf(float(remaining) / initial, 0.0, 1.0)
 	for z: int in range(_grid.y):
@@ -363,8 +379,8 @@ func _redrape(
 	for slot: int in slots:
 		var strand: Transform3D = transforms[slot]
 		var p := Vector2(strand.origin.x, strand.origin.z)
-		var old_height: float = _surface_height(p, old_surface)
-		var new_height: float = height_at(strand.origin)
+		var old_height: float = _rest_height(p, old_surface)
+		var new_height: float = _rest_height(p, _surface)
 		if old_height == 0.0 and new_height == 0.0:
 			continue
 		var old_slope: Basis = _slope_at(strand.origin, old_height, old_surface)
@@ -382,12 +398,19 @@ func height_at(point: Vector3) -> float:
 	return _surface_height(Vector2(point.x, point.z), _surface)
 
 
+## 1 本ずつの毛の根元と照準が乗る、p の真上の高さ。層の面 (頂点の高さ surface) と、層に埋もれた低い物の上面の高い方
+func _rest_height(p: Vector2, surface: PackedFloat64Array) -> float:
+	var object_top: float = LooseHairPiles.covered_height(Vector3(p.x, 0.0, p.y), _low_objects)
+	return maxf(_surface_height(p, surface), object_top)
+
+
 ## 層の面の頂点の高さ surface を p で内挿した、床板より上の高さ (床板より下に沈めた所は 0)
 func _surface_height(p: Vector2, surface: PackedFloat64Array) -> float:
 	return maxf(0.0, _sample(p, surface))
 
 
-## 床への光線が最初に山に当たる距離。格子間隔の半分ずつ進み、交点を二分探索する。
+## 床への光線が最初に山 (層に埋もれた低い物の上面より薄い所は物の上面) に当たる距離。格子間隔の半分ずつ進み、交点を
+## 二分探索する。
 func hit_distance(from: Vector3, dir: Vector3, limit: float, floor_distance: float) -> float:
 	var first: float = maxf(0.0, (_max_height - from.y) / dir.y)
 	var last: float = minf(limit, floor_distance)
@@ -396,12 +419,12 @@ func hit_distance(from: Vector3, dir: Vector3, limit: float, floor_distance: flo
 		var previous: float = distance
 		distance = minf(last, distance + SPACING * 0.5)
 		var point: Vector3 = from + distance * dir
-		if point.y > height_at(point):
+		if point.y > _rest_height(Vector2(point.x, point.z), _surface):
 			continue
 		for _i: int in range(8):
 			var mid: float = (previous + distance) * 0.5
 			point = from + mid * dir
-			if point.y > height_at(point):
+			if point.y > _rest_height(Vector2(point.x, point.z), _surface):
 				previous = mid
 			else:
 				distance = mid
