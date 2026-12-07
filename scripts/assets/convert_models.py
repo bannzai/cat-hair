@@ -157,11 +157,6 @@ def add_face_part(name: str, location: mathutils.Vector, scale: tuple, rotation:
     bpy.ops.object.shade_smooth()
 
 
-def eye_index_name(index: int) -> str:
-    """目の添字 (左から 0・1) を確認の出力の名前にする"""
-    return "left" if index == 0 else "right"
-
-
 def add_face_features() -> None:
     """単色の顔に、黒目・眉・唇 (と出っ張りの足りない時は鼻) の形を足し、頭の上と後ろの面を髪の色にする。
     位置は目の材質の物の範囲と、顔の前から当てた線で測った面から決める"""
@@ -176,15 +171,16 @@ def add_face_features() -> None:
     for index, (low, high) in enumerate(eye_bounds):
         center = (low + high) * 0.5
         height = high.z - low.z
-        # 目の物は顔の面より奥に沈んでいて白目が見えないため、目の穴に白目の楕円の板を置き、その前に黒目を重ねる。
-        # 白目は目の物の幅の 9 割・高さの 1.1 倍、黒目は目の高さの 8 割の径 (人の目の幅 3 cm・黒目の径 1.2 cm の比)
+        # 目の物は顔の面より奥に沈んだ眼球で白目が見えないため、目の穴に白目の楕円の板を置き、その前に黒目を重ねる。
+        # 眼球の高さ (0.061。人の 2.8 cm) のままでは目が丸く大きく見えるため、白目は眼球の幅の 8.4 割・高さの 4 割
+        # (人の目の幅 2.4 cm・開いた高さ 1.1 cm の見当)、黒目は白目の高さより少し小さい径にする
         socket_y = face_surface(center.x, center.z)[0].y
-        print("EYE", eye_index_name(index), "socket_y", round(socket_y, 4), "object front", round(low.y, 4))
+        sclera_half_z = height * 0.2
         add_face_part("sclera.%d" % index, mathutils.Vector((center.x, socket_y - 0.002, center.z)),
-                      ((high.x - low.x) * 0.45, 0.008, height * 0.55), (0.0, 0.0, 0.0), materials["sclera"])
-        iris_radius = height * 0.4
-        add_face_part("iris.%d" % index, mathutils.Vector((center.x, socket_y - 0.009, center.z)),
-                      (iris_radius, 0.004, iris_radius), (0.0, 0.0, 0.0), materials["iris"])
+                      ((high.x - low.x) * 0.42, 0.006, sclera_half_z), (0.0, 0.0, 0.0), materials["sclera"])
+        iris_radius = sclera_half_z * 0.95
+        add_face_part("iris.%d" % index, mathutils.Vector((center.x, socket_y - 0.007, center.z)),
+                      (iris_radius, 0.003, iris_radius), (0.0, 0.0, 0.0), materials["iris"])
         # 眉は目の上の端から目の高さ分ほど上に、目の幅より少し長く置き、外側の端を少し下げる
         side = -1.0 if center.x < 0.0 else 1.0
         brow_location, brow_normal = face_surface(center.x, high.z + height * 0.9)
@@ -219,6 +215,10 @@ def paint_hair(hair: bpy.types.Material, eye_z: float, face_front_y: float) -> N
                 or (depth > HAIRLINE_BACK_DEPTH and center.z > eye_z - HAIRLINE_BACK_DROP)):
             polygon.material_index = hair_index
             painted += 1
+    for polygon in head.data.polygons:
+        center = head.matrix_world @ polygon.center
+        if center.z > eye_z + 0.04 and polygon.material_index != hair_index:
+            print("HAIR skin", tuple(round(v, 4) for v in center), "depth", round(center.y - face_front_y, 4))
     low, high = world_bounds(head)
     print("HAIR painted", painted, "of", len(head.data.polygons), "head bounds", tuple(round(v, 4) for v in low),
           tuple(round(v, 4) for v in high))
