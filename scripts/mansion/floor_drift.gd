@@ -1,7 +1,8 @@
 class_name FloorDrift
 extends RefCounted
 ## 屋敷の床に積もった毛の、場所による量のむら (issue #135)。抜けた毛は壁際・部屋の隅・家具の脇に吹きだまり、
-## 扉の開口から部屋へ入る通り道は人と猫が通って薄くなる。何も無い所はゆるい模様だけにし、独立した山を作らない。
+## 扉の開口から部屋へ入る通り道は人と猫が通って薄くなる。何も無い所はゆるい模様に、上限の密度まで積もった床だけ
+## わざと置いた毛の山 (FloorMounds。issue #146) を足す。
 ## 量は「物の無い所の平らな層を 1 とした倍率」(shape_at) で表し、床の毛の層 (FloorFur) の厚み・1 本ずつ重ねる毛の層の
 ## 上端・1 本ずつの毛を置く場所の選びやすさの 3 つが同じ倍率を使う。位置はワールド座標の XZ で測り、部屋の床と
 ## 扉の開口の床の継ぎ目で同じ値になるようにする。
@@ -18,7 +19,8 @@ const OBJECT_FALLOFF_M: float = 0.3
 ## これより高い物の脇に毛が吹きだまる (m)。層に埋もれる敷物 (0.03 m) と床置きのスーツ掛けの台 (0.04 m) は含めない
 const OBSTACLE_MIN_HEIGHT_M: float = 0.1
 ## 何も無い所のゆるい模様が平らな層に足す倍率の最大。owner の指摘「ムラもうちょっとあってもいい」(issue #140) で 0.3 から
-## 上げた。層の厚み 8 cm で 7.2 cm にとどめ、約 2.5 m の濃淡の中で、まわりより 10 cm 以上高い盛り上がりを作らない
+## 上げた。層の厚み 8 cm で 7.2 cm にとどめ、模様だけでは約 2.5 m の濃淡の中にまわりより 10 cm 以上高い盛り上がりを
+## 作らない (山は FloorMounds で決めた所にだけ置く)
 const NOISE_GAIN: float = 0.9
 ## 模様の細かさ (1/m)。約 2.5 m ごとに濃淡が変わり、部屋の中で 2〜3 か所の厚い所と薄い所ができる
 const NOISE_FREQUENCY: float = 0.4
@@ -60,13 +62,16 @@ var _open: Array[Dictionary] = []
 var _low: Array[Dictionary] = []
 var _clear: Array[Dictionary] = []
 var _noise: FastNoiseLite = FastNoiseLite.new()
+## わざと置いた毛の山の並び (FloorMounds.sites の形)。上限の密度まで積もっていない床では空
+var _mounds: Array[Dictionary] = []
 ## 置き場所を選ぶ区画の数と、区画ごとの倍率の累積和 (高い物の下の区画は 0)
 var _cells: Vector2i
 var _cumulative := PackedFloat64Array()
 
 
 ## 床の面 spec ("transform"・"rect_min"・"rect_max"・"drift_geometry"・除外範囲) から、乱数の種 seed_value の模様で
-## 作る。geometry は {"walls": 壁の線分, "paths": 通り道の中心線, "path_half_width": 半幅}。同じ入力からは同じ値になる
+## 作る。geometry は {"walls": 壁の線分, "paths": 通り道の中心線, "path_half_width": 半幅, "mound_avoid": 山が避ける所}。
+## spec の "layer_density" が FloorFur.FULL_DENSITY 以上なら毛の山を置く。同じ入力からは同じ値になる
 func _init(spec: Dictionary, seed_value: int) -> void:
 	var frame: Transform3D = spec["transform"]
 	_origin = Vector2(frame.origin.x, frame.origin.z)
@@ -92,6 +97,16 @@ func _init(spec: Dictionary, seed_value: int) -> void:
 	_noise.seed = seed_value
 	_noise.frequency = NOISE_FREQUENCY
 	_noise.fractal_octaves = 2
+	# 山は層が上限の厚みになる密度 (HairField の "layer_density") の床だけに置く。少ない本数の屋敷では山を作れる量が無く、
+	# 層も平らな厚みに届かないため (issue #146)
+	if (
+		geometry.has("mound_avoid")
+		and float(spec.get("layer_density", 0.0)) >= FloorFur.FULL_DENSITY
+	):
+		var avoid: Dictionary = (geometry["mound_avoid"] as Dictionary).duplicate()
+		avoid["paths"] = _paths
+		avoid["path_half_width"] = _path_half_width
+		_mounds = FloorMounds.sites(_bounds, _tall + _clear, avoid)
 	_build_cells()
 
 
@@ -188,6 +203,7 @@ func shape_at(point: Vector2) -> float:
 	for footprint: Dictionary in _clear:
 		on_path = maxf(on_path, 1.0 - smoothstep(0.0, PATH_FADE_M, _distance_to(point, footprint)))
 	shape = lerpf(shape, PATH_LEVEL, on_path)
+	shape += FloorMounds.rise_at(point, _mounds) / FloorFur.LAYER_HEIGHT_M
 	# 層より低い物 (敷物・台) は通り道の脇でも平らな層より薄くせず、毛に埋める (issue #133)
 	for footprint: Dictionary in _low:
 		if _distance_to(point, footprint) <= 0.0:
@@ -198,6 +214,11 @@ func shape_at(point: Vector2) -> float:
 		if depth > 0.0:
 			shape *= lerpf(1.0, UNDER_LEVEL, smoothstep(0.0, UNDER_FADE_M, depth))
 	return shape
+
+
+## わざと置いた毛の山の並び ({"center": Vector2 (ワールド座標の XZ), "radius": float})
+func mounds() -> Array[Dictionary]:
+	return _mounds
 
 
 ## point が高い物の範囲の中なら true (置き場所を選ばない。脚の間が開いた物の下も、上から落ちる毛は天板が受けるため

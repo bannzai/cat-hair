@@ -731,23 +731,12 @@ func _add_static_box(
 func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 	var counts_by_surface: Array[PackedInt32Array] = []
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
-		var exclusions: Array[Dictionary] = []
-		if surface.surface_type in FLOOR_LIKE_SURFACE_TYPES:
-			exclusions = _object_footprints_in_room(layout, surface)
-			if surface.room_id == layout.rooms[0].room_id:
-				# 個々の毛は足元に置かない。毛の層 (FloorFur) は足元も覆い、買取業者はその上に立つ
-				exclusions.append({
-					"inverse": Transform3D(Basis.IDENTITY, trader_spot(layout)).affine_inverse(),
-					"half": TRADER_HALF_SIZE,
-					"height": 0.0,
-					"keep_clear": true,
-				})
 		_hair_field.add_oriented_surface(
 			String(surface.surface_id),
 			surface.frame(),
 			surface.extents,
 			surface.hair_weight,
-			exclusions,
+			surface_exclusions(layout, surface),
 			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR,
 			floor_drift_geometry(layout, surface),
 			surface.surface_type in FLOOR_LIKE_SURFACE_TYPES,
@@ -769,9 +758,29 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 		counts_by_surface, HairFieldScript.DEFAULT_SEED, initial_totals)
 
 
+## 面 surface の毛を置かない範囲 (HairField の除外範囲の形)。床とカーペットの面は同じ部屋の物の足元と、最初の部屋では
+## 買取業者の足元 ("keep_clear")。ほかの面は空
+static func surface_exclusions(
+	layout: MansionLayout, surface: MansionLayout.SurfaceDef
+) -> Array[Dictionary]:
+	var exclusions: Array[Dictionary] = []
+	if surface.surface_type in FLOOR_LIKE_SURFACE_TYPES:
+		exclusions = _object_footprints_in_room(layout, surface)
+		if surface.room_id == layout.rooms[0].room_id:
+			# 個々の毛は足元に置かない。毛の層 (FloorFur) は足元も覆い、買取業者はその上に立つ
+			exclusions.append({
+				"inverse": Transform3D(Basis.IDENTITY, trader_spot(layout)).affine_inverse(),
+				"half": TRADER_HALF_SIZE,
+				"height": 0.0,
+				"keep_clear": true,
+			})
+	return exclusions
+
+
 ## 床の面 surface に毛が吹きだまる形 (FloorDrift の "drift_geometry")。部屋の床は壁の内面の線分 (扉の開口を除く) と、
 ## 扉の開口から部屋へ DOOR_CORRIDOR_DEPTH_M 入る通り道の中心線。扉の開口の床は、両側の部屋へ同じだけ入る通り道の中心線
-## だけで、開口の脇 (枠) には吹きだまらせない。線分はワールド座標の XZ で 2 点ずつ。床でない面は空の辞書
+## だけで、開口の脇 (枠) には吹きだまらせない。線分はワールド座標の XZ で 2 点ずつ。部屋の床は、毛の山 (FloorMounds) が
+## 避ける所 ("mound_avoid") も持つ。床でない面は空の辞書
 static func floor_drift_geometry(
 	layout: MansionLayout, surface: MansionLayout.SurfaceDef
 ) -> Dictionary:
@@ -794,6 +803,7 @@ static func floor_drift_geometry(
 		return {}
 	var walls := PackedVector2Array()
 	var paths := PackedVector2Array()
+	var doors := PackedVector2Array()
 	var door_half: float = door_opening_width(room.size.x) * 0.5
 	var half: Vector2 = surface.extents * 0.5
 	var sides: Array = [
@@ -811,9 +821,13 @@ static func floor_drift_geometry(
 			walls.append_array([edge - along * length, edge - along * opening])
 			walls.append_array([edge + along * opening, edge + along * length])
 			paths.append_array([edge + outward * WALL_THICKNESS_M, edge - outward * depth])
+			doors.append(edge)
 		else:
 			walls.append_array([edge - along * length, edge + along * length])
-	return {"walls": walls, "paths": paths, "path_half_width": door_half}
+	return {
+		"walls": walls, "paths": paths, "path_half_width": door_half,
+		"mound_avoid": FloorMounds.avoid_in_room(layout, room, doors),
+	}
 
 
 ## 物 obj が床の上を占める高さ (m)。床に置くスーツ掛けは足元の台の高さ (柱は細く、上着は宙に掛かる)、ほかは物の高さ。
