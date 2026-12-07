@@ -46,6 +46,7 @@ FACE_PART_COLORS = {
     "hair": HAIR_COLOR,
     "lip": LIP_COLOR,
     "nose": FACE_SKIN_COLOR,
+    "sclera": SCLERA_COLOR,
 }
 # 頭の髪の生え際。目の中心の高さからの上げ幅と、顔の前の面 (目の前の端) からの奥行 (どちらも blend の単位。
 # 目の中心の間隔 0.136 が人の 6.3 cm に当たるため、1 単位はおよそ 46 cm)。額の生え際は眉の上 5 cm ほど、
@@ -156,6 +157,11 @@ def add_face_part(name: str, location: mathutils.Vector, scale: tuple, rotation:
     bpy.ops.object.shade_smooth()
 
 
+def eye_index_name(index: int) -> str:
+    """目の添字 (左から 0・1) を確認の出力の名前にする"""
+    return "left" if index == 0 else "right"
+
+
 def add_face_features() -> None:
     """単色の顔に、黒目・眉・唇 (と出っ張りの足りない時は鼻) の形を足し、頭の上と後ろの面を髪の色にする。
     位置は目の材質の物の範囲と、顔の前から当てた線で測った面から決める"""
@@ -170,15 +176,20 @@ def add_face_features() -> None:
     for index, (low, high) in enumerate(eye_bounds):
         center = (low + high) * 0.5
         height = high.z - low.z
-        # 黒目は目の高さの 8 割の径の円盤にし、白目の前の面から少し前に出して重ねる
-        iris_radius = height * 0.42
-        add_face_part("iris.%d" % index, mathutils.Vector((center.x, low.y - iris_radius * 0.1, center.z)),
-                      (iris_radius, iris_radius * 0.3, iris_radius), (0.0, 0.0, 0.0), materials["iris"])
+        # 目の物は顔の面より奥に沈んでいて白目が見えないため、目の穴に白目の楕円の板を置き、その前に黒目を重ねる。
+        # 白目は目の物の幅の 9 割・高さの 1.1 倍、黒目は目の高さの 8 割の径 (人の目の幅 3 cm・黒目の径 1.2 cm の比)
+        socket_y = face_surface(center.x, center.z)[0].y
+        print("EYE", eye_index_name(index), "socket_y", round(socket_y, 4), "object front", round(low.y, 4))
+        add_face_part("sclera.%d" % index, mathutils.Vector((center.x, socket_y - 0.002, center.z)),
+                      ((high.x - low.x) * 0.45, 0.008, height * 0.55), (0.0, 0.0, 0.0), materials["sclera"])
+        iris_radius = height * 0.4
+        add_face_part("iris.%d" % index, mathutils.Vector((center.x, socket_y - 0.009, center.z)),
+                      (iris_radius, 0.004, iris_radius), (0.0, 0.0, 0.0), materials["iris"])
         # 眉は目の上の端から目の高さ分ほど上に、目の幅より少し長く置き、外側の端を少し下げる
         side = -1.0 if center.x < 0.0 else 1.0
         brow_location, brow_normal = face_surface(center.x, high.z + height * 0.9)
         add_face_part("brow.%d" % index, brow_location + brow_normal * 0.004,
-                      ((high.x - low.x) * 0.62, 0.008, 0.009), (0.0, side * 0.18, 0.0), materials["hair"])
+                      ((high.x - low.x) * 0.62, 0.006, 0.0065), (0.0, side * 0.18, 0.0), materials["hair"])
     nose_profile = [face_surface(0.0, eye_z - step * 0.01)[0].y for step in range(3, 12)]
     protrusion = face_surface(0.0, eye_z)[0].y - min(nose_profile)
     print("FACE eye_z", round(eye_z, 4), "front_y", round(face_front_y, 4), "nose protrusion", round(protrusion, 4),
@@ -222,6 +233,7 @@ def render_preview(out_dir: str) -> None:
     scene.cycles.samples = 32
     scene.render.resolution_x = 640
     scene.render.resolution_y = 640
+    scene.render.resolution_percentage = 100
     bpy.ops.object.light_add(type="SUN", location=(1.0, -3.0, 4.0))
     bpy.context.active_object.data.energy = 3.0
     bpy.context.active_object.rotation_euler = (0.9, 0.2, 0.3)
@@ -233,6 +245,8 @@ def render_preview(out_dir: str) -> None:
     for name, target, offset, lens in (
         ("buyer-face.png", face_target, mathutils.Vector((0.25, -1.1, 0.05)), 85.0),
         ("buyer-body.png", mathutils.Vector((0.0, 0.0, 1.7)), mathutils.Vector((1.2, -6.0, 0.2)), 50.0),
+        ("buyer-head-side.png", face_target, mathutils.Vector((1.2, -0.3, 0.1)), 85.0),
+        ("buyer-head-back.png", face_target, mathutils.Vector((-0.5, 1.2, 0.5)), 85.0),
     ):
         camera.location = target + offset
         camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
