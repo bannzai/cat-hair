@@ -26,6 +26,8 @@ const SPINE: Array[Array] = [
 	[Vector2(0.232, 0.218), Vector2(0.056, 0.060)],
 	[Vector2(0.232, 0.238), Vector2(0.0, 0.0)],
 ]
+## 背骨と尻尾の断面の間を分ける数。断面を 2〜3 cm おきに置いた頭と首が、撮影で角張って見えない数
+const SPINE_SMOOTH_STEPS: int = 3
 ## 尻尾の通る点 (局所の X は 0)。付け根を尻の上に埋め、後ろへ出てから上へ反らせる
 const TAIL_PATH: Array[Vector3] = [
 	Vector3(0.0, 0.262, 0.190),
@@ -97,7 +99,8 @@ static func body_mesh(color: StringName) -> ArrayMesh:
 			var center: Vector2 = section[0]
 			centers.append(Vector3(0.0, center.x, center.y))
 			radii.append(section[1])
-		SweptMesh.sweep(tool, centers, radii, paint)
+		var spine: Array = SweptMesh.smoothed(centers, radii, SPINE_SMOOTH_STEPS)
+		SweptMesh.sweep(tool, spine[0], spine[1], paint)
 		var tail_radii: Array[Vector2] = []
 		for index: int in range(TAIL_PATH.size()):
 			var radius: float = lerpf(
@@ -105,7 +108,8 @@ static func body_mesh(color: StringName) -> ArrayMesh:
 			)
 			tail_radii.append(Vector2(radius, radius))
 		tail_radii[-1] = Vector2.ZERO
-		SweptMesh.sweep(tool, TAIL_PATH, tail_radii, paint)
+		var tail: Array = SweptMesh.smoothed(TAIL_PATH, tail_radii, SPINE_SMOOTH_STEPS)
+		SweptMesh.sweep(tool, tail[0], tail[1], paint)
 		var body_color: Color = BODY_COLORS.get(color, Color.WHITE)
 		for side: float in [-1.0, 1.0]:
 			_add_ear(tool, side, 1.0, Vector3.ZERO, func(_point: Vector3) -> Color: return body_color)

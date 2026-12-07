@@ -68,11 +68,43 @@ static func lathe(
 	sweep(tool, centers, radii, paint)
 
 
-## 隣り合う三角形で共有する頂点の法線をならし、頂点の色を albedo に使う粗さ roughness の材質を付けてメッシュにする
+## 中心の並び centers と半径 radii の各区間を、通る点を変えずに steps 個に分けて滑らかにつないだ並び
+## ([中心の並び, 半径の並び])。断面の数が少ない所で輪郭が角張って見えないようにする (Catmull-Rom の補間)
+static func smoothed(centers: Array[Vector3], radii: Array[Vector2], steps: int) -> Array:
+	var out_centers: Array[Vector3] = []
+	var out_radii: Array[Vector2] = []
+	var last: int = centers.size() - 1
+	for index: int in range(last):
+		var p0: int = maxi(index - 1, 0)
+		var p3: int = mini(index + 2, last)
+		for step: int in range(steps):
+			var t: float = float(step) / float(steps)
+			out_centers.append(_catmull_rom(
+				centers[p0], centers[index], centers[index + 1], centers[p3], t
+			))
+			var radius: Vector3 = _catmull_rom(
+				Vector3(radii[p0].x, radii[p0].y, 0.0), Vector3(radii[index].x, radii[index].y, 0.0),
+				Vector3(radii[index + 1].x, radii[index + 1].y, 0.0),
+				Vector3(radii[p3].x, radii[p3].y, 0.0), t,
+			)
+			out_radii.append(Vector2(maxf(radius.x, 0.0), maxf(radius.y, 0.0)))
+	out_centers.append(centers[last])
+	out_radii.append(radii[last])
+	return [out_centers, out_radii]
+
+
+## 隣り合う三角形で共有する頂点の法線をならし、頂点の色を albedo に使う粗さ roughness の材質を付けてメッシュにする。
+## 頂点の色は材質の albedo と同じ sRGB の値で書くため、sRGB として読ませる (読ませないと黒猫が灰色に見えた)
 static func finish(tool: SurfaceTool, roughness: float) -> ArrayMesh:
 	tool.generate_normals()
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
 	material.roughness = roughness
 	tool.set_material(material)
 	return tool.commit()
+
+
+## p1 から p2 への区間の、割合 t の点 (p0 と p3 は前後の点。Catmull-Rom の補間)
+static func _catmull_rom(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	return p1.cubic_interpolate(p2, p0, p3, t)

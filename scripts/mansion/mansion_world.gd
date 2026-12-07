@@ -107,6 +107,12 @@ var _material_suit: StandardMaterial3D = null
 var _material_metal: StandardMaterial3D = null
 ## ニット布地用マテリアル (マスタード系)
 var _material_knit: StandardMaterial3D = null
+## 上着の襟の縁取り・前の合わせ・ボタン用マテリアル (紺の前身頃より濃い、艶のある黒)
+var _material_suit_trim: StandardMaterial3D = null
+## シャツの襟用マテリアル (白)
+var _material_shirt: StandardMaterial3D = null
+## カーペットとニットの房用マテリアル (生成りの糸。臙脂のカーペットとからし色のニットの上で輪郭が見える明るさ)
+var _material_fringe: StandardMaterial3D = null
 
 
 ## インスタンス生成時に部屋と物のマテリアルを初期化する
@@ -290,6 +296,9 @@ func _init_materials() -> void:
 	_material_suit = _make_material(Color(0.11, 0.12, 0.15), 0.88)
 	_material_metal = _make_material(Color(0.62, 0.64, 0.68), 0.35)
 	_material_knit = _make_material(Color(0.76, 0.56, 0.28), 0.96)
+	_material_suit_trim = _make_material(Color(0.03, 0.03, 0.04), 0.45)
+	_material_shirt = _make_material(Color(0.92, 0.92, 0.9), 0.8)
+	_material_fringe = _make_material(Color(0.88, 0.82, 0.68), 0.95)
 
 
 ## 指定色と粗さの StandardMaterial3D を生成する
@@ -526,7 +535,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 		)
 		_add_shape(
 			object_root, "CarpetFringe", ObjectShapes.SHAPE_CARPET_FRINGE, obj.size,
-			_material_carpet_trim,
+			_material_fringe,
 		)
 	elif obj.object_kind == MansionLayoutScript.OBJECT_SOFA:
 		# 座面より上を手前から見通せるよう、衝突体は座面 (毛の面) の高さまでの台と、背もたれの前端より後ろの板にする
@@ -596,13 +605,19 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_suit,
 			true,
 		)
-		# 肩の丸み・襟と前の合わせとボタン・ハンガーは、前身頃 (毛の面) の外か、毛の根元を隠さない浅さに足す
+		# 肩の丸み・襟の縁と前の合わせとボタン (濃い色の縁取り)・シャツの襟 (白)・ハンガーは、前身頃と袖 (毛の面) の外か、
+		# 毛の根元を隠さない浅さに足す
 		# (ObjectShapes)。袖は前身頃の左右の外に置き、前の毛を遮らない。袖の太さ・長さ・上げ幅・奥行は
 		# MansionBuilder の SUIT_SLEEVE_* (袖の毛の面と同じ値)
 		_add_shape(
 			object_root, "SuitShoulders", ObjectShapes.SHAPE_SUIT_SHOULDERS, obj.size, _material_suit
 		)
-		_add_shape(object_root, "SuitFront", ObjectShapes.SHAPE_SUIT_FRONT, obj.size, _material_suit)
+		_add_shape(
+			object_root, "SuitFront", ObjectShapes.SHAPE_SUIT_FRONT, obj.size, _material_suit_trim
+		)
+		_add_shape(
+			object_root, "ShirtCollar", ObjectShapes.SHAPE_SHIRT_COLLAR, obj.size, _material_shirt
+		)
 		_add_shape(object_root, "Hanger", ObjectShapes.SHAPE_SUIT_HANGER, obj.size, _material_metal)
 		var jacket_size: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size
 		var sleeve_width: float = MansionBuilderScript.SUIT_SLEEVE_WIDTH_M
@@ -660,8 +675,11 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_knit,
 			false,
 		)
-		# 座面の前の縁で折れる角の丸みと、垂れの裾の房
+		# 座面の前の縁で折れる角の丸みと裾の丸み (掛け布の色) と、房 (生成りの糸の色)
 		_add_shape(object_root, "KnitEdges", ObjectShapes.SHAPE_KNIT_EDGES, obj.size, _material_knit)
+		_add_shape(
+			object_root, "KnitTassels", ObjectShapes.SHAPE_KNIT_TASSELS, obj.size, _material_fringe
+		)
 	elif MansionBuilderScript.SOLID_BOX_RATIOS.has(obj.object_kind):
 		# 衝突体は縦の毛の面と同じ箱にし、面の毛を衝突体が遮らない
 		var box: Array = MansionBuilderScript.SOLID_BOX_RATIOS[obj.object_kind]

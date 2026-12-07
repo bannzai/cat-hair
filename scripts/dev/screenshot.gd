@@ -412,7 +412,7 @@ func _capture_tool_scenes(main: Node3D) -> String:
 	var automation_error: String = await _capture_automation(main)
 	if not automation_error.is_empty():
 		return automation_error
-	var props_error: String = await ScreenshotProps.capture(self, main, _capture_frozen)
+	var props_error: String = await ScreenshotProps.capture(main, _capture_frozen)
 	if not props_error.is_empty():
 		return props_error
 	return await ScreenshotBigTools.capture_all(self, main)
