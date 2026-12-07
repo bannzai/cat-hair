@@ -58,8 +58,7 @@ const BRUSH_HAIRS: int = 5
 const BRUSH_REST_SECONDS: float = 10.0
 ## 狙いの光線から猫の体の中心までの距離がこれ以内なら、その猫を狙っているとみなす (m)。胴の長さ (0.42 m) の約 8 割で、頭から尾のどこを狙っても当たる幅
 const AIM_RADIUS_M: float = 0.35
-## 猫の体の中心の、足元からの高さ (m)。AutomationController の胴の中心の高さ (CAT_LEG_LENGTH_M + CAT_BODY_RADIUS_M) より少し下の、
-## 胴の中ほど
+## 猫の体の中心の、足元からの高さ (m)。CatShape の胴の断面の中心の高さ (約 0.23 m) より少し下の、胴の中ほど
 const BODY_CENTER_HEIGHT_M: float = 0.18
 
 

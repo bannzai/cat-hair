@@ -524,6 +524,10 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_carpet,
 			false,
 		)
+		_add_shape(
+			object_root, "CarpetFringe", ObjectShapes.SHAPE_CARPET_FRINGE, obj.size,
+			_material_carpet_trim,
+		)
 	elif obj.object_kind == MansionLayoutScript.OBJECT_SOFA:
 		# 座面より上を手前から見通せるよう、衝突体は座面 (毛の面) の高さまでの台と、背もたれの前端より後ろの板にする
 		var seat_height: float = object_height * MansionBuilderScript.SOFA_SEAT_HEIGHT_RATIO
@@ -554,8 +558,10 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_add_static_box(
 				object_root,
 				"WallHook",
-				Vector3(0.0, object_height * 0.88, -hook_depth * 0.5),
-				Vector3(0.045, 0.065, hook_depth),
+				# ハンガーのフックが巻く高さに付ける
+				Vector3(0.0, ObjectShapes.hook_bar_height(obj.size), -hook_depth * 0.5),
+				# 太さはフックの曲がり (内の径 3 cm 弱) に収まる 2 cm
+				Vector3(0.02, 0.02, hook_depth),
 				_material_metal,
 				false,
 			)
@@ -581,6 +587,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 				_material_metal,
 				true,
 			)
+			_add_shape(object_root, "RackBar", ObjectShapes.SHAPE_RACK_BAR, obj.size, _material_metal)
 		_add_static_box(
 			object_root,
 			"SuitJacket",
@@ -589,26 +596,15 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_suit,
 			true,
 		)
-		_add_static_box(
-			object_root,
-			"SuitShoulders",
-			Vector3(0.0, object_height * 0.88, 0.0),
-			Vector3(object_width * 0.86, 0.12, object_depth * 0.42),
-			_material_suit,
-			false,
+		# 肩の丸み・襟と前の合わせとボタン・ハンガーは、前身頃 (毛の面) の外か、毛の根元を隠さない浅さに足す
+		# (ObjectShapes)。袖は前身頃の左右の外に置き、前の毛を遮らない。袖の太さ・長さ・上げ幅・奥行は
+		# MansionBuilder の SUIT_SLEEVE_* (袖の毛の面と同じ値)
+		_add_shape(
+			object_root, "SuitShoulders", ObjectShapes.SHAPE_SUIT_SHOULDERS, obj.size, _material_suit
 		)
-		# 上着を掛けるハンガーの横棒と、上着の左右に垂れる袖。袖は前身頃 (毛の面) の左右の外に置き、前の毛を遮らない。
-		# 横棒は肩 (高さの 0.88) の少し上の 0.95 に、物の幅の 95% で置き、柱の上端から左右に張り出して見える長さにする。
-		# 袖の太さ・長さ・上げ幅・奥行は MansionBuilder の SUIT_SLEEVE_* (袖の毛の面と同じ値)
+		_add_shape(object_root, "SuitFront", ObjectShapes.SHAPE_SUIT_FRONT, obj.size, _material_suit)
+		_add_shape(object_root, "Hanger", ObjectShapes.SHAPE_SUIT_HANGER, obj.size, _material_metal)
 		var jacket_size: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size
-		_add_static_box(
-			object_root,
-			"Hanger",
-			Vector3(0.0, object_height * 0.95, 0.0),
-			Vector3(object_width * 0.95, SUIT_RACK_POLE_WIDTH_M, SUIT_RACK_POLE_WIDTH_M),
-			_material_metal,
-			false,
-		)
 		var sleeve_width: float = MansionBuilderScript.SUIT_SLEEVE_WIDTH_M
 		for side: float in [-1.0, 1.0]:
 			_add_static_box(
@@ -664,6 +660,8 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			_material_knit,
 			false,
 		)
+		# 座面の前の縁で折れる角の丸みと、垂れの裾の房
+		_add_shape(object_root, "KnitEdges", ObjectShapes.SHAPE_KNIT_EDGES, obj.size, _material_knit)
 	elif MansionBuilderScript.SOLID_BOX_RATIOS.has(obj.object_kind):
 		# 衝突体は縦の毛の面と同じ箱にし、面の毛を衝突体が遮らない
 		var box: Array = MansionBuilderScript.SOLID_BOX_RATIOS[obj.object_kind]
@@ -677,6 +675,19 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			Vector3(0.0, object_height - MansionBuilderScript.TABLE_TOP_THICKNESS_M * 0.5, 0.0),
 			Vector3(object_width, MansionBuilderScript.TABLE_TOP_THICKNESS_M, object_depth),
 		)
+
+
+## 大きさ size の物の、形 shape (ObjectShapes) のメッシュを、名前 node_name・材質 surface_material で親ノードへ追加する
+## (衝突体は付けない。毛の面と歩く邪魔をする範囲は箱の形が持つ)
+func _add_shape(
+	parent_node: Node3D, node_name: String, shape: StringName, size: Vector3,
+	surface_material: Material,
+) -> void:
+	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
+	mesh_instance.name = node_name
+	mesh_instance.mesh = ObjectShapes.mesh(shape, size)
+	mesh_instance.material_override = surface_material
+	parent_node.add_child(mesh_instance)
 
 
 ## 見えない直方体の衝突体 (StaticBody3D) を親ノードへ追加する (モデルで描く物の、歩く・見通す邪魔をする範囲)

@@ -1,0 +1,251 @@
+class_name ObjectShapes
+extends RefCounted
+## 形を自作する物 (スーツの上着とハンガー・椅子に掛けたニット・カーペット) の、箱の形だけでは物に見えない所を
+## 足すメッシュ (肩の丸み・襟と前の合わせ・ボタン・ハンガー・ニットの縁の丸みと房・カーペットの房)。
+## 毛が乗る面 (MansionBuilder の箱の比率) は変えず、足す形は毛の面の外か、毛の根元を隠さない浅さに置く (issue #147)。
+## 座標は物の局所 (底面の中心が原点・前が +Z)。材質は MansionWorld が貼る (頂点の色は使わない)。
+
+## 毛の面の比率と、上着・ニットの形の比率の単一情報源
+const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
+## 上着の前の合わせ・襟の縁の筒の半径 (m)。前身頃の面から出る高さで、毛の根元を隠す幅が 5 mm に収まる太さ
+const SUIT_EDGE_RADIUS_M: float = 0.0025
+## 上着のボタンの半径 (m)。背広のボタンの径 2 cm の見当
+const SUIT_BUTTON_RADIUS_M: float = 0.01
+## ハンガーの針金の半径 (m)
+const HANGER_WIRE_RADIUS_M: float = 0.005
+## ハンガーの首 (左右の腕が合う所) の、上着の上端からの高さ (m)
+const HANGER_NECK_RISE_M: float = 0.06
+## ハンガーのフックが巻く横棒の、ハンガーの首からの高さ (m)
+const HANGER_HOOK_RISE_M: float = 0.045
+## 床に置くスーツ掛けの横棒の半径 (m)。柱 (太さ 3 cm) より細い、フックが掛かる棒
+const RACK_BAR_RADIUS_M: float = 0.008
+## ニットの房の長さ (m)・間隔 (m)・太さの半径 (m)。手編みの膝掛けの房の見当
+const KNIT_TASSEL_LENGTH_M: float = 0.05
+## ニットの房の間隔 (m)
+const KNIT_TASSEL_SPACING_M: float = 0.03
+## ニットの房の太さの半径 (m)
+const KNIT_TASSEL_RADIUS_M: float = 0.004
+## カーペットの房の長さ (m)・間隔 (m)・太さの半径 (m)。織りの敷物の短い辺に付く房の見当
+const CARPET_FRINGE_LENGTH_M: float = 0.07
+## カーペットの房の間隔 (m)
+const CARPET_FRINGE_SPACING_M: float = 0.025
+## カーペットの房の太さの半径 (m)
+const CARPET_FRINGE_RADIUS_M: float = 0.0035
+
+## 形の名前 (mesh に渡す)。上着の肩・上着の前 (襟・合わせ・ボタン)・ハンガー・ニットの縁・カーペットの房
+const SHAPE_SUIT_SHOULDERS: StringName = &"suit_shoulders"
+## 上着の前の形の名前
+const SHAPE_SUIT_FRONT: StringName = &"suit_front"
+## ハンガーの形の名前
+const SHAPE_SUIT_HANGER: StringName = &"suit_hanger"
+## ニットの縁の形の名前
+const SHAPE_KNIT_EDGES: StringName = &"knit_edges"
+## カーペットの房の形の名前
+const SHAPE_CARPET_FRINGE: StringName = &"carpet_fringe"
+## 床に置くスーツ掛けの横棒の形の名前
+const SHAPE_RACK_BAR: StringName = &"rack_bar"
+
+## "形の名前 大きさ" -> 作ったメッシュ (同じ大きさの物が部屋ごとに並ぶため、1 回だけ作って使い回す)
+static var _cache: Dictionary = {}
+
+
+## 大きさ size の物の、名前 shape の形のメッシュ
+static func mesh(shape: StringName, size: Vector3) -> ArrayMesh:
+	var key: String = "%s %s" % [shape, size]
+	if not _cache.has(key):
+		_cache[key] = (Callable(ObjectShapes, String(shape)) as Callable).call(size)
+	return _cache[key]
+
+
+## 上着の肩の丸み (首の付け根から左右の肩先へ下がる、前後に厚い楕円の断面の筒)。前身頃の面より奥に収める
+static func suit_shoulders(size: Vector3) -> ArrayMesh:
+	var jacket: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * size
+	var top: float = MansionBuilderScript.SUIT_JACKET_CENTER_RATIO.y * size.y + jacket.y * 0.5
+	var reach: float = jacket.x * 0.5 + MansionBuilderScript.SUIT_SLEEVE_WIDTH_M * 0.6
+	var tool: SurfaceTool = SweptMesh.begin()
+	var centers: Array[Vector3] = []
+	var radii: Array[Vector2] = []
+	var steps: int = 12
+	for step: int in range(steps + 1):
+		var x: float = lerpf(-reach, reach, float(step) / float(steps))
+		var from_neck: float = absf(x) / reach
+		# 肩は首の付け根で 3.5 cm 盛り上がり、肩先で上着の上端へ下がる。両端は丸く閉じる
+		centers.append(Vector3(x, top + 0.035 * (1.0 - from_neck * from_neck), 0.0))
+		var closing: float = sqrt(maxf(1.0 - pow(from_neck, 8.0), 0.0))
+		radii.append(Vector2(0.03, jacket.z * 0.42) * closing)
+	SweptMesh.sweep(tool, centers, radii, _white(), Vector3.UP)
+	return SweptMesh.finish(tool, 0.9)
+
+
+## 上着の襟 (首の回りの輪) と、襟から前の合わせへ下りる左右の縁、前の合わせの線、2 つのボタン
+static func suit_front(size: Vector3) -> ArrayMesh:
+	var jacket: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * size
+	var center_y: float = MansionBuilderScript.SUIT_JACKET_CENTER_RATIO.y * size.y
+	var top: float = center_y + jacket.y * 0.5
+	var bottom: float = center_y - jacket.y * 0.5
+	var front: float = jacket.z * 0.5
+	var tool: SurfaceTool = SweptMesh.begin()
+	# 襟: 首の回りを前後に長い楕円で 1 周する筒。前の端を前身頃の上端にそろえる
+	var collar: Array[Vector3] = []
+	var collar_radii: Array[Vector2] = []
+	var collar_steps: int = 24
+	for step: int in range(collar_steps + 1):
+		var angle: float = TAU * float(step) / float(collar_steps)
+		collar.append(Vector3(sin(angle) * jacket.x * 0.17, top + 0.03, cos(angle) * front * 0.9))
+		collar_radii.append(Vector2(0.012, 0.012))
+	SweptMesh.sweep(tool, collar, collar_radii, _white(), Vector3.UP)
+	# 左右の襟の縁が前身頃の上の角から胸の V の底 (高さの 3 割下) で合い、そこから前の合わせが裾へ下りる
+	var v_point: Vector3 = Vector3(0.0, top - jacket.y * 0.3, front)
+	for side: float in [-1.0, 1.0]:
+		_add_wire(tool, [
+			Vector3(side * jacket.x * 0.17, top, front),
+			Vector3(side * jacket.x * 0.08, top - jacket.y * 0.15, front),
+			v_point,
+		], SUIT_EDGE_RADIUS_M)
+	_add_wire(tool, [
+		v_point, Vector3(0.0, bottom + jacket.y * 0.1, front), Vector3(jacket.x * 0.06, bottom, front),
+	], SUIT_EDGE_RADIUS_M)
+	# ボタン: 前の合わせの上に、V の底の下と裾の少し上に 1 つずつ。前身頃の面から 4 mm 出る平たい円盤
+	for button_y: float in [v_point.y - jacket.y * 0.08, v_point.y - jacket.y * 0.35]:
+		var button: Vector3 = Vector3(0.0, button_y, front)
+		SweptMesh.sweep(
+			tool,
+			[button, button + Vector3.BACK * 0.002, button + Vector3.BACK * 0.004] as Array[Vector3],
+			[
+				Vector2(SUIT_BUTTON_RADIUS_M, SUIT_BUTTON_RADIUS_M),
+				Vector2(SUIT_BUTTON_RADIUS_M, SUIT_BUTTON_RADIUS_M) * 0.85,
+				Vector2.ZERO,
+			] as Array[Vector2],
+			_plain,
+			Vector3.UP,
+		)
+	return SweptMesh.finish(tool, 0.8)
+
+
+## 上着を掛けるハンガー (肩の線に沿って下がる左右の腕と、真ん中から上へ出て前に曲がるフック)
+static func suit_hanger(size: Vector3) -> ArrayMesh:
+	var jacket: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * size
+	var top: float = MansionBuilderScript.SUIT_JACKET_CENTER_RATIO.y * size.y + jacket.y * 0.5
+	var reach: float = jacket.x * 0.5 + MansionBuilderScript.SUIT_SLEEVE_WIDTH_M * 0.5
+	var neck: Vector3 = Vector3(0.0, top + HANGER_NECK_RISE_M, 0.0)
+	var tool: SurfaceTool = SweptMesh.begin()
+	_add_wire(tool, [
+		Vector3(-reach, top + 0.01, 0.0), Vector3(-reach * 0.5, top + 0.035, 0.0), neck,
+		Vector3(reach * 0.5, top + 0.035, 0.0), Vector3(reach, top + 0.01, 0.0),
+	], HANGER_WIRE_RADIUS_M)
+	# フックは首から上へ出て、横棒 (rack_bar。首の上 HANGER_HOOK_RISE_M) を前から後ろへ巻く
+	var bar: Vector3 = neck + Vector3.UP * HANGER_HOOK_RISE_M
+	_add_wire(tool, [
+		neck, bar + Vector3(0.0, -0.025, 0.012), bar + Vector3(0.0, 0.0, 0.015),
+		bar + Vector3(0.0, 0.016, 0.0), bar + Vector3(0.0, 0.004, -0.014),
+		bar + Vector3(0.0, -0.01, -0.012),
+	], HANGER_WIRE_RADIUS_M)
+	return SweptMesh.finish(tool, 0.35)
+
+
+## ハンガーのフックが巻く棒 (床に置く物は横棒、壁に掛ける物は壁の掛け具) の中心の高さ (m)
+static func hook_bar_height(size: Vector3) -> float:
+	var jacket: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * size
+	return (
+		MansionBuilderScript.SUIT_JACKET_CENTER_RATIO.y * size.y + jacket.y * 0.5
+		+ HANGER_NECK_RISE_M + HANGER_HOOK_RISE_M
+	)
+
+
+## 床に置くスーツ掛けの、柱の上でハンガーのフックを受ける横棒 (物の幅の 95%)
+static func rack_bar(size: Vector3) -> ArrayMesh:
+	var tool: SurfaceTool = SweptMesh.begin()
+	_add_rod_along_x(
+		tool, Vector3(0.0, hook_bar_height(size), 0.0), size.x * 0.475, RACK_BAR_RADIUS_M
+	)
+	return SweptMesh.finish(tool, 0.35)
+
+
+## 椅子に掛けたニットの、座面の前の縁で折れる角の丸みと、垂れの裾から下がる房
+static func knit_edges(size: Vector3) -> ArrayMesh:
+	var throw_center: Vector3 = MansionBuilderScript.KNIT_THROW_CENTER_RATIO * size
+	var throw_size: Vector3 = MansionBuilderScript.KNIT_THROW_SIZE_RATIO * size
+	var top: float = throw_center.y + throw_size.y * 0.5
+	var front: float = throw_center.z + throw_size.z * 0.5
+	var thickness: float = throw_size.y
+	var half_x: float = throw_size.x * 0.5
+	var drape_bottom: float = top - size.y * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO
+	var tool: SurfaceTool = SweptMesh.begin()
+	# 角の丸み: 掛け布の上面と垂れの前の面が交わる角の、厚みの中心を通る筒。半径は角を丸く覆い、面から 4 mm ほど出る値
+	var corner: Vector3 = Vector3(0.0, top - thickness * 0.5, front + thickness * 0.5)
+	_add_rod_along_x(tool, corner, half_x, thickness * 0.72)
+	# 裾の丸み: 垂れの下端を厚みの半分の筒で丸め、そこから房を間隔をあけて下げる
+	var hem: Vector3 = Vector3(0.0, drape_bottom, front + thickness * 0.5)
+	_add_rod_along_x(tool, hem, half_x, thickness * 0.55)
+	var count: int = int(floor(throw_size.x / KNIT_TASSEL_SPACING_M))
+	for index: int in range(count + 1):
+		var x: float = lerpf(-half_x, half_x, float(index) / float(count))
+		var root: Vector3 = Vector3(x, drape_bottom, hem.z)
+		_add_strand(tool, [
+			root, root + Vector3(0.0, -KNIT_TASSEL_LENGTH_M * 0.5, 0.002),
+			root + Vector3(0.0, -KNIT_TASSEL_LENGTH_M, 0.004),
+		], KNIT_TASSEL_RADIUS_M)
+	return SweptMesh.finish(tool, 0.95)
+
+
+## カーペットの短い辺の両端から床に沿って外へ伸びる房
+static func carpet_fringe(size: Vector3) -> ArrayMesh:
+	# 房は長い向きの両端 (短い辺) に付ける。along は辺に沿う向き、out は辺から外へ出る向き
+	var long_x: bool = size.x >= size.z
+	var along: Vector3 = Vector3.BACK if long_x else Vector3.RIGHT
+	var out: Vector3 = Vector3.RIGHT if long_x else Vector3.BACK
+	var half_long: float = (size.x if long_x else size.z) * 0.5
+	var half_edge: float = (size.z if long_x else size.x) * 0.5 * 0.9
+	var tool: SurfaceTool = SweptMesh.begin()
+	var count: int = int(floor(half_edge * 2.0 / CARPET_FRINGE_SPACING_M))
+	for end: float in [-1.0, 1.0]:
+		for index: int in range(count + 1):
+			var root: Vector3 = (
+				along * lerpf(-half_edge, half_edge, float(index) / float(count))
+				+ out * end * (half_long - 0.01) + Vector3.UP * CARPET_FRINGE_RADIUS_M
+			)
+			# 房の先を少しずつ違う向きへ散らし、揃いすぎた櫛の歯に見えないようにする (位置から決まる散らし方)
+			var sway: float = sin(float(index) * 2.3) * 0.012
+			_add_strand(tool, [
+				root, root + out * end * CARPET_FRINGE_LENGTH_M * 0.5 + along * sway * 0.5,
+				root + out * end * CARPET_FRINGE_LENGTH_M + along * sway + Vector3.DOWN * 0.002,
+			], CARPET_FRINGE_RADIUS_M)
+	return SweptMesh.finish(tool, 0.95)
+
+
+## 中心の並び centers を通る、太さ radius の一様な針金を足す (両端は丸めずに切る)
+static func _add_wire(tool: SurfaceTool, centers: Array, radius: float) -> void:
+	var path: Array[Vector3] = []
+	path.assign(centers)
+	var radii: Array[Vector2] = []
+	for _point: Vector3 in path:
+		radii.append(Vector2(radius, radius))
+	SweptMesh.sweep(tool, path, radii, _white(), Vector3.BACK)
+
+
+## 中心の並び centers を通り、先が細くなって閉じる房を 1 本足す (付け根の太さ radius)
+static func _add_strand(tool: SurfaceTool, centers: Array, radius: float) -> void:
+	var path: Array[Vector3] = []
+	path.assign(centers)
+	var radii: Array[Vector2] = [Vector2(radius, radius), Vector2(radius, radius) * 0.8, Vector2.ZERO]
+	SweptMesh.sweep(tool, path, radii, _white(), Vector3.UP)
+
+
+## 中心 center を通り X に沿う長さ half_x * 2 の、半径 radius の筒を足す (両端は閉じる)
+static func _add_rod_along_x(
+	tool: SurfaceTool, center: Vector3, half_x: float, radius: float
+) -> void:
+	var path: Array[Vector3] = [
+		center + Vector3.LEFT * (half_x + radius * 0.2), center + Vector3.LEFT * half_x,
+		center + Vector3.RIGHT * half_x, center + Vector3.RIGHT * (half_x + radius * 0.2),
+	]
+	var radii: Array[Vector2] = [
+		Vector2(radius, radius) * 0.5, Vector2(radius, radius), Vector2(radius, radius),
+		Vector2(radius, radius) * 0.5,
+	]
+	SweptMesh.sweep(tool, path, radii, _white(), Vector3.UP)
+
+
+## 頂点の色の決め方 (材質を MansionWorld が上書きするため使わない。白にする)
+static func _white() -> Callable:
+	return func(_point: Vector3) -> Color: return Color.WHITE

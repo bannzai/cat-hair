@@ -84,13 +84,13 @@
 - 素材名・作者: Green Chair 01 / Kirill Sannikov (Poly Haven)
 - 入手 URL: https://polyhaven.com/a/GreenChair_01 (glTF の 1k の版)
 - ライセンス: CC0 1.0。クレジット表記は不要
-- 改変: なし (ニットを掛ける椅子として置く。ニットの掛け布はゲームが基本の形で足す)
+- 改変: なし (ニットを掛ける椅子として置く。ニットの掛け布はゲームが箱と自作の形 (`scripts/mansion/object_shapes.gd`) で足す)
 
 - ファイル: `models/buyer.glb`
 - 素材名・作者: NPC male Steve / supersteve (OpenGameArt)
 - 入手 URL: https://opengameart.org/content/npc-male-steve (`steve_npc1.zip` の `steve_npc1.blend` と服・腕・靴のテクスチャ)
 - ライセンス: CC0 1.0 (配布ページの License(s) 欄)。クレジット表記は不要
-- 改変: 立って待つ動き (idol) の最初の形でメッシュを固めて骨を外し、顔・頭・耳・口・目の写真のテクスチャを単色に差し替えて glb に書き出した (`scripts/assets/convert_models.py`)。同梱の写真には実在の人の顔が写っているため、Steam で売る物に出さないよう差し替えた (issue #15)
+- 改変: 立って待つ動き (idol) の最初の形でメッシュを固めて骨を外し、顔・頭・耳・口・目の写真のテクスチャを単色に差し替えて glb に書き出した (`scripts/assets/convert_models.py`)。同梱の写真には実在の人の顔が写っているため、Steam で売る物に出さないよう差し替えた (issue #15)。単色の顔に白目と黒目・眉・唇の形を足し、頭の上と後ろの面を髪の色にした (issue #147)
 
 ## 布の素材 (テクスチャ)
 

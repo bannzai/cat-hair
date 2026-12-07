@@ -61,44 +61,45 @@ func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
 
 
-## 描くメッシュの端から、尻尾の付け根が頭の反対の側の胴に接し、先が背後に向くことを確かめる。
+## 猫の形 (CatShape) の尻尾の付け根が尻の胴の中に埋まり先が後ろ上に伸びること、体の面の法線が外を向くこと
+## (三角形の向きを取り違えると光が裏から当たって黒く見える)、目と鼻が顔の面の前に出ることを確かめる
 func _check_cat_tail() -> void:
-	var controller: AutomationController = AutomationController.new()
-	var cat: Node3D = controller._build_cat({
-		"cat_id": &"black", "name": "くろまめ", "color": SurfaceHairScript.COLOR_BLACK,
-	})
-	var body: Node3D = cat.get_node("Body")
-	var capsules: Array[MeshInstance3D] = []
-	var head: MeshInstance3D = null
-	for part: Node in body.get_children():
-		var mesh_part := part as MeshInstance3D
-		if mesh_part == null:
+	var base: Vector3 = CatShape.TAIL_PATH[0]
+	var tip: Vector3 = CatShape.TAIL_PATH[-1]
+	var section: Array = CatShape.spine_section_at(base.z)
+	var radius: Vector2 = section[1]
+	var inside: float = (
+		pow(base.x / radius.x, 2.0) + pow((base.y - float(section[0])) / radius.y, 2.0)
+	) if radius.x > 0.0 else INF
+	_check(
+		inside < 1.0 and tip.z > base.z and tip.y > base.y,
+		"猫の尻尾の付け根が尻の胴の中にあり、先が後ろ上に伸びる (付け根 %s、先 %s)" % [base, tip],
+	)
+	var mesh: ArrayMesh = CatShape.body_mesh(SurfaceHairScript.COLOR_BLACK)
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var outward: int = 0
+	var counted: int = 0
+	for index: int in range(vertices.size()):
+		var point: Vector3 = vertices[index]
+		# 胴の中ほど (尻尾と耳の無い区間) の頂点だけを、背骨から離れる向きと比べる
+		if point.z < -0.1 or point.z > 0.1:
 			continue
-		if mesh_part.mesh is CapsuleMesh:
-			capsules.append(mesh_part)
-		elif mesh_part.mesh is SphereMesh:
-			head = mesh_part
-	if capsules.size() >= 2 and head != null:
-		var torso: MeshInstance3D = capsules[0]
-		var tail: MeshInstance3D = capsules[1]
-		var tail_half: Vector3 = tail.basis.y * (tail.mesh as CapsuleMesh).height * 0.5
-		var base: Vector3 = tail.position - tail_half
-		var tip: Vector3 = tail.position + tail_half
-		var forward: Vector3 = head.position - torso.position
-		forward.y = 0.0
-		forward = forward.normalized()
-		var rump: Vector3 = torso.position - forward * (torso.mesh as CapsuleMesh).height * 0.5
-		_check(
-			(base - torso.position).dot(forward) < 0.0
-			and base.distance_to(rump) < (torso.mesh as CapsuleMesh).radius * 0.65
-			and (tip - base).dot(forward) < 0.0,
-			"猫の尻尾の付け根が頭と反対側の胴の後端に接し、先が後ろに伸びる (付け根 %s、胴の後端 %s)"
-			% [base, rump],
-		)
-	else:
-		_check(false, "猫の胴・頭・尻尾のメッシュがある")
-	cat.free()
-	controller.free()
+		var spine: Vector3 = Vector3(0.0, float(CatShape.spine_section_at(point.z)[0]), point.z)
+		counted += 1
+		if normals[index].dot(point - spine) > 0.0:
+			outward += 1
+	_check(
+		counted > 0 and outward == counted,
+		"猫の胴の面の法線が外を向く (%d / %d)" % [outward, counted],
+	)
+	var eye_z: float = CatShape.face_surface_z(CatShape.EYE_HALF_SPAN_M, CatShape.EYE_Y_M)
+	var nose_z: float = CatShape.face_surface_z(0.0, CatShape.NOSE_Y_M)
+	_check(
+		eye_z < -0.2 and nose_z < eye_z,
+		"猫の目と鼻が頭の前の面に当たり、鼻が目より前に出る (目 %.3f、鼻 %.3f)" % [eye_z, nose_z],
+	)
 
 
 ## 一巡の秒数・時刻ごとの留まる所・移る途中の位置・出来事の回数 (区間の分け方で変わらない) を確かめる
