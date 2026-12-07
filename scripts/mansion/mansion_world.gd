@@ -111,7 +111,7 @@ var _material_knit: StandardMaterial3D = null
 var _material_suit_trim: StandardMaterial3D = null
 ## シャツの襟用マテリアル (白)
 var _material_shirt: StandardMaterial3D = null
-## カーペットとニットの房用マテリアル (生成りの糸。臙脂のカーペットとからし色のニットの上で輪郭が見える明るさ)
+## カーペットとニットの房用マテリアル (生成りの糸。臙脂のカーペットとからし色のニットの上で輪郭が見え、白く光りすぎない明るさ)
 var _material_fringe: StandardMaterial3D = null
 
 
@@ -298,7 +298,7 @@ func _init_materials() -> void:
 	_material_knit = _make_material(Color(0.76, 0.56, 0.28), 0.96)
 	_material_suit_trim = _make_material(Color(0.03, 0.03, 0.04), 0.45)
 	_material_shirt = _make_material(Color(0.92, 0.92, 0.9), 0.8)
-	_material_fringe = _make_material(Color(0.88, 0.82, 0.68), 0.95)
+	_material_fringe = _make_material(Color(0.74, 0.67, 0.52), 0.95)
 
 
 ## 指定色と粗さの StandardMaterial3D を生成する

@@ -275,11 +275,15 @@ static func _add_wire(tool: SurfaceTool, centers: Array, radius: float) -> void:
 	SweptMesh.sweep(tool, path, radii, _white(), Vector3.BACK)
 
 
-## 中心の並び centers を通り、先が細くなって閉じる房を 1 本足す (付け根の太さ radius)
+## 中心の並び centers を通り、先を丸く閉じた同じ太さ (半径 radius) の房を 1 本足す
 static func _add_strand(tool: SurfaceTool, centers: Array, radius: float) -> void:
 	var path: Array[Vector3] = []
 	path.assign(centers)
-	var radii: Array[Vector2] = [Vector2(radius, radius), Vector2(radius, radius) * 0.8, Vector2.ZERO]
+	# 先は細らせず、半径の半分だけ先で丸く閉じる (細らせると糸ではなく棘に見えた)
+	var tip: Vector3 = path[-1]
+	path.append(tip + (tip - path[-2]).normalized() * radius * 0.5)
+	var thread: Vector2 = Vector2(radius, radius)
+	var radii: Array[Vector2] = [thread, thread, thread * 0.9, Vector2.ZERO]
 	SweptMesh.sweep(tool, path, radii, _white(), Vector3.UP)
 
 
