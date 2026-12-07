@@ -101,7 +101,7 @@ static func _fit_radius(
 ) -> float:
 	var fit: float = RADIUS_MAX_M
 	for footprint: Dictionary in blockers:
-		fit = minf(fit, FloorDrift._distance_to(p, footprint))
+		fit = minf(fit, FloorDrift._distance_to(p, footprint) - BODY_CLEARANCE_M)
 	var segments: PackedVector2Array = avoid.get("segments", PackedVector2Array())
 	for i: int in range(0, segments.size() - 1, 2):
 		fit = minf(fit, _to_segment(p, segments[i], segments[i + 1]) - BODY_CLEARANCE_M)
@@ -122,8 +122,8 @@ static func _to_segment(p: Vector2, from: Vector2, to: Vector2) -> float:
 
 
 ## 部屋 room の中で山が避ける所。"segments" (ワールド座標の XZ。2 点ずつ) は猫の通り道の折れ線・掃除ロボットが部屋を
-## 移る道 (猫と同じく部屋の中心と開口を通る)・部屋の中心から各開口への線・開口どうしを結ぶ線。"points" は掃除ロボットが
-## 部屋の中で走る輪、アンドロイドの立つ所、最初の部屋の買取業者・加工機の並び・最初に立つ所。doors は部屋の開口の
+## 移る道 (猫と同じく部屋の中心と開口を通る)・掃除ロボットが部屋の中で走る輪・部屋の中心から各開口への線・開口どうしを
+## 結ぶ線。"points" はアンドロイドの立つ所、最初の部屋の買取業者・加工機の並び・最初に立つ所。doors は部屋の開口の
 ## 中ほど (ワールド座標の XZ)
 static func avoid_in_room(
 	layout: MansionLayout, room: MansionLayout.RoomDef, doors: PackedVector2Array
@@ -146,10 +146,14 @@ static func avoid_in_room(
 	var points := PackedVector2Array()
 	var loop: Dictionary = RobotRulesScript.build_route(layout, [room.room_id] as Array[StringName])
 	var sizes: Dictionary = {room.room_id: room.size}
+	# 輪は時刻を刻んで折れ線にし、刻みの間を走る所も線分として避ける
 	var t: float = RouteClockScript.MOVE_SECONDS
+	var last: Vector2 = _xz(RobotRulesScript.position_at(loop, t, sizes))
 	while t < RobotRulesScript.ROOM_SECONDS:
-		points.append(_xz(RobotRulesScript.position_at(loop, t, sizes)))
-		t += ROBOT_SAMPLE_SECONDS
+		t = minf(t + ROBOT_SAMPLE_SECONDS, RobotRulesScript.ROOM_SECONDS)
+		var next: Vector2 = _xz(RobotRulesScript.position_at(loop, t, sizes))
+		segments.append_array([last, next])
+		last = next
 	points.append(_xz(BigToolSiteScript.android_spot(layout, room)))
 	if room == layout.rooms[0]:
 		var trader: Vector2 = _xz(MansionWorld.trader_spot(layout))
