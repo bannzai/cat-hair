@@ -57,9 +57,10 @@ static func _make_floor(height: float, initial_count: int = -1) -> Node3D:
 		"height": height,
 	}]
 	field.add_oriented_surface("floor", Transform3D.IDENTITY, FLOOR_SIZE, 1.0, exclusions, true)
+	var no_exclusions: Array[Dictionary] = []
 	field.add_oriented_surface(
 		"object_top", Transform3D(Basis.IDENTITY, OBJECT_CENTER + Vector3.UP * height),
-		OBJECT_HALF * 2.0, 1.0, [], false, {}, true
+		OBJECT_HALF * 2.0, 1.0, no_exclusions, false, {}, true
 	)
 	var rows: Array[PackedInt32Array] = [
 		PackedInt32Array([FLOOR_COUNT, 0, 0]), PackedInt32Array([0, 0, 0])
