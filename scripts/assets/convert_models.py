@@ -265,18 +265,29 @@ def hat_fit(eye_z: float) -> dict:
     directions = [mathutils.Vector((math.cos(2.0 * math.pi * i / HAT_SEGMENTS),
                                     math.sin(2.0 * math.pi * i / HAT_SEGMENTS), 0.0)) for i in range(HAT_SEGMENTS)]
     heights = [band_z + (head_top - band_z) * step / HAT_CROWN_RINGS for step in range(HAT_CROWN_RINGS)]
-    # 段ごとに、その高さから上で頭がいちばん張り出す所に隙間を足した半径にする (段の間で頭がはみ出さないため)
+    # 向きごと・段ごとに、その高さで頭の外の面までの距離を測る
     measured = [[head_radius(center, direction, z) for z in heights] for direction in directions]
+    # 線の当たらない向きの間にある頂点も冠の内に入れる。頂点の両隣の向きの段を、頂点までの距離を向きの間の弦で
+    # 縮む分 (cos(π / HAT_SEGMENTS)) だけ広げた値まで上げる
+    for point in above:
+        offset = point.xy - center.xy
+        slot = (math.atan2(offset.y, offset.x) % (2.0 * math.pi)) / (2.0 * math.pi) * HAT_SEGMENTS
+        for index in (int(math.floor(slot)) % HAT_SEGMENTS, int(math.ceil(slot)) % HAT_SEGMENTS):
+            for level, z in enumerate(heights):
+                if point.z >= z:
+                    measured[index][level] = max(measured[index][level],
+                                                 offset.length / math.cos(math.pi / HAT_SEGMENTS))
     base = [max(profile) + HAT_FIT_MARGIN for profile in measured]
     # 隣の向きより大きく凹んだ所を均して、冠の輪郭を滑らかにする (均した値が測った値を下回る所は測った値)
     base = [max(base[i], (base[i - 1] + base[i] + base[(i + 1) % HAT_SEGMENTS]) / 3.0) for i in range(HAT_SEGMENTS)]
     # 冠は帯の高さの輪郭から上へ少しずつ細め (冠の肩で 0.88 倍)、頭の丸みには沿わせない (中折れ帽の冠の形)。
-    # 細めた半径より頭が張り出す段は、頭に隙間を足した半径まで広げる
+    # 細めた半径より頭が張り出す段は、1 つ下の段より上の頭に隙間を足した半径まで広げる (段の間を線で結んでも、
+    # 段の間の頭がはみ出さないため)
     shoulder_z = head_top + HAT_CROWN_RISE * 0.4
     rings = []
     for level, z in enumerate(heights):
         rings.append((z, [max(base[i] * (1.0 - 0.12 * (z - band_z) / (shoulder_z - band_z)),
-                              max(measured[i][level:]) + HAT_FIT_MARGIN) for i in range(HAT_SEGMENTS)]))
+                              max(measured[i][max(level - 1, 0):]) + HAT_FIT_MARGIN) for i in range(HAT_SEGMENTS)]))
     # 頭のてっぺんより上は、帯の高さの輪郭を縮めた形で閉じる (冠の肩と天井)
     for z, scale in ((shoulder_z, 0.88), (top_z, 0.62)):
         rings.append((z, [radius * scale for radius in base]))
@@ -305,11 +316,10 @@ def check_hat_fit(fit: dict) -> None:
             if point.z < fit["band_z"]:
                 continue
             offset = point.xy - center.xy
-            index = int(round((math.atan2(offset.y, offset.x) % (2.0 * math.pi)) / (2.0 * math.pi) * HAT_SEGMENTS)) % HAT_SEGMENTS
-            # 向きの間の頂点は、両隣の向きの半径の小さい方と比べる
-            limit = min(crown_radius_at(fit, index, point.z),
-                        crown_radius_at(fit, (index + 1) % HAT_SEGMENTS, point.z),
-                        crown_radius_at(fit, index - 1, point.z))
+            slot = (math.atan2(offset.y, offset.x) % (2.0 * math.pi)) / (2.0 * math.pi) * HAT_SEGMENTS
+            # 向きの間の頂点は、両隣の向きの半径の小さい方を、向きの間の弦で縮む分だけ縮めた値と比べる
+            limit = min(crown_radius_at(fit, int(math.floor(slot)) % HAT_SEGMENTS, point.z),
+                        crown_radius_at(fit, int(math.ceil(slot)) % HAT_SEGMENTS, point.z)) * math.cos(math.pi / HAT_SEGMENTS)
             if offset.length > limit:
                 outside.append((obj.name, round(offset.length - limit, 4)))
             else:
