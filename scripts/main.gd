@@ -958,7 +958,6 @@ func _on_dev_money_granted(amount: int) -> void:
 		_game_state.state_changed.emit()
 
 
-## 通常の屋敷とその毛を保持したまま、選んだ比較用の屋敷を玄関から始める。
 ## 開発者調整画面で買取業者の見た目 look が選ばれた時に、通常の屋敷と、比較の最中なら見えている比較の屋敷の両方を替える
 func _on_dev_trader_look_requested(look: int) -> void:
 	mansion_world.set_trader_look(look as MansionWorld.TraderLook)
@@ -966,6 +965,7 @@ func _on_dev_trader_look_requested(look: int) -> void:
 		comparison.world.set_trader_look(look as MansionWorld.TraderLook)
 
 
+## 通常の屋敷とその毛を保持したまま、選んだ比較用の屋敷を玄関から始める。
 func _start_comparison(mode: int) -> void:
 	if comparison == null:
 		comparison = ComparisonSession.new()
