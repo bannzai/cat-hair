@@ -86,6 +86,19 @@ HAT_BRIM_THICKNESS = 0.012
 # selfcheck がゲームの値で行う
 PREVIEW_PLAYER_EYE_HEIGHT_M = 1.55
 PREVIEW_BODY_HEIGHT_M = 1.6
+# 作り直した買取業者の確認の絵のカメラの、顔からの横と前への距離 (m)・左右の斜め前の正面からの角度 (度) と水平距離 (m)・
+# 全身の水平距離 (m)。scripts/dev/screenshot_props.gd の顔の寄り (横 0.18・TRADER_FACE_DISTANCE_M)・
+# TRADER_SIDE_ANGLE_DEG・TRADER_SIDE_DISTANCE_M・TRADER_STAND_DISTANCE_M の写しで、Godot の撮影と同じ構図で見比べるため
+PREVIEW_REMADE_FACE_OFFSET_M = (0.18, 0.55)
+PREVIEW_REMADE_SIDE_ANGLE_DEG = 45.0  # TRADER_SIDE_ANGLE_DEG の写し
+PREVIEW_REMADE_SIDE_DISTANCE_M = 1.0
+PREVIEW_REMADE_STAND_DISTANCE_M = 3.0  # TRADER_STAND_DISTANCE_M の写し
+# 作り直した買取業者の確認の絵のレンズの焦点距離 (mm)。寄り・斜めは 50 (人の見え方に近い標準)、全身は 35 (3 m から
+# 頭から足までが画面に収まる広さ)
+PREVIEW_REMADE_LENS_MM = 50.0
+PREVIEW_REMADE_STAND_LENS_MM = 35.0
+# 布・肌・髪の艶の強さ。どれも光沢が少ないため、Principled BSDF の既定の 0.5 より艶を消す
+MATTE_ROUGHNESS = 0.8
 # 冠とつばを周りに分ける数 (64 は、顔の寄りの撮影で冠の輪郭が角張って見えない数)
 HAT_SEGMENTS = 64
 # 冠の形を測る高さの段の数 (帯の高さから頭のてっぺんまで。頭の丸みに沿わせ、段の間で頭がはみ出さない数)
@@ -175,8 +188,7 @@ def assign_buyer_materials(source_dir: str) -> None:
         if material.users == 0:
             continue
         bsdf = principled_material(material)
-        # 布と肌は光沢が少ないため、既定の 0.5 より艶を消す
-        bsdf.inputs["Roughness"].default_value = 0.8
+        bsdf.inputs["Roughness"].default_value = MATTE_ROUGHNESS
         if material.name in BUYER_TEXTURE_FILES:
             image = bpy.data.images.load(os.path.join(source_dir, BUYER_TEXTURE_FILES[material.name]))
             image.pack()
@@ -196,8 +208,7 @@ def flat_material(name: str, color: tuple) -> bpy.types.Material:
     material = bpy.data.materials.new(name)
     bsdf = principled_material(material)
     bsdf.inputs["Base Color"].default_value = color
-    # 肌と髪は光沢が少ないため、既定の 0.5 より艶を消す (assign_buyer_materials と同じ)
-    bsdf.inputs["Roughness"].default_value = 0.8
+    bsdf.inputs["Roughness"].default_value = MATTE_ROUGHNESS
     return material
 
 
@@ -568,7 +579,7 @@ def textured_material(name: str, image_path: str, alpha_clip: bool) -> bpy.types
     未満の所を切り抜く (glTF の書き出しが alphaMode MASK と読む 1 - (透明度 < 境目) の形でつなぐ)"""
     material = bpy.data.materials.new(name)
     bsdf = principled_material(material)
-    bsdf.inputs["Roughness"].default_value = 0.8
+    bsdf.inputs["Roughness"].default_value = MATTE_ROUGHNESS
     image = bpy.data.images.load(image_path)
     image.pack()
     nodes = material.node_tree.nodes
@@ -611,7 +622,7 @@ def remade_skin_material() -> bpy.types.Material:
     bpy.data.images.remove(mask)
     material = bpy.data.materials.new("skin")
     bsdf = principled_material(material)
-    bsdf.inputs["Roughness"].default_value = 0.8
+    bsdf.inputs["Roughness"].default_value = MATTE_ROUGHNESS
     texture_node = material.node_tree.nodes.new("ShaderNodeTexImage")
     texture_node.image = skin
     material.node_tree.links.new(texture_node.outputs["Color"], bsdf.inputs["Base Color"])
@@ -704,15 +715,20 @@ def render_remade_preview(out_dir: str) -> None:
     bpy.ops.object.camera_add()
     camera = bpy.context.active_object
     scene.camera = camera
-    side = math.radians(45.0)
+    side = math.radians(PREVIEW_REMADE_SIDE_ANGLE_DEG)
+    face_side_m, face_front_m = PREVIEW_REMADE_FACE_OFFSET_M
     for name, location, target, lens in (
-        ("buyer_remade-face.png", face + mathutils.Vector((0.18, -0.55, 0.0)) * meter, face, 50.0),
-        ("buyer_remade-left.png", face + mathutils.Vector((-math.sin(side), -math.cos(side), 0.0)) * 1.0 * meter
-         + mathutils.Vector((0.0, 0.0, player_eye_z - face.z)), face, 50.0),
-        ("buyer_remade-right.png", face + mathutils.Vector((math.sin(side), -math.cos(side), 0.0)) * 1.0 * meter
-         + mathutils.Vector((0.0, 0.0, player_eye_z - face.z)), face, 50.0),
-        ("buyer_remade-stand.png", mathutils.Vector((face.x, face.y - 3.0 * meter, player_eye_z)),
-         mathutils.Vector((face.x, face.y, (body_low.z + body_high.z) * 0.5)), 35.0),
+        ("buyer_remade-face.png", face + mathutils.Vector((face_side_m, -face_front_m, 0.0)) * meter, face,
+         PREVIEW_REMADE_LENS_MM),
+        ("buyer_remade-left.png", face + mathutils.Vector((-math.sin(side), -math.cos(side), 0.0))
+         * PREVIEW_REMADE_SIDE_DISTANCE_M * meter + mathutils.Vector((0.0, 0.0, player_eye_z - face.z)), face,
+         PREVIEW_REMADE_LENS_MM),
+        ("buyer_remade-right.png", face + mathutils.Vector((math.sin(side), -math.cos(side), 0.0))
+         * PREVIEW_REMADE_SIDE_DISTANCE_M * meter + mathutils.Vector((0.0, 0.0, player_eye_z - face.z)), face,
+         PREVIEW_REMADE_LENS_MM),
+        ("buyer_remade-stand.png",
+         mathutils.Vector((face.x, face.y - PREVIEW_REMADE_STAND_DISTANCE_M * meter, player_eye_z)),
+         mathutils.Vector((face.x, face.y, (body_low.z + body_high.z) * 0.5)), PREVIEW_REMADE_STAND_LENS_MM),
     ):
         camera.location = location
         camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()

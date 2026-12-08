@@ -31,6 +31,9 @@ const TRADER_REMADE_SKIN_MATERIAL_NAME: String = "skin"
 ## 作り直したモデルの肌の画像の一辺 (px。convert_models.py の REMADE_SKIN_TEXTURE_SIZE)。MakeHuman の写真由来かも
 ## しれない肌の画像 (2048 四方) と取り違えていないことを、大きさと色の数で見分ける
 const TRADER_REMADE_SKIN_TEXTURE_SIZE: int = 1024
+## 肌の画像の色が、肌の色と唇の色を結ぶ線から外れてよい距離 (色の各成分は 0〜1)。画像を 8 bit (1/255 ≒ 0.004 刻み) で
+## 持つための丸めと、glb の取り込みでの画像の圧縮によるずれを許し、色の揃っていない画像 (写真の肌) は外れる幅
+const TRADER_REMADE_SKIN_COLOR_TOLERANCE: float = 0.02
 ## 買取業者に話しかけられる距離 (TRADER_RANGE_M) を持つメインシーンのスクリプト
 const MainScript := preload("res://scripts/main.gd")
 ## 遊ぶ人の目の高さ (EYE_HEIGHT_M) を持つスクリプト
@@ -151,12 +154,12 @@ func _check_remade_trader_model() -> void:
 	model.free()
 
 
-## 色 color が、色 from と色 to を結ぶ線の上 (各成分の誤差 0.02 以内) にあるか
+## 色 color が、色 from と色 to を結ぶ線の上 (線からの距離が TRADER_REMADE_SKIN_COLOR_TOLERANCE 未満) にあるか
 func _on_segment(color: Color, from: Color, to: Color) -> bool:
 	var span: Vector3 = Vector3(to.r - from.r, to.g - from.g, to.b - from.b)
 	var offset: Vector3 = Vector3(color.r - from.r, color.g - from.g, color.b - from.b)
 	var ratio: float = clampf(offset.dot(span) / maxf(span.length_squared(), 0.000001), 0.0, 1.0)
-	return (offset - span * ratio).length() < 0.02
+	return (offset - span * ratio).length() < TRADER_REMADE_SKIN_COLOR_TOLERANCE
 
 
 ## 開発者調整画面で作り直した見た目に切り替えると、体が作り直したモデルに替わり、髪を除いた背の高さが帽子の見た目と
