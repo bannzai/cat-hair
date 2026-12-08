@@ -1,5 +1,6 @@
 extends RefCounted
 ## 同じ起動で開発者画面から 4 方式を選び、照準・在庫・実際に残る個体を検証しながら同じ場面を撮る。
+## 比較の最中の買取業者の見た目の切り替えも確かめる。
 
 ## 接写時は 1.55 m の目線から約 28 cm の範囲を写し、中心の毛と隣の色を比較できるようにする。
 const CLOSEUP_FOV: float = 10.0
@@ -35,6 +36,8 @@ static func run(tree: SceneTree, main: Node3D, normal_path: String,
 		return "比較から戻った通常プレイの状態が変わった " + error
 	if FileAccess.get_file_as_bytes(normal_path) != original:
 		return "比較の操作で通常の保存ファイルが変わった " + error
+	if error.is_empty():
+		error = await verify_trader_look(tree, main)
 	return error
 
 
@@ -49,6 +52,63 @@ static func close_during_comparison(tree: SceneTree, main: Node3D, normal_path: 
 	state.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	var restored := SaveStorage.load_from_path(normal_path)
 	return main.comparison != null and restored != null and restored.to_dict() == expected
+
+
+## 比較の最中に買取業者の見た目を選ぶと見えている比較の屋敷の体が替わり、比較の屋敷を作り直しても
+## 選んだ見た目が残り、帽子の見た目に戻すと比較の屋敷と通常の屋敷の両方が戻るかを確かめる。
+## 失敗の内容を返し、成功なら空の文字列を返す
+static func verify_trader_look(tree: SceneTree, main: Node3D) -> String:
+	var panel: Node = main.dev_tuning_panel
+	await _key(tree, KEY_F1)
+	panel.comparison_mode.select(1)
+	panel.compare_button.pressed.emit()
+	await tree.process_frame
+	if main.comparison == null:
+		return "比較を始められない"
+	var error := ""
+	await _select_trader_look(tree, main, MansionWorld.TraderLook.REMADE)
+	if not _has_trader_part(main.comparison.world, MansionWorld.TRADER_HAIR_NODE):
+		error = "比較の最中に作り直した見た目を選んでも、見えている比較の屋敷の買取業者が替わらない"
+	if error.is_empty():
+		if not panel.visible:
+			await _key(tree, KEY_F1)
+		panel.compare_button.pressed.emit()
+		await tree.process_frame
+		if not _has_trader_part(main.comparison.world, MansionWorld.TRADER_HAIR_NODE):
+			error = "比較の屋敷を作り直すと、選んだ作り直した見た目が残らない"
+	await _select_trader_look(tree, main, MansionWorld.TraderLook.HAT)
+	if error.is_empty() and not _has_trader_part(
+		main.comparison.world, MansionWorld.TRADER_HAT_NODE
+	):
+		error = "比較の最中に帽子の見た目に戻しても、比較の屋敷の買取業者が戻らない"
+	if not panel.visible:
+		await _key(tree, KEY_F1)
+	panel.return_button.pressed.emit()
+	await tree.process_frame
+	if error.is_empty() and main.comparison != null:
+		error = "比較から通常の屋敷に戻れない"
+	if error.is_empty() and not _has_trader_part(main.mansion_world, MansionWorld.TRADER_HAT_NODE):
+		error = "比較から戻った通常の屋敷の買取業者が帽子の見た目でない"
+	return error
+
+
+## 開発者調整画面を開いて、買取業者の見た目の欄で look を選ぶ
+static func _select_trader_look(
+	tree: SceneTree, main: Node3D, look: MansionWorld.TraderLook
+) -> void:
+	if not main.dev_tuning_panel.visible:
+		await _key(tree, KEY_F1)
+	main.dev_tuning_panel.trader_look_option.select(look)
+	main.dev_tuning_panel.trader_look_option.item_selected.emit(look)
+	await tree.process_frame
+
+
+## 屋敷 world の買取業者の体に、名前 part_name の部品があるか
+static func _has_trader_part(world: MansionWorld, part_name: String) -> bool:
+	var trader: Node3D = world.get("_trader")
+	if trader == null:
+		return false
+	return trader.get_node("Body").find_child(part_name, true, false) != null
 
 
 ## ボタンから毎回新品の比較用の屋敷に入り、同じ玄関のカメラで始まることを確かめる。
