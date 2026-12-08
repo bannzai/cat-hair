@@ -19,6 +19,15 @@ const TRADER_BODY_CENTER_TOLERANCE_M: float = 0.1
 const AutomationControllerScript := preload("res://scripts/automation/automation_controller.gd")
 ## 買取業者のモデル (顔・頭・耳・口・目の材質に写真のテクスチャが残っていないかを確かめる)
 const TRADER_SCENE: PackedScene = preload("res://assets/models/buyer.glb")
+## 体ごと作り直した買取業者のモデル (肌の材質が画像を持たない 1 色であることと、顔の部品があることを確かめる)
+const TRADER_REMADE_SCENE: PackedScene = preload("res://assets/models/buyer_remade.glb")
+## 作り直したモデルに要る物の名前 (scripts/assets/convert_models.py の REMADE_BODY_NAME・REMADE_PARTS の名前を、
+## 実装の定数を読まずにここに書く)。顔の目・眉・まつ毛と、髪・スーツ・靴
+const TRADER_REMADE_PART_NAMES: Array[String] = [
+	"Body", "Eyes", "Eyebrows", "Eyelashes", "Hair", "Suit", "Shoes"
+]
+## 作り直したモデルの肌の材質の名前 (convert_models.py の build_remade_buyer が flat_material に渡す名前)
+const TRADER_REMADE_SKIN_MATERIAL_NAME: String = "skin"
 ## 買取業者に話しかけられる距離 (TRADER_RANGE_M) を持つメインシーンのスクリプト
 const MainScript := preload("res://scripts/main.gd")
 ## 遊ぶ人の目の高さ (EYE_HEIGHT_M) を持つスクリプト
@@ -47,6 +56,8 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_trader_body()
 	suite._check_trader_face_is_not_photo()
+	suite._check_remade_trader_model()
+	suite._check_remade_trader_placement()
 	suite._check_trader_eyes_hidden_by_hat()
 	suite._check_furniture_models_fit_box()
 	suite._check_robot_bumper_faces_forward()
@@ -78,6 +89,77 @@ func _check_trader_face_is_not_photo() -> void:
 		% [found.size(), TRADER_PHOTO_MATERIAL_NAMES.size(), ", ".join(textured)],
 	)
 	model.free()
+
+
+## 体ごと作り直した買取業者のモデルに、体・目・眉・まつ毛・髪・スーツ・靴があり、肌の材質が画像を持たない 1 色か
+## (issue #157。MakeHuman の肌の画像が実在の人の写真から作られたかを確かめられなかったため、肌に画像を貼らない)
+func _check_remade_trader_model() -> void:
+	var model: Node3D = TRADER_REMADE_SCENE.instantiate() as Node3D
+	var missing: Array[String] = []
+	for part_name: String in TRADER_REMADE_PART_NAMES:
+		if model.find_child(part_name, true, false) == null:
+			missing.append(part_name)
+	_check(missing.is_empty(), "作り直した買取業者に体と顔の部品と服がある (無い物: %s)" % ", ".join(missing))
+	var skin: StandardMaterial3D = null
+	var body: Node = model.find_child("Body", true, false)
+	var body_meshes: Array[Node] = []
+	if body != null:
+		body_meshes.append(body)
+		body_meshes.append_array(body.find_children("*", "MeshInstance3D", true, false))
+	for mesh_node: Node in body_meshes:
+		if not mesh_node is MeshInstance3D:
+			continue
+		var mesh: Mesh = (mesh_node as MeshInstance3D).mesh
+		for surface: int in range(mesh.get_surface_count()):
+			var material: StandardMaterial3D = mesh.surface_get_material(surface) as StandardMaterial3D
+			if material != null and material.resource_name == TRADER_REMADE_SKIN_MATERIAL_NAME:
+				skin = material
+	_check(
+		skin != null and skin.albedo_texture == null,
+		"作り直した買取業者の肌の材質は画像を持たない 1 色 (材質 %s)"
+		% ["無し" if skin == null else "画像あり" if skin.albedo_texture != null else "1 色"],
+	)
+	model.free()
+
+
+## 開発者調整画面で作り直した見た目に切り替えると、体が作り直したモデルに替わり、髪を除いた背の高さが帽子の見た目と
+## 同じ 1.6 m で足元が床にあり、髪のてっぺんが札の字の下の端より低く、屋敷を作り直しても選んだ見た目のままか
+func _check_remade_trader_placement() -> void:
+	var tuning: MansionTuning = MansionTuningScript.new()
+	tuning.room_count = 1
+	tuning.object_count = 0
+	var world: MansionWorld = MansionWorldScript.new()
+	world.rebuild(MansionBuilderScript.build_layout(tuning), null)
+	world.set_trader_look(MansionWorldScript.TraderLook.REMADE)
+	var trader: Node3D = world.get_node("Trader") as Node3D
+	var body: Node3D = trader.get_node("Body") as Node3D
+	var hair: Node = body.find_child(MansionWorldScript.TRADER_HAIR_NODE, true, false)
+	_check(
+		hair != null and body.find_child(MansionWorldScript.TRADER_HAT_NODE, true, false) == null,
+		"作り直した見た目に切り替えると、体が髪のある作り直したモデルに替わり、帽子が残らない",
+	)
+	var bounds: AABB = (
+		body.transform * FurnitureModels.merged_mesh_aabb(body, MansionWorldScript.TRADER_HAIR_NODE)
+	)
+	var top: float = (body.transform * FurnitureModels.merged_mesh_aabb(body)).end.y
+	var sign_label: Label3D = trader.get_node("Sign") as Label3D
+	var sign_bottom: float = sign_label.position.y - sign_label.font_size * sign_label.pixel_size * 0.5
+	_check(
+		absf(bounds.position.y) < POSITION_TOLERANCE_M
+		and absf(bounds.end.y - MansionWorldScript.TRADER_HEIGHT_M) < POSITION_TOLERANCE_M
+		and top >= bounds.end.y and top < sign_bottom,
+		"作り直した買取業者の足元は床にあり、髪を除いた頭の上端は %.2f m、髪のてっぺん (%.3f m) は札の字の下の端 (%.3f m) より低い (下端 %.4f・上端 %.4f)"
+		% [MansionWorldScript.TRADER_HEIGHT_M, top, sign_bottom, bounds.position.y, bounds.end.y],
+	)
+	world.rebuild(MansionBuilderScript.build_layout(tuning), null)
+	_check(
+		world.get_trader_look() == MansionWorldScript.TraderLook.REMADE
+		and world.get_node("Trader/Body").find_child(
+			MansionWorldScript.TRADER_HAIR_NODE, true, false
+		) != null,
+		"屋敷を作り直しても、作り直した見た目のまま置く",
+	)
+	world.free()
 
 
 ## 買取業者の帽子が、頭の上 (背の高さ 1.6 m) から札の字の下の端までの間に収まり、目の穴 (白目・黒目・眉は無い) を、

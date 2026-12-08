@@ -2,6 +2,14 @@ class_name MansionWorld
 extends Node3D
 ## MansionLayout と BuildingProgress を受け取り、屋敷 1 階の 3D 空間と、表面ごとの毛 (HairField) を構築する。
 
+## 買取業者の見た目。owner が開発者調整画面で切り替えて見比べ、どちらにするかを決めるまで両方を持つ (issue #157)
+enum TraderLook {
+	## 既製のモデルに中折れ帽をかぶせて目元を隠した見た目 (TRADER_SCENE)
+	HAT,
+	## 体ごと作り直した見た目 (TRADER_REMADE_SCENE)
+	REMADE,
+}
+
 ## 屋敷レイアウト型スクリプト
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 ## 屋敷ビルダーロジックスクリプト
@@ -17,6 +25,10 @@ const FurnitureModels := preload("res://scripts/mansion/furniture_models.gd")
 ## 買取業者の体の既製の 3D モデル (OpenGameArt の CC0 の人の模型。顔の写真を単色にして書き出したもの。
 ## 変換は scripts/assets/convert_models.py、出典は assets/CREDITS.md)。glTF の +Z に顔を向けて立つ
 const TRADER_SCENE: PackedScene = preload("res://assets/models/buyer.glb")
+## 買取業者を体ごと作り直した見た目のモデル (MakeHuman の付属の CC0 の素材で、顔の形から作った人物。肌は写真を使わず
+## 1 色で塗る。変換は scripts/assets/convert_models.py の buyer_remade、出典は assets/CREDITS.md)。
+## glTF の +Z に顔を向けて立つ
+const TRADER_REMADE_SCENE: PackedScene = preload("res://assets/models/buyer_remade.glb")
 
 ## 上に物が重なり得る、床の高さの表面の種類 (物の真下に毛を置かない)
 const FLOOR_LIKE_SURFACE_TYPES: Array[StringName] = [
@@ -68,6 +80,12 @@ const TRADER_HEIGHT_M: float = 1.6
 ## 買取業者のモデルの帽子のノードの名前 (scripts/assets/convert_models.py の HAT_OBJECT_NAME)。背の高さと立つ位置の
 ## 合わせから外す (帽子の分で体が縮まず、つばの分で体が後ろへずれないため。issue #154)
 const TRADER_HAT_NODE: String = "Hat"
+## 作り直した見た目のモデルの髪のノードの名前 (scripts/assets/convert_models.py の REMADE_PARTS の Hair)。帽子と同じく
+## 背の高さの合わせから外し、頭のてっぺんを帽子の見た目と同じ高さにする
+const TRADER_HAIR_NODE: String = "Hair"
+
+## 開発者調整画面に出す見た目の名前 (TraderLook の並びと同じ)
+const TRADER_LOOK_CAPTIONS: Array[String] = ["帽子をかぶせた見た目", "体ごと作り直した見た目"]
 
 ## 買取業者を狙える範囲と足元に毛を置かない範囲の半幅 (m)。
 const TRADER_HALF_SIZE := Vector2(0.28, 0.16)
@@ -87,8 +105,11 @@ var _lights_root: Node3D = null
 var _layout: MansionLayout = null
 ## 裏口に来る買取業者 (物の数・毛の除外範囲に数えないよう、物とは別の親に置く。衝突体は持たない)
 var _trader: Node3D = null
-## 買取業者の足元から帽子のてっぺんまでの高さ (m。照準を当てる範囲の高さ)
+## 買取業者の足元から帽子か髪のてっぺんまでの高さ (m。照準を当てる範囲の高さ)
 var _trader_top_m: float = TRADER_HEIGHT_M
+## 買取業者の見た目 (TraderLook)。保存せず、起動するたびに帽子の見た目から始める (見比べるための開発者向けの
+## 切り替えで、保存データの形を変えないため)。屋敷を作り直しても選んだ見た目のまま置く
+var _trader_look: TraderLook = TraderLook.HAT
 
 ## 床メッシュ用マテリアル (フローリング調)
 var _material_floor: StandardMaterial3D = null
@@ -221,15 +242,34 @@ func _build_trader(layout: MansionLayout) -> void:
 	_trader.add_child(sign_label)
 
 
-## 買取業者の体 (TRADER_SCENE のモデル) を、帽子を除いた足元の中心を原点に、帽子を除いた背の高さを TRADER_HEIGHT_M
-## にし、顔を部屋の中 (北。局所の -Z) へ向けて trader の子に置き、帽子のてっぺんの高さを _trader_top_m に覚える。
-## 札と同じ向きにし、部屋の中から近づくプレイヤーに正面が見えるようにする
+## 今の買取業者の見た目 (TraderLook) を返す
+func get_trader_look() -> TraderLook:
+	return _trader_look
+
+
+## 買取業者の見た目を look にし、買取業者が屋敷にいればその場で体を置き換える (立つ位置・札・話しかける範囲は変えない)
+func set_trader_look(look: TraderLook) -> void:
+	_trader_look = look
+	if _trader == null:
+		return
+	var old_body: Node = _trader.get_node("Body")
+	_trader.remove_child(old_body)
+	old_body.free()
+	_build_trader_body(_trader)
+
+
+## 買取業者の体 (今の見た目のモデル) を、帽子か髪を除いた足元の中心を原点に、帽子か髪を除いた背の高さを
+## TRADER_HEIGHT_M にし、顔を部屋の中 (北。局所の -Z) へ向けて trader の子に置き、帽子か髪のてっぺんの高さを
+## _trader_top_m に覚える。札と同じ向きにし、部屋の中から近づくプレイヤーに正面が見えるようにする
 func _build_trader_body(trader: Node3D) -> void:
 	var body: Node3D = Node3D.new()
 	body.name = "Body"
 	trader.add_child(body)
-	var model: Node3D = TRADER_SCENE.instantiate() as Node3D
-	var bounds: AABB = FurnitureModels.merged_mesh_aabb(model, TRADER_HAT_NODE)
+	var remade: bool = _trader_look == TraderLook.REMADE
+	var model: Node3D = (TRADER_REMADE_SCENE if remade else TRADER_SCENE).instantiate() as Node3D
+	var bounds: AABB = FurnitureModels.merged_mesh_aabb(
+		model, TRADER_HAIR_NODE if remade else TRADER_HAT_NODE
+	)
 	model.position = -FurnitureModels.bottom_center(bounds)
 	body.add_child(model)
 	# モデルは glTF の +Z に顔を向けるため、Y 軸で半回転して局所の -Z へ向ける

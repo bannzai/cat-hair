@@ -10,8 +10,15 @@ AGENTS.md「検証方法」)。書き出した glb は assets/models/ に commit
               怖く見えたため。issue #154)。立ち姿の動き (idol) の最初の形でメッシュを固め、骨を外す (動かさない置き物のため)
               確認の絵の出力先のディレクトリを渡すと、書き出した後に顔と全身を Cycles で描いた PNG を置く (Godot の CI を
               待たずに形を目視するため)
+  種類 buyer_remade: <.blend> を渡さず、入力に MakeHuman の付属の素材 (makehuman_system_assets_cc0.zip) を展開した
+              ディレクトリを渡す。Blender の拡張 MPFB で、顔 (目・眉・まつ毛・鼻・口) の形から作られた男性の体に、髪・スーツ・
+              靴を着せ、腕を下ろした立ち姿で固めて書き出す (買取業者を体ごと作り直した見た目。issue #157)。肌は写真の
+              画像を貼らず、1 色で塗る (MakeHuman の肌の画像が実在の人の写真から
+              作られたかを一次情報で確かめられなかったため。issue #157)。MPFB が Blender 4.2 以上を要るため、apt の
+              Blender ではなく Blender の配布物で実行する (.github/workflows/convert-models.yml)
 読んだモデルの骨・メッシュ・材質・画像の一覧を標準出力に出す (ゲーム側の大きさを決める材料)。
 """
+import importlib
 import math
 import os
 import sys
@@ -79,6 +86,19 @@ HAT_BRIM_THICKNESS = 0.012
 # selfcheck がゲームの値で行う
 PREVIEW_PLAYER_EYE_HEIGHT_M = 1.55
 PREVIEW_BODY_HEIGHT_M = 1.6
+# 作り直した買取業者の確認の絵のカメラの、顔からの横と前への距離 (m)・左右の斜め前の正面からの角度 (度) と水平距離 (m)・
+# 全身の水平距離 (m)。scripts/dev/screenshot_props.gd の顔の寄り (横 0.18・TRADER_FACE_DISTANCE_M)・
+# TRADER_SIDE_ANGLE_DEG・TRADER_SIDE_DISTANCE_M・TRADER_STAND_DISTANCE_M の写しで、Godot の撮影と同じ構図で見比べるため
+PREVIEW_REMADE_FACE_OFFSET_M = (0.18, 0.55)
+PREVIEW_REMADE_SIDE_ANGLE_DEG = 45.0  # TRADER_SIDE_ANGLE_DEG の写し
+PREVIEW_REMADE_SIDE_DISTANCE_M = 1.0
+PREVIEW_REMADE_STAND_DISTANCE_M = 3.0  # TRADER_STAND_DISTANCE_M の写し
+# 作り直した買取業者の確認の絵のレンズの焦点距離 (mm)。寄り・斜めは 50 (人の見え方に近い標準)、全身は 35 (3 m から
+# 頭から足までが画面に収まる広さ)
+PREVIEW_REMADE_LENS_MM = 50.0
+PREVIEW_REMADE_STAND_LENS_MM = 35.0
+# 布・肌・髪の艶の強さ。どれも光沢が少ないため、Principled BSDF の既定の 0.5 より艶を消す
+MATTE_ROUGHNESS = 0.8
 # 冠とつばを周りに分ける数 (64 は、顔の寄りの撮影で冠の輪郭が角張って見えない数)
 HAT_SEGMENTS = 64
 # 冠の形を測る高さの段の数 (帯の高さから頭のてっぺんまで。頭の丸みに沿わせ、段の間で頭がはみ出さない数)
@@ -98,6 +118,34 @@ NOSE_MIN_PROTRUSION = 0.02
 # 立って待つ動き idol の最初の形
 STANDING_ACTION_NAME = "idol"
 STANDING_FRAME = 1
+
+# 作り直した買取業者 (buyer_remade) に着せる素材。(物の名前, 素材のディレクトリからの .mhclo のパス, MPFB の種類,
+# 貼る画像の素材のディレクトリからのパス, 透ける所を切り抜くか)。物の名前は Godot が見分ける名前 (Hair は
+# scripts/mansion/mansion_world.gd の背の高さの合わせから外す)。どれも付属の素材の一覧で License が CC0 の物で、
+# 画像を開いて人の顔や肌の写真が入っていないことを見た物 (issue #157。見た結果は assets/CREDITS.md)。
+# 目は low-poly (話しかける距離で目の丸みが角張って見えない程度の面の数)、眉は eyebrow001 (細く真面目な形)、
+# 髪は short02 (短い茶色の髪。帽子の見た目の髪の色に近い)、靴は shoes04 (黒い革の紐靴。スーツに合う)
+REMADE_PARTS = (
+    ("Eyes", "eyes/low-poly/low-poly.mhclo", "Eyes", "eyes/materials/brown_eye.png", False),
+    ("Eyebrows", "eyebrows/eyebrow001/eyebrow001.mhclo", "Eyebrows", "eyebrows/eyebrow001/eyebrow001.png", True),
+    ("Eyelashes", "eyelashes/eyelashes01/eyelashes01.mhclo", "Eyelashes", "eyelashes/eyelashes01/eyelashes01.png", True),
+    ("Hair", "hair/short02/short02.mhclo", "Hair", "hair/short02/short02_diffuse.png", True),
+    ("Suit", "clothes/male_elegantsuit01/male_elegantsuit01.mhclo", "Clothes",
+     "clothes/male_elegantsuit01/male_elegantsuit01_diffuse.png", False),
+    ("Shoes", "clothes/shoes04/shoes04.mhclo", "Clothes", "clothes/shoes04/shoes04_diffuse.png", False),
+)
+# 体の物の名前 (Godot の selfcheck が肌の材質を探す所)
+REMADE_BODY_NAME = "Body"
+# 体の macro (MPFB の 0〜1 の値)。gender 1.0 は男性、ほかは MPFB の既定 (0.5。平均の年齢・体格・背の高さ)
+REMADE_GENDER = 1.0
+# 肌の色。帽子の見た目の顔 (FACE_SKIN_COLOR) と同じにし、2 つの見た目で肌の色が違って見えないようにする。肌は
+# MakeHuman の肌の画像 (写真が元でないと確かめられなかった) を使わず、この 1 色だけで塗る (issue #157 の条件)
+REMADE_SKIN_COLOR = FACE_SKIN_COLOR
+# 腕を下ろす角度。上腕 (upperarm01) を、真下から外へこの角度 (度) だけ開いた向きにする (体の横に腕を下ろし、
+# スーツの袖が胴にめり込まない開き)
+REMADE_ARM_OPEN_DEG = 12.0
+# 透ける所を切り抜く境目 (画像の透明度。glTF の alphaCutoff の既定と同じ 0.5)
+REMADE_ALPHA_CUTOFF = 0.5
 
 
 def dump_scene() -> None:
@@ -136,8 +184,7 @@ def assign_buyer_materials(source_dir: str) -> None:
         if material.users == 0:
             continue
         bsdf = principled_material(material)
-        # 布と肌は光沢が少ないため、既定の 0.5 より艶を消す
-        bsdf.inputs["Roughness"].default_value = 0.8
+        bsdf.inputs["Roughness"].default_value = MATTE_ROUGHNESS
         if material.name in BUYER_TEXTURE_FILES:
             image = bpy.data.images.load(os.path.join(source_dir, BUYER_TEXTURE_FILES[material.name]))
             image.pack()
@@ -157,8 +204,7 @@ def flat_material(name: str, color: tuple) -> bpy.types.Material:
     material = bpy.data.materials.new(name)
     bsdf = principled_material(material)
     bsdf.inputs["Base Color"].default_value = color
-    # 肌と髪は光沢が少ないため、既定の 0.5 より艶を消す (assign_buyer_materials と同じ)
-    bsdf.inputs["Roughness"].default_value = 0.8
+    bsdf.inputs["Roughness"].default_value = MATTE_ROUGHNESS
     return material
 
 
@@ -434,10 +480,8 @@ def report_occlusion(name: str, camera: mathutils.Vector) -> None:
         print("OCCLUSION", name, label, obj.name if hit else None)
 
 
-def render_preview(out_dir: str, eye_z: float) -> None:
-    """帽子をかぶった頭を、目の高さの正面・遊ぶ人の目の高さの正面と左右の斜め前・横・後ろと、全身を Cycles (CPU) で
-    描き、out_dir に buyer-<向き>.png を置く。目の高さの正面・遊ぶ人の目の高さの正面と斜めは、目元と口へ線を当てた
-    結果も出す"""
+def setup_preview_render() -> bpy.types.Scene:
+    """確認の絵を Cycles (CPU) で描く設定にし、灯りを置いて、その場面を返す"""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -452,6 +496,14 @@ def render_preview(out_dir: str, eye_z: float) -> None:
     # 強さ 3 は、肌が白く飛ばず鼻の下に影が出る見当 (確認の絵を見て決めた)
     bpy.context.active_object.data.energy = 3.0
     bpy.context.active_object.rotation_euler = (0.5, 0.1, 0.3)
+    return scene
+
+
+def render_preview(out_dir: str, eye_z: float) -> None:
+    """帽子をかぶった頭を、目の高さの正面・遊ぶ人の目の高さの正面と左右の斜め前・横・後ろと、全身を Cycles (CPU) で
+    描き、out_dir に buyer-<向き>.png を置く。目の高さの正面・遊ぶ人の目の高さの正面と斜めは、目元と口へ線を当てた
+    結果も出す"""
+    scene = setup_preview_render()
     floor_z = min(world_bounds(obj)[0].z for obj in bpy.data.objects if obj.type == "MESH" and obj.name != HAT_OBJECT_NAME)
     head_low, head_high = world_bounds(bpy.data.objects["headHDmale"])
     meter = (head_high.z - floor_z) / PREVIEW_BODY_HEIGHT_M
@@ -509,6 +561,152 @@ def export_glb(out_path: str) -> None:
     )
 
 
+def mpfb_service(module_suffix: str, name: str):
+    """拡張として入れた MPFB の、モジュール名が module_suffix で終わるモジュールの name を返す (拡張のモジュールは
+    bl_ext.<リポジトリ>.mpfb の下に入り、リポジトリの名前が入れ方で変わるため。MPFB の script_samples と同じ探し方)"""
+    for module_name in list(sys.modules):
+        if module_name.endswith(module_suffix):
+            return getattr(importlib.import_module(module_name), name)
+    raise SystemExit("MPFB module not found: " + module_suffix)
+
+
+def textured_material(name: str, image_path: str, alpha_clip: bool) -> bpy.types.Material:
+    """image_path の画像を色に貼った艶の少ない材質を作って返す。alpha_clip なら画像の透明度が REMADE_ALPHA_CUTOFF
+    未満の所を切り抜く (glTF の書き出しが alphaMode MASK と読む 1 - (透明度 < 境目) の形でつなぐ)"""
+    material = bpy.data.materials.new(name)
+    bsdf = principled_material(material)
+    bsdf.inputs["Roughness"].default_value = MATTE_ROUGHNESS
+    image = bpy.data.images.load(image_path)
+    image.pack()
+    nodes = material.node_tree.nodes
+    links = material.node_tree.links
+    texture_node = nodes.new("ShaderNodeTexImage")
+    texture_node.image = image
+    links.new(texture_node.outputs["Color"], bsdf.inputs["Base Color"])
+    if alpha_clip:
+        less = nodes.new("ShaderNodeMath")
+        less.operation = "LESS_THAN"
+        less.inputs[1].default_value = REMADE_ALPHA_CUTOFF
+        links.new(texture_node.outputs["Alpha"], less.inputs[0])
+        invert = nodes.new("ShaderNodeMath")
+        invert.operation = "SUBTRACT"
+        invert.inputs[0].default_value = 1.0
+        links.new(less.outputs["Value"], invert.inputs[1])
+        links.new(invert.outputs["Value"], bsdf.inputs["Alpha"])
+        # 髪・眉・まつ毛の板は裏からも見えるため両面にする
+        material.use_backface_culling = False
+    print("TEXTURE", name, image_path)
+    return material
+
+
+def lower_arms(rig: bpy.types.Object) -> None:
+    """骨 rig の左右の上腕を、真下から外へ REMADE_ARM_OPEN_DEG だけ開いた向きに回す (MPFB の体は腕を横に
+    伸ばした形で作られ、付属の立ち姿の型も腕を横に伸ばした形だけのため)"""
+    for side in ("L", "R"):
+        bone = rig.data.bones["upperarm01." + side]
+        rest_direction = (bone.tail_local - bone.head_local).normalized()
+        # 外へ開く向きは、横に伸ばした上腕の先が向く X の側
+        open_rad = math.radians(REMADE_ARM_OPEN_DEG)
+        target = mathutils.Vector((math.copysign(math.sin(open_rad), rest_direction.x), 0.0, -math.cos(open_rad)))
+        rest_basis = bone.matrix_local.to_3x3()
+        pose_bone = rig.pose.bones["upperarm01." + side]
+        pose_bone.rotation_mode = "QUATERNION"
+        pose_bone.rotation_quaternion = (
+            rest_basis.inverted() @ rest_direction.rotation_difference(target).to_matrix() @ rest_basis
+        ).to_quaternion()
+        print("ARM", side, "rest", tuple(round(value, 3) for value in rest_direction), "target",
+              tuple(round(value, 3) for value in target))
+    bpy.context.view_layer.update()
+
+
+def freeze_meshes(rig: bpy.types.Object) -> None:
+    """骨・隠す所の modifier (服の下の体と補助の形を消す mask) を含め、各メッシュを今の形で固め、骨を消す
+    (動かさない置き物のため。bake_standing_pose と同じ)"""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    for obj in [candidate for candidate in bpy.data.objects if candidate.type == "MESH"]:
+        print("MODIFIERS", obj.name, [(modifier.type, modifier.name) for modifier in obj.modifiers])
+        mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph), preserve_all_data_layers=True,
+                                               depsgraph=depsgraph)
+        world = obj.matrix_world.copy()
+        obj.modifiers.clear()
+        obj.data = mesh
+        obj.parent = None
+        obj.matrix_world = world
+        obj.vertex_groups.clear()
+        obj.shape_key_clear()
+    bpy.data.objects.remove(rig)
+
+
+def build_remade_buyer(assets_dir: str) -> None:
+    """MakeHuman の付属の素材のディレクトリ assets_dir から、作り直した買取業者を場面に作る (場面は空から始める)"""
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj)
+    human_service = mpfb_service("mpfb.services.humanservice", "HumanService")
+    macro = mpfb_service("mpfb.services.targetservice", "TargetService").get_default_macro_info_dict()
+    macro["gender"] = REMADE_GENDER
+    basemesh = human_service.create_human(macro_detail_dict=macro)
+    human_service.add_builtin_rig(basemesh, "default")
+    parts = {}
+    for name, mhclo, asset_type, image, alpha_clip in REMADE_PARTS:
+        part = human_service.add_mhclo_asset(os.path.join(assets_dir, mhclo), basemesh, asset_type=asset_type,
+                                             subdiv_levels=0)
+        part.name = name
+        parts[name] = (part, os.path.join(assets_dir, image), alpha_clip)
+    rig = next(obj for obj in bpy.data.objects if obj.type == "ARMATURE")
+    lower_arms(rig)
+    for obj in [candidate for candidate in bpy.data.objects if candidate.type == "MESH" and candidate != basemesh
+                and candidate.name not in parts]:
+        print("REMOVE helper object", obj.name)
+        bpy.data.objects.remove(obj)
+    freeze_meshes(rig)
+    basemesh.name = REMADE_BODY_NAME
+    # 材質は形を固めた後に作る (MPFB が素材を足す時に、どの物にも付いていない材質を消すため。CI で実測)
+    materials = [(basemesh, flat_material("skin", REMADE_SKIN_COLOR))] + [
+        (part, textured_material(name.lower(), image, alpha_clip)) for name, (part, image, alpha_clip) in parts.items()
+    ]
+    for obj, material in materials:
+        obj.data.materials.clear()
+        obj.data.materials.append(material)
+        for polygon in obj.data.polygons:
+            polygon.material_index = 0
+            polygon.use_smooth = True
+
+
+def render_remade_preview(out_dir: str) -> None:
+    """作り直した買取業者の顔の寄り・遊ぶ人の目の高さからの左右の斜め前・正面 3 m の全身を Cycles (CPU) で描き、
+    out_dir に buyer_remade-<向き>.png を置く (構図は Godot の撮影 scripts/dev/screenshot_props.gd に合わせる)"""
+    scene = setup_preview_render()
+    body_low, body_high = world_bounds(bpy.data.objects[REMADE_BODY_NAME])
+    eyes_low, eyes_high = world_bounds(bpy.data.objects["Eyes"])
+    meter = (body_high.z - body_low.z) / PREVIEW_BODY_HEIGHT_M
+    player_eye_z = body_low.z + PREVIEW_PLAYER_EYE_HEIGHT_M * meter
+    face = (eyes_low + eyes_high) * 0.5
+    bpy.ops.object.camera_add()
+    camera = bpy.context.active_object
+    scene.camera = camera
+    side = math.radians(PREVIEW_REMADE_SIDE_ANGLE_DEG)
+    face_side_m, face_front_m = PREVIEW_REMADE_FACE_OFFSET_M
+    for name, location, target, lens in (
+        ("buyer_remade-face.png", face + mathutils.Vector((face_side_m, -face_front_m, 0.0)) * meter, face,
+         PREVIEW_REMADE_LENS_MM),
+        ("buyer_remade-left.png", face + mathutils.Vector((-math.sin(side), -math.cos(side), 0.0))
+         * PREVIEW_REMADE_SIDE_DISTANCE_M * meter + mathutils.Vector((0.0, 0.0, player_eye_z - face.z)), face,
+         PREVIEW_REMADE_LENS_MM),
+        ("buyer_remade-right.png", face + mathutils.Vector((math.sin(side), -math.cos(side), 0.0))
+         * PREVIEW_REMADE_SIDE_DISTANCE_M * meter + mathutils.Vector((0.0, 0.0, player_eye_z - face.z)), face,
+         PREVIEW_REMADE_LENS_MM),
+        ("buyer_remade-stand.png",
+         mathutils.Vector((face.x, face.y - PREVIEW_REMADE_STAND_DISTANCE_M * meter, player_eye_z)),
+         mathutils.Vector((face.x, face.y, (body_low.z + body_high.z) * 0.5)), PREVIEW_REMADE_STAND_LENS_MM),
+    ):
+        camera.location = location
+        camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
+        camera.data.lens = lens
+        scene.render.filepath = os.path.join(out_dir, name)
+        bpy.ops.render.render(write_still=True)
+        print("PREVIEW", scene.render.filepath)
+
+
 def main() -> None:
     """引数の種類に合わせて読み込み・加工・書き出しを行う"""
     args = sys.argv[sys.argv.index("--") + 1:]
@@ -518,6 +716,8 @@ def main() -> None:
         assign_buyer_materials(args[2])
         eye_z = add_face_features()
         add_hat(eye_z)
+    elif kind == "buyer_remade":
+        build_remade_buyer(args[2])
     else:
         raise SystemExit("unknown kind: " + kind)
     dump_scene()
@@ -525,6 +725,8 @@ def main() -> None:
     print("EXPORTED", out_path)
     if kind == "buyer" and len(args) > 3:
         render_preview(args[3], eye_z)
+    if kind == "buyer_remade" and len(args) > 3:
+        render_remade_preview(args[3])
 
 
 main()

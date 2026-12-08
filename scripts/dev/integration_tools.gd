@@ -52,6 +52,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await IntegrationHudScript.run_all(checker, main, game_state)
 	await suite._verify_unowned_tool_and_shop_screen(main, game_state)
 	await suite._verify_dev_money_grant(main, game_state)
+	await suite._verify_dev_trader_look(main)
 	await suite._verify_buy_use_and_sell(main, game_state)
 	await suite._verify_empty_consumable(main, game_state)
 	await suite._verify_every_tool_once(main, game_state)
@@ -551,6 +552,48 @@ func _aim_at_floor_hairs(main: Node3D) -> bool:
 		)
 		>= 0
 	)
+
+
+## 開発者調整画面の買取業者の見た目の欄で、帽子の見た目と体ごと作り直した見た目を切り替えられ、切り替えても
+## 買取業者に話しかけて販売画面を開けるか (issue #157)。終わったら帽子の見た目に戻す
+func _verify_dev_trader_look(main: Node3D) -> void:
+	var panel: DevTuningPanel = main.dev_tuning_panel
+	var body_path: String = "Trader/Body"
+	_check(
+		panel.trader_look_option.item_count == MansionWorld.TRADER_LOOK_CAPTIONS.size()
+		and panel.trader_look_option.selected == MansionWorld.TraderLook.HAT
+		and main.mansion_world.get_trader_look() == MansionWorld.TraderLook.HAT,
+		"開発者調整画面に買取業者の見た目の欄があり、はじめは帽子の見た目",
+	)
+	await _checker._press_physical_key(KEY_F1)
+	panel.trader_look_option.select(MansionWorld.TraderLook.REMADE)
+	panel.trader_look_option.item_selected.emit(MansionWorld.TraderLook.REMADE)
+	await _checker.process_frame
+	var body: Node = main.mansion_world.get_node(body_path)
+	_check(
+		main.mansion_world.get_trader_look() == MansionWorld.TraderLook.REMADE
+		and body.find_child(MansionWorld.TRADER_HAIR_NODE, true, false) != null
+		and body.find_child(MansionWorld.TRADER_HAT_NODE, true, false) == null
+		and panel.visible,
+		"見た目の欄で「%s」を選ぶと、買取業者が髪のある作り直した体になり、画面は開いたまま"
+		% MansionWorld.TRADER_LOOK_CAPTIONS[MansionWorld.TraderLook.REMADE],
+	)
+	await _checker._press_physical_key(KEY_F1)
+	await _verify_talk_to_trader(main)
+	await _checker._press_physical_key(KEY_F1)
+	_check(panel.visible, "話しかけた後に F1 を押すと、開発者調整画面が開く")
+	panel.trader_look_option.select(MansionWorld.TraderLook.HAT)
+	panel.trader_look_option.item_selected.emit(MansionWorld.TraderLook.HAT)
+	await _checker.process_frame
+	_check(
+		main.mansion_world.get_node(body_path).find_child(
+			MansionWorld.TRADER_HAT_NODE, true, false
+		) != null,
+		"見た目の欄で「%s」に戻すと、買取業者が帽子をかぶった体に戻る"
+		% MansionWorld.TRADER_LOOK_CAPTIONS[MansionWorld.TraderLook.HAT],
+	)
+	await _checker._press_physical_key(KEY_F1)
+	_check(not panel.visible, "見た目を戻した後に F1 を押すと、開発者調整画面が閉じる")
 
 
 ## 買取業者の胸を狙うと売る操作が案内され、案内されたキーで販売画面を開けるか。

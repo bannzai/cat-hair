@@ -92,6 +92,12 @@
 - ライセンス: CC0 1.0 (配布ページの License(s) 欄)。クレジット表記は不要
 - 改変: 立って待つ動き (idol) の最初の形でメッシュを固めて骨を外し、顔・頭・耳・口・目の写真のテクスチャを単色に差し替えて glb に書き出した (`scripts/assets/convert_models.py`)。同梱の写真には実在の人の顔が写っているため、Steam で売る物に出さないよう差し替えた (issue #15)。単色の顔に唇の形を足し、頭の上と後ろの面を髪の色にした (issue #147)。頭の形に沿う中折れ帽 (変換の中で作った形。外の素材を使っていない) をかぶせて目元を隠し、目の穴を暗い色にした (issue #154)
 
+- ファイル: `models/buyer_remade.glb`
+- 素材名・作者: MakeHuman の付属の素材 (MakeHuman system assets の CC0 版) のうち、体 (base mesh)・目 low-poly と目の色 brown・眉 eyebrow001・まつ毛 eyelashes01・髪 short02・服 male_elegantsuit01・靴 shoes04 / MakeHuman Team。組み立てに Blender の拡張 MPFB 2.0.18 (MakeHuman Team。コードは GPL v3 で、ゲームには同梱しない) を使った
+- 入手 URL: https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html (`makehuman_system_assets_cc0.zip`)、https://github.com/makehumancommunity/mpfb2 (tag v2.0.18)
+- ライセンス: 素材は CC0 1.0 (配布ページの CC0 版の表記)。MPFB に同梱の画像・データは CC0 1.0 (MPFB の LICENSE.md の assets の項)。クレジット表記は不要
+- 改変: MPFB で男性の体を作って上の素材を着せ、腕を下ろした立ち姿で固め、glb に書き出した (`scripts/assets/convert_models.py` の `buyer_remade`。issue #157)。肌は MakeHuman の肌の画像を使わず、帽子の見た目の顔と同じ 1 色で塗った (顔の形はそのまま)。MakeHuman の肌の画像が実在の人の写真から作られたかを一次情報 (配布ページ・ライセンスの文書・MPFB の文書) で確かめられなかったため (issue #157)。目・眉・まつ毛・髪・服・靴の画像は 1 枚ずつ開き、人の顔や肌の写真が入っていないことを見た (目は眼球の描画、眉とまつ毛は線の描画、髪は髪の束、服と靴は布と革の面だけ)
+
 ## 布の素材 (テクスチャ)
 
 どの物に貼るかは `scripts/look/look_prototype_room.gd` を正とする。

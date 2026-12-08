@@ -184,6 +184,7 @@ func _ready() -> void:
 	dev_tuning_panel.comparison_requested.connect(_start_comparison)
 	dev_tuning_panel.return_requested.connect(_finish_comparison)
 	dev_tuning_panel.money_grant_requested.connect(_on_dev_money_granted)
+	dev_tuning_panel.trader_look_requested.connect(_on_dev_trader_look_requested)
 
 	look_room = LookPrototypeRoomScript.new()
 	look_room.name = "LookPrototypeRoom"
@@ -955,6 +956,13 @@ func _on_dev_tuning_applied(new_tuning: MansionTuning) -> void:
 func _on_dev_money_granted(amount: int) -> void:
 	if _game_state != null and _game_state.save_data.building_progress.add_money(amount):
 		_game_state.state_changed.emit()
+
+
+## 開発者調整画面で買取業者の見た目 look が選ばれた時に、通常の屋敷と、比較の最中なら見えている比較の屋敷の両方を替える
+func _on_dev_trader_look_requested(look: int) -> void:
+	mansion_world.set_trader_look(look as MansionWorld.TraderLook)
+	if comparison != null and comparison.world != null:
+		comparison.world.set_trader_look(look as MansionWorld.TraderLook)
 
 
 ## 通常の屋敷とその毛を保持したまま、選んだ比較用の屋敷を玄関から始める。
