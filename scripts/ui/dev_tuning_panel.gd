@@ -1,7 +1,7 @@
 class_name DevTuningPanel
 extends PanelContainer
 ## 開発者向けの調整値編集パネル。
-## 5 つの調整値を変更して屋敷を作り直す操作を提供する。
+## 5 つの調整値を変更して屋敷を作り直す操作と、屋敷を作り直さずに所持金を足す操作を提供する。
 
 ## 「屋敷を作り直す」押下時に現在の入力値から組み立てた調整値を通知する
 signal apply_requested(tuning: MansionTuning)
@@ -11,6 +11,8 @@ signal close_requested
 signal comparison_requested(mode: int)
 ## 比較を終えて元の屋敷へ戻る。
 signal return_requested
+## 所持金を足すボタンの押下時に、足す額 (円) を通知する
+signal money_grant_requested(amount: int)
 
 ## 開発者向け調整値データ型スクリプト
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
@@ -21,6 +23,9 @@ const HAIR_COUNT_ARROW_STEP: float = 100.0
 const ROOM_SIZE_ARROW_STEP: float = 0.5
 ## 部屋幅 (m) SpinBox の内部刻み (0.0 で連続値とし、コマンドライン引数や手入力の小数を丸めない)
 const ROOM_SIZE_VALUE_STEP: float = 0.0
+## 所持金を足すボタンの額 (円)。少ない額は掃除ロボット (1,500 円) や安い道具を数個買える額、多い額は一番高い道具
+## (scripts/tools/tool_catalog.gd の 100,000 円) を 1 回で買える額。ボタンの文字を「+N 万円」で出すため 1 万円の倍数にする
+const MONEY_GRANT_AMOUNTS: Array[int] = [10000, 100000]
 
 ## 毛の本数の入力欄
 var hair_count_spin: SpinBox = null
@@ -43,6 +48,10 @@ var comparison_mode: OptionButton
 var compare_button: Button
 ## 比較中だけ表示する通常プレイへの復帰ボタン。
 var return_button: Button
+## 所持金を足すボタンの行 (比較中は通常プレイの所持金を変えないよう隠す)
+var money_grant_row: HBoxContainer = null
+## 所持金を足すボタン (MONEY_GRANT_AMOUNTS と同じ並び)
+var money_grant_buttons: Array[Button] = []
 
 ## UI 構築済みフラグ (遅延構築の重複実行を防ぐ)
 var _built: bool = false
@@ -71,6 +80,7 @@ func set_comparing(active: bool) -> void:
 	_ensure_ui()
 	hair_count_spin.get_parent().visible = not active
 	apply_button.visible = not active
+	money_grant_row.visible = not active
 	return_button.visible = active
 
 
@@ -162,6 +172,22 @@ func _ensure_ui() -> void:
 		1.0,
 		float(MansionTuningScript.DEFAULT_ROOM_COUNT),
 	)
+
+	money_grant_row = HBoxContainer.new()
+	money_grant_row.name = "MoneyGrant"
+	money_grant_row.add_theme_constant_override("separation", 12)
+	content_box.add_child(money_grant_row)
+	var money_label: Label = Label.new()
+	money_label.text = "所持金を足す (屋敷はそのまま)"
+	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	money_grant_row.add_child(money_label)
+	for amount: int in MONEY_GRANT_AMOUNTS:
+		var grant_button: Button = Button.new()
+		grant_button.name = "MoneyGrant%dButton" % amount
+		grant_button.text = "+%d 万円" % int(amount / 10000.0)
+		grant_button.pressed.connect(func() -> void: money_grant_requested.emit(amount))
+		money_grant_row.add_child(grant_button)
+		money_grant_buttons.append(grant_button)
 
 	var comparison_row := HBoxContainer.new()
 	content_box.add_child(comparison_row)

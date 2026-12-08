@@ -51,6 +51,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	main.tools.set_rng_seed(TOOL_RNG_SEED)
 	await IntegrationHudScript.run_all(checker, main, game_state)
 	await suite._verify_unowned_tool_and_shop_screen(main, game_state)
+	await suite._verify_dev_money_grant(main, game_state)
 	await suite._verify_buy_use_and_sell(main, game_state)
 	await suite._verify_empty_consumable(main, game_state)
 	await suite._verify_every_tool_once(main, game_state)
@@ -149,6 +150,84 @@ func _verify_unowned_tool_and_shop_screen(main: Node3D, game_state: Node) -> voi
 		not main.tool_shop_panel.visible and main.player.controls_enabled and tools.enabled,
 		"T キーをもう一度押すと道具を買う画面が閉じ、操作が戻る",
 	)
+
+
+## 開発者調整画面の所持金を足すボタンで、屋敷を作り直さずに所持金と右下の表示が増え、足す前は買えなかった一番高い道具が
+## 道具を買う画面で買えるようになり、F5 で保存して読み込んだ後も足した額が残るか。0 円の状態から始め、終わったら 0 円に戻す
+func _verify_dev_money_grant(main: Node3D, game_state: Node) -> void:
+	var panel: DevTuningPanel = main.dev_tuning_panel
+	var priciest: Dictionary = {}
+	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
+		if priciest.is_empty() or int(tool_def["price"]) > int(priciest["price"]):
+			priciest = tool_def
+	var priciest_id: StringName = priciest["id"]
+	var granted_total: int = 0
+	for amount: int in DevTuningPanel.MONEY_GRANT_AMOUNTS:
+		granted_total += amount
+	_check(
+		granted_total >= int(priciest["price"]),
+		"所持金を足すボタンを全部押すと一番高い道具 (%s %d 円) を買える額になる" % [
+			priciest["name"], int(priciest["price"])
+		],
+	)
+	await _checker._press_physical_key(KEY_T)
+	_check(
+		game_state.get_money() == 0
+		and main.tool_shop_panel.get_tool_button(priciest_id).disabled,
+		"足す前 (0 円) は道具を買う画面で %s の買うボタンが押せない" % priciest["name"],
+	)
+	await _checker._press_physical_key(KEY_T)
+
+	var hairs_before: int = game_state.get_total_remaining_hairs()
+	await _checker._press_physical_key(KEY_F1)
+	var expected_money: int = 0
+	for index: int in range(panel.money_grant_buttons.size()):
+		panel.money_grant_buttons[index].pressed.emit()
+		await _checker.process_frame
+		expected_money += DevTuningPanel.MONEY_GRANT_AMOUNTS[index]
+		_check(
+			game_state.get_money() == expected_money
+			and main.look_hud.get_money_text()
+			== "所持金 %s 円" % MainScript.format_hair_count(expected_money)
+			and panel.visible,
+			"開発者調整画面の「%s」で所持金が %d 円になり、右下の表示が変わり、画面は開いたまま (表示: %s)" % [
+				panel.money_grant_buttons[index].text, expected_money, main.look_hud.get_money_text()
+			],
+		)
+	_check(
+		game_state.get_total_remaining_hairs() == hairs_before,
+		"所持金を足しても屋敷は作り直されず、残りの毛の本数が変わらない",
+	)
+	var progress: BuildingProgress = game_state.save_data.building_progress
+	_check(
+		not progress.add_money(0) and not progress.add_money(-1)
+		and game_state.get_money() == expected_money,
+		"0 円以下を足そうとしても所持金は変わらない",
+	)
+	panel.set_comparing(true)
+	var hidden_while_comparing: bool = not panel.money_grant_row.visible
+	panel.set_comparing(false)
+	_check(
+		hidden_while_comparing and panel.money_grant_row.visible,
+		"毛の描き方の比較中は所持金を足す行を隠し、通常プレイに戻ると出す",
+	)
+	await _checker._press_physical_key(KEY_F1)
+
+	await _checker._press_physical_key(KEY_T)
+	_check(
+		not main.tool_shop_panel.get_tool_button(priciest_id).disabled,
+		"所持金を足した後は道具を買う画面で %s の買うボタンが押せる" % priciest["name"],
+	)
+	await _checker._press_physical_key(KEY_T)
+
+	await _checker._press_physical_key(KEY_F5)
+	var saved: SaveData = SaveStorage.load_from_path(game_state.save_path)
+	_check(
+		saved != null and saved.building_progress.money == expected_money,
+		"足した所持金 %d 円が F5 で保存され、読み込んだ後も残る" % expected_money,
+	)
+	game_state.save_data.building_progress.money = 0
+	game_state.state_changed.emit()
 
 
 ## 道具を買い、選んで床の毛にかけると範囲の毛が減って取りこぼしが残り、跡と割合が出て、買取業者に売るとお金が増えるか

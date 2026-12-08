@@ -183,6 +183,7 @@ func _ready() -> void:
 	dev_tuning_panel.close_requested.connect(close_dev_panel)
 	dev_tuning_panel.comparison_requested.connect(_start_comparison)
 	dev_tuning_panel.return_requested.connect(_finish_comparison)
+	dev_tuning_panel.money_grant_requested.connect(_on_dev_money_granted)
 
 	look_room = LookPrototypeRoomScript.new()
 	look_room.name = "LookPrototypeRoom"
@@ -948,6 +949,12 @@ func _on_dev_tuning_applied(new_tuning: MansionTuning) -> void:
 	if _game_state != null:
 		_game_state.apply_tuning_and_rebuild(new_tuning, true)
 	close_dev_panel()
+
+
+## 開発者調整画面で所持金を足すボタンを押した時のハンドラ (画面は開いたまま。表示は state_changed で変わる)
+func _on_dev_money_granted(amount: int) -> void:
+	if _game_state != null and _game_state.save_data.building_progress.add_money(amount):
+		_game_state.state_changed.emit()
 
 
 ## 通常の屋敷とその毛を保持したまま、選んだ比較用の屋敷を玄関から始める。
