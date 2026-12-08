@@ -28,12 +28,6 @@ const TRADER_REMADE_PART_NAMES: Array[String] = [
 ]
 ## 作り直したモデルの肌の材質の名前 (convert_models.py の remade_skin_material が付ける名前)
 const TRADER_REMADE_SKIN_MATERIAL_NAME: String = "skin"
-## 作り直したモデルの肌の画像の一辺 (px。convert_models.py の REMADE_SKIN_TEXTURE_SIZE)。MakeHuman の写真由来かも
-## しれない肌の画像 (2048 四方) と取り違えていないことを、大きさと色の数で見分ける
-const TRADER_REMADE_SKIN_TEXTURE_SIZE: int = 1024
-## 肌の画像の色が、肌の色と唇の色を結ぶ線から外れてよい距離 (色の各成分は 0〜1)。画像を 8 bit (1/255 ≒ 0.004 刻み) で
-## 持つための丸めと、glb の取り込みでの画像の圧縮によるずれを許し、色の揃っていない画像 (写真の肌) は外れる幅
-const TRADER_REMADE_SKIN_COLOR_TOLERANCE: float = 0.02
 ## 買取業者に話しかけられる距離 (TRADER_RANGE_M) を持つメインシーンのスクリプト
 const MainScript := preload("res://scripts/main.gd")
 ## 遊ぶ人の目の高さ (EYE_HEIGHT_M) を持つスクリプト
@@ -97,10 +91,8 @@ func _check_trader_face_is_not_photo() -> void:
 	model.free()
 
 
-## 体ごと作り直した買取業者のモデルに、体・目・眉・まつ毛・髪・スーツ・靴があり、肌の画像が写真ではなく
-## 肌と唇の 2 色だけで作った画像か (issue #157。MakeHuman の肌の画像が実在の人の写真から作られたかを確かめられ
-## なかったため、肌に写真を貼らない)。2 色だけかは、画像の 1/8 の間隔の点の色が肌の色と唇の色のどちらか
-## (縁のなじみの中間色を含む) の線の上に乗るかで見る
+## 体ごと作り直した買取業者のモデルに、体・目・眉・まつ毛・髪・スーツ・靴があり、肌の材質が画像を持たない 1 色か
+## (issue #157。MakeHuman の肌の画像が実在の人の写真から作られたかを確かめられなかったため、肌に画像を貼らない)
 func _check_remade_trader_model() -> void:
 	var model: Node3D = TRADER_REMADE_SCENE.instantiate() as Node3D
 	var missing: Array[String] = []
@@ -122,44 +114,12 @@ func _check_remade_trader_model() -> void:
 			var material: StandardMaterial3D = mesh.surface_get_material(surface) as StandardMaterial3D
 			if material != null and material.resource_name == TRADER_REMADE_SKIN_MATERIAL_NAME:
 				skin = material
-	var image: Image = (
-		null if skin == null or skin.albedo_texture == null else skin.albedo_texture.get_image()
-	)
-	var off_line: int = -1
-	if image != null:
-		if image.is_compressed():
-			image.decompress()
-		off_line = 0
-		var step: int = maxi(1, image.get_width() / 8)
-		var first: Color = image.get_pixel(0, 0)
-		var colors: Array[Color] = [first]
-		for y: int in range(0, image.get_height(), step):
-			for x: int in range(0, image.get_width(), step):
-				var color: Color = image.get_pixel(x, y)
-				if not color.is_equal_approx(first) and colors.size() == 1:
-					colors.append(color)
-		# 2 色目が無ければ (唇が型の点に当たらなければ) 全部の点が 1 色で、写真ではない
-		for y: int in range(0, image.get_height(), step):
-			for x: int in range(0, image.get_width(), step):
-				var color: Color = image.get_pixel(x, y)
-				if colors.size() == 2 and not _on_segment(color, colors[0], colors[1]):
-					off_line += 1
-				elif colors.size() == 1 and not color.is_equal_approx(colors[0]):
-					off_line += 1
 	_check(
-		image != null and image.get_width() == TRADER_REMADE_SKIN_TEXTURE_SIZE and off_line == 0,
-		"作り直した買取業者の肌は、肌と唇の 2 色で作った %d 四方の画像 (写真ではない。大きさ %s・2 色の外の点 %d)"
-		% [TRADER_REMADE_SKIN_TEXTURE_SIZE, "無し" if image == null else str(image.get_width()), off_line],
+		skin != null and skin.albedo_texture == null,
+		"作り直した買取業者の肌の材質は画像を持たない 1 色 (材質 %s)"
+		% ["無し" if skin == null else "画像あり" if skin.albedo_texture != null else "1 色"],
 	)
 	model.free()
-
-
-## 色 color が、色 from と色 to を結ぶ線の上 (線からの距離が TRADER_REMADE_SKIN_COLOR_TOLERANCE 未満) にあるか
-func _on_segment(color: Color, from: Color, to: Color) -> bool:
-	var span: Vector3 = Vector3(to.r - from.r, to.g - from.g, to.b - from.b)
-	var offset: Vector3 = Vector3(color.r - from.r, color.g - from.g, color.b - from.b)
-	var ratio: float = clampf(offset.dot(span) / maxf(span.length_squared(), 0.000001), 0.0, 1.0)
-	return (offset - span * ratio).length() < TRADER_REMADE_SKIN_COLOR_TOLERANCE
 
 
 ## 開発者調整画面で作り直した見た目に切り替えると、体が作り直したモデルに替わり、髪を除いた背の高さが帽子の見た目と
@@ -174,9 +134,8 @@ func _check_remade_trader_placement() -> void:
 	var trader: Node3D = world.get_node("Trader") as Node3D
 	var body: Node3D = trader.get_node("Body") as Node3D
 	var hair: Node = body.find_child(MansionWorldScript.TRADER_HAIR_NODE, true, false)
-	var hat: Node = body.find_child(MansionWorldScript.TRADER_HAT_NODE, true, false)
 	_check(
-		hair != null and hat == null,
+		hair != null and body.find_child(MansionWorldScript.TRADER_HAT_NODE, true, false) == null,
 		"作り直した見た目に切り替えると、体が髪のある作り直したモデルに替わり、帽子が残らない",
 	)
 	var bounds: AABB = (

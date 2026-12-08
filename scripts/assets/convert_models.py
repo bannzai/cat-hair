@@ -13,7 +13,7 @@ AGENTS.md「検証方法」)。書き出した glb は assets/models/ に commit
   種類 buyer_remade: <.blend> を渡さず、入力に MakeHuman の付属の素材 (makehuman_system_assets_cc0.zip) を展開した
               ディレクトリを渡す。Blender の拡張 MPFB で、顔 (目・眉・まつ毛・鼻・口) の形から作られた男性の体に、髪・スーツ・
               靴を着せ、腕を下ろした立ち姿で固めて書き出す (買取業者を体ごと作り直した見た目。issue #157)。肌は写真の
-              画像を貼らず、単色の肌に唇の形だけ色を変えた画像を作って貼る (MakeHuman の肌の画像が実在の人の写真から
+              画像を貼らず、1 色で塗る (MakeHuman の肌の画像が実在の人の写真から
               作られたかを一次情報で確かめられなかったため。issue #157)。MPFB が Blender 4.2 以上を要るため、apt の
               Blender ではなく Blender の配布物で実行する (.github/workflows/convert-models.yml)
 読んだモデルの骨・メッシュ・材質・画像の一覧を標準出力に出す (ゲーム側の大きさを決める材料)。
@@ -138,13 +138,9 @@ REMADE_PARTS = (
 REMADE_BODY_NAME = "Body"
 # 体の macro (MPFB の 0〜1 の値)。gender 1.0 は男性、ほかは MPFB の既定 (0.5。平均の年齢・体格・背の高さ)
 REMADE_GENDER = 1.0
-# 肌と唇の色 (sRGB の 0〜1)。肌は帽子の見た目の顔 (FACE_SKIN_COLOR) と同じ、唇はその見た目の唇 (LIP_COLOR) と同じ
-# にし、2 つの見た目で肌の色が違って見えないようにする
+# 肌の色。帽子の見た目の顔 (FACE_SKIN_COLOR) と同じにし、2 つの見た目で肌の色が違って見えないようにする。肌は
+# MakeHuman の肌の画像 (写真が元でないと確かめられなかった) を使わず、この 1 色だけで塗る (issue #157 の条件)
 REMADE_SKIN_COLOR = FACE_SKIN_COLOR
-REMADE_LIP_COLOR = LIP_COLOR
-# 作る肌の画像の一辺 (px)。唇の型 (MPFB の data/textures/mpfb_lips.jpg。2048 四方) の半分で、唇の縁が話しかける
-# 距離で段々に見えない大きさ
-REMADE_SKIN_TEXTURE_SIZE = 1024
 # 腕を下ろす角度。上腕 (upperarm01) を、真下から外へこの角度 (度) だけ開いた向きにする (体の横に腕を下ろし、
 # スーツの袖が胴にめり込まない開き)
 REMADE_ARM_OPEN_DEG = 12.0
@@ -603,33 +599,6 @@ def textured_material(name: str, image_path: str, alpha_clip: bool) -> bpy.types
     return material
 
 
-def remade_skin_material() -> bpy.types.Material:
-    """単色の肌 (REMADE_SKIN_COLOR) に、MPFB の唇の型 (data/textures/mpfb_lips.jpg。体の UV で唇の所が白い画像) の
-    所だけ唇の色を混ぜた画像を作り、それを貼った肌の材質を返す (写真の肌の画像を使わないため)"""
-    mask = bpy.data.images.load(
-        mpfb_service("mpfb.services.locationservice", "LocationService").get_mpfb_data("textures/mpfb_lips.jpg"))
-    mask.scale(REMADE_SKIN_TEXTURE_SIZE, REMADE_SKIN_TEXTURE_SIZE)
-    mask_pixels = list(mask.pixels)
-    skin = bpy.data.images.new("skin", REMADE_SKIN_TEXTURE_SIZE, REMADE_SKIN_TEXTURE_SIZE)
-    pixels = []
-    for index in range(0, len(mask_pixels), 4):
-        weight = mask_pixels[index]
-        pixels.extend(REMADE_SKIN_COLOR[channel] * (1.0 - weight) + REMADE_LIP_COLOR[channel] * weight
-                      for channel in range(3))
-        pixels.append(1.0)
-    skin.pixels = pixels
-    skin.pack()
-    bpy.data.images.remove(mask)
-    material = bpy.data.materials.new("skin")
-    bsdf = principled_material(material)
-    bsdf.inputs["Roughness"].default_value = MATTE_ROUGHNESS
-    texture_node = material.node_tree.nodes.new("ShaderNodeTexImage")
-    texture_node.image = skin
-    material.node_tree.links.new(texture_node.outputs["Color"], bsdf.inputs["Base Color"])
-    print("SKIN generated", REMADE_SKIN_TEXTURE_SIZE)
-    return material
-
-
 def lower_arms(rig: bpy.types.Object) -> None:
     """骨 rig の左右の上腕を、真下から外へ REMADE_ARM_OPEN_DEG だけ開いた向きに回す (MPFB の体は腕を横に
     伸ばした形で作られ、付属の立ち姿の型も腕を横に伸ばした形だけのため)"""
@@ -692,7 +661,7 @@ def build_remade_buyer(assets_dir: str) -> None:
     freeze_meshes(rig)
     basemesh.name = REMADE_BODY_NAME
     # 材質は形を固めた後に作る (MPFB が素材を足す時に、どの物にも付いていない材質を消すため。CI で実測)
-    materials = [(basemesh, remade_skin_material())] + [
+    materials = [(basemesh, flat_material("skin", REMADE_SKIN_COLOR))] + [
         (part, textured_material(name.lower(), image, alpha_clip)) for name, (part, image, alpha_clip) in parts.items()
     ]
     for obj, material in materials:

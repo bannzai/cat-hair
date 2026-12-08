@@ -26,7 +26,7 @@ const FurnitureModels := preload("res://scripts/mansion/furniture_models.gd")
 ## 変換は scripts/assets/convert_models.py、出典は assets/CREDITS.md)。glTF の +Z に顔を向けて立つ
 const TRADER_SCENE: PackedScene = preload("res://assets/models/buyer.glb")
 ## 買取業者を体ごと作り直した見た目のモデル (MakeHuman の付属の CC0 の素材で、顔の形から作った人物。肌は写真を使わず
-## 単色に唇の色を足した画像。変換は scripts/assets/convert_models.py の buyer_remade、出典は assets/CREDITS.md)。
+## 1 色で塗る。変換は scripts/assets/convert_models.py の buyer_remade、出典は assets/CREDITS.md)。
 ## glTF の +Z に顔を向けて立つ
 const TRADER_REMADE_SCENE: PackedScene = preload("res://assets/models/buyer_remade.glb")
 
