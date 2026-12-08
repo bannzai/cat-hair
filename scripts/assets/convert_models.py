@@ -5,15 +5,18 @@ AGENTS.md「検証方法」)。書き出した glb は assets/models/ に commit
 使い方: blender -b [<.blend>] -P scripts/assets/convert_models.py -- <種類> <出力の glb> [<入力>...] [<確認の絵の出力先>]
   種類 buyer: <.blend> に NPC male Steve の steve_npc1.blend を渡し、入力に同じ zip を展開したディレクトリを渡す。
               顔と頭の写真のテクスチャを、写真でない単色に差し替える (Steam で売る物に実在の人の顔を出さないため。
-              issue #15 で決めた)。単色の顔に、白目と黒目・眉・鼻・唇の形と、頭の上と後ろの髪の色を足す (顔が単色の面に
-              見えたため。issue #147)。立ち姿の動き (idol) の最初の形でメッシュを固め、骨を外す (動かさない置き物のため)
+              issue #15 で決めた)。単色の顔に唇の形 (と出っ張りの足りない時は鼻) と、頭の上と後ろの髪の色を足し (顔が
+              単色の面に見えたため。issue #147)、つばを目の下まで下ろした帽子をかぶせて目元を隠す (単色の顔に貼った目と眉が
+              怖く見えたため。issue #154)。立ち姿の動き (idol) の最初の形でメッシュを固め、骨を外す (動かさない置き物のため)
               確認の絵の出力先のディレクトリを渡すと、書き出した後に顔と全身を Cycles で描いた PNG を置く (Godot の CI を
               待たずに形を目視するため)
 読んだモデルの骨・メッシュ・材質・画像の一覧を標準出力に出す (ゲーム側の大きさを決める材料)。
 """
+import math
 import os
 import sys
 
+import bmesh
 import bpy
 import mathutils
 
@@ -27,27 +30,58 @@ BUYER_TEXTURE_FILES = {
     "super arms 2": "arms2.png",
     "black fancy shoes.000": "shoes!.png",
 }
-# 写真の代わりに単色にする材質と色 (RGBA。sRGB の 0〜1)。肌は同じ zip の arms2.png の腕の肌に近い明るさの見当、
-# 目の材質 (eye.000) は白目の少し黄みのある白にし、黒目は下の IRIS_COLOR の形を前に重ねる
+# 写真の代わりに単色にする材質と色 (RGBA。sRGB の 0〜1)。肌は同じ zip の arms2.png の腕の肌に近い明るさの見当。
+# 目の材質 (eye.000) は、帽子のつばの陰に沈んだ目の穴に見える暗い肌の色にする (白目が見えると、つばの下から目だけが
+# 浮いて怖く見えるため。issue #154)
 FACE_SKIN_COLOR = (0.80, 0.62, 0.52, 1.0)
-SCLERA_COLOR = (0.90, 0.88, 0.84, 1.0)
+EYE_SHADE_COLOR = (0.20, 0.13, 0.10, 1.0)
 BUYER_FLAT_COLORS = {
     "headHDmale.000": FACE_SKIN_COLOR,
     "ear": FACE_SKIN_COLOR,
     "mouth2.000": FACE_SKIN_COLOR,
-    "eye.000": SCLERA_COLOR,
+    "eye.000": EYE_SHADE_COLOR,
 }
-# 顔に足す部位の材質と色。黒目は焦げ茶、髪と眉は黒に近い焦げ茶 (服の濃い灰と見分けられる暖色)、唇は肌より赤く暗い色
-IRIS_COLOR = (0.12, 0.07, 0.04, 1.0)
+# 顔に足す部位の材質と色。髪は黒に近い焦げ茶 (服の濃い灰と見分けられる暖色)、唇は肌より赤く暗い色
 HAIR_COLOR = (0.09, 0.06, 0.04, 1.0)
 LIP_COLOR = (0.62, 0.36, 0.32, 1.0)
 FACE_PART_COLORS = {
-    "iris": IRIS_COLOR,
     "hair": HAIR_COLOR,
     "lip": LIP_COLOR,
     "nose": FACE_SKIN_COLOR,
-    "sclera": SCLERA_COLOR,
 }
+# 帽子 (中折れ帽) の材質と色。フェルトの炭色と、つばの付け根に巻く黒に近い帯
+HAT_COLOR = (0.13, 0.13, 0.14, 1.0)
+HATBAND_COLOR = (0.035, 0.03, 0.025, 1.0)
+# 帽子の物の名前。Godot はこの名前のノードを背の高さの合わせから外す (scripts/mansion/mansion_world.gd の
+# TRADER_HAT_NODE。glTF のノードの名前に「.」を入れると Godot が書き換えるため、「.」を含めない)
+HAT_OBJECT_NAME = "Hat"
+# 帽子の寸法 (blend の単位。1 単位はおよそ 46 cm。上の HAIRLINE_* の説明)。
+# 帯の下端 (かぶる高さ) は目の中心から 0.06 上 (人の眉の上 1 cm ほど)。冠は頭のてっぺんより 0.04 (約 2 cm) 高くする
+HAT_BAND_RISE = 0.06
+HAT_CROWN_RISE = 0.04
+# 冠と頭の間の隙間 (約 0.5 cm)。頭の形に沿わせ、これより内に頭の頂点があればめり込みとして止める
+HAT_FIT_MARGIN = 0.01
+# 冠が頭から浮いて見えない上限 (帯の高さでの冠と頭の隙間。約 2.3 cm)
+HAT_MAX_GAP = 0.05
+# 帯の高さ (約 2.3 cm) と、冠からの帯の厚み
+HAT_BAND_HEIGHT = 0.05
+HAT_BAND_THICKNESS = 0.004
+# つばの幅と下がる角度 (度) は、前で広く深く下げ、後ろで狭く水平に近づける (中折れ帽のつばを前に折り下げた形)。
+# 前のつばの先は、目の中心より下 (下まぶたの高さ) まで下がり、目の高さから水平に見ても目の穴を隠す
+HAT_BRIM_WIDTH_FRONT = 0.16
+HAT_BRIM_WIDTH_BACK = 0.10
+HAT_BRIM_DROOP_FRONT_DEG = 32.0
+HAT_BRIM_DROOP_BACK_DEG = 4.0
+HAT_BRIM_THICKNESS = 0.012
+# 確認の絵で遊ぶ人の目の高さを決める値 (m)。scripts/player/first_person_player.gd の EYE_HEIGHT_M と
+# scripts/mansion/mansion_world.gd の TRADER_HEIGHT_M の写し。絵の構図にだけ使い、目元が隠れるかの判定は Godot の
+# selfcheck がゲームの値で行う
+PREVIEW_PLAYER_EYE_HEIGHT_M = 1.55
+PREVIEW_BODY_HEIGHT_M = 1.6
+# 冠とつばを周りに分ける数 (64 は、顔の寄りの撮影で冠の輪郭が角張って見えない数)
+HAT_SEGMENTS = 64
+# 冠の形を測る高さの段の数 (帯の高さから頭のてっぺんまで。頭の丸みに沿わせ、段の間で頭がはみ出さない数)
+HAT_CROWN_RINGS = 8
 # 頭の髪の生え際。目の中心の高さからの上げ幅と、顔の前の面 (目の前の端) からの奥行 (どちらも blend の単位。
 # 目の中心の間隔 0.136 が人の 6.3 cm に当たるため、1 単位はおよそ 46 cm)。額の生え際は、額の上の端の面
 # (目の中心から 0.11〜0.13 上。面の中心の高さを出して測った) を髪にする高さ、
@@ -159,9 +193,10 @@ def add_face_part(name: str, location: mathutils.Vector, scale: tuple, rotation:
     bpy.ops.object.shade_smooth()
 
 
-def add_face_features() -> None:
-    """単色の顔に、白目・黒目・眉・唇 (と出っ張りの足りない時は鼻) の形を足し、頭の上と後ろの面を髪の色にする。
-    位置は目の材質の物の範囲と、顔の前から当てた線で測った面から決める"""
+def add_face_features() -> float:
+    """単色の顔に、唇 (と出っ張りの足りない時は鼻) の形を足し、頭の上と後ろの面を髪の色にする。位置は目の材質の物の
+    範囲と、顔の前から当てた線で測った面から決める。目の中心の高さを返す。
+    目と眉の形は足さない (帽子のつばの陰に隠すため。issue #154)"""
     materials = {name: flat_material(name, color) for name, color in FACE_PART_COLORS.items()}
     eyes = sorted([obj for obj in bpy.data.objects if obj.type == "MESH" and obj.name.startswith("eye.")],
                   key=lambda obj: obj.location.x)
@@ -170,24 +205,6 @@ def add_face_features() -> None:
     eye_bounds = [world_bounds(eye) for eye in eyes]
     eye_z = sum((low.z + high.z) * 0.5 for low, high in eye_bounds) / 2.0
     face_front_y = min(low.y for low, _high in eye_bounds)
-    for index, (low, high) in enumerate(eye_bounds):
-        center = (low + high) * 0.5
-        height = high.z - low.z
-        # 目の物は顔の面より奥に沈んだ眼球で白目が見えないため、目の穴に白目の楕円の板を置き、その前に黒目を重ねる。
-        # 眼球の高さ (0.061。人の 2.8 cm) のままでは目が丸く大きく見えるため、白目は眼球の幅の 8.4 割・高さの 4 割
-        # (人の目の幅 2.4 cm・開いた高さ 1.1 cm の見当)、黒目は白目の高さより少し小さい径にする
-        socket_y = face_surface(center.x, center.z)[0].y
-        sclera_half_z = height * 0.2
-        add_face_part("sclera.%d" % index, mathutils.Vector((center.x, socket_y - 0.002, center.z)),
-                      ((high.x - low.x) * 0.42, 0.006, sclera_half_z), (0.0, 0.0, 0.0), materials["sclera"])
-        iris_radius = sclera_half_z * 0.95
-        add_face_part("iris.%d" % index, mathutils.Vector((center.x, socket_y - 0.007, center.z)),
-                      (iris_radius, 0.003, iris_radius), (0.0, 0.0, 0.0), materials["iris"])
-        # 眉は目の上の端から目の高さ分ほど上に、目の幅より少し長く置き、外側の端を少し下げる
-        brow_location, brow_normal = face_surface(center.x, high.z + height * 0.9)
-        add_face_part("brow.%d" % index, brow_location + brow_normal * 0.004,
-                      ((high.x - low.x) * 0.62, 0.006, 0.0065),
-                      (0.0, (-0.18 if center.x < 0.0 else 0.18), 0.0), materials["hair"])
     nose_profile = [face_surface(0.0, eye_z - step * 0.01)[0].y for step in range(3, 12)]
     protrusion = face_surface(0.0, eye_z)[0].y - min(nose_profile)
     print("FACE eye_z", round(eye_z, 4), "front_y", round(face_front_y, 4), "nose protrusion", round(protrusion, 4),
@@ -201,6 +218,7 @@ def add_face_features() -> None:
         add_face_part(name, mouth_location + mouth_normal * 0.003 + mathutils.Vector((0.0, 0.0, rise)), size,
                       (0.0, 0.0, 0.0), materials["lip"])
     paint_hair(materials["hair"], eye_z, face_front_y)
+    return eye_z
 
 
 def paint_hair(hair: bpy.types.Material, eye_z: float, face_front_y: float) -> None:
@@ -222,36 +240,232 @@ def paint_hair(hair: bpy.types.Material, eye_z: float, face_front_y: float) -> N
           tuple(round(axis, 4) for axis in high))
 
 
-def render_preview(out_dir: str) -> None:
-    """顔の寄り・全身・頭の横・頭の後ろを Cycles (CPU) で描き、out_dir に buyer-face.png・buyer-body.png・
-    buyer-head-side.png・buyer-head-back.png を置く"""
+def head_radius(center: mathutils.Vector, direction: mathutils.Vector, z: float) -> float:
+    """高さ z で、center の真上の軸から水平な向き direction に、頭 (帽子より前に置いた物) の外の面までの距離を返す。
+    外から軸へ線を当てて最初に当たる所を測り、当たらなければ 0"""
+    # 線を当て始める所は軸から 1 単位 (約 46 cm) 外。頭の半径 (約 0.2 単位) より十分外
+    hit, location, _normal, _index, _obj, _matrix = bpy.context.scene.ray_cast(
+        bpy.context.evaluated_depsgraph_get(), mathutils.Vector((center.x, center.y, z)) + direction * 1.0, -direction
+    )
+    if not hit:
+        return 0.0
+    return (location.xy - center.xy).length
+
+
+def hat_fit(eye_z: float) -> dict:
+    """帽子の冠を頭の形に沿わせる寸法を測って返す。冠の帯の下端の高さ (band_z)・冠の上端 (top_z)・軸の位置 (center)・
+    向きごとの段ごとの半径 (rings: [(高さ, [半径...])...])"""
+    band_z = eye_z + HAT_BAND_RISE
+    above = [obj.matrix_world @ vertex.co for obj in bpy.data.objects if obj.type == "MESH" for vertex in obj.data.vertices
+             if (obj.matrix_world @ vertex.co).z >= band_z]
+    center = mathutils.Vector(((min(p.x for p in above) + max(p.x for p in above)) * 0.5,
+                               (min(p.y for p in above) + max(p.y for p in above)) * 0.5, band_z))
+    head_top = max(p.z for p in above)
+    top_z = head_top + HAT_CROWN_RISE
+    directions = [mathutils.Vector((math.cos(2.0 * math.pi * i / HAT_SEGMENTS),
+                                    math.sin(2.0 * math.pi * i / HAT_SEGMENTS), 0.0)) for i in range(HAT_SEGMENTS)]
+    heights = [band_z + (head_top - band_z) * step / HAT_CROWN_RINGS for step in range(HAT_CROWN_RINGS)]
+    # 段ごとに、その高さから上で頭がいちばん張り出す所に隙間を足した半径にする (段の間で頭がはみ出さないため)
+    measured = [[head_radius(center, direction, z) for z in heights] for direction in directions]
+    base = [max(profile) + HAT_FIT_MARGIN for profile in measured]
+    # 隣の向きより大きく凹んだ所を均して、冠の輪郭を滑らかにする (均した値が測った値を下回る所は測った値)
+    base = [max(base[i], (base[i - 1] + base[i] + base[(i + 1) % HAT_SEGMENTS]) / 3.0) for i in range(HAT_SEGMENTS)]
+    # 冠は帯の高さの輪郭から上へ少しずつ細め (冠の肩で 0.88 倍)、頭の丸みには沿わせない (中折れ帽の冠の形)。
+    # 細めた半径より頭が張り出す段は、頭に隙間を足した半径まで広げる
+    shoulder_z = head_top + HAT_CROWN_RISE * 0.4
+    rings = []
+    for level, z in enumerate(heights):
+        rings.append((z, [max(base[i] * (1.0 - 0.12 * (z - band_z) / (shoulder_z - band_z)),
+                              max(measured[i][level:]) + HAT_FIT_MARGIN) for i in range(HAT_SEGMENTS)]))
+    # 頭のてっぺんより上は、帯の高さの輪郭を縮めた形で閉じる (冠の肩と天井)
+    for z, scale in ((shoulder_z, 0.88), (top_z, 0.62)):
+        rings.append((z, [radius * scale for radius in base]))
+    return {"band_z": band_z, "top_z": top_z, "center": center, "directions": directions, "rings": rings,
+            "band_head": [profile[0] for profile in measured]}
+
+
+def crown_radius_at(fit: dict, index: int, z: float) -> float:
+    """向き index・高さ z での冠の半径 (段の間は線で結ぶ)。冠の高さの外は 0"""
+    rings = fit["rings"]
+    for (low_z, low_radii), (high_z, high_radii) in zip(rings, rings[1:]):
+        if low_z <= z <= high_z:
+            return low_radii[index] + (high_radii[index] - low_radii[index]) * (z - low_z) / (high_z - low_z)
+    return 0.0
+
+
+def check_hat_fit(fit: dict) -> None:
+    """冠が頭にめり込まず (帯より上の頂点がどれも冠の内にある)、浮いていない (帯の高さで冠と頭の隙間が HAT_MAX_GAP
+    以下) かを確かめ、外れたら止める"""
+    center = fit["center"]
+    inside = 0
+    outside = []
+    for obj in [candidate for candidate in bpy.data.objects if candidate.type == "MESH"]:
+        for vertex in obj.data.vertices:
+            point = obj.matrix_world @ vertex.co
+            if point.z < fit["band_z"]:
+                continue
+            offset = point.xy - center.xy
+            index = int(round((math.atan2(offset.y, offset.x) % (2.0 * math.pi)) / (2.0 * math.pi) * HAT_SEGMENTS)) % HAT_SEGMENTS
+            # 向きの間の頂点は、両隣の向きの半径の小さい方と比べる
+            limit = min(crown_radius_at(fit, index, point.z),
+                        crown_radius_at(fit, (index + 1) % HAT_SEGMENTS, point.z),
+                        crown_radius_at(fit, index - 1, point.z))
+            if offset.length > limit:
+                outside.append((obj.name, round(offset.length - limit, 4)))
+            else:
+                inside += 1
+    gaps = [radius - head for radius, head in zip(fit["rings"][0][1], fit["band_head"]) if head > 0.0]
+    # はみ出した頂点は、ログで場所の見当が付く先頭の 10 個だけ出す
+    print("HAT fit inside", inside, "outside", outside[:10], "band gap min", round(min(gaps), 4), "max", round(max(gaps), 4),
+          "band_z", round(fit["band_z"], 4), "top_z", round(fit["top_z"], 4))
+    if outside:
+        raise SystemExit("hat crown cuts into the head at %d vertices" % len(outside))
+    if len(gaps) != HAT_SEGMENTS or max(gaps) > HAT_MAX_GAP:
+        raise SystemExit("hat crown floats off the head (gap %.4f, measured %d)" % (max(gaps), len(gaps)))
+
+
+def brim_shape(direction: mathutils.Vector) -> tuple:
+    """向き direction のつばの幅と下がる角度 (rad)。顔の前 (-Y) ほど広く深く下げる"""
+    front = max(0.0, -direction.y)
+    width = HAT_BRIM_WIDTH_BACK + (HAT_BRIM_WIDTH_FRONT - HAT_BRIM_WIDTH_BACK) * front
+    droop = HAT_BRIM_DROOP_BACK_DEG + (HAT_BRIM_DROOP_FRONT_DEG - HAT_BRIM_DROOP_BACK_DEG) * front
+    return width, math.radians(droop)
+
+
+def add_hat(eye_z: float) -> None:
+    """頭の形に沿う冠と、前を目の下まで折り下げたつばと、帯の帽子を 1 つの物 (HAT_OBJECT_NAME) として足す"""
+    fit = hat_fit(eye_z)
+    check_hat_fit(fit)
+    center = fit["center"]
+    directions = fit["directions"]
+    count = HAT_SEGMENTS
+    mesh = bpy.data.meshes.new(HAT_OBJECT_NAME)
+    hat = bpy.data.objects.new(HAT_OBJECT_NAME, mesh)
+    bpy.context.scene.collection.objects.link(hat)
+    for material in (flat_material("hat", HAT_COLOR), flat_material("hatband", HATBAND_COLOR)):
+        # 冠は 1 枚の面のため、内側から見ても描く (glTF の doubleSided。Godot は裏の面を描かない)
+        material.use_backface_culling = False
+        mesh.materials.append(material)
+    bm = bmesh.new()
+
+    def ring(z: float, radii: list, outward: float = 0.0) -> list:
+        """高さ z に、向きごとの半径 radii に outward を足した所へ頂点の輪を作り、頂点の一覧を返す"""
+        return [bm.verts.new(center.xy.to_3d() + directions[i] * (radii[i] + outward) + mathutils.Vector((0.0, 0.0, z)))
+                for i in range(count)]
+
+    def bridge(lower: list, upper: list, material_index: int) -> None:
+        """頂点の輪 lower と upper の間を、材質 material_index の滑らかな四角の面でつなぐ"""
+        for i in range(count):
+            face = bm.faces.new((lower[i], lower[(i + 1) % count], upper[(i + 1) % count], upper[i]))
+            face.material_index = material_index
+            face.smooth = True
+
+    crown = [ring(z, radii) for z, radii in fit["rings"]]
+    for lower, upper in zip(crown, crown[1:]):
+        bridge(lower, upper, 0)
+    top = bm.verts.new(mathutils.Vector((center.x, center.y, fit["top_z"] - 0.01)))
+    for i in range(count):
+        bm.faces.new((crown[-1][i], crown[-1][(i + 1) % count], top)).smooth = True
+    # 帯は冠の下端から HAT_BAND_HEIGHT の高さまで、冠より少し外に巻く
+    band_top_z = fit["band_z"] + HAT_BAND_HEIGHT
+    bridge(ring(fit["band_z"], fit["rings"][0][1], HAT_BAND_THICKNESS),
+           ring(band_top_z, [crown_radius_at(fit, i, band_top_z) for i in range(count)], HAT_BAND_THICKNESS), 1)
+    # つばは、冠の下端から外へ、上の面・先の縁・下の面を持つ厚みのある板にする (裏から見ても透けないため)。
+    # 中ほどの段を少し浅くし、先へ行くほど下がる反りを付ける
+    base = fit["rings"][0][1]
+    top_rings = []
+    for share, bend in ((0.0, 0.0), (0.5, 0.8), (1.0, 1.0)):
+        verts = []
+        for i in range(count):
+            width, droop = brim_shape(directions[i])
+            # 付け根は冠の面より 0.002 (約 1 mm) 内に入れ、冠とつばの間に隙間を見せない
+            verts.append(bm.verts.new(center.xy.to_3d() + directions[i] * (base[i] - 0.002 + width * share)
+                                      + mathutils.Vector((0.0, 0.0, fit["band_z"] - math.tan(droop) * width * share * bend))))
+        top_rings.append(verts)
+    bottom_rings = [[bm.verts.new(vert.co - mathutils.Vector((0.0, 0.0, HAT_BRIM_THICKNESS))) for vert in verts]
+                    for verts in top_rings]
+    for lower, upper in zip(top_rings, top_rings[1:]):
+        bridge(lower, upper, 0)
+    for lower, upper in zip(bottom_rings, bottom_rings[1:]):
+        bridge(lower, upper, 0)
+    bridge(bottom_rings[-1], top_rings[-1], 0)
+    bridge(bottom_rings[0], top_rings[0], 0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    bpy.context.view_layer.update()
+    low, high = world_bounds(hat)
+    print("HAT bounds", tuple(round(axis, 4) for axis in low), tuple(round(axis, 4) for axis in high))
+
+
+def eye_points() -> list:
+    """目の穴 (目の材質の物) ごとの、前の面の中心と上下左右の端の点 (目元が隠れるかを確かめる所)"""
+    points = []
+    for eye in [obj for obj in bpy.data.objects if obj.type == "MESH" and obj.name.startswith("eye.")]:
+        low, high = world_bounds(eye)
+        middle = (low + high) * 0.5
+        for dx, dz in ((0.0, 0.0), (0.0, 1.0), (0.0, -1.0), (-1.0, 0.0), (1.0, 0.0)):
+            points.append(("%s(%+d,%+d)" % (eye.name, dx, dz),
+                           mathutils.Vector((middle.x + (high.x - low.x) * 0.5 * dx, low.y,
+                                             middle.z + (high.z - low.z) * 0.5 * dz))))
+    return points
+
+
+def report_occlusion(name: str, camera: mathutils.Vector) -> None:
+    """カメラの位置から目元の各点と口へ線を当て、最初に当たった物の名前を出す (目元は帽子、口は唇か顔に当たるのが狙い。
+    Godot の selfcheck が遊ぶ人の目の位置から同じことを確かめる)"""
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    for label, point in eye_points() + [("lip", bpy.data.objects["lip.upper"].location)]:
+        direction = point - camera
+        hit, _location, _normal, _index, obj, _matrix = bpy.context.scene.ray_cast(
+            depsgraph, camera, direction.normalized(), distance=direction.length + 0.01
+        )
+        print("OCCLUSION", name, label, obj.name if hit else None)
+
+
+def render_preview(out_dir: str, eye_z: float) -> None:
+    """帽子をかぶった頭を、目の高さの正面・遊ぶ人の目の高さの正面と左右の斜め前・横・後ろと、全身を Cycles (CPU) で
+    描き、out_dir に buyer-<向き>.png を置く。目の高さの正面・遊ぶ人の目の高さの正面と斜めは、目元と口へ線を当てた
+    結果も出す"""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     # 32 は肌と髪の面の粒が目視の邪魔にならず、ランナーで 1 枚 1 分以内に描ける見当
     scene.cycles.samples = 32
-    # 640 四方は、顔の寄りで目・眉・唇の形が見分けられ、4 枚を描く時間がランナーで数分に収まる大きさ
+    # 640 四方は、顔の寄りで唇と帽子の形が見分けられ、7 枚を描く時間がランナーで数分に収まる大きさ
     scene.render.resolution_x = 640
     scene.render.resolution_y = 640
     scene.render.resolution_percentage = 100
+    # 灯りは真上に近い前から当てる (屋敷の天井の灯りの見当。つばの陰が顔に落ちるかを見る)
     bpy.ops.object.light_add(type="SUN", location=(1.0, -3.0, 4.0))
-    # 強さ 3 と向きは、顔の前の左上から当て、肌が白く飛ばず目の穴と鼻の下に影が出る見当 (確認の絵を見て決めた)
+    # 強さ 3 は、肌が白く飛ばず鼻の下に影が出る見当 (確認の絵を見て決めた)
     bpy.context.active_object.data.energy = 3.0
-    bpy.context.active_object.rotation_euler = (0.9, 0.2, 0.3)
+    bpy.context.active_object.rotation_euler = (0.5, 0.1, 0.3)
+    floor_z = min(world_bounds(obj)[0].z for obj in bpy.data.objects if obj.type == "MESH" and obj.name != HAT_OBJECT_NAME)
     head_low, head_high = world_bounds(bpy.data.objects["headHDmale"])
-    face_target = mathutils.Vector(((head_low.x + head_high.x) * 0.5, head_low.y, (head_low.z + head_high.z) * 0.5))
+    meter = (head_high.z - floor_z) / PREVIEW_BODY_HEIGHT_M
+    player_eye_z = floor_z + PREVIEW_PLAYER_EYE_HEIGHT_M * meter
+    face = mathutils.Vector(((head_low.x + head_high.x) * 0.5, head_low.y, eye_z - 0.05))
     bpy.ops.object.camera_add()
     camera = bpy.context.active_object
     scene.camera = camera
-    for name, target, offset, lens in (
-        ("buyer-face.png", face_target, mathutils.Vector((0.25, -1.1, 0.05)), 85.0),
-        ("buyer-body.png", mathutils.Vector((0.0, 0.0, 1.7)), mathutils.Vector((1.2, -6.0, 0.2)), 50.0),
-        ("buyer-head-side.png", face_target, mathutils.Vector((1.2, -0.3, 0.1)), 85.0),
-        ("buyer-head-back.png", face_target, mathutils.Vector((-0.5, 1.2, 0.5)), 85.0),
+    side = math.radians(45.0)
+    for name, location, target, lens in (
+        ("buyer-face.png", mathutils.Vector((face.x + 0.2, face.y - 1.2, eye_z)), face, 70.0),
+        ("buyer-talk.png", mathutils.Vector((face.x, face.y - 2.0 * meter, player_eye_z)), face, 120.0),
+        ("buyer-left.png", face + mathutils.Vector((-math.sin(side), -math.cos(side), 0.0)) * 1.0 * meter
+         + mathutils.Vector((0.0, 0.0, player_eye_z - face.z)), face, 85.0),
+        ("buyer-right.png", face + mathutils.Vector((math.sin(side), -math.cos(side), 0.0)) * 1.0 * meter
+         + mathutils.Vector((0.0, 0.0, player_eye_z - face.z)), face, 85.0),
+        ("buyer-head-side.png", face + mathutils.Vector((1.3, 0.25, 0.05)), face + mathutils.Vector((0.0, 0.25, 0.0)), 70.0),
+        ("buyer-head-back.png", face + mathutils.Vector((-0.5, 1.4, 0.5)), face + mathutils.Vector((0.0, 0.25, 0.0)), 70.0),
+        ("buyer-body.png", mathutils.Vector((1.2, -6.0, 1.9)), mathutils.Vector((0.0, 0.0, 1.7)), 50.0),
     ):
-        camera.location = target + offset
+        camera.location = location
         camera.rotation_euler = (target - camera.location).to_track_quat("-Z", "Y").to_euler()
         camera.data.lens = lens
+        if name in ("buyer-face.png", "buyer-talk.png", "buyer-left.png", "buyer-right.png"):
+            report_occlusion(name, location)
         scene.render.filepath = os.path.join(out_dir, name)
         bpy.ops.render.render(write_still=True)
         print("PREVIEW", scene.render.filepath)
@@ -291,14 +505,15 @@ def main() -> None:
     if kind == "buyer":
         bake_standing_pose()
         assign_buyer_materials(args[2])
-        add_face_features()
+        eye_z = add_face_features()
+        add_hat(eye_z)
     else:
         raise SystemExit("unknown kind: " + kind)
     dump_scene()
     export_glb(out_path)
     print("EXPORTED", out_path)
     if kind == "buyer" and len(args) > 3:
-        render_preview(args[3])
+        render_preview(args[3], eye_z)
 
 
 main()
