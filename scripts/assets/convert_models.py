@@ -671,7 +671,7 @@ def build_remade_buyer(assets_dir: str) -> None:
         part = human_service.add_mhclo_asset(os.path.join(assets_dir, mhclo), basemesh, asset_type=asset_type,
                                              subdiv_levels=0)
         part.name = name
-        parts[name] = (part, textured_material(name.lower(), os.path.join(assets_dir, image), alpha_clip))
+        parts[name] = (part, os.path.join(assets_dir, image), alpha_clip)
     rig = next(obj for obj in bpy.data.objects if obj.type == "ARMATURE")
     lower_arms(rig)
     for obj in [candidate for candidate in bpy.data.objects if candidate.type == "MESH" and candidate != basemesh
@@ -680,7 +680,11 @@ def build_remade_buyer(assets_dir: str) -> None:
         bpy.data.objects.remove(obj)
     freeze_meshes(rig)
     basemesh.name = REMADE_BODY_NAME
-    for obj, material in [(basemesh, remade_skin_material())] + list(parts.values()):
+    # 材質は形を固めた後に作る (MPFB が素材を足す時に、どの物にも付いていない材質を消すため。CI で実測)
+    materials = [(basemesh, remade_skin_material())] + [
+        (part, textured_material(name.lower(), image, alpha_clip)) for name, (part, image, alpha_clip) in parts.items()
+    ]
+    for obj, material in materials:
         obj.data.materials.clear()
         obj.data.materials.append(material)
         for polygon in obj.data.polygons:
