@@ -70,8 +70,10 @@ const SelfcheckFloorDig := preload("res://scripts/dev/selfcheck_floor_dig.gd")
 const SelfcheckLowObjectFur := preload("res://scripts/dev/selfcheck_low_object_fur.gd")
 ## 落ちた毛の横への流れ・物の上の毛・床のむらの強さの検証
 const SelfcheckHairSpread := preload("res://scripts/dev/selfcheck_hair_spread.gd")
-## 形を自作する物 (上着の縁取り・ニットの縁・ハンガーのフック) の形の検証 (issue #147)
+## 形を自作する物 (足した形が毛を覆わないこと・上着の縁取り・ニットの縁・ハンガーのフック) の形の検証 (issue #147・#152)
 const SelfcheckObjectShapes := preload("res://scripts/dev/selfcheck_object_shapes.gd")
+## 断面を掃いてメッシュを作る SweptMesh の境界 (空・断面 1 つ・基準と平行に近い向き) の検証 (issue #152)
+const SelfcheckSweptMesh := preload("res://scripts/dev/selfcheck_swept_mesh.gd")
 
 
 ## 検証をすべて実行して終える
@@ -103,6 +105,7 @@ func _initialize() -> void:
 	SelfcheckFloorDrift.run_all(self)
 	SelfcheckHairSpread.run_all(self)
 	SelfcheckObjectShapes.run_all(self)
+	SelfcheckSweptMesh.run_all(self)
 	await SelfcheckFloorDig.run_all(self)
 	await SelfcheckLowObjectFur.run_all(self)
 	await SelfcheckHairBudget.run_all(self)

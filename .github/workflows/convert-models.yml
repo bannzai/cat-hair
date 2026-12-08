@@ -8,6 +8,8 @@ on:
     branches-ignore: [main]
     paths:
       - scripts/assets/convert_models.py
+      - scripts/assets/face_rules.py
+      - scripts/assets/test_face_rules.py
       - .github/workflows/convert-models.yml
   workflow_dispatch:
 
@@ -26,6 +28,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # 顔の加工の判定 (髪の生え際・鼻を足すか) は Blender を使わないため、Blender を入れる前にランナーの Python で確かめる
+      - name: Test face rules
+        run: python3 -m unittest -v scripts/assets/test_face_rules.py
       - name: Install Blender and archivers
         run: |
           sudo apt-get update
