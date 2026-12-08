@@ -107,9 +107,10 @@ func _check_remade_trader_model() -> void:
 	_check(missing.is_empty(), "作り直した買取業者に体と顔の部品と服がある (無い物: %s)" % ", ".join(missing))
 	var skin: StandardMaterial3D = null
 	var body: Node = model.find_child("Body", true, false)
-	var body_meshes: Array[Node] = (
-		[] if body == null else [body] + body.find_children("*", "MeshInstance3D", true, false)
-	)
+	var body_meshes: Array[Node] = []
+	if body != null:
+		body_meshes.append(body)
+		body_meshes.append_array(body.find_children("*", "MeshInstance3D", true, false))
 	for mesh_node: Node in body_meshes:
 		if not mesh_node is MeshInstance3D:
 			continue
