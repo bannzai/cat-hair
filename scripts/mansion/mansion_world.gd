@@ -62,9 +62,12 @@ const SIGN_FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
 const TRADER_WEST_OFFSET_M: float = 0.8
 ## 買取業者を立たせる所の、最初の部屋の南の壁 (屋敷の外に面した裏口の側) からの距離 (m)。
 const TRADER_SOUTH_OFFSET_M: float = 0.22
-## 買取業者の背の高さ (m。頭の上まで)。人の背の高さの見当で、札がプレイヤーの目線より少し上に来る高さ。
-## 買取業者のモデルは、全身の範囲の高さがこの値になるよう縦横の釣り合いを保って縮める
+## 買取業者の背の高さ (m。頭の上まで。帽子は含めない)。人の背の高さの見当で、札がプレイヤーの目線より少し上に来る高さ。
+## 買取業者のモデルは、帽子を除いた全身の範囲の高さがこの値になるよう縦横の釣り合いを保って縮める
 const TRADER_HEIGHT_M: float = 1.6
+## 買取業者のモデルの帽子のノードの名前 (scripts/assets/convert_models.py の HAT_OBJECT_NAME)。背の高さと立つ位置の
+## 合わせから外す (帽子の分で体が縮まず、つばの分で体が後ろへずれないため。issue #154)
+const TRADER_HAT_NODE: String = "Hat"
 
 ## 買取業者を狙える範囲と足元に毛を置かない範囲の半幅 (m)。
 const TRADER_HALF_SIZE := Vector2(0.28, 0.16)
@@ -84,6 +87,8 @@ var _lights_root: Node3D = null
 var _layout: MansionLayout = null
 ## 裏口に来る買取業者 (物の数・毛の除外範囲に数えないよう、物とは別の親に置く。衝突体は持たない)
 var _trader: Node3D = null
+## 買取業者の足元から帽子のてっぺんまでの高さ (m。照準を当てる範囲の高さ)
+var _trader_top_m: float = TRADER_HEIGHT_M
 
 ## 床メッシュ用マテリアル (フローリング調)
 var _material_floor: StandardMaterial3D = null
@@ -163,10 +168,10 @@ func get_trader_position() -> Vector3:
 func intersect_trader(from: Vector3, direction: Vector3) -> Variant:
 	if _trader == null:
 		return null
-	# 体のモデルは頭のてっぺんを TRADER_HEIGHT_M に合わせてあり、上に 1 cm の余裕を取る。
+	# 帽子のてっぺんの上に 1 cm の余裕を取る。
 	var bounds: AABB = AABB(
 		_trader.global_position - Vector3(TRADER_HALF_SIZE.x, 0.0, TRADER_HALF_SIZE.y),
-		Vector3(TRADER_HALF_SIZE.x * 2, TRADER_HEIGHT_M + 0.01, TRADER_HALF_SIZE.y * 2)
+		Vector3(TRADER_HALF_SIZE.x * 2, _trader_top_m + 0.01, TRADER_HALF_SIZE.y * 2)
 	)
 	return bounds.intersects_ray(from, direction)
 
@@ -216,18 +221,20 @@ func _build_trader(layout: MansionLayout) -> void:
 	_trader.add_child(sign_label)
 
 
-## 買取業者の体 (TRADER_SCENE のモデル) を、足元の中心を原点に、背の高さを TRADER_HEIGHT_M にし、顔を部屋の中
-## (北。局所の -Z) へ向けて trader の子に置く。札と同じ向きにし、部屋の中から近づくプレイヤーに正面が見えるようにする
+## 買取業者の体 (TRADER_SCENE のモデル) を、帽子を除いた足元の中心を原点に、帽子を除いた背の高さを TRADER_HEIGHT_M
+## にし、顔を部屋の中 (北。局所の -Z) へ向けて trader の子に置き、帽子のてっぺんの高さを _trader_top_m に覚える。
+## 札と同じ向きにし、部屋の中から近づくプレイヤーに正面が見えるようにする
 func _build_trader_body(trader: Node3D) -> void:
 	var body: Node3D = Node3D.new()
 	body.name = "Body"
 	trader.add_child(body)
 	var model: Node3D = TRADER_SCENE.instantiate() as Node3D
-	var bounds: AABB = FurnitureModels.merged_mesh_aabb(model)
+	var bounds: AABB = FurnitureModels.merged_mesh_aabb(model, TRADER_HAT_NODE)
 	model.position = -FurnitureModels.bottom_center(bounds)
 	body.add_child(model)
 	# モデルは glTF の +Z に顔を向けるため、Y 軸で半回転して局所の -Z へ向ける
 	body.basis = Basis(Vector3.UP, PI).scaled(Vector3.ONE * (TRADER_HEIGHT_M / bounds.size.y))
+	_trader_top_m = (body.transform * FurnitureModels.merged_mesh_aabb(body)).end.y
 
 
 ## 構築済みの部屋ノード数を返す
@@ -276,6 +283,7 @@ func _clear_children() -> void:
 	_hair_field = null
 	_lights_root = null
 	_trader = null
+	_trader_top_m = TRADER_HEIGHT_M
 	_layout = null
 
 

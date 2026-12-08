@@ -23,6 +23,15 @@ const CAT_CAMERA_DISTANCE_M: float = 0.75
 const TRADER_FACE_DISTANCE_M: float = 0.55
 ## 買取業者の顔の高さ (背の高さに対する比率。目の高さの見当)
 const TRADER_FACE_HEIGHT_RATIO: float = 0.93
+## 買取業者を左右の斜め前から撮るカメラの、立つ位置からの水平距離 (m)。西の壁 (立つ位置から 0.8 m) の内側に
+## カメラが収まり、話しかける距離 (main.TRADER_RANGE_M) の内側の距離
+const TRADER_SIDE_DISTANCE_M: float = 1.0
+## 買取業者を左右の斜め前から撮る向きの、正面からの角度 (度)
+const TRADER_SIDE_ANGLE_DEG: float = 45.0
+## 買取業者の全身を正面から撮るカメラの、立つ位置からの水平距離 (m)。部屋の中から近づく時に全身が目に入る距離
+const TRADER_STAND_DISTANCE_M: float = 3.0
+## 遊ぶ人の目の高さ (EYE_HEIGHT_M)。斜めと全身の絵は、遊ぶ人が立って見る高さから撮る
+const FirstPersonPlayerScript := preload("res://scripts/player/first_person_player.gd")
 ## 物の作り込んだ所 (上着の前・ニットの縁・カーペットの房) を寄って撮るカメラの、狙う所からの距離 (m)。
 ## 毛が浮いていないか・埋まっていないかが見える大きさに写る距離
 const CLOSE_UP_DISTANCE_M: float = 0.75
@@ -87,7 +96,7 @@ static func _aim_at_cat(camera: Camera3D, cat: Node3D) -> void:
 	camera.look_at(center)
 
 
-## 買取業者の顔を正面の少し横から撮る
+## 買取業者の顔を正面の少し横から撮り、左右の斜め前と、正面の離れた所からの全身を撮る
 static func _capture_trader(main: Node3D, camera: Camera3D, snapshot: Callable) -> String:
 	var face: Vector3 = (
 		main.mansion_world.get_trader_position()
@@ -98,6 +107,22 @@ static func _capture_trader(main: Node3D, camera: Camera3D, snapshot: Callable) 
 	camera.look_at(face)
 	if not await snapshot.call(main, "tmp/screenshot-prop-trader-face.png"):
 		return "買取業者の顔を撮れない"
+	var trader: Vector3 = main.mansion_world.get_trader_position()
+	var eye: Vector3 = Vector3.UP * FirstPersonPlayerScript.EYE_HEIGHT_M
+	# 左右の斜め前から、遊ぶ人の目の高さで顔を狙う (目元が帽子に隠れるかを向きを変えて見るため。issue #154)
+	for side: String in ["left", "right"]:
+		var angle: float = deg_to_rad(TRADER_SIDE_ANGLE_DEG) * (1.0 if side == "left" else -1.0)
+		camera.global_position = (
+			trader + eye + Vector3.FORWARD.rotated(Vector3.UP, angle) * TRADER_SIDE_DISTANCE_M
+		)
+		camera.look_at(face)
+		if not await snapshot.call(main, "tmp/screenshot-prop-trader-%s.png" % side):
+			return "買取業者を %s の斜め前から撮れない" % side
+	# 正面の離れた所から、遊ぶ人の目の高さで全身を撮る
+	camera.global_position = trader + eye + Vector3.FORWARD * TRADER_STAND_DISTANCE_M
+	camera.look_at(trader + Vector3.UP * MansionWorld.TRADER_HEIGHT_M * 0.5)
+	if not await snapshot.call(main, "tmp/screenshot-prop-trader-stand.png"):
+		return "買取業者の全身を撮れない"
 	return ""
 
 
