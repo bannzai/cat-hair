@@ -90,7 +90,7 @@
 - 素材名・作者: NPC male Steve / supersteve (OpenGameArt)
 - 入手 URL: https://opengameart.org/content/npc-male-steve (`steve_npc1.zip` の `steve_npc1.blend` と服・腕・靴のテクスチャ)
 - ライセンス: CC0 1.0 (配布ページの License(s) 欄)。クレジット表記は不要
-- 改変: 立って待つ動き (idol) の最初の形でメッシュを固めて骨を外し、顔・頭・耳・口・目の写真のテクスチャを単色に差し替えて glb に書き出した (`scripts/assets/convert_models.py`)。同梱の写真には実在の人の顔が写っているため、Steam で売る物に出さないよう差し替えた (issue #15)。単色の顔に白目と黒目・眉・唇の形を足し、頭の上と後ろの面を髪の色にした (issue #147)
+- 改変: 立って待つ動き (idol) の最初の形でメッシュを固めて骨を外し、顔・頭・耳・口・目の写真のテクスチャを単色に差し替えて glb に書き出した (`scripts/assets/convert_models.py`)。同梱の写真には実在の人の顔が写っているため、Steam で売る物に出さないよう差し替えた (issue #15)。単色の顔に唇の形を足し、頭の上と後ろの面を髪の色にした (issue #147)。頭の形に沿う中折れ帽 (変換の中で作った形。外の素材を使っていない) をかぶせて目元を隠し、目の穴を暗い色にした (issue #154)
 
 ## 布の素材 (テクスチャ)
 

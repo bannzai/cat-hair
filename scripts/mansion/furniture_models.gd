@@ -47,13 +47,17 @@ static func bottom_center(bounds: AABB) -> Vector3:
 
 
 ## root の下の全部の MeshInstance3D のメッシュの範囲を、root の局所座標で合わせた箱を返す (root がツリーの外でも測れる)。
+## excluded_name を渡すと、その名前のノードのメッシュを除く (既定の空文字は何も除かない)。
 ## メッシュが 1 つも無い時は大きさ 0 の箱
-static func merged_mesh_aabb(root: Node3D) -> AABB:
+static func merged_mesh_aabb(root: Node3D, excluded_name: String = "") -> AABB:
 	var merged: AABB = AABB()
 	var found: bool = false
 	for mesh_node: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance: MeshInstance3D = mesh_node as MeshInstance3D
-		if mesh_instance.mesh == null:
+		if (
+			mesh_instance.mesh == null
+			or (not excluded_name.is_empty() and mesh_instance.name == excluded_name)
+		):
 			continue
 		var bounds: AABB = transform_to_ancestor(mesh_instance, root) * mesh_instance.mesh.get_aabb()
 		merged = merged.merge(bounds) if found else bounds
