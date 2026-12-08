@@ -71,10 +71,13 @@ static func lathe(
 
 
 ## 中心の並び centers と半径 radii の各区間を、通る点を変えずに steps 個に分けて滑らかにつないだ並び
-## ([中心の並び, 半径の並び])。断面の数が少ない所で輪郭が角張って見えないようにする (Catmull-Rom の補間)
+## ([中心の並び, 半径の並び])。断面の数が少ない所で輪郭が角張って見えないようにする (Catmull-Rom の補間)。
+## 空の並びには空の並びを返す
 static func smoothed(centers: Array[Vector3], radii: Array[Vector2], steps: int) -> Array:
 	var out_centers: Array[Vector3] = []
 	var out_radii: Array[Vector2] = []
+	if centers.is_empty():
+		return [out_centers, out_radii]
 	var last: int = centers.size() - 1
 	for index: int in range(last):
 		var p0: int = maxi(index - 1, 0)

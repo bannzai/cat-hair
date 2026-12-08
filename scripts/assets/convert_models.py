@@ -27,6 +27,10 @@ import bmesh
 import bpy
 import mathutils
 
+# Blender の -P で動かす時に、同じディレクトリの face_rules を読めるようにする
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import face_rules  # noqa: E402
+
 # steve_npc1.blend の材質ごとに貼る画像 (zip の中のファイル名)。この blend は古い Blender の材質の形式で画像を
 # 持つため、今の Blender で開くと画像のつながりが失われる (2 回目の変換の glb に画像が 0 枚だった)。そのため材質の
 # 名前で貼り直す。写真から作られた顔・頭・耳・口・目 (headHDmale512.jpg・2014-12-31 22.17.24.jpg・mouth SUPER!.png・
@@ -63,7 +67,7 @@ HATBAND_COLOR = (0.012, 0.01, 0.008, 1.0)
 # 帽子の物の名前。Godot はこの名前のノードを背の高さの合わせから外す (scripts/mansion/mansion_world.gd の
 # TRADER_HAT_NODE。glTF のノードの名前に「.」を入れると Godot が書き換えるため、「.」を含めない)
 HAT_OBJECT_NAME = "Hat"
-# 帽子の寸法 (blend の単位。1 単位はおよそ 46 cm。上の HAIRLINE_* の説明)。
+# 帽子の寸法 (blend の単位。1 単位はおよそ 46 cm。face_rules.py の HAIRLINE_* の説明)。
 # 帯の下端 (かぶる高さ) は目の中心から 0.06 上 (人の眉の上 1 cm ほど)。冠は頭のてっぺんより 0.04 (約 2 cm) 高くする
 HAT_BAND_RISE = 0.06
 HAT_CROWN_RISE = 0.04
@@ -103,17 +107,6 @@ MATTE_ROUGHNESS = 0.8
 HAT_SEGMENTS = 64
 # 冠の形を測る高さの段の数 (帯の高さから頭のてっぺんまで。頭の丸みに沿わせ、段の間で頭がはみ出さない数)
 HAT_CROWN_RINGS = 8
-# 頭の髪の生え際。目の中心の高さからの上げ幅と、顔の前の面 (目の前の端) からの奥行 (どちらも blend の単位。
-# 目の中心の間隔 0.136 が人の 6.3 cm に当たるため、1 単位はおよそ 46 cm)。額の生え際は、額の上の端の面
-# (目の中心から 0.11〜0.13 上。面の中心の高さを出して測った) を髪にする高さ、
-# こめかみは目の高さの少し上、耳より後ろは首の付け根まで
-HAIRLINE_FRONT_RISE = 0.11
-HAIRLINE_TEMPLE_DEPTH = 0.11
-HAIRLINE_TEMPLE_RISE = 0.03
-HAIRLINE_BACK_DEPTH = 0.18
-HAIRLINE_BACK_DROP = 0.13
-# 鼻を足すかを決める、目の高さの顔の面からの鼻先の出っ張りの下限 (blend の単位。人の鼻の高さ 2 cm の半分ほど)
-NOSE_MIN_PROTRUSION = 0.02
 # 立ち姿として固める動きの名前と、その動きの中の時刻 (frame)。steve_npc1.blend の動きの一覧 (ACTION の行) の、
 # 立って待つ動き idol の最初の形
 STANDING_ACTION_NAME = "idol"
@@ -256,7 +249,7 @@ def add_face_features() -> float:
     protrusion = face_surface(0.0, eye_z)[0].y - min(nose_profile)
     print("FACE eye_z", round(eye_z, 4), "front_y", round(face_front_y, 4), "nose protrusion", round(protrusion, 4),
           "profile", [round(value, 4) for value in nose_profile])
-    if protrusion < NOSE_MIN_PROTRUSION:
+    if face_rules.needs_nose(protrusion):
         add_face_part("nose", face_surface(0.0, eye_z - 0.075)[0] + mathutils.Vector((0.0, -0.012, 0.0)), (0.017, 0.022, 0.034),
                       (0.25, 0.0, 0.0), materials["nose"])
     # 口は目の中心から人の 7 cm (0.15 単位) 下。上唇と下唇を少し離して重ね、間の影で口の線を見せる
@@ -276,10 +269,7 @@ def paint_hair(hair: bpy.types.Material, eye_z: float, face_front_y: float) -> N
     painted = 0
     for polygon in head.data.polygons:
         center = head.matrix_world @ polygon.center
-        depth = center.y - face_front_y
-        if (center.z > eye_z + HAIRLINE_FRONT_RISE
-                or (depth > HAIRLINE_TEMPLE_DEPTH and center.z > eye_z + HAIRLINE_TEMPLE_RISE)
-                or (depth > HAIRLINE_BACK_DEPTH and center.z > eye_z - HAIRLINE_BACK_DROP)):
+        if face_rules.is_hair(center.z, center.y - face_front_y, eye_z):
             polygon.material_index = hair_index
             painted += 1
     low, high = world_bounds(head)
