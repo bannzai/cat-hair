@@ -50,8 +50,9 @@ FACE_PART_COLORS = {
     "nose": FACE_SKIN_COLOR,
 }
 # 帽子 (中折れ帽) の材質と色。フェルトの炭色と、つばの付け根に巻く黒に近い帯
-HAT_COLOR = (0.13, 0.13, 0.14, 1.0)
-HATBAND_COLOR = (0.035, 0.03, 0.025, 1.0)
+# (0.13 の灰では確認の絵で明るい灰に見え、服より目立ったため、暗くした)
+HAT_COLOR = (0.045, 0.045, 0.05, 1.0)
+HATBAND_COLOR = (0.012, 0.01, 0.008, 1.0)
 # 帽子の物の名前。Godot はこの名前のノードを背の高さの合わせから外す (scripts/mansion/mansion_world.gd の
 # TRADER_HAT_NODE。glTF のノードの名前に「.」を入れると Godot が書き換えるため、「.」を含めない)
 HAT_OBJECT_NAME = "Hat"
@@ -363,12 +364,13 @@ def add_hat(eye_z: float) -> None:
         return [bm.verts.new(center.xy.to_3d() + directions[i] * (radii[i] + outward) + mathutils.Vector((0.0, 0.0, z)))
                 for i in range(count)]
 
-    def bridge(lower: list, upper: list, material_index: int) -> None:
-        """頂点の輪 lower と upper の間を、材質 material_index の滑らかな四角の面でつなぐ"""
-        for i in range(count):
-            face = bm.faces.new((lower[i], lower[(i + 1) % count], upper[(i + 1) % count], upper[i]))
+    def bridge(lower: list, upper: list, material_index: int) -> list:
+        """頂点の輪 lower と upper の間を、材質 material_index の滑らかな四角の面でつなぎ、作った面を返す"""
+        faces = [bm.faces.new((lower[i], lower[(i + 1) % count], upper[(i + 1) % count], upper[i])) for i in range(count)]
+        for face in faces:
             face.material_index = material_index
             face.smooth = True
+        return faces
 
     crown = [ring(z, radii) for z, radii in fit["rings"]]
     for lower, upper in zip(crown, crown[1:]):
@@ -394,13 +396,12 @@ def add_hat(eye_z: float) -> None:
         top_rings.append(verts)
     bottom_rings = [[bm.verts.new(vert.co - mathutils.Vector((0.0, 0.0, HAT_BRIM_THICKNESS))) for vert in verts]
                     for verts in top_rings]
-    for lower, upper in zip(top_rings, top_rings[1:]):
-        bridge(lower, upper, 0)
-    for lower, upper in zip(bottom_rings, bottom_rings[1:]):
-        bridge(lower, upper, 0)
-    bridge(bottom_rings[-1], top_rings[-1], 0)
-    bridge(bottom_rings[0], top_rings[0], 0)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    brim = [face for rings in (top_rings, bottom_rings) for lower, upper in zip(rings, rings[1:])
+            for face in bridge(lower, upper, 0)]
+    brim += bridge(bottom_rings[-1], top_rings[-1], 0) + bridge(bottom_rings[0], top_rings[0], 0)
+    # 冠と帯の面は外を向く順に頂点を並べてある。閉じた板のつばの面だけを外へ向け直す (冠まで向け直すと、開いた冠の
+    # 一部の面が内を向き、確認の絵で冠に黒い斑が出た)
+    bmesh.ops.recalc_face_normals(bm, faces=brim)
     bm.to_mesh(mesh)
     bm.free()
     bpy.context.view_layer.update()
