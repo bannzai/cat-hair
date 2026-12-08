@@ -71,6 +71,7 @@ func start(new_mode: int) -> void:
 		tuning.hair_count = 0
 	var layout: MansionLayout = Builder.build_layout(tuning)
 	world = MansionWorld.new()
+	world.set_trader_look(_host.mansion_world.get_trader_look())
 	add_child(world)
 	world.rebuild(layout, Builder.build_initial_progress(layout, tuning))
 	if mode != 0:
