@@ -19,14 +19,14 @@ const TRADER_BODY_CENTER_TOLERANCE_M: float = 0.1
 const AutomationControllerScript := preload("res://scripts/automation/automation_controller.gd")
 ## 買取業者のモデル (顔・頭・耳・口・目の材質に写真のテクスチャが残っていないかを確かめる)
 const TRADER_SCENE: PackedScene = preload("res://assets/models/buyer.glb")
-## 体ごと作り直した買取業者のモデル (肌の材質が写真を貼らず生成した画像であることと、顔の部品があることを確かめる)
+## 体ごと作り直した買取業者のモデル (肌の材質が画像を持たない 1 色であることと、顔の部品があることを確かめる)
 const TRADER_REMADE_SCENE: PackedScene = preload("res://assets/models/buyer_remade.glb")
 ## 作り直したモデルに要る物の名前 (scripts/assets/convert_models.py の REMADE_BODY_NAME・REMADE_PARTS の名前を、
 ## 実装の定数を読まずにここに書く)。顔の目・眉・まつ毛と、髪・スーツ・靴
 const TRADER_REMADE_PART_NAMES: Array[String] = [
 	"Body", "Eyes", "Eyebrows", "Eyelashes", "Hair", "Suit", "Shoes"
 ]
-## 作り直したモデルの肌の材質の名前 (convert_models.py の remade_skin_material が付ける名前)
+## 作り直したモデルの肌の材質の名前 (convert_models.py の build_remade_buyer が flat_material に渡す名前)
 const TRADER_REMADE_SKIN_MATERIAL_NAME: String = "skin"
 ## 買取業者に話しかけられる距離 (TRADER_RANGE_M) を持つメインシーンのスクリプト
 const MainScript := preload("res://scripts/main.gd")

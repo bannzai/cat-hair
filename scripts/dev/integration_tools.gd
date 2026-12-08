@@ -581,6 +581,7 @@ func _verify_dev_trader_look(main: Node3D) -> void:
 	await _checker._press_physical_key(KEY_F1)
 	await _verify_talk_to_trader(main)
 	await _checker._press_physical_key(KEY_F1)
+	_check(panel.visible, "話しかけた後に F1 を押すと、開発者調整画面が開く")
 	panel.trader_look_option.select(MansionWorld.TraderLook.HAT)
 	panel.trader_look_option.item_selected.emit(MansionWorld.TraderLook.HAT)
 	await _checker.process_frame
@@ -592,6 +593,7 @@ func _verify_dev_trader_look(main: Node3D) -> void:
 		% MansionWorld.TRADER_LOOK_CAPTIONS[MansionWorld.TraderLook.HAT],
 	)
 	await _checker._press_physical_key(KEY_F1)
+	_check(not panel.visible, "見た目を戻した後に F1 を押すと、開発者調整画面が閉じる")
 
 
 ## 買取業者の胸を狙うと売る操作が案内され、案内されたキーで販売画面を開けるか。
