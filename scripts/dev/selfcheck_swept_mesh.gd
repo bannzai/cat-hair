@@ -151,7 +151,9 @@ static func _add_tube(tool: SurfaceTool) -> void:
 
 ## 前に頂点を before 個足した tool に _add_tube で足した筒の、commit_to_arrays の配列 arrays が、筒の頂点 2 周分と
 ## 三角形 2 周分を持ち、三角形がどれも筒の頂点 (添字 before 以上) を指すこと。label は検証の名前に入れる場合の名前
-static func _check_tube_after(checker: SceneTree, arrays: Array, before: int, label: String) -> void:
+static func _check_tube_after(
+	checker: SceneTree, arrays: Array, before: int, label: String
+) -> void:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	checker._check(vertices.size() == before + 2 * SweptMesh.RING_SEGMENTS,
