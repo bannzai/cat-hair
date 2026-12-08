@@ -1,7 +1,8 @@
 class_name DevTuningPanel
 extends PanelContainer
 ## 開発者向けの調整値編集パネル。
-## 5 つの調整値を変更して屋敷を作り直す操作と、屋敷を作り直さずに所持金を足す操作を提供する。
+## 5 つの調整値を変更して屋敷を作り直す操作と、屋敷を作り直さずに所持金を足す操作・買取業者の見た目を切り替える
+## 操作を提供する。
 
 ## 「屋敷を作り直す」押下時に現在の入力値から組み立てた調整値を通知する
 signal apply_requested(tuning: MansionTuning)
@@ -13,6 +14,8 @@ signal comparison_requested(mode: int)
 signal return_requested
 ## 所持金を足すボタンの押下時に、足す額 (円) を通知する
 signal money_grant_requested(amount: int)
+## 買取業者の見た目の欄で選んだ時に、選んだ見た目 (MansionWorld.TraderLook) を通知する
+signal trader_look_requested(look: int)
 
 ## 開発者向け調整値データ型スクリプト
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
@@ -52,6 +55,8 @@ var return_button: Button
 var money_grant_row: HBoxContainer = null
 ## 所持金を足すボタン (MONEY_GRANT_AMOUNTS と同じ並び)
 var money_grant_buttons: Array[Button] = []
+## 買取業者の見た目を選ぶ欄 (MansionWorld.TRADER_LOOK_CAPTIONS と同じ並び。既定は帽子の見た目)
+var trader_look_option: OptionButton = null
 
 ## UI 構築済みフラグ (遅延構築の重複実行を防ぐ)
 var _built: bool = false
@@ -188,6 +193,23 @@ func _ensure_ui() -> void:
 		grant_button.pressed.connect(func() -> void: money_grant_requested.emit(amount))
 		money_grant_row.add_child(grant_button)
 		money_grant_buttons.append(grant_button)
+
+	var trader_look_row: HBoxContainer = HBoxContainer.new()
+	trader_look_row.name = "TraderLook"
+	trader_look_row.add_theme_constant_override("separation", 12)
+	content_box.add_child(trader_look_row)
+	var trader_look_label: Label = Label.new()
+	trader_look_label.text = "買取業者の見た目"
+	trader_look_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trader_look_row.add_child(trader_look_label)
+	trader_look_option = OptionButton.new()
+	trader_look_option.name = "TraderLookOption"
+	for caption: String in MansionWorld.TRADER_LOOK_CAPTIONS:
+		trader_look_option.add_item(caption)
+	trader_look_option.item_selected.connect(
+		func(index: int) -> void: trader_look_requested.emit(index)
+	)
+	trader_look_row.add_child(trader_look_option)
 
 	var comparison_row := HBoxContainer.new()
 	content_box.add_child(comparison_row)

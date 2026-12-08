@@ -184,6 +184,9 @@ func _ready() -> void:
 	dev_tuning_panel.comparison_requested.connect(_start_comparison)
 	dev_tuning_panel.return_requested.connect(_finish_comparison)
 	dev_tuning_panel.money_grant_requested.connect(_on_dev_money_granted)
+	dev_tuning_panel.trader_look_requested.connect(
+		func(look: int) -> void: mansion_world.set_trader_look(look as MansionWorld.TraderLook)
+	)
 
 	look_room = LookPrototypeRoomScript.new()
 	look_room.name = "LookPrototypeRoom"
