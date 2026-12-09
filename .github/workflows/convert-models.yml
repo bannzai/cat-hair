@@ -8,6 +8,7 @@ on:
     branches-ignore: [main]
     paths:
       - scripts/assets/convert_models.py
+      - scripts/assets/trader_costumes.py
       - scripts/assets/face_rules.py
       - scripts/assets/test_face_rules.py
       - .github/workflows/convert-models.yml
@@ -57,57 +58,16 @@ jobs:
             | tee tmp/models/buyer.log
           test -s tmp/models/buyer.glb
           test -s tmp/models/buyer-face.png
+      - name: 買取業者の候補を造形
+        run: |
+          for model in buyer_cat_hood buyer_cat_mask buyer_peddler; do
+            blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+              -P scripts/assets/convert_models.py -- "$model" "tmp/models/$model.glb" | tee "tmp/models/$model.log"
+            test -s "tmp/models/$model.glb"
+          done
       - name: Upload models
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cat-hair-converted-models
-          path: tmp/models/
-
-  # 買取業者を体ごと作り直した見た目 (issue #157)。MakeHuman の付属の素材を、Blender の拡張 MPFB で人の形に組み立てる。
-  # MPFB は Blender 4.2 以上を要る (MPFB の blender_manifest.toml の blender_version_min) が、ubuntu-24.04 の apt の
-  # Blender は 4.0 のため、Blender の配布物を使う別の job にする
-  convert-remade:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Install Blender, MPFB and the MakeHuman assets
-        run: |
-          # 配布物の Blender が起動に要る X と OpenGL のライブラリ (-b でも読み込む)
-          sudo apt-get update
-          sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 unzip zip
-          mkdir -p tmp/sources tmp/models
-          # Blender 4.5 LTS の 2026-12-08 時点の最新 (https://download.blender.org/release/Blender4.5/ )。sha256 は同じ
-          # 場所の blender-4.5.16.sha256 の値
-          curl -fsSL -o tmp/sources/blender.tar.xz \
-            https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz
-          printf '%s  %s\n' 23432b064977908beb1ab4b7f32f024e7331105c875c187dce002aff84b10c11 tmp/sources/blender.tar.xz \
-            | sha256sum -c -
-          tar -xJf tmp/sources/blender.tar.xz -C tmp/sources
-          # MPFB 2.0.18 (2026-10-11 の release の tag v2.0.18) の commit で固定する
-          git clone -q --branch v2.0.18 --depth 1 https://github.com/makehumancommunity/mpfb2 tmp/sources/mpfb2
-          test "$(git -C tmp/sources/mpfb2 rev-parse HEAD)" = d0a32e57a7f915cb2f2b95410e2117648c7bbb7e
-          (cd tmp/sources/mpfb2/src && zip -qr ../../mpfb.zip mpfb)
-          tmp/sources/blender-4.5.16-linux-x64/blender --command extension install-file -r user_default -e \
-            tmp/sources/mpfb.zip
-          # MakeHuman の付属の素材 (https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
-          # の CC0 版)。sha256 は 2026-12-08 に取得した物の値 (配布物が差し替わると出力の glb が黙って変わるため)
-          curl -fsSL -o tmp/sources/makehuman_system_assets.zip \
-            https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
-          printf '%s  %s\n' b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107 \
-            tmp/sources/makehuman_system_assets.zip | sha256sum -c -
-          unzip -q -o tmp/sources/makehuman_system_assets.zip -d tmp/sources/makehuman
-      - name: Convert remade buyer
-        run: |
-          tmp/sources/blender-4.5.16-linux-x64/blender -b --python-exit-code 1 \
-            -P scripts/assets/convert_models.py -- buyer_remade tmp/models/buyer_remade.glb tmp/sources/makehuman \
-            tmp/models | tee tmp/models/buyer_remade.log
-          test -s tmp/models/buyer_remade.glb
-          test -s tmp/models/buyer_remade-face.png
-      - name: Upload models
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: cat-hair-converted-remade-models
           path: tmp/models/
