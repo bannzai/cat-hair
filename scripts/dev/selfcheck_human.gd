@@ -81,7 +81,8 @@ func _check_trader_face_is_not_photo() -> void:
 	model.free()
 
 
-## 各候補に切り替えても帽子姿と同じ床に立ち、名札の字とかぶり物の間に隙間があるか。
+## 各候補に切り替えても帽子姿と同じ床に立ち、名札の字とかぶり物の間に隙間があるか。別の見た目から選ぶと体を作り直し、
+## 同じ見た目を選び直しても作り直さないか。
 func _check_trader_looks_placement() -> void:
 	var tuning: MansionTuning = MansionTuningScript.new()
 	tuning.room_count = 1
