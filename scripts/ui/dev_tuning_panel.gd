@@ -55,7 +55,7 @@ var return_button: Button
 var money_grant_row: HBoxContainer = null
 ## 所持金を足すボタン (MONEY_GRANT_AMOUNTS と同じ並び)
 var money_grant_buttons: Array[Button] = []
-## 買取業者の見た目を選ぶ欄 (MansionWorld.TRADER_LOOK_CAPTIONS と同じ並び。既定は帽子の見た目)
+## 買取業者の見た目を選ぶ欄 (項目の id は MansionWorld.TraderLook の値。既定は帽子の見た目)
 var trader_look_option: OptionButton = null
 
 ## UI 構築済みフラグ (遅延構築の重複実行を防ぐ)
@@ -204,10 +204,10 @@ func _ensure_ui() -> void:
 	trader_look_row.add_child(trader_look_label)
 	trader_look_option = OptionButton.new()
 	trader_look_option.name = "TraderLookOption"
-	for caption: String in MansionWorld.TRADER_LOOK_CAPTIONS:
-		trader_look_option.add_item(caption)
+	for look: MansionWorld.TraderLook in MansionWorld.TRADER_LOOK_CAPTIONS:
+		trader_look_option.add_item(MansionWorld.TRADER_LOOK_CAPTIONS[look], look)
 	trader_look_option.item_selected.connect(
-		func(index: int) -> void: trader_look_requested.emit(index)
+		func(index: int) -> void: trader_look_requested.emit(trader_look_option.get_item_id(index))
 	)
 	trader_look_row.add_child(trader_look_option)
 

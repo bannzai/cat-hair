@@ -79,8 +79,13 @@ const TRADER_HAT_NODE: String = "Hat"
 ## 以前の照準の上端 (帽子の上 1 cm) を mm に丸め、見た目を選び直しても同じ所を狙えるようにする。
 const TRADER_AIM_HEIGHT_M: float = 1.629
 
-## 開発者調整画面に出す見た目の名前 (TraderLook の並びと同じ)
-const TRADER_LOOK_CAPTIONS: Array[String] = ["帽子をかぶせた見た目", "猫耳のフード", "猫の面", "大帽子の行商人"]
+## 開発者調整画面に出す見た目ごとの名前 (並びは選ぶ欄の並び。先頭が既定の見た目)
+const TRADER_LOOK_CAPTIONS: Dictionary[TraderLook, String] = {
+	TraderLook.HAT: "帽子をかぶせた見た目",
+	TraderLook.CAT_HOOD: "猫耳のフード",
+	TraderLook.CAT_MASK: "猫の面",
+	TraderLook.PEDDLER: "大帽子の行商人",
+}
 
 ## 買取業者を狙える範囲と足元に毛を置かない範囲の半幅 (m)。
 const TRADER_HALF_SIZE := Vector2(0.28, 0.16)

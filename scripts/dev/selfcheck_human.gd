@@ -90,6 +90,11 @@ func _check_trader_looks_placement() -> void:
 	world.rebuild(MansionBuilderScript.build_layout(tuning), null)
 	var trader: Node3D = world.get_node("Trader")
 	var spot: Vector3 = trader.position
+	_check(
+		MansionWorld.TRADER_LOOK_CAPTIONS.keys() == MansionWorld.TraderLook.values()
+		and MansionWorld.TRADER_SCENES.keys() == MansionWorld.TraderLook.values(),
+		"買取業者の見た目ごとに、選ぶ欄の名前とモデルが 1 つずつあり、選ぶ欄の先頭は既定の帽子の見た目",
+	)
 	for look: MansionWorld.TraderLook in MansionWorld.TraderLook.values():
 		world.set_trader_look(look)
 		var body: Node3D = trader.get_node("Body")

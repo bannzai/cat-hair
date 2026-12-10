@@ -96,8 +96,10 @@ static func _select_trader_look(
 ) -> void:
 	if not main.dev_tuning_panel.visible:
 		await _key(tree, KEY_F1)
-	main.dev_tuning_panel.trader_look_option.select(look)
-	main.dev_tuning_panel.trader_look_option.item_selected.emit(look)
+	var option: OptionButton = main.dev_tuning_panel.trader_look_option
+	var index: int = option.get_item_index(look)
+	option.select(index)
+	option.item_selected.emit(index)
 	await tree.process_frame
 
 
