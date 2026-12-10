@@ -13,6 +13,11 @@ on:
       - scripts/assets/test_face_rules.py
       - .github/workflows/convert-models.yml
   workflow_dispatch:
+    inputs:
+      include_existing_buyer:
+        description: 既定の帽子姿の素材も取得して変換する
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -39,6 +44,7 @@ jobs:
           # (numpy を入れなかった run 45944980744 は「ModuleNotFoundError: No module named 'numpy'」で glb を書き出せなかった)
           sudo apt-get install -y blender python3-numpy unzip
       - name: Download sources
+        if: github.event_name == 'push' || inputs.include_existing_buyer
         run: |
           mkdir -p tmp/sources/buyer tmp/models
           curl -fsSL -o tmp/sources/buyer.zip "https://opengameart.org/sites/default/files/steve_npc1.zip"
@@ -52,6 +58,7 @@ jobs:
       # --python-exit-code 1: -P のスクリプトで例外が出た時に Blender を exit 1 で終わらせる (既定の 0 は例外でも exit 0。
       # https://docs.blender.org/manual/en/4.5/advanced/command_line/arguments.html )
       - name: Convert buyer
+        if: github.event_name == 'push' || inputs.include_existing_buyer
         run: |
           blender -b --disable-autoexec --python-exit-code 1 tmp/sources/buyer/steve_npc1.blend \
             -P scripts/assets/convert_models.py -- buyer tmp/models/buyer.glb tmp/sources/buyer tmp/models \
@@ -60,6 +67,7 @@ jobs:
           test -s tmp/models/buyer-face.png
       - name: 買取業者の候補を造形
         run: |
+          mkdir -p tmp/models
           for model in buyer_cat_hood buyer_cat_mask buyer_peddler; do
             blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
               -P scripts/assets/convert_models.py -- "$model" "tmp/models/$model.glb" | tee "tmp/models/$model.log"
