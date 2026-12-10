@@ -96,18 +96,19 @@ static func _aim_at_cat(camera: Camera3D, cat: Node3D) -> void:
 	camera.look_at(center)
 
 
-## 買取業者の見た目 (帽子の見た目と、体ごと作り直した見た目。issue #157) ごとに、顔を正面の少し横から撮り、左右の
-## 斜め前と、正面の離れた所からの全身を撮る。作り直した見た目の絵は名前に -remade を付ける。撮った後は帽子の見た目に戻す
+## 買取業者の全ての見た目を同じ 4 つの視点から撮り、次の撮影のため帽子の見た目に戻す
 static func _capture_trader(main: Node3D, camera: Camera3D, snapshot: Callable) -> String:
-	for look: MansionWorld.TraderLook in [MansionWorld.TraderLook.HAT, MansionWorld.TraderLook.REMADE]:
+	var error: String = ""
+	for look: MansionWorld.TraderLook in MansionWorld.TraderLook.values():
 		main.mansion_world.set_trader_look(look)
-		var error: String = await _capture_trader_look(
-			main, camera, snapshot, "-remade" if look == MansionWorld.TraderLook.REMADE else ""
-		)
+		var suffix: String = ""
+		if look != MansionWorld.TraderLook.HAT:
+			suffix = "-" + String(MansionWorld.TraderLook.find_key(look)).to_kebab_case()
+		error = await _capture_trader_look(main, camera, snapshot, suffix)
 		if not error.is_empty():
-			return error
+			break
 	main.mansion_world.set_trader_look(MansionWorld.TraderLook.HAT)
-	return ""
+	return error
 
 
 ## 今の見た目の買取業者を撮り、絵の名前の向きの後ろに suffix を付ける
