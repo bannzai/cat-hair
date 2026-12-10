@@ -35,23 +35,19 @@ class IsHairTest(unittest.TestCase):
 
     def test_temple_depth_needs_height(self) -> None:
         """こめかみより後ろでも、目の少し上より下で耳より前の面は髪にしない"""
-        depth = face_rules.HAIRLINE_TEMPLE_DEPTH + NUDGE
-        self.assertFalse(face_rules.is_hair(EYE_Z + face_rules.HAIRLINE_TEMPLE_RISE - NUDGE, depth, EYE_Z))
+        self.assertFalse(face_rules.is_hair(EYE_Z + face_rules.HAIRLINE_TEMPLE_RISE - NUDGE, face_rules.HAIRLINE_TEMPLE_DEPTH + NUDGE, EYE_Z))
 
     def test_temple_height_needs_depth(self) -> None:
         """目の少し上より上でも、こめかみより前で額の生え際より下の面は髪にしない"""
-        depth = face_rules.HAIRLINE_TEMPLE_DEPTH - NUDGE
-        self.assertFalse(face_rules.is_hair(EYE_Z + face_rules.HAIRLINE_TEMPLE_RISE + NUDGE, depth, EYE_Z))
+        self.assertFalse(face_rules.is_hair(EYE_Z + face_rules.HAIRLINE_TEMPLE_RISE + NUDGE, face_rules.HAIRLINE_TEMPLE_DEPTH - NUDGE, EYE_Z))
 
     def test_back_only(self) -> None:
         """耳より後ろで首の付け根より上、目の少し上より下の面は髪"""
-        depth = face_rules.HAIRLINE_BACK_DEPTH + NUDGE
-        self.assertTrue(face_rules.is_hair(EYE_Z - face_rules.HAIRLINE_BACK_DROP + NUDGE, depth, EYE_Z))
+        self.assertTrue(face_rules.is_hair(EYE_Z - face_rules.HAIRLINE_BACK_DROP + NUDGE, face_rules.HAIRLINE_BACK_DEPTH + NUDGE, EYE_Z))
 
     def test_back_below_neck_is_not_hair(self) -> None:
         """耳より後ろでも首の付け根より下の面は髪にしない"""
-        depth = face_rules.HAIRLINE_BACK_DEPTH + NUDGE
-        self.assertFalse(face_rules.is_hair(EYE_Z - face_rules.HAIRLINE_BACK_DROP - NUDGE, depth, EYE_Z))
+        self.assertFalse(face_rules.is_hair(EYE_Z - face_rules.HAIRLINE_BACK_DROP - NUDGE, face_rules.HAIRLINE_BACK_DEPTH + NUDGE, EYE_Z))
 
     def test_face_is_not_hair(self) -> None:
         """目の高さの顔の前の面は髪にしない"""
