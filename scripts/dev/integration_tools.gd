@@ -561,18 +561,25 @@ func _verify_dev_trader_look(main: Node3D) -> void:
 	var captions: Array[String] = ["帽子をかぶせた見た目", "猫耳のフード", "猫の面", "大帽子の行商人"]
 	var body: Node3D = main.mansion_world.get_node("Trader/Body")
 	_check(
-		option.item_count == models.size() and option.selected == MansionWorld.TraderLook.HAT
+		option.item_count == models.size() and option.get_selected_id() == MansionWorld.TraderLook.HAT
 		and body.get_child(0).scene_file_path == "res://assets/models/buyer.glb",
 		"開発者調整画面には買取業者の見た目が 4 つあり、はじめは帽子の見た目",
 	)
-	for look: int in [1, 2, 3, 0]:
+	for look: MansionWorld.TraderLook in [
+		MansionWorld.TraderLook.CAT_HOOD,
+		MansionWorld.TraderLook.CAT_MASK,
+		MansionWorld.TraderLook.PEDDLER,
+		MansionWorld.TraderLook.HAT,
+	]:
 		await _checker._press_physical_key(KEY_F1)
-		option.select(look)
-		option.item_selected.emit(look)
+		var index: int = option.get_item_index(look)
+		option.select(index)
+		option.item_selected.emit(index)
 		await _checker.process_frame
 		body = main.mansion_world.get_node("Trader/Body")
 		_check(
-			panel.visible and option.get_item_text(look) == captions[look]
+			panel.visible and option.get_item_text(index) == captions[look]
+			and main.mansion_world.get_trader_look() == look
 			and body.get_child_count() == 1
 			and body.get_child(0).scene_file_path == "res://assets/models/%s.glb" % models[look],
 			"「%s」を選ぶと買取業者がその場で選んだモデルに替わる" % captions[look],
