@@ -512,6 +512,8 @@ def main() -> None:
     """引数の種類に合わせて読み込み・加工・書き出しを行う"""
     args = sys.argv[sys.argv.index("--") + 1:]
     kind, out_path = args[0], args[1]
+    if kind != "buyer" and kind not in trader_costumes.COSTUMES:
+        raise SystemExit("unknown kind: " + kind)
     if kind == "buyer":
         bake_standing_pose()
         assign_buyer_materials(args[2])
