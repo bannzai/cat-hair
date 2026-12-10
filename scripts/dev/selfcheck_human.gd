@@ -96,8 +96,17 @@ func _check_trader_looks_placement() -> void:
 		"買取業者の見た目ごとに、選ぶ欄の名前とモデルが 1 つずつあり、選ぶ欄の先頭は既定の帽子の見た目",
 	)
 	for look: MansionWorld.TraderLook in MansionWorld.TraderLook.values():
+		var previous_body_id: int = trader.get_node("Body").get_instance_id()
 		world.set_trader_look(look)
 		var body: Node3D = trader.get_node("Body")
+		var selected_body_id: int = body.get_instance_id()
+		world.set_trader_look(look)
+		_check(
+			trader.get_node("Body").get_instance_id() == selected_body_id
+			and (look == MansionWorld.TraderLook.HAT) == (selected_body_id == previous_body_id),
+			"%s は、別の見た目から選ぶと体を作り直し、同じ見た目を選び直しても作り直さない"
+			% MansionWorld.TRADER_LOOK_CAPTIONS[look],
+		)
 		var bounds: AABB = body.transform * FurnitureModels.merged_mesh_aabb(body)
 		var sign_label: Label3D = trader.get_node("Sign")
 		var sign_bottom: float = sign_label.position.y - sign_label.pixel_size * (
