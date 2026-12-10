@@ -272,6 +272,9 @@ func _build_trader_body(trader: Node3D) -> void:
 		# 新しい候補は実寸で足の間を原点にしてある。耳やつばの高さも含めて札を離す。
 		top = FurnitureModels.merged_mesh_aabb(model).end.y
 	var sign_label: Label3D = trader.get_node("Sign")
+	# 札は頭の上 25 cm に置き、体と重ならない。位置は字の中心で、下の端は字の高さの半分 (約 6 cm) と縁取り (約 3 cm) の
+	# 分だけ下にある。top は帽子の姿では帽子を除いた身長 (帽子の上端は TRADER_AIM_HEIGHT_M の 1 cm 下)、ほかの姿では
+	# かぶり物を含む上端のため、かぶり物との間は帽子の姿で約 14 cm、ほかの姿で約 16 cm 空く
 	sign_label.position.y = top + 0.25
 
 

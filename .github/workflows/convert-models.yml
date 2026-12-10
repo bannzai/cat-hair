@@ -73,6 +73,20 @@ jobs:
               -P scripts/assets/convert_models.py -- "$model" "tmp/models/$model.glb" | tee "tmp/models/$model.log"
             test -s "tmp/models/$model.glb"
           done
+      # 消した種類 (buyer_remade) と知らない種類は、glb を書き出す前に種類の誤りとして止まる
+      - name: 知らない種類で止まることを確かめる
+        run: |
+          mkdir -p tmp/models/unknown
+          for model in buyer_remade no_such_kind; do
+            if blender -b --factory-startup --disable-autoexec --python-exit-code 1 \
+              -P scripts/assets/convert_models.py -- "$model" "tmp/models/unknown/$model.glb" \
+              > "tmp/models/unknown/$model.log" 2>&1; then
+              echo "$model で Blender が成功した" >&2
+              exit 1
+            fi
+            test ! -e "tmp/models/unknown/$model.glb"
+            grep -F "unknown kind: $model" "tmp/models/unknown/$model.log"
+          done
       - name: Upload models
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
