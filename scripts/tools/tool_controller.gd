@@ -395,7 +395,8 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 				result.merge(brush_cat(aimed_cat_id()), true)
 			_:
 				result["message"] = "手はつまむ操作で使う"
-	if bool(result["used"]) and not _rolling:
+	# 押した時の 1 回は粘着ローラーも突き出し、転がして取る帯 (roll_from が有限) では突き出さない
+	if bool(result["used"]) and not roll_from.is_finite():
 		held_view.jab()
 	if _rolling and bool(result["used"]):
 		# 知らせは 1 回ずつでなく、押してから今までに転がした所の毛 (同じ毛は 1 本) と取れた本数の合計を出す

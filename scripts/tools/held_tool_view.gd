@@ -72,6 +72,11 @@ func jab() -> void:
 	_jab_remaining = JAB_SECONDS
 
 
+## 突き出して戻す途中か
+func is_jabbing() -> bool:
+	return _jab_remaining > 0.0
+
+
 ## 粘着ローラーを distance_m (m) 転がした分だけ筒を回す
 func add_roll(distance_m: float) -> void:
 	_roll_distance += distance_m
