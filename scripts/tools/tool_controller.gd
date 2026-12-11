@@ -108,9 +108,10 @@ var _roll_travel: float = 0.0
 var _roll_far: Vector3 = Vector3.ZERO
 ## 使いかけの紙で、あと何回取れるか (0 なら次に取る時に新しい紙を使う)
 var _roll_steps_left: int = 0
-## 今の転がしで帯にかかった毛の id の集合 (キーが id、値は true)。往復や押し始めの円と最初の帯の重なりで
-## 同じ毛に何度かかっても 1 本と数え、知らせの「範囲の本数」をこの数にする
-var _stroke_hair_ids: Dictionary = {}
+## 今の転がしで帯にかかった毛の集合 (キーが HairField.hair_key の鍵、値は true)。往復や押し始めの円と最初の帯の重なりで
+## 同じ毛に何度かかっても 1 本と数え、知らせの「範囲の本数」をこの数にする。転がしている間に取った毛の ID が
+## 別の毛に使い直されても、その毛は別の 1 本と数える
+var _stroke_hair_keys: Dictionary = {}
 ## 今の転がしで取れた本数の合計
 var _stroke_removed: int = 0
 ## 最後に道具を使った結果の文言
@@ -303,7 +304,7 @@ func use_selected_tool() -> Dictionary:
 func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	_rolling = ToolRulesScript.rolls(_selected_tool_id)
 	_roll_steps_left = 0
-	_stroke_hair_ids.clear()
+	_stroke_hair_keys.clear()
 	_stroke_removed = 0
 	var result: Dictionary = _use_at(target, Vector3.INF)
 	_rolling = _rolling and bool(result["used"])
@@ -401,10 +402,10 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 	if _rolling and bool(result["used"]):
 		# 知らせは 1 回ずつでなく、押してから今までに転がした所の毛 (同じ毛は 1 本) と取れた本数の合計を出す
 		_stroke_removed += int(result["removed"])
-		result["stroke_in_range"] = _stroke_hair_ids.size()
+		result["stroke_in_range"] = _stroke_hair_keys.size()
 		result["stroke_removed"] = _stroke_removed
 		result["message"] = ToolRulesScript.sweep_message(
-			str(tool_def["name"]), "転がした所", _stroke_hair_ids.size(), _stroke_removed
+			str(tool_def["name"]), "転がした所", _stroke_hair_keys.size(), _stroke_removed
 		)
 	_last_message = str(result["message"])
 	tool_used.emit(result)
@@ -577,11 +578,11 @@ func _use_sweep_tool_on_target(
 	if removed < 0:
 		result["message"] = "%s をかけられない" % tool_def["name"]
 		return
-	for hair_id: int in removed_ids:
-		hair_field.remove_hair(hair_id)
 	if _rolling:
 		for hair_id: int in hair_ids:
-			_stroke_hair_ids[hair_id] = true
+			_stroke_hair_keys[HairFieldScript.hair_key(hair_field, hair_id)] = true
+	for hair_id: int in removed_ids:
+		hair_field.remove_hair(hair_id)
 	if not rolled_band:
 		_show_trace(target["point"], surface_def, float(tool_def["radius_m"]))
 	_finish_result(tool_def, result, hair_ids.size(), removed, "")

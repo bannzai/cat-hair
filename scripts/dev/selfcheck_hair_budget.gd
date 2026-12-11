@@ -516,8 +516,12 @@ func _check_hair_ids_are_reused() -> void:
 	var max_id: int = 0
 	var fresh_id_kept_free: bool = true
 	var ids_consistent: bool = true
+	var removed_keys: Dictionary = {}
+	var removed_ids: Dictionary = {}
 	for _i: int in range(removals):
 		var hair_id: int = field.get_hair_id_at_slot(0, 0)
+		removed_keys[HairFieldScript.hair_key(field, hair_id)] = true
+		removed_ids[hair_id] = true
 		field.remove_hair(hair_id)
 		if field.has_hair(hair_id):
 			fresh_id_kept_free = false
@@ -535,6 +539,19 @@ func _check_hair_ids_are_reused() -> void:
 		and field.get_remaining_count() == SMALL_BUDGET,
 		"%d 本を 1 本ずつ消して描き足すと、消した直後の ID は別の毛に付かず、描いている毛の ID は重ならず、%d 未満に収まる (最大 %d)"
 		% [removals, SMALL_BUDGET + HairFieldScript.ID_REUSE_DELAY + 1, max_id],
+	)
+	var reused_drawn: int = 0
+	var same_key_as_removed: int = 0
+	for slot: int in range(field.get_surface_visible_instance_count(0)):
+		var drawn_id: int = field.get_hair_id_at_slot(0, slot)
+		if removed_ids.has(drawn_id):
+			reused_drawn += 1
+		if removed_keys.has(HairFieldScript.hair_key(field, drawn_id)):
+			same_key_as_removed += 1
+	_check(
+		reused_drawn > 0 and same_key_as_removed == 0,
+		"消した毛の ID を使い直して描いている毛 (%d 本) の hair_key は、どれも消した毛の鍵と違う (同じ鍵 %d 本。issue #173)"
+		% [reused_drawn, same_key_as_removed],
 	)
 	field.populate_with_group_counts(_counts([PackedInt32Array([SMALL_BUDGET * 2, 0, 0])]), 5)
 	var max_after_clear: int = 0
