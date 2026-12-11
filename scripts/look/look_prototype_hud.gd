@@ -43,7 +43,7 @@ const SLOT_BORDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.2)
 ## 持っていない道具の枠の絵と文字の不透明度。持っている枠と並べた時に、まだ使えない枠だと分かる薄さ
 const UNOWNED_SLOT_ALPHA: float = 0.35
 ## 道具の枠の並びの右上に添える、枠が何かの案内
-const TOOL_SLOTS_CAPTION: String = "1〜9・0 で持ち替え"
+const TOOL_SLOTS_CAPTION: String = "Q で持ち替え・Tab で道具のメニュー"
 ## 照準で選んでいる買取業者に話しかける操作の案内
 const TALK_GUIDE_TEXT: String = "E / 左クリック: 買取業者に話しかける (毛を売る・道具を買う)"
 ## 照準で選んでいる毛を取る操作の案内
@@ -146,14 +146,16 @@ func get_money_text() -> String:
 	return _money_label.text
 
 
-## 照準で選んでいる買取業者か毛に対して、押すキーと起きることを案内する。
-func set_interaction_guide(can_pluck: bool, can_talk: bool) -> void:
-	_guide_label.visible = can_pluck or can_talk
+## 照準で選んでいる買取業者か毛に対して、押すキーと起きることを案内する。手以外の道具を選んでいる間は、
+## 道具の使い方の 1 行 tool_usage (ToolCatalog.usage。手は空) を出す。買取業者に話しかけられる時はその案内を先に出す
+func set_interaction_guide(can_pluck: bool, can_talk: bool, tool_usage: String = "") -> void:
+	_guide_label.visible = can_pluck or can_talk or not tool_usage.is_empty()
 	if can_talk:
 		_guide_label.text = TALK_GUIDE_TEXT
+	elif not tool_usage.is_empty():
+		_guide_label.text = tool_usage
 	elif can_pluck:
 		_guide_label.text = PLUCK_GUIDE_TEXT
-
 
 ## 所持金と操作案内はそのままに、道具の枠の並び (枠と右上の案内) だけを出し入れする
 func set_tool_slots_visible(shown: bool) -> void:
@@ -179,7 +181,7 @@ func set_tools(
 		)
 
 
-## 道具の枠の文字 (「キーの番号 名前」) を左から順に返す
+## 道具の枠の文字 (道具の名前) を左から順に返す
 func get_tool_slot_texts() -> Array[String]:
 	var texts: Array[String] = []
 	for slot: Node in _tool_row.get_children():
@@ -216,13 +218,12 @@ func get_selected_tool_icon() -> TextureRect:
 	return _selected_icon
 
 
-## 道具の枠の「キーの番号 名前」の文字。番号は 1〜9・0 のキーの並び (ToolController.SELECT_KEYS) の位置
+## 道具の枠の文字 (道具の名前)
 static func tool_slot_text(tool_id: StringName) -> String:
-	var key_number: int = (ToolCatalogScript.selectable_tool_ids().find(tool_id) + 1) % 10
-	return "%d %s" % [key_number, ToolCatalogScript.find_tool(tool_id)["name"]]
+	return str(ToolCatalogScript.find_tool(tool_id)["name"])
 
 
-## 道具の枠 1 つ (面と線の四角、上に道具の絵、下に「キーの番号 名前」) を作る
+## 道具の枠 1 つ (面と線の四角、上に道具の絵、下に名前) を作る
 func _make_tool_slot(tool_id: StringName, owned: bool, selected: bool) -> PanelContainer:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = UiTheme.HUD_SURFACE_COLOR

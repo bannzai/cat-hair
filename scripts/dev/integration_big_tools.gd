@@ -8,6 +8,8 @@ const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 床の毛を狙う手順 (掃除機を床の毛に向ける)
 const HandAimScript := preload("res://scripts/dev/hand_aim.gd")
+## Q で道具を持ち替える手順
+const IntegrationHeldToolsScript := preload("res://scripts/dev/integration_held_tools.gd")
 ## 道具のルールの計算
 const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 毛の加工機とダンプカーの計算
@@ -93,18 +95,28 @@ func _stand_in_room(main: Node3D, room: MansionLayout.RoomDef) -> void:
 	main.player.look_at_point(room.center)
 
 
-## 吸引車を買い、9 キーで選ぶと運転席からの眺めになり、使うと今いる部屋の毛が取り切らずに減り、描く毛も同じだけ減るか。
+## 吸引車を買い、Q で選ぶと運転席からの眺めになって使い方の 1 行が出て、使うと今いる部屋の毛が取り切らずに減り、描く毛も同じだけ減るか。
 ## 部屋の外では使えず、道具を買う画面を開くと運転席が隠れ、手に持ち替えると運転席から降りるか
 func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 	var truck: StringName = ToolCatalogScript.TOOL_SUCTION_TRUCK
 	_check(await _buy_in_shop(main, game_state, truck), "道具を買う画面で業務用の吸引車を買える")
 	var room: MansionLayout.RoomDef = game_state.current_layout.rooms[0]
 	await _stand_in_room(main, room)
-	await _checker._press_physical_key(KEY_9)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, truck)
+	await _checker.process_frame
+	await _checker.process_frame
+	var guide: Label = main.look_hud.get_node("GuideLabel")
 	_check(
 		main.tools.get_selected_tool_id() == truck and main.tools.is_in_driver_seat()
-		and main.look_hud.get_tool_slot_texts().has("9 業務用の吸引車"),
-		"9 キーで吸引車を選ぶと運転席からの眺めになり、9 番目の枠に吸引車が出る",
+		and main.look_hud.get_tool_slot_texts().has("業務用の吸引車")
+		and main.tools.held_view.get_model() == null
+		and guide.is_visible_in_tree() and guide.text == ToolCatalogScript.usage(truck),
+		"Q で吸引車を選ぶと運転席からの眺めになり、枠に吸引車が出て、手元の道具の姿は出さず、"
+		+ "使い方の 1 行が出る (実際: %s を選んでいて操作は %s、吸引車を持っているか %s、案内: %s)"
+		% [
+			main.tools.get_selected_tool_id(), main.tools.enabled,
+			main.tools.owns_tool(truck), "%s (見える: %s)" % [guide.text, guide.visible],
+		],
 	)
 	await _checker.process_frame
 	var detail: Label = main.tool_detail_label
@@ -145,7 +157,7 @@ func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 		and main.tool_message_label.text.contains("部屋の中で使う"),
 		"部屋の外では吸引車を使っても毛が変わらず「部屋の中で使う」と出る",
 	)
-	await _checker._press_physical_key(KEY_1)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_HAND)
 	_check(
 		main.tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
 		and not main.tools.is_in_driver_seat(),
@@ -153,13 +165,18 @@ func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 	)
 
 
-## 粘着シートを買い、0 キーで選んで部屋で使うと、床一面にシートが敷かれ、シートを 1 枚使い、床とカーペットの毛だけが減るか
+## 粘着シートを買い、Q で選ぶと使い方の 1 行が出て、部屋で使うと、床一面にシートが敷かれ、シートを 1 枚使い、床とカーペットの毛だけが減るか
 func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 	var sheet: StringName = ToolCatalogScript.TOOL_ADHESIVE_SHEET
 	_check(await _buy_in_shop(main, game_state, sheet), "道具を買う画面で建物を覆う粘着シートを買える")
 	var room: MansionLayout.RoomDef = game_state.current_layout.rooms[1]
 	await _stand_in_room(main, room)
-	await _checker._press_physical_key(KEY_0)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, sheet)
+	var guide: Label = main.look_hud.get_node("GuideLabel")
+	_check(
+		guide.is_visible_in_tree() and guide.text == ToolCatalogScript.usage(sheet),
+		"粘着シートを選ぶと使い方の 1 行が出る (実際: %s)" % guide.text,
+	)
 	var owned: OwnedTool = game_state.find_owned_tool(sheet)
 	var non_floor_before: int = _room_hairs_not_on(
 		game_state, room.room_id, ToolRulesScript.SHEET_SURFACE_TYPES
@@ -175,7 +192,7 @@ func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 		and int(game_state.get_room_status(room.room_id)["hair_count"]) < room_before
 		and _room_hairs_not_on(game_state, room.room_id, ToolRulesScript.SHEET_SURFACE_TYPES)
 		== non_floor_before,
-		"0 キーで粘着シートを選んで使うと、部屋の床一面にシートが敷かれ、シートが 3 → %d 枚になり、床とカーペットの毛だけが減る"
+		"粘着シートを選んで使うと、部屋の床一面にシートが敷かれ、シートが 3 → %d 枚になり、床とカーペットの毛だけが減る"
 		% owned.consumable_count,
 	)
 	owned.consumable_count = 0
@@ -186,10 +203,10 @@ func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 		and main.tool_message_label.text.contains("シートが無い"),
 		"シートが 0 枚では敷けず、「シートが無い」と出る",
 	)
-	await _checker._press_physical_key(KEY_1)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_HAND)
 
 
-## アンドロイドを買うとキーで選ばずに働き、時間が進むと毛のいちばん多い部屋を掃除し、描く毛も同じだけ減り、姿が出るか
+## アンドロイドを買うと選ばずに働き、時間が進むと毛のいちばん多い部屋を掃除し、描く毛も同じだけ減り、姿が出るか
 func _verify_android(main: Node3D, game_state: Node) -> void:
 	_check(
 		await _buy_in_shop(main, game_state, ToolCatalogScript.TOOL_ANDROID),
@@ -215,14 +232,14 @@ func _verify_android(main: Node3D, game_state: Node) -> void:
 	await _verify_android_exchanges_vacuum_pack(main, game_state)
 
 
-## 掃除機のパックが一杯の時、アンドロイドがいれば 6 キーで選んで使うとパックを交換してから吸い、
+## 掃除機のパックが一杯の時、アンドロイドがいれば掃除機を選んで使うとパックを交換してから吸い、
 ## アンドロイドがいなければ吸わずに「パックが一杯」と出るか
 func _verify_android_exchanges_vacuum_pack(main: Node3D, game_state: Node) -> void:
 	var vacuum: StringName = ToolCatalogScript.TOOL_VACUUM
 	if game_state.find_owned_tool(vacuum) == null:
 		game_state.purchase(GameStateScript.PURCHASE_TOOL, vacuum)
 	var owned: OwnedTool = game_state.find_owned_tool(vacuum)
-	await _checker._press_physical_key(KEY_6)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, vacuum)
 	await HandAimScript.aim_at_floor_hair(_checker, main)
 	main.player.look_at_point(main.player.global_position + Vector3(0.0, 10.0, 0.0))
 	owned.consumable_count = 0
@@ -309,7 +326,7 @@ func _verify_android_exchanges_vacuum_pack(main: Node3D, game_state: Node) -> vo
 	)
 	game_state.save_data.building_progress.money = money_saved
 	owned.consumable_count = ToolRulesScript.refilled_count(vacuum, 0)
-	await _checker._press_physical_key(KEY_1)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_HAND)
 
 
 ## 加工機を道具を買う画面で並べて買い、時間が進むと在庫が加工され、買取業者に売ると毛のまま売るより多く入るか
@@ -412,7 +429,9 @@ func _verify_rebuild_clears_big_tools(
 	main: Node3D, game_state: Node, tuning: MansionTuning
 ) -> void:
 	await _stand_in_room(main, game_state.current_layout.rooms[0])
-	await _checker._press_physical_key(KEY_9)
+	await IntegrationHeldToolsScript.select_with_q(
+		_checker, main, ToolCatalogScript.TOOL_SUCTION_TRUCK
+	)
 	var seated: bool = main.tools.is_in_driver_seat()
 	game_state.apply_tuning_and_rebuild(tuning, false)
 	await _checker.process_frame

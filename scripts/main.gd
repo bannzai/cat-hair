@@ -77,6 +77,8 @@ var comparison: ComparisonSession
 var hand: HandController = null
 ## 珍しい毛の図鑑の画面
 var hair_book_panel: HairBookPanel = null
+## 道具のメニュー (Tab で開き、持っている道具に持ち替える)
+var tool_menu_panel: ToolMenuPanel = null
 ## メニュー (図鑑・道具を買う・掃除ロボットの回る順・開発者調整) を開いている間、後ろの屋敷と遊んでいる間の表示を
 ## 暗くする幕。メニューの面を背景から切り離し、右上の残り毛本数・在庫の表示とメニューが重なって読めなくなるのを防ぐ
 var menu_scrim: ColorRect = null
@@ -100,7 +102,7 @@ var automation: AutomationController = null
 var tool_detail_label: Label = null
 ## 道具の知らせ (持っていない道具を選んだ・道具を使った結果) と、部屋に入った時の住人の様子
 var notices: HudNotices = null
-## 最後に道具を使った結果 (取りこぼしの割合) の表示 (notices の道具の知らせ)
+## 最後に道具を使った結果 (取れた本数と取りこぼした本数) の表示 (notices の道具の知らせ)
 var tool_message_label: Label = null
 ## 今いる部屋のきれいさ・機嫌・掃除代の表示の親
 var room_gauge_panel: PanelContainer = null
@@ -285,9 +287,11 @@ static func _is_key_press(event: InputEvent, key: Key) -> bool:
 	)
 
 
-## panel 以外の画面 (開発者調整・図鑑・道具を買う・掃除ロボットの回る順) がどれも開いていないか
+## panel 以外の画面 (開発者調整・図鑑・道具を買う・掃除ロボットの回る順・道具のメニュー) がどれも開いていないか
 func _no_panel_open_except(panel: Control) -> bool:
-	for other: Control in [dev_tuning_panel, hair_book_panel, tool_shop_panel, robot_route_panel]:
+	for other: Control in [
+		dev_tuning_panel, hair_book_panel, tool_shop_panel, robot_route_panel, tool_menu_panel
+	]:
 		if other != panel and other.visible:
 			return false
 	return true
@@ -305,6 +309,7 @@ func enter_mansion() -> void:
 	hair_book_panel.visible = false
 	tool_shop_panel.visible = false
 	robot_route_panel.visible = false
+	tool_menu_panel.visible = false
 	_sync_controls()
 	look_room.set_playing(true)
 	automation.playing = true
@@ -452,7 +457,10 @@ func _process(delta: float) -> void:
 		_notify_room_change()
 		var can_talk: bool = _can_talk_to_trader()
 		var can_pluck: bool = not can_talk and hand.can_pluck()
-		look_hud.set_interaction_guide(can_pluck, can_talk)
+		look_hud.set_interaction_guide(
+			can_pluck, can_talk,
+			ToolCatalogScript.usage(tools.get_selected_tool_id()) if tools.enabled else ""
+		)
 		crosshair.visible = can_talk or can_pluck or (tools.enabled and not hand.enabled)
 	if _pluck_popup_remaining <= 0.0:
 		return
@@ -524,6 +532,7 @@ func _set_title_mode() -> void:
 	hair_book_panel.visible = false
 	tool_shop_panel.visible = false
 	robot_route_panel.visible = false
+	tool_menu_panel.visible = false
 	_sync_controls()
 	look_room.set_playing(false)
 	automation.playing = false
@@ -637,7 +646,7 @@ func _notify_room_change() -> void:
 	)
 
 
-## プレイ中で、開発者画面・図鑑・道具を買う画面・掃除ロボットの回る順の画面のどれも開いていない時だけ、歩く操作・つまむ操作・道具を使う操作を受け付ける。
+## プレイ中で、開発者画面・図鑑・道具を買う画面・掃除ロボットの回る順の画面・道具のメニューのどれも開いていない時だけ、歩く操作・つまむ操作・道具を使う操作を受け付ける。
 ## つまむ操作は手を選んでいる時だけ、道具を使う操作は手以外を選んでいる時だけ受け付ける。
 ## 画面を開いている間は操作の案内の一覧を隠す
 func _sync_controls() -> void:
@@ -812,6 +821,10 @@ func _build_tool_ui() -> void:
 	robot_route_panel.buy_requested.connect(_on_robot_buy_requested)
 	robot_route_panel.route_change_requested.connect(_on_robot_route_change_requested)
 	robot_route_panel.close_requested.connect(close_robot_route)
+	tool_menu_panel = ToolMenuPanel.create(ui_root, tools, func() -> bool:
+		return comparison == null and _is_playing and _no_panel_open_except(null)
+	)
+	tool_menu_panel.visibility_changed.connect(_sync_controls)
 
 
 ## 見出しと 0〜100 のゲージの行を足し、ゲージを返す
@@ -861,7 +874,7 @@ func _play_sfx(event_name: String) -> void:
 		audio_manager.play_sfx(event_name)
 
 
-## 道具を使った時に、結果 (取りこぼしの割合) を照準の下に出す
+## 道具を使った時に、結果 (取れた本数と取りこぼした本数) を照準の下に出す
 func _on_tool_used(result: Dictionary) -> void:
 	tool_message_label.text = str(result["message"])
 

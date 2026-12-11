@@ -480,13 +480,27 @@ func _check_hud_samples() -> void:
 		dimmed.append((slot.get_node("Layout") as Control).modulate.a < 1.0)
 		has_icon.append((slot.get_node("Layout/ToolIcon") as TextureRect).texture != null)
 	_check(
-		look_hud.get_tool_slot_texts() == ["1 手", "2 ピンセット", "5 粘着ローラー"]
+		look_hud.get_tool_slot_texts() == ["手", "ピンセット", "粘着ローラー"]
 		and look_hud.get_selected_tool_slot_index() == 2
 		and marked == [false, false, true] and dimmed == [false, true, false]
 		and has_icon == [true, true, true],
-		"道具の枠は渡した道具をキーの番号と名前と絵で並べ、手に持っている枠だけに強い色の 2 px の線、"
+		"道具の枠は渡した道具を名前と絵で並べ (持ち替えは Q と道具のメニューで、番号のキーは無い)、手に持っている枠だけに強い色の 2 px の線、"
 		+ "持っていない枠だけを薄くする (文字: %s / 線: %s / 薄い: %s / 絵: %s)"
 		% [look_hud.get_tool_slot_texts(), marked, dimmed, has_icon],
+	)
+	var guide: Label = look_hud.get_node("GuideLabel")
+	var usage: String = ToolCatalogScript.usage(roller)
+	look_hud.set_interaction_guide(false, false, usage)
+	var usage_shown: bool = guide.visible and guide.text == usage
+	look_hud.set_interaction_guide(true, true, usage)
+	var talk_first: bool = guide.visible and guide.text == LookPrototypeHud.TALK_GUIDE_TEXT
+	look_hud.set_interaction_guide(true, false, "")
+	var pluck_shown: bool = guide.visible and guide.text == LookPrototypeHud.PLUCK_GUIDE_TEXT
+	look_hud.set_interaction_guide(false, false, "")
+	_check(
+		usage_shown and talk_first and pluck_shown and not guide.visible,
+		"案内は、道具を持っている間は使い方の 1 行、買取業者に話しかけられる時はその案内を先に、手で毛を狙う時は"
+		+ "つまむ案内を出し、どれも無い時は隠す",
 	)
 	look_hud.set_tools([hand], [hand], roller)
 	_check(

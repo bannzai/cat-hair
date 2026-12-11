@@ -199,11 +199,34 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 		ToolCatalogScript.KIND_TRANSPORT:
 			parts.append("在庫を売り先へ運び出す")
 	if ToolRulesScript.removes_hair(tool_id):
-		parts.append(
-			"取りこぼし %d%%" % roundi(
-				100.0 * ToolRulesScript.miss_ratio(tool_id, owned.level if owned != null else 1, &"")
-			)
+		# 「取りこぼし」はかけた所に残った毛 (DIRECTION.md「用語」) の呼び方で、知らせが本数で出す。ここは 1 本ごとの
+		# 取り逃す割合なので別の言葉で書き、知らせと同じ語で別の数を出さない (issue #171)
+		# 割合は表面で変わるため、得意でも不得意でもない表面の割合を出し、得意・不得意な表面の割合を添える
+		var level: int = owned.level if owned != null else 1
+		var miss_text: String = "触れた毛の %d%% を取り逃す" % roundi(
+			100.0 * ToolRulesScript.miss_ratio(tool_id, level, &"")
 		)
+		var by_rating: PackedStringArray = PackedStringArray()
+		for rating: Array in [["good", "得意な表面"], ["bad", "不得意な表面"]]:
+			if not (tool_def[rating[0]] as Array).is_empty():
+				by_rating.append("%s %d%%" % [
+					rating[1],
+					roundi(
+						100.0 * ToolRulesScript.miss_ratio(tool_id, level, tool_def[rating[0]][0])
+					),
+				])
+		if not by_rating.is_empty():
+			miss_text += " (%s)" % "・".join(by_rating)
+		parts.append(miss_text)
+		if tool_def["kind"] == ToolCatalogScript.KIND_SWEEP:
+			parts.append(
+				(
+					"押した所と転がす 1 歩ごとに触れるのは %d 本まで"
+					if ToolRulesScript.rolls(tool_id)
+					else "1 回に触れるのは %d 本まで"
+				)
+				% int(tool_def["max_hairs"])
+			)
 		if not (tool_def["good"] as Array).is_empty():
 			parts.append("得意: %s" % _surface_list(tool_def["good"]))
 		if not (tool_def["bad"] as Array).is_empty():

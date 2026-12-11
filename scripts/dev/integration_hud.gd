@@ -35,7 +35,7 @@ func _verify_unowned_tool_notice(main: Node3D) -> void:
 		"道具の知らせが空の間は面ごと隠れている",
 	)
 	main.play_guide.set_controls_guide_open(true)
-	await _checker._press_physical_key(KEY_4)
+	main.tools.select_tool(ToolCatalogScript.TOOL_RUBBER_GLOVE)
 	await _checker.process_frame
 	await _checker.process_frame
 	var controls_rect: Rect2 = (main.play_guide.get_node("ControlsGuide") as Control).get_global_rect()
@@ -68,7 +68,7 @@ func _verify_owned_tool_slots(main: Node3D) -> void:
 		else null
 	)
 	_check(
-		main.look_hud.get_tool_slot_texts() == ["1 手"]
+		main.look_hud.get_tool_slot_texts() == ["手"]
 		and main.look_hud.get_selected_tool_slot_index() == 0
 		and icon_rect != null and icon_rect.texture != null
 		and main.look_hud.get_selected_tool_icon().texture != null,

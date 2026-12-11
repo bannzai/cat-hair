@@ -5,6 +5,8 @@ extends RefCounted
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
 ## 目線を床の毛へ向ける手順
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
+## 手に持って使う道具の定義 (持っていない道具の id)
+const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 音声カタログ (効果音の出来事名)
 const AudioCatalog := preload("res://scripts/audio/audio_catalog.gd")
 ## AudioManager の型解決と実行時取得用スクリプト参照
@@ -216,7 +218,8 @@ func _verify_bare_floor(main: Node3D, game_state: Node) -> void:
 		return
 	var audio: AudioManagerScript = AudioManagerScript.resolve(_checker) as AudioManagerScript
 	var total: int = game_state.get_total_remaining_hairs()
-	await _checker._press_physical_key(KEY_2)
+	main.tools.select_tool(ToolCatalogScript.TOOL_TWEEZERS)
+	await _checker.process_frame
 	_check(main.tool_message_label.text.contains("持っていない"),
 		"空振りの前に、未購入の道具を選んだ通知が出ている")
 	var sounds: int = audio.get_sfx_play_count()

@@ -1,10 +1,13 @@
 extends RefCounted
 ## 手に持って使う道具とお金の入力統合テスト (scripts/dev/integration.gd から呼ぶ)。
-## メインシーンを動かし、道具を買う → 1〜8 キーで選ぶ → つまむ入力で使うと毛が減り取りこぼしが残る → 買取業者に売るとお金が増える
-## 流れと、8 つの道具を 1 回ずつ使った時の振る舞い、紙が 0 枚の粘着ローラー、掃除代が入ること、道具を買う画面の開閉を確かめる。
+## メインシーンを動かし、道具を買う → Q・道具のメニューで選ぶ → つまむ入力で使うと毛が減り取りこぼしが残る → 買取業者に売ると
+## お金が増える流れと、8 つの道具を 1 回ずつ使った時の振る舞い (手元の姿・届く範囲の輪・使い方の 1 行)、粘着ローラーを
+## 押したまま視点を動かして転がすこと、紙が 0 枚の粘着ローラー、掃除代が入ること、道具を買う画面の開閉を確かめる。
 
 ## 遊んでいる間の画面の表示の入力統合テスト
 const IntegrationHudScript := preload("res://scripts/dev/integration_hud.gd")
+## 道具の持ち替え (Q・数字キー・道具のメニュー)・手元の姿・粘着ローラーを転がす操作の入力統合テスト
+const IntegrationHeldToolsScript := preload("res://scripts/dev/integration_held_tools.gd")
 ## 目線を床の毛へ向ける手順
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 手に持って使う道具の定義
@@ -27,19 +30,21 @@ const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 const DENSE_HAIR_COUNT: int = 60000
 ## 取りこぼしの抽選の乱数のシード (結果を固定する)
 const TOOL_RNG_SEED: int = 20261126
-## 道具をかける所に要る、粘着ローラーの半径の中の毛の本数 (取れた毛と取りこぼした毛の両方が出るだけの本数)
-const MIN_HAIRS_IN_RANGE: int = 8
 ## 部屋の外 (屋敷の原点から十分離れた所) の位置。部屋のゲージを隠すことを確かめる時に立たせる
 const OUTSIDE_MANSION_POSITION: Vector3 = Vector3(500.0, 0.0, 500.0)
 
 ## 検証結果を記録する integration の SceneTree 参照
 var _checker: SceneTree = null
+## 道具の持ち替え・手元の姿・転がす操作の検証
+var _held: RefCounted = null
 
 
 ## 道具とお金の検証をすべて実行する (main はプレイ中のメインシーン)。終わったら元の調整値で屋敷を組み直す
 static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	var suite: RefCounted = load("res://scripts/dev/integration_tools.gd").new()
 	suite._checker = checker
+	suite._held = IntegrationHeldToolsScript.new()
+	suite._held.checker = checker
 	var original_tuning: MansionTuning = game_state.get_tuning()
 	var dense_tuning: MansionTuning = original_tuning.clamped()
 	dense_tuning.hair_count = DENSE_HAIR_COUNT
@@ -56,6 +61,11 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_buy_use_and_sell(main, game_state)
 	await suite._verify_empty_consumable(main, game_state)
 	await suite._verify_every_tool_once(main, game_state)
+	for look_step_px: float in [
+		IntegrationHeldToolsScript.SLOW_LOOK_STEP_PX, IntegrationHeldToolsScript.FAST_LOOK_STEP_PX
+	]:
+		await suite._held.verify_roller_rolls(main, game_state, look_step_px)
+	await suite._held.verify_roller_travel_and_reach(main, game_state)
 	await suite._verify_cleaning_fee(main, game_state)
 	await suite._verify_trader_range_and_room_gauge(main)
 	await suite._verify_edge_inputs(main, game_state)
@@ -100,30 +110,30 @@ static func verify_debug_hud(checker: SceneTree, main: Node3D) -> void:
 	)
 
 
-## 道具を選ぶキー (ToolController.SELECT_KEYS の、キーで選ぶ道具の並びの位置) を返す
-static func _select_key(tool_id: StringName) -> Key:
-	return ToolController.SELECT_KEYS[ToolCatalogScript.selectable_tool_ids().find(tool_id)]
-
-
 ## 検証結果を integration 本体へ記録する
 func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
 
 
-## 持っていない道具のキーでは選べず、T キーで道具を買う画面が開閉し、開いている間は操作が止まり他の画面が開かないか
+## 手だけを持っている時は Q でも数字キーでも持ち替わらず、持っていない道具は選べず、T キーで道具を買う画面が開閉し、
+## 開いている間は操作が止まり他の画面が開かないか
 func _verify_unowned_tool_and_shop_screen(main: Node3D, game_state: Node) -> void:
 	var tools: ToolController = main.tools
-	await _checker._press_physical_key(_select_key(ToolCatalogScript.TOOL_TWEEZERS))
+	await _checker._press_physical_key(ToolController.NEXT_TOOL_KEY)
+	await _checker._press_physical_key(KEY_2)
 	_check(
-		tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
-		and tools.get_last_message().contains("持っていない")
-		and main.tool_message_label.text.contains("持っていない")
-		and main.hand.enabled,
-		"持っていないピンセットのキー (2) では選べず、手のまま「持っていない」と出る",
+		tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND and main.hand.enabled,
+		"手だけを持っている時は、Q を押しても数字キー (2) を押しても手のまま",
+	)
+	_check(
+		not tools.select_tool(ToolCatalogScript.TOOL_TWEEZERS)
+		and tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
+		and tools.get_last_message().contains("持っていない"),
+		"持っていないピンセットは選べず、手のまま「持っていない」と出る",
 	)
 	var slot_texts: Array[String] = main.look_hud.get_tool_slot_texts()
 	_check(
-		slot_texts == ["1 手"] and main.look_hud.get_selected_tool_slot_index() == 0,
+		slot_texts == ["手"] and main.look_hud.get_selected_tool_slot_index() == 0,
 		"右下の道具の枠は持っている道具 (手) だけで、手の枠が選ばれている (実際: %s)" % str(slot_texts),
 	)
 	await _checker._press_physical_key(KEY_T)
@@ -248,15 +258,27 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 		"買うボタンで粘着ローラー (750 円・紙 20 枚) が持ち物に入り、ボタンがレベルを上げるに変わる",
 	)
 	main.close_tool_shop()
-	await _checker._press_physical_key(_select_key(roller))
+	await _held.verify_number_keys_do_not_switch(main)
+	await _checker._press_physical_key(ToolController.NEXT_TOOL_KEY)
 	_check(
 		tools.get_selected_tool_id() == roller and not main.hand.enabled
 		and not main.look_hud.get_node("ToolSlots").is_visible_in_tree()
-		and main.look_hud.get_tool_slot_texts() == ["1 手", "5 粘着ローラー"]
+		and main.look_hud.get_tool_slot_texts() == ["手", "粘着ローラー"]
 		and main.look_hud.get_selected_tool_slot_index() == 1
 		and main.tool_detail_label.text.contains("紙: 20 枚"),
-		"番号枠を隠したまま 5 キーで粘着ローラーを選ぶと手の操作が止まり、粘着ローラーの枠が選ばれ、紙の残りが出る",
+		"番号枠を隠したまま Q を押すと、手の次に持っている粘着ローラーに持ち替わって手の操作が止まり、"
+		+ "粘着ローラーの枠が選ばれ、紙の残りが出る (実際: %s)" % str(main.look_hud.get_tool_slot_texts()),
 	)
+	await _checker._press_physical_key(ToolController.NEXT_TOOL_KEY)
+	_check(
+		tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND and main.hand.enabled,
+		"持っている最後の道具 (粘着ローラー) で Q を押すと手に戻る",
+	)
+	_held.verify_held_view(main, ToolCatalogScript.TOOL_HAND)
+	var menu_ids: Array[StringName] = [ToolCatalogScript.TOOL_HAND, roller]
+	await _held.verify_tool_menu(main, menu_ids)
+	_check(tools.get_selected_tool_id() == roller, "道具のメニューで粘着ローラーを選んで閉じる")
+	_held.verify_held_view(main, roller)
 
 	var result: Dictionary = await _use_on_floor(main, game_state)
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
@@ -287,9 +309,9 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 	var trace: MeshInstance3D = tools.get_trace()
 	_check(
 		trace != null and trace.global_position.distance_to(result["point"]) < 0.05
-		and main.tool_message_label.text.contains("取りこぼし")
-		and main.tool_message_label.text.contains("%d / %d 本" % [result["missed"], result["in_range"]]),
-		"かけた所に跡の円盤が出て、取りこぼしの割合と残った本数が出る (実際: %s)"
+		and main.tool_message_label.text.contains("取りこぼし %d 本" % int(result["missed"]))
+		and main.tool_message_label.text.contains("の %d 本のうち" % int(result["in_range"])),
+		"かけた所に跡の円盤が出て、取りこぼした本数とかけた所の本数が出る (実際: %s)"
 		% main.tool_message_label.text,
 	)
 
@@ -399,12 +421,12 @@ func _verify_capture_click(main: Node3D, game_state: Node, owned: OwnedTool) -> 
 ## 手でつまむ入力を押したまま道具へ持ち替えると、押し直すまで道具を使わないか
 func _verify_switch_while_held(main: Node3D, owned: OwnedTool) -> void:
 	var tools: ToolController = main.tools
-	await _checker._press_physical_key(_select_key(ToolCatalogScript.TOOL_HAND))
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_HAND)
 	await HandAim.aim_at_floor_hair(_checker, main)
 	Input.action_press(HandController.ACTION_PLUCK)
 	await _checker.process_frame
 	await _checker.process_frame
-	await _checker._press_physical_key(_select_key(ToolCatalogScript.TOOL_LINT_ROLLER))
+	await _checker._press_physical_key(ToolController.NEXT_TOOL_KEY)
 	await _checker.process_frame
 	await _checker.process_frame
 	_check(
@@ -431,13 +453,15 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 		game_state.save_data.building_progress.owned_tools.size() == 7,
 		"手以外の 7 つの道具を買える",
 	)
+	await _held.verify_q_cycle(main)
+	await _held.verify_tool_menu_fits_with_every_tool(main)
 	var used_ids: Array[StringName] = []
 	for tool_def: Dictionary in hand_tools:
 		var tool_id: StringName = tool_def["id"]
-		await _checker._press_physical_key(_select_key(tool_id))
-		if tools.get_selected_tool_id() != tool_id:
-			_check(false, "%s をキーで選べる" % tool_def["name"])
+		if not await IntegrationHeldToolsScript.select_with_q(_checker, main, tool_id):
+			_check(false, "%s を Q で選べる" % tool_def["name"])
 			continue
+		_held.verify_held_view(main, tool_id)
 		match tool_def["kind"]:
 			ToolCatalogScript.KIND_HAND:
 				if await _pluck_with_hand(main, game_state):
@@ -445,6 +469,12 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 			ToolCatalogScript.KIND_SWEEP:
 				var result: Dictionary = await _use_on_floor(main, game_state)
 				var removed: int = int(result.get("removed", 0))
+				_check(
+					bool(result.get("ring_visible", false))
+					and is_equal_approx(float(result["ring_radius"]), float(tool_def["radius_m"])),
+					"%s で床の毛を狙うと、狙いの点に届く半径 %.2f m の輪が出る"
+					% [tool_def["name"], float(tool_def["radius_m"])],
+				)
 				_check(
 					bool(result.get("used", false)) and removed > 0
 					and int(result["total_before"]) - game_state.get_total_remaining_hairs() == removed,
@@ -473,6 +503,10 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 						% [tool_def["name"], int(result["missed"]), left_in_range, int(tool_def["max_hairs"])],
 					)
 			ToolCatalogScript.KIND_LIGHT:
+				_check(
+					not tools.held_view.get_ring().visible,
+					"毛を光らせるライト (毛を範囲で取らない道具) では床を狙っても届く範囲の輪を出さない",
+				)
 				var before_light: int = game_state.get_total_remaining_hairs()
 				await _checker.press_and_release_use()
 				var on: bool = tools.is_glow_light_on()
@@ -525,7 +559,7 @@ func _verify_cleaning_fee(main: Node3D, game_state: Node) -> void:
 	var progress: BuildingProgress = game_state.save_data.building_progress
 	progress.elapsed_seconds = EconomyRulesScript.PAYMENT_INTERVAL_SECONDS - 0.001
 	var money_before: int = game_state.get_money()
-	await _checker._press_physical_key(_select_key(ToolCatalogScript.TOOL_HAND))
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_HAND)
 	main.player.look_at_point(main.player.get_camera().global_position + Vector3.UP)
 	main.auto_advance_time = true
 	await _checker.create_timer(0.2).timeout
@@ -540,14 +574,14 @@ func _verify_cleaning_fee(main: Node3D, game_state: Node) -> void:
 	)
 
 
-## 道具の届く範囲 (粘着ローラーの半径) に毛が MIN_HAIRS_IN_RANGE 本以上ある床の点を、画面中央で狙う。狙えたら true
+## 道具の届く範囲 (粘着ローラーの半径) に毛が IntegrationHeldTools.MIN_HAIRS_IN_RANGE 本以上ある床の点を、画面中央で狙う。狙えたら true
 func _aim_at_floor_hairs(main: Node3D) -> bool:
 	return (
 		await HandAim.aim_at_floor_hairs(
 			_checker,
 			main,
 			float(ToolCatalogScript.find_tool(ToolCatalogScript.TOOL_LINT_ROLLER)["radius_m"]),
-			MIN_HAIRS_IN_RANGE
+			IntegrationHeldToolsScript.MIN_HAIRS_IN_RANGE
 		)
 		>= 0
 	)
@@ -683,14 +717,14 @@ func _verify_trader_range_and_room_gauge(main: Node3D) -> void:
 	await _checker._press_physical_key(KEY_F3)
 
 
-## 道具を使う・選ぶ・買う操作の端の入力: 狙いの先に毛の付く表面が無い時、道具を買う画面を開いている間の数字キー、
+## 道具を使う・選ぶ・買う操作の端の入力: 狙いの先に毛の付く表面が無い時、道具を買う画面を開いている間の Q キー、
 ## 表に無い道具の id、開発者画面を開いている間の T キー、持っている道具のボタン (レベル上げ)、x だけが部屋の範囲に入る位置
 func _verify_edge_inputs(main: Node3D, game_state: Node) -> void:
 	var tools: ToolController = main.tools
 	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
 	var owned: OwnedTool = game_state.find_owned_tool(roller)
 	await _aim_at_floor_hairs(main)
-	await _checker._press_physical_key(_select_key(roller))
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, roller)
 	main.player.look_at_point(main.player.get_camera().global_position + Vector3(0.0, 5.0, 0.01))
 	await _checker.physics_frame
 	var paper_before: int = owned.consumable_count
@@ -703,13 +737,16 @@ func _verify_edge_inputs(main: Node3D, game_state: Node) -> void:
 		and tools.get_last_message().contains("表面が無い"),
 		"天井を狙って道具を使うと、紙も毛も変わらず「表面が無い」と出る (%s)" % tools.get_last_message(),
 	)
+	var guide: Label = main.look_hud.get_node("GuideLabel")
 	_check(
-		main.crosshair.is_visible_in_tree()
-		and not main.look_hud.get_node("GuideLabel").is_visible_in_tree(),
-		"粘着ローラーで毛の無い天井を狙うと照準だけが見える",
+		main.crosshair.is_visible_in_tree() and guide.is_visible_in_tree()
+		and guide.text == ToolCatalogScript.usage(roller)
+		and not tools.held_view.get_ring().visible,
+		"粘着ローラーで毛の無い天井を狙うと、照準と粘着ローラーの使い方の 1 行が見え、届く範囲の輪は出ない (実際: %s)"
+		% guide.text,
 	)
 	main.open_tool_shop()
-	await _checker._press_physical_key(_select_key(ToolCatalogScript.TOOL_VACUUM))
+	await _checker._press_physical_key(ToolController.NEXT_TOOL_KEY)
 	_check(
 		not main.crosshair.is_visible_in_tree()
 		and not main.look_hud.get_node("GuideLabel").is_visible_in_tree(),
@@ -717,7 +754,7 @@ func _verify_edge_inputs(main: Node3D, game_state: Node) -> void:
 	)
 	_check(
 		tools.get_selected_tool_id() == roller,
-		"道具を買う画面を開いている間は数字キーで道具を持ち替えない",
+		"道具を買う画面を開いている間は Q で道具を持ち替えない",
 	)
 	game_state.save_data.building_progress.money = 100000
 	main.tool_shop_panel.refresh(game_state, main.is_near_trader())
@@ -759,7 +796,7 @@ func _verify_edge_inputs(main: Node3D, game_state: Node) -> void:
 ## (組み直した進行にはライトが無く、点けたまま消す手段が無くなるため)
 func _verify_rebuild_resets_tools(main: Node3D, game_state: Node, tuning: MansionTuning) -> void:
 	var tools: ToolController = main.tools
-	await _checker._press_physical_key(_select_key(ToolCatalogScript.TOOL_GLOW_LIGHT))
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_GLOW_LIGHT)
 	if not tools.is_glow_light_on():
 		await _checker.press_and_release_use()
 	var lit: bool = tools.is_glow_light_on()
@@ -785,8 +822,12 @@ func _use_on_floor(main: Node3D, game_state: Node) -> Dictionary:
 			"message": "床の毛を狙える位置が見つからない",
 			"total_before": game_state.get_total_remaining_hairs(),
 		}
+	await _checker.process_frame
 	var target: Dictionary = main.hand.aim_target()
+	var ring: MeshInstance3D = main.tools.held_view.get_ring()
 	var before: Dictionary = {
+		"ring_visible": ring.visible and ring.global_position.distance_to(target["point"]) < 0.05,
+		"ring_radius": (ring.mesh as TorusMesh).outer_radius,
 		"total_before": game_state.get_total_remaining_hairs(),
 		"field_before": main.mansion_world.get_hair_field().get_remaining_count(),
 		"stock_before": game_state.get_raw_hair_stock_count(),

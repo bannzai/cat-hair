@@ -1,8 +1,10 @@
 class_name ToolController
 extends Node
-## キーで選んで使う道具 (手以外の 7 つと、業務用の吸引車・建物を覆う粘着シート) を選んで使う操作。
-## 1〜9・0 キーで道具を選び、つまむ操作 (左クリック / E) で使う。
+## 選んで使う道具 (手以外の 7 つと、業務用の吸引車・建物を覆う粘着シート) を選んで使う操作。
+## Q で持っている道具を順に持ち替え (道具のメニューからも選べる)、つまむ操作 (左クリック / E) で使う。
 ## 毛を取る道具は、画面中央で狙った点の周りの毛を 1 本ずつ抽選し、取りこぼした毛はそのまま残す。
+## 粘着ローラーは押している間、照準の先の表面を転がり、通った帯の毛を取り続ける (ToolRules.ROLL_STEP_M)。
+## 手に持つ道具を選んでいる間は、その道具の姿を画面の右下に出し、毛を取る道具は照準の先の表面に届く範囲の輪を出す。
 ## 吸引車と粘着シートは狙いではなく今いる部屋の表面 (粘着シートは床とカーペット) にかけ、吸引車を選んでいる間は
 ## カメラに運転席を重ねて運転席からの眺めにする。
 ## かけた範囲には跡 (円盤・床一面のシート) を出し、残った割合を数字で出す。本数の正は GameState で、HairField も同じ本数だけ減らす。
@@ -30,15 +32,15 @@ const LookPrototypeRoomScript := preload("res://scripts/look/look_prototype_room
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 大型の道具の見た目 (運転席・床一面のシート)
 const BigToolModelsScript := preload("res://scripts/tools/big_tool_models.gd")
+## 手元の道具の姿と届く範囲の輪
+const HeldToolViewScript := preload("res://scripts/tools/held_tool_view.gd")
 ## 毛の描画・管理 (埋もれた毛の系統の本数と、その抽選・削除を使う)
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 面ごとの毛データ型スクリプト (HairColorGroup の順の色の名前を使う)
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 
-## 道具を選ぶキー (ToolCatalog.selectable_tool_ids の順に、キーボードの数字の段の左から割り当てる)
-const SELECT_KEYS: Array[Key] = [
-	KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0
-]
+## 持っている道具を次の道具へ持ち替えるキー (左手の指が WASD から届き、ほかの操作に使っていないキー)
+const NEXT_TOOL_KEY: Key = KEY_Q
 ## 跡の円盤の色 (半透明の水色。残った毛の白・黒・三毛と見分けやすい色)
 const TRACE_COLOR: Color = Color(0.45, 0.8, 1.0, 0.28)
 ## 跡の円盤を表面から浮かせる距離 (m。表面と重なってちらつかないように)
@@ -51,15 +53,24 @@ const GLOW_LIGHT_ENERGY: float = 6.0
 const GLOW_LIGHT_RANGE_M: float = 5.0
 ## 毛を光らせるライトの広がりの角度 (度)。画面の中央の 3 分の 1 ほどを照らし、狙う所だけが光って見える角度
 const GLOW_LIGHT_ANGLE_DEG: float = 28.0
+## 転がした道のりが ToolRules.ROLL_STEP_M に届いたとみなす誤差 (m)。0.15 m ずつ足した浮動小数点の道のりは
+## 0.15 m の倍数をわずかに下回ることがあり、bot の 0.45 m の 1 回の転がしで 3 回目に取らないことを防ぐ
+## (毛の根元の間隔より十分小さい 0.1 mm)
+const ROLL_STEP_TOLERANCE_M: float = 0.0001
 
 ## 入力を受け付けるか (プレイ中で、画面が開いていない時だけ main が true にする)。
-## 変えると運転席の表示も合わせる (タイトル・画面を開いている間は運転席を隠す)
+## 変えると運転席と手元の道具の表示も合わせる (タイトル・画面を開いている間は隠す)。受け付け始めた時に押していた
+## つまむ操作 (道具のメニューを E で決めて閉じた時の E) は、押し直すまで道具を使わない
 var enabled: bool = false:
 	set(value):
+		if value and not enabled:
+			_was_pressed = Input.is_action_pressed(HandController.ACTION_PLUCK)
 		enabled = value
-		_sync_cockpit()
+		_sync_held_views()
 ## マウスを捕捉していなくても使えるようにする (headless の検証用。HandController.allow_uncaptured_pluck と同じ扱い)
 var allow_uncaptured_use: bool = false
+## 手元の道具の姿と届く範囲の輪 (選んでいる道具を替えると姿を作り直す)
+var held_view: HeldToolViewScript = HeldToolViewScript.new()
 
 ## 本数とお金の正を持つ GameState
 var _game_state: Node = null
@@ -81,6 +92,27 @@ var _trace: MeshInstance3D = null
 var _glow_light: SpotLight3D = null
 ## 業務用の吸引車の運転席 (カメラに付け、吸引車を選んでいる間だけ見せる)
 var _cockpit: Node3D = null
+## 跡の円盤と帯の材質 (同じ物を使い回す)
+var _trace_material: StandardMaterial3D = null
+## 転がす道具を転がしているか (押し始めに 1 回取れた時に始まり、離す・持ち替える・操作が止まる・紙が尽きると終わる)
+var _rolling: bool = false
+## 転がしている表面の添字
+var _roll_surface: int = -1
+## 転がしている道具が今いる表面の点 (照準の先へ ToolRules.ROLL_SPEED_M_S で追い付く)
+var _roll_contact: Vector3 = Vector3.ZERO
+## 最後に毛を取った点 (ここから ROLL_STEP_M 転がるたびに、通った帯の毛を取る)
+var _roll_anchor: Vector3 = Vector3.ZERO
+## 最後に毛を取ってから転がった道のり (m。行ったり来たりした分も足す)
+var _roll_travel: float = 0.0
+## 最後に毛を取ってから、_roll_anchor からいちばん離れた点 (次に取る帯の終わり。往復しても通った所を帯に入れる)
+var _roll_far: Vector3 = Vector3.ZERO
+## 使いかけの紙で、あと何回取れるか (0 なら次に取る時に新しい紙を使う)
+var _roll_steps_left: int = 0
+## 今の転がしで帯にかかった毛の id の集合 (キーが id、値は true)。往復や押し始めの円と最初の帯の重なりで
+## 同じ毛に何度かかっても 1 本と数え、知らせの「範囲の本数」をこの数にする
+var _stroke_hair_ids: Dictionary = {}
+## 今の転がしで取れた本数の合計
+var _stroke_removed: int = 0
 ## 最後に道具を使った結果の文言
 var _last_message: String = ""
 ## 前のフレームでつまむ操作が押されていたか (押した瞬間だけ使うため)
@@ -108,10 +140,12 @@ func setup(game_state: Node, world: MansionWorld, hand: HandController, camera: 
 		_glow_light.spot_angle = GLOW_LIGHT_ANGLE_DEG
 		_glow_light.visible = false
 		camera.add_child(_glow_light)
+	held_view.setup(camera)
 
 
-## 毎フレーム、手以外の道具を選んでいる時に、つまむ操作を押した瞬間に道具を使う
-func _process(_delta: float) -> void:
+## 毎フレーム、手以外の道具を選んでいる時に、つまむ操作を押した瞬間に道具を使う。転がす道具は押している間転がし続ける。
+## 手元の道具の動きと届く範囲の輪も描き直す
+func _process(delta: float) -> void:
 	var captured: bool = (
 		Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED or allow_uncaptured_use
 	)
@@ -128,24 +162,36 @@ func _process(_delta: float) -> void:
 		and _selected_tool_id != ToolCatalogScript.TOOL_HAND
 	):
 		use_selected_tool()
+	elif held and _rolling and captured and enabled and _hand != null:
+		roll_toward(_hand.aim_target(), ToolRulesScript.ROLL_SPEED_M_S * delta)
+	if _rolling and not (held and captured and enabled):
+		_rolling = false
 	_was_pressed = held
 	_was_captured = captured
+	held_view.animate(delta)
+	_update_range_ring()
 
 
-## 1〜9・0 キーで道具を選ぶ
+## Q キーで、持っている道具を次の道具へ持ち替える
 func _unhandled_input(event: InputEvent) -> void:
 	if not enabled or not (event is InputEventKey):
 		return
 	var key_event: InputEventKey = event
-	if not key_event.pressed or key_event.echo:
-		return
-	var key_index: int = SELECT_KEYS.find(key_event.physical_keycode)
-	var selectable: Array[StringName] = ToolCatalogScript.selectable_tool_ids()
-	if key_index >= 0 and key_index < selectable.size():
-		select_tool(selectable[key_index])
+	if key_event.pressed and not key_event.echo and key_event.physical_keycode == NEXT_TOOL_KEY:
+		_select_next_tool()
+		get_viewport().set_input_as_handled()
 
 
-## 道具を選ぶ。キーで選ばない道具 (アンドロイド・加工機・ダンプカー) と持っていない道具は選ばずに false
+## 持っている選べる道具 (手を含む) のうち、表で今の道具の次の道具に持ち替える (最後の道具の次は手)
+func _select_next_tool() -> void:
+	var owned_ids: Array[StringName] = []
+	for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
+		if owns_tool(tool_id):
+			owned_ids.append(tool_id)
+	select_tool(owned_ids[(owned_ids.find(_selected_tool_id) + 1) % owned_ids.size()])
+
+
+## 道具を選ぶ。選ばずに働く道具 (アンドロイド・加工機・ダンプカー) と持っていない道具は選ばずに false
 ## (持っていない道具は文言で買う画面を案内する)
 func select_tool(tool_id: StringName) -> bool:
 	if not ToolCatalogScript.selectable_tool_ids().has(tool_id):
@@ -154,9 +200,12 @@ func select_tool(tool_id: StringName) -> bool:
 		_last_message = "%s はまだ持っていない (T で買う画面を開く)" % _tool_name(tool_id)
 		tool_selected.emit(_selected_tool_id)
 		return false
+	_rolling = false
+	if _selected_tool_id != tool_id or held_view.get_model() == null:
+		held_view.rebuild(tool_id)
 	_selected_tool_id = tool_id
 	_last_message = ""
-	_sync_cockpit()
+	_sync_held_views()
 	tool_selected.emit(_selected_tool_id)
 	return true
 
@@ -174,11 +223,35 @@ func is_in_driver_seat() -> bool:
 	return _cockpit != null and _cockpit.visible
 
 
-## 運転席を、吸引車を選んでいて操作を受け付けている時だけ見せる
-func _sync_cockpit() -> void:
-	if _cockpit == null:
+## 運転席は吸引車を選んでいる時、手元の道具は手に持つ道具を選んでいる時の、どちらも操作を受け付けている時だけ見せる
+func _sync_held_views() -> void:
+	if _cockpit != null:
+		_cockpit.visible = enabled and _selected_tool_id == ToolCatalogScript.TOOL_SUCTION_TRUCK
+	held_view.set_model_visible(enabled)
+
+
+## 毛を取る道具を選んでいて操作を受け付けている時、照準の先 (転がしている間は転がっている点) の表面に、
+## 道具の届く半径の輪を置く。届く表面が無い時と、毛を範囲で取らない道具の時は隠す
+func _update_range_ring() -> void:
+	var tool_def: Dictionary = ToolCatalogScript.find_tool(_selected_tool_id)
+	var target: Dictionary = {}
+	if (
+		enabled
+		and _hand != null
+		and _world != null
+		and tool_def.get("kind", &"") == ToolCatalogScript.KIND_SWEEP
+	):
+		target = _hand.aim_target()
+	if target.is_empty():
+		held_view.place_ring(Basis.IDENTITY, Vector3.ZERO, 0.0)
 		return
-	_cockpit.visible = enabled and _selected_tool_id == ToolCatalogScript.TOOL_SUCTION_TRUCK
+	var surface_index: int = target["surface_index"]
+	var point: Vector3 = target["point"]
+	if _rolling and surface_index == _roll_surface:
+		point = _roll_contact
+	held_view.place_ring(
+		_world.get_surface_def(surface_index).basis, point, float(tool_def["radius_m"])
+	)
 
 
 ## 道具を使える状態で持っているか (手は最初から持っている)
@@ -199,7 +272,7 @@ func get_last_message() -> String:
 	return _last_message
 
 
-## 最後にかけた跡の円盤を返す (まだかけていない・屋敷を作り直した後は null)
+## 最後にかけた跡の円盤を返す (まだかけていない・屋敷を作り直した後は null)。転がした帯の跡は円盤の子に並ぶ
 func get_trace() -> MeshInstance3D:
 	return _trace if _trace != null and is_instance_valid(_trace) else null
 
@@ -215,15 +288,86 @@ func set_rng_seed(seed_value: int) -> void:
 
 
 ## 選んでいる道具を 1 回使う。戻り値は {"used": 使えたか, "tool_id", "message": 画面に出す文言,
-## "in_range": かけた範囲の本数, "removed": 取れた本数, "missed": 取りこぼした本数}
+## "in_range": かけた範囲の本数, "removed": 取れた本数, "missed": 取りこぼした本数}。
+## 毛を範囲で取る道具は "hair_ids" (かけた範囲の毛の id) も入り、転がしている間は "stroke_in_range"
+## (押してから転がした所の毛の本数。同じ毛は 1 本) と "stroke_removed" (押してから取れた本数) も入る
 func use_selected_tool() -> Dictionary:
 	return use_selected_tool_at(_hand.aim_target() if _hand != null else {})
 
 
 ## use_selected_tool と同じく選んでいる道具を 1 回使い、手に持つ毛を取る道具は画面中央の狙いの代わりに
 ## target ({"surface_index", "point"}。HandController.aim_target の戻り値と同じ形) にかける。
-## 自動テストプレイの bot は、狙う毛の根元を渡す
+## 自動テストプレイの bot は、狙う毛の根元を渡す。
+## 転がす道具 (粘着ローラー) は押し付けた所で 1 回取り (新しい紙を 1 枚使う)、取れた時は転がし始める。
+## つまむ操作を押している間は roll_toward で転がし続け、離すと (次のフレームで) 転がすのを終える
 func use_selected_tool_at(target: Dictionary) -> Dictionary:
+	_rolling = ToolRulesScript.rolls(_selected_tool_id)
+	_roll_steps_left = 0
+	_stroke_hair_ids.clear()
+	_stroke_removed = 0
+	var result: Dictionary = _use_at(target, Vector3.INF)
+	_rolling = _rolling and bool(result["used"])
+	if _rolling:
+		_restart_roll(target["surface_index"], target["point"])
+	return result
+
+
+## 転がしている道具を照準の先 target へ最大 max_move_m (m) 進め、前に取ってから ToolRules.ROLL_STEP_M 転がるたびに
+## (行ったり来たりした道のりも数える) 通った帯の毛を取る。照準が別の表面へ移った時と、取る帯の端に手が届かない時
+## (届く距離の外・壁や家具の向こう。照準を外したまま歩いてから戻した時) は、照準の先から転がし直し (取らずに紙も
+## 使わない)、照準の先が無い時は止まって待つ。紙が尽きると転がすのを終える。bot は max_move_m に INF を渡して
+## target まで一度に転がす
+func roll_toward(target: Dictionary, max_move_m: float) -> void:
+	if not _rolling or target.is_empty():
+		return
+	var point: Vector3 = target["point"]
+	if int(target["surface_index"]) != _roll_surface:
+		_restart_roll(target["surface_index"], point)
+		return
+	var to_target: Vector3 = point - _roll_contact
+	var move: float = minf(to_target.length(), max_move_m)
+	if move <= 0.0:
+		return
+	var direction: Vector3 = to_target.normalized()
+	var remaining: float = move
+	held_view.add_roll(move)
+	while _rolling and remaining > 0.0:
+		var advance: float = minf(
+			remaining, maxf(ToolRulesScript.ROLL_STEP_M - _roll_travel, 0.0)
+		)
+		_roll_contact += direction * advance
+		_roll_travel += advance
+		remaining -= advance
+		if _roll_anchor.distance_to(_roll_contact) > _roll_anchor.distance_to(_roll_far):
+			_roll_far = _roll_contact
+		if _roll_travel < ToolRulesScript.ROLL_STEP_M - ROLL_STEP_TOLERANCE_M:
+			continue
+		if _hand != null and not (_hand.can_touch(_roll_anchor) and _hand.can_touch(_roll_far)):
+			_restart_roll(_roll_surface, point)
+			return
+		var step_from: Vector3 = _roll_anchor
+		var result: Dictionary = _use_at(
+			{"surface_index": _roll_surface, "point": _roll_far}, step_from
+		)
+		_roll_anchor = _roll_contact
+		_roll_far = _roll_contact
+		_roll_travel = 0.0
+		if not bool(result["used"]):
+			_rolling = false
+
+
+## 表面 surface_index の点 point から転がし直す (前に取ってからの道のりを捨てる)
+func _restart_roll(surface_index: int, point: Vector3) -> void:
+	_roll_surface = surface_index
+	_roll_contact = point
+	_roll_anchor = point
+	_roll_far = point
+	_roll_travel = 0.0
+
+
+## 選んでいる道具を target にかける (use_selected_tool_at・roll_toward の中身)。roll_from が有限の時は、
+## 転がしている道具が roll_from から target の点まで転がった帯の毛を取る
+func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 	var result: Dictionary = {
 		"used": false,
 		"tool_id": _selected_tool_id,
@@ -238,7 +382,7 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	else:
 		match tool_def["kind"]:
 			ToolCatalogScript.KIND_SWEEP:
-				_use_sweep_tool(tool_def, target, result)
+				_use_sweep_tool(tool_def, target, result, roll_from)
 			ToolCatalogScript.KIND_ROOM, ToolCatalogScript.KIND_SHEET:
 				_use_room_tool(tool_def, result)
 			ToolCatalogScript.KIND_LIGHT:
@@ -251,6 +395,17 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 				result.merge(brush_cat(aimed_cat_id()), true)
 			_:
 				result["message"] = "手はつまむ操作で使う"
+	# 押した時の 1 回は粘着ローラーも突き出し、転がして取る帯 (roll_from が有限) では突き出さない
+	if bool(result["used"]) and not roll_from.is_finite():
+		held_view.jab()
+	if _rolling and bool(result["used"]):
+		# 知らせは 1 回ずつでなく、押してから今までに転がした所の毛 (同じ毛は 1 本) と取れた本数の合計を出す
+		_stroke_removed += int(result["removed"])
+		result["stroke_in_range"] = _stroke_hair_ids.size()
+		result["stroke_removed"] = _stroke_removed
+		result["message"] = ToolRulesScript.sweep_message(
+			str(tool_def["name"]), "転がした所", _stroke_hair_ids.size(), _stroke_removed
+		)
 	_last_message = str(result["message"])
 	tool_used.emit(result)
 	return result
@@ -304,34 +459,70 @@ func _cat_name(cat_id: StringName) -> String:
 ## パックの道具 (掃除機) のパックが一杯で、アンドロイドを持っている時は先に交換させ、文言の先頭に交換したことを出す。
 ## ただし範囲に取れる毛 (ToolRules.touchable_count が 1 本以上) が無い時は交換させない (交換の値段だけ減って何も吸えないため)。
 ## 消耗品が尽きている時は使わずに、尽きた理由 (アンドロイドがいてもお金が足りない時はそのこと) を文言に入れる
-func _use_sweep_tool(tool_def: Dictionary, target: Dictionary, result: Dictionary) -> void:
+## roll_from が有限の時は、転がしている道具が roll_from から target の点まで通った帯の毛を取り、使いかけの紙があればその紙で取る
+func _use_sweep_tool(
+	tool_def: Dictionary, target: Dictionary, result: Dictionary, roll_from: Vector3
+) -> void:
 	var tool_id: StringName = tool_def["id"]
 	var owned: OwnedTool = _game_state.find_owned_tool(tool_id)
 	if target.is_empty():
 		result["message"] = "狙いの先に毛の付く表面が無い"
 		return
-	var hair_field: Node3D = _world.get_hair_field()
-	# 範囲の毛を近い順に全部取る (触れる本数は ToolRules.touchable_count で後から絞る)
-	var hair_ids: PackedInt32Array = hair_field.find_hairs_near(
-		target["surface_index"], target["point"], float(tool_def["radius_m"]),
-		hair_field.get_remaining_count()
-	)
+	var hair_ids: PackedInt32Array = _hairs_in_reach(tool_def, target, roll_from)
+	var new_consumable: bool = not _rolling or _roll_steps_left <= 0
 	var has_touchable: bool = (
 		ToolRulesScript.touchable_count(hair_ids.size(), int(tool_def["max_hairs"])) > 0
 	)
 	var exchanged: bool = (
 		has_touchable
+		and new_consumable
 		and _game_state.purchase(GameStateScript.PURCHASE_ANDROID_PACK_EXCHANGE, tool_id)
 	)
-	if not ToolRulesScript.can_use(tool_id, owned.consumable_count):
+	if new_consumable and not ToolRulesScript.can_use(tool_id, owned.consumable_count):
 		result["message"] = _pack_not_exchanged_message(tool_def, has_touchable)
 		return
-	_use_sweep_tool_on_target(tool_def, owned, target, hair_ids, result)
+	_use_sweep_tool_on_target(
+		tool_def, owned, target, hair_ids, result, new_consumable, roll_from.is_finite()
+	)
+	if bool(result["used"]) and _rolling:
+		_roll_steps_left = (
+			ToolRulesScript.ROLL_STEPS_PER_SHEET - 1 if new_consumable else _roll_steps_left - 1
+		)
+	if bool(result["used"]) and roll_from.is_finite():
+		_add_trace_band(roll_from, target["point"], target["surface_index"], tool_def)
 	if exchanged:
 		result["exchanged"] = true
 		result["message"] = "アンドロイドが%sを交換した。%s" % [
 			tool_def["consumable_name"], result["message"]
 		]
+
+
+## 道具 tool_def が target ({"surface_index", "point"}) で届く毛の id を、近い順に返す。roll_from が有限の時は、
+## roll_from から target の点までの線分に沿った帯 (線分の両端の間で、線分からの距離が道具の半径以内) の毛を返す
+func _hairs_in_reach(
+	tool_def: Dictionary, target: Dictionary, roll_from: Vector3
+) -> PackedInt32Array:
+	var hair_field: Node3D = _world.get_hair_field()
+	var radius: float = float(tool_def["radius_m"])
+	var point: Vector3 = target["point"]
+	if not roll_from.is_finite():
+		# 範囲の毛を近い順に全部取る (触れる本数は ToolRules.touchable_count で後から絞る)
+		return hair_field.find_hairs_near(
+			target["surface_index"], point, radius, hair_field.get_remaining_count()
+		)
+	var segment: Vector3 = point - roll_from
+	var length_sq: float = maxf(segment.length_squared(), 1e-9)
+	var nearby: PackedInt32Array = hair_field.find_hairs_near(
+		target["surface_index"], (roll_from + point) * 0.5, segment.length() * 0.5 + radius,
+		hair_field.get_remaining_count()
+	)
+	var in_band: PackedInt32Array = PackedInt32Array()
+	for hair_id: int in nearby:
+		var root: Vector3 = hair_field.get_hair_transform(hair_id).origin
+		var along: float = (root - roll_from).dot(segment) / length_sq
+		if along >= 0.0 and along <= 1.0 and root.distance_to(roll_from + segment * along) <= radius:
+			in_band.append(hair_id)
+	return in_band
 
 
 ## 消耗品が尽きていて道具を使えない時の文言を返す。パックの道具で、アンドロイドを持っている時は交換しなかった理由
@@ -363,6 +554,8 @@ func _use_sweep_tool_on_target(
 	target: Dictionary,
 	hair_ids: PackedInt32Array,
 	result: Dictionary,
+	new_consumable: bool,
+	rolled_band: bool,
 ) -> void:
 	var tool_id: StringName = tool_def["id"]
 	var surface_def: MansionLayout.SurfaceDef = _world.get_surface_def(target["surface_index"])
@@ -379,15 +572,20 @@ func _use_sweep_tool_on_target(
 		counts_by_color[color_id] = int(counts_by_color.get(color_id, 0)) + 1
 		removed_ids.append(hair_id)
 	var removed: int = _game_state.apply_tool_sweep(
-		tool_id, {surface_def.surface_id: counts_by_color}
+		tool_id, {surface_def.surface_id: counts_by_color}, new_consumable
 	)
 	if removed < 0:
 		result["message"] = "%s をかけられない" % tool_def["name"]
 		return
 	for hair_id: int in removed_ids:
 		hair_field.remove_hair(hair_id)
-	_show_trace(target["point"], surface_def, float(tool_def["radius_m"]))
+	if _rolling:
+		for hair_id: int in hair_ids:
+			_stroke_hair_ids[hair_id] = true
+	if not rolled_band:
+		_show_trace(target["point"], surface_def, float(tool_def["radius_m"]))
 	_finish_result(tool_def, result, hair_ids.size(), removed, "")
+	result["hair_ids"] = hair_ids
 
 
 ## 部屋ごとにかける道具 (吸引車・粘着シート) を今いる部屋にかける。粘着シートは床一面にシートを敷いた跡を残す
@@ -416,21 +614,19 @@ func _use_room_tool(tool_def: Dictionary, result: Dictionary) -> void:
 func _finish_result(
 	tool_def: Dictionary, result: Dictionary, in_range: int, removed: int, room_name: String
 ) -> void:
-	var missed: int = in_range - removed
 	result["used"] = true
 	result["in_range"] = in_range
 	result["removed"] = removed
-	result["missed"] = missed
-	result["message"] = (
-		"%s%s: +%d 本 / 取りこぼし %d%% (%d / %d 本が残った)"
-		% [
-			tool_def["name"],
-			" (%s)" % room_name if not room_name.is_empty() else "",
-			removed,
-			roundi(100.0 * float(missed) / float(in_range)) if in_range > 0 else 0,
-			missed,
-			in_range,
-		]
+	result["missed"] = in_range - removed
+	result["message"] = ToolRulesScript.sweep_message(
+		(
+			"%s (%s)" % [tool_def["name"], room_name]
+			if not room_name.is_empty()
+			else str(tool_def["name"])
+		),
+		"範囲",
+		in_range,
+		removed,
 	)
 	if removed > 0:
 		_play_pluck_sfx()
@@ -544,12 +740,7 @@ func _show_trace(point: Vector3, surface_def: MansionLayout.SurfaceDef, radius: 
 	# 縁の角が目立たない数
 	disc.height = 0.002
 	disc.radial_segments = 32
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = TRACE_COLOR
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	disc.material = material
+	disc.material = _get_trace_material()
 	_trace = MeshInstance3D.new()
 	_trace.name = "ToolTrace"
 	_trace.mesh = disc
@@ -557,6 +748,43 @@ func _show_trace(point: Vector3, surface_def: MansionLayout.SurfaceDef, radius: 
 	_world.add_child(_trace)
 	var basis: Basis = surface_def.basis.orthonormalized()
 	_trace.global_transform = Transform3D(basis, point + basis.y * TRACE_LIFT_M)
+
+
+## 転がした帯 (from から to まで、道具の半径の 2 倍の幅) の跡を、押し始めの跡の円盤の子に足す。
+## 1 回の転がしの跡は 1 つの円盤の下にまとめ、次に道具をかけた時にまとめて消える
+func _add_trace_band(from: Vector3, to: Vector3, surface_index: int, tool_def: Dictionary) -> void:
+	if get_trace() == null or from.distance_to(to) <= 0.0:
+		return
+	var normal: Vector3 = _world.get_surface_def(surface_index).basis.orthonormalized().y
+	var along: Vector3 = (to - from).normalized()
+	var band_mesh: PlaneMesh = PlaneMesh.new()
+	band_mesh.size = Vector2(float(tool_def["radius_m"]) * 2.0, from.distance_to(to))
+	band_mesh.material = _get_trace_material()
+	var band: MeshInstance3D = MeshInstance3D.new()
+	band.name = "TraceBand"
+	band.mesh = band_mesh
+	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_trace.add_child(band)
+	band.global_transform = Transform3D(
+		Basis(normal.cross(along), normal, along), (from + to) * 0.5 + normal * TRACE_LIFT_M
+	)
+
+
+## 跡の円盤と帯の材質 (半透明の水色) を返す
+func _get_trace_material() -> StandardMaterial3D:
+	if _trace_material == null:
+		_trace_material = _make_unshaded_material(TRACE_COLOR)
+		_trace_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return _trace_material
+
+
+## 明かりに左右されない、裏からも見える色 color の材質
+static func _make_unshaded_material(color: Color) -> StandardMaterial3D:
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.albedo_color = color
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return material
 
 
 ## 粘着シートを敷いた部屋の床一面に、半透明のシートを出す (前の跡は消す)。取りこぼした毛はシートの上に残って見える

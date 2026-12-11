@@ -11,6 +11,8 @@ const CatRulesScript := preload("res://scripts/automation/cat_rules.gd")
 const RobotRulesScript := preload("res://scripts/automation/robot_rules.gd")
 ## 手に持って使う道具の定義 (ブラシの id)
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## Q で道具を持ち替える手順
+const IntegrationHeldToolsScript := preload("res://scripts/dev/integration_held_tools.gd")
 ## 屋敷の毛の描画 (面ごと・色ごとの本数を数える)
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 屋敷の作りの型 (表面の種類の定数)
@@ -504,9 +506,7 @@ func _verify_brush_cat(main: Node3D, game_state: Node) -> void:
 	game_state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_BRUSH)
 	main.tools.allow_uncaptured_use = true
 	main.hand.allow_uncaptured_pluck = true
-	await _checker._press_physical_key(
-		ToolController.SELECT_KEYS[ToolCatalogScript.all_tool_ids().find(ToolCatalogScript.TOOL_BRUSH)]
-	)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_BRUSH)
 	var cat_id: StringName = game_state.automation.get_cat_routes()[1]["cat_id"]
 	var aimed: bool = await _aim_at_cat(main, cat_id)
 	# 猫とプレイヤーの間に壁を立てると、狙いの先に猫がいてもブラシは届かない
