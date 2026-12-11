@@ -100,8 +100,9 @@ var _roll_contact: Vector3 = Vector3.ZERO
 var _roll_anchor: Vector3 = Vector3.ZERO
 ## 使いかけの紙で、あと何回取れるか (0 なら次に取る時に新しい紙を使う)
 var _roll_steps_left: int = 0
-## 今の転がしで、かけた帯の毛の本数の合計 (知らせは 1 回ずつでなく、押してから離すまでの合計を出す)
-var _stroke_in_range: int = 0
+## 今の転がしで帯にかかった毛の id の集合 (キーが id、値は true)。往復や押し始めの円と最初の帯の重なりで
+## 同じ毛に何度かかっても 1 本と数え、知らせの「範囲の本数」をこの数にする
+var _stroke_hair_ids: Dictionary = {}
 ## 今の転がしで取れた本数の合計
 var _stroke_removed: int = 0
 ## 最後に道具を使った結果の文言
@@ -279,7 +280,9 @@ func set_rng_seed(seed_value: int) -> void:
 
 
 ## 選んでいる道具を 1 回使う。戻り値は {"used": 使えたか, "tool_id", "message": 画面に出す文言,
-## "in_range": かけた範囲の本数, "removed": 取れた本数, "missed": 取りこぼした本数}
+## "in_range": かけた範囲の本数, "removed": 取れた本数, "missed": 取りこぼした本数}。
+## 毛を範囲で取る道具は "hair_ids" (かけた範囲の毛の id) も入り、転がしている間は "stroke_in_range"
+## (押してから転がした所の毛の本数。同じ毛は 1 本) と "stroke_removed" (押してから取れた本数) も入る
 func use_selected_tool() -> Dictionary:
 	return use_selected_tool_at(_hand.aim_target() if _hand != null else {})
 
@@ -292,7 +295,7 @@ func use_selected_tool() -> Dictionary:
 func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	_rolling = ToolRulesScript.rolls(_selected_tool_id)
 	_roll_steps_left = 0
-	_stroke_in_range = 0
+	_stroke_hair_ids.clear()
 	_stroke_removed = 0
 	var result: Dictionary = _use_at(target, Vector3.INF)
 	_rolling = _rolling and bool(result["used"])
@@ -366,13 +369,12 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 	if bool(result["used"]) and not _rolling:
 		held_view.jab()
 	if _rolling and bool(result["used"]):
-		# 知らせは 1 回ずつでなく、押してから今までに転がした所の合計を出す
-		_stroke_in_range += int(result["in_range"])
+		# 知らせは 1 回ずつでなく、押してから今までに転がした所の毛 (同じ毛は 1 本) と取れた本数の合計を出す
 		_stroke_removed += int(result["removed"])
-		result["stroke_in_range"] = _stroke_in_range
+		result["stroke_in_range"] = _stroke_hair_ids.size()
 		result["stroke_removed"] = _stroke_removed
 		result["message"] = ToolRulesScript.sweep_message(
-			str(tool_def["name"]), "転がした所", _stroke_in_range, _stroke_removed
+			str(tool_def["name"]), "転がした所", _stroke_hair_ids.size(), _stroke_removed
 		)
 	_last_message = str(result["message"])
 	tool_used.emit(result)
@@ -547,9 +549,13 @@ func _use_sweep_tool_on_target(
 		return
 	for hair_id: int in removed_ids:
 		hair_field.remove_hair(hair_id)
+	if _rolling:
+		for hair_id: int in hair_ids:
+			_stroke_hair_ids[hair_id] = true
 	if not rolled_band:
 		_show_trace(target["point"], surface_def, float(tool_def["radius_m"]))
 	_finish_result(tool_def, result, hair_ids.size(), removed, "")
+	result["hair_ids"] = hair_ids
 
 
 ## 部屋ごとにかける道具 (吸引車・粘着シート) を今いる部屋にかける。粘着シートは床一面にシートを敷いた跡を残す
