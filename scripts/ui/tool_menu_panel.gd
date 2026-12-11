@@ -153,7 +153,7 @@ func _refresh_rows() -> void:
 		var tool_id: StringName = _tool_ids[index]
 		var usage: String = ToolCatalogScript.usage(tool_id)
 		if tool_id == ToolCatalogScript.TOOL_HAND:
-			usage = "左クリック / E: 狙った毛を 1 本ずつつまむ"
+			usage = LookPrototypeHud.PLUCK_GUIDE_TEXT
 		_buttons[index].text = "%s%s — %s" % [
 			HIGHLIGHT_MARK if index == _highlight else "",
 			ToolCatalogScript.find_tool(tool_id)["name"],
