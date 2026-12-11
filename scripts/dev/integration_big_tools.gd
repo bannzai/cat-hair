@@ -103,6 +103,8 @@ func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 	var room: MansionLayout.RoomDef = game_state.current_layout.rooms[0]
 	await _stand_in_room(main, room)
 	await IntegrationHeldToolsScript.select_with_q(_checker, main, truck)
+	await _checker.process_frame
+	await _checker.process_frame
 	var guide: Label = main.look_hud.get_node("GuideLabel")
 	_check(
 		main.tools.get_selected_tool_id() == truck and main.tools.is_in_driver_seat()
@@ -113,7 +115,7 @@ func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 		+ "使い方の 1 行が出る (実際: %s を選んでいて操作は %s、吸引車を持っているか %s、案内: %s)"
 		% [
 			main.tools.get_selected_tool_id(), main.tools.enabled,
-			main.tools.owns_tool(truck), guide.text,
+			main.tools.owns_tool(truck), "%s (見える: %s)" % [guide.text, guide.visible],
 		],
 	)
 	await _checker.process_frame
