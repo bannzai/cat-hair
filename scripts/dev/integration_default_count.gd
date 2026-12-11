@@ -499,6 +499,14 @@ func _verify_roller_sweep(main: Node3D, game_state: Node) -> void:
 	await _checker.press_and_release_use()
 	main.tools.tool_used.disconnect(on_used)
 	var removed: int = int(captured[0]["removed"]) if not captured.is_empty() else 0
+	# 届く半径の中の本数と 1 回に触れる上限を比べられるように、既定の本数での実測をログに残す
+	print(
+		"integration: 既定の本数の床で粘着ローラーを押した所の毛 %d 本 (1 回に触れる上限 %d 本)"
+		% [
+			int(captured[0]["in_range"]) if not captured.is_empty() else -1,
+			int(ToolCatalogScript.find_tool(roller)["max_hairs"]),
+		]
+	)
 	_check(
 		removed > 0
 		and total_before - game_state.get_total_remaining_hairs() == removed

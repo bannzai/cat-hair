@@ -68,8 +68,13 @@ static func _capture_roll(shooter: SceneTree, main: Node3D, tool_id: StringName)
 	var direction: Vector3 = toward.normalized()
 	var uncaptured: bool = main.tools.allow_uncaptured_use
 	main.tools.allow_uncaptured_use = true
+	# 捕捉した扱いになった次のフレームから押す (捕捉する最初のクリックでは道具を使わない決まりのため)
+	await _settle(shooter)
+	var game_state: Node = main.get_game_state()
+	var total_before: int = game_state.get_total_remaining_hairs()
 	Input.action_press(HandController.ACTION_PLUCK)
 	await _settle(shooter)
+	var total_pressed: int = game_state.get_total_remaining_hairs()
 	var ok: bool = await shooter._capture_frozen(
 		main, "tmp/screenshot-held-%s-used.png" % tool_id
 	)
@@ -86,7 +91,15 @@ static func _capture_roll(shooter: SceneTree, main: Node3D, tool_id: StringName)
 		main, "tmp/screenshot-held-%s-rolled.png" % tool_id
 	)
 	main.tools.allow_uncaptured_use = uncaptured
-	return "" if ok else "粘着ローラーを転がす場面を保存できない"
+	if not ok:
+		return "粘着ローラーを転がす場面を保存できない"
+	# 押しても転がしても毛が減らないまま撮った絵は、転がす場面の証拠にならないため失敗にする
+	if total_pressed >= total_before or game_state.get_total_remaining_hairs() >= total_pressed:
+		return (
+			"粘着ローラーを押して転がしても毛が減らない (押す前 %d 本・押した後 %d 本・転がした後 %d 本)"
+			% [total_before, total_pressed, game_state.get_total_remaining_hairs()]
+		)
+	return ""
 
 
 ## 転がっている点が ROLL_SHOT_STEP_M 先の狙いに追いつくまで (ToolRules.ROLL_SPEED_M_S で進む秒の 1.5 倍) 待つ
