@@ -26,6 +26,8 @@ const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const ScreenshotProps := preload("res://scripts/dev/screenshot_props.gd")
 ## 大型の道具の撮影
 const ScreenshotBigTools := preload("res://scripts/dev/screenshot_big_tools.gd")
+## 手に持つ道具ごとの、選んだ直後と使った直後の撮影
+const ScreenshotHeldTools := preload("res://scripts/dev/screenshot_held_tools.gd")
 ## 撮影で、見たい所との間に家具を挟まずに立つ所を選ぶ手順
 const ViewPointScript := preload("res://scripts/dev/view_point.gd")
 ## 掃除ロボットの部屋の探し方 (猫がいる部屋を引く)
@@ -409,6 +411,9 @@ func _capture_tool_scenes(main: Node3D) -> String:
 	var tool_error: String = await _capture_tools(main)
 	if not tool_error.is_empty():
 		return tool_error
+	var held_error: String = await ScreenshotHeldTools.capture_all(self, main)
+	if not held_error.is_empty():
+		return held_error
 	var automation_error: String = await _capture_automation(main)
 	if not automation_error.is_empty():
 		return automation_error
