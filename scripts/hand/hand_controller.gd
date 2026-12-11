@@ -171,6 +171,16 @@ func aim_target() -> Dictionary:
 	return hit
 
 
+## 表面の点 point (ワールド座標) に手が届くか: カメラから REACH_M 以内で、壁・家具に遮られない
+## (aim_target が狙える点と同じ条件。転がす道具が照準から遅れて転がる点にも使う)。カメラが無い時は届かない
+func can_touch(point: Vector3) -> bool:
+	return (
+		_camera != null
+		and _camera.global_position.distance_to(point) <= REACH_M
+		and not is_view_blocked(point)
+	)
+
+
 ## カメラから target (ワールド座標) までの間を、プレイヤー以外の衝突体 (壁・家具) が target より
 ## OCCLUSION_TOLERANCE_M 以上手前で遮るか (カメラが無い時と物理空間が無い時は遮らない扱い)
 func is_view_blocked(target: Vector3) -> bool:

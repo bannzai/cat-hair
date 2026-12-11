@@ -65,6 +65,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 		IntegrationHeldToolsScript.SLOW_LOOK_STEP_PX, IntegrationHeldToolsScript.FAST_LOOK_STEP_PX
 	]:
 		await suite._held.verify_roller_rolls(main, game_state, look_step_px)
+	await suite._held.verify_roller_travel_and_reach(main, game_state)
 	await suite._verify_cleaning_fee(main, game_state)
 	await suite._verify_trader_range_and_room_gauge(main)
 	await suite._verify_edge_inputs(main, game_state)

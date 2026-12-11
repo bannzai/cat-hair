@@ -53,6 +53,10 @@ const GLOW_LIGHT_ENERGY: float = 6.0
 const GLOW_LIGHT_RANGE_M: float = 5.0
 ## 毛を光らせるライトの広がりの角度 (度)。画面の中央の 3 分の 1 ほどを照らし、狙う所だけが光って見える角度
 const GLOW_LIGHT_ANGLE_DEG: float = 28.0
+## 転がした道のりが ToolRules.ROLL_STEP_M に届いたとみなす誤差 (m)。0.15 m ずつ足した浮動小数点の道のりは
+## 0.15 m の倍数をわずかに下回ることがあり、bot の 0.45 m の 1 回の転がしで 3 回目に取らないことを防ぐ
+## (毛の根元の間隔より十分小さい 0.1 mm)
+const ROLL_STEP_TOLERANCE_M: float = 0.0001
 
 ## 入力を受け付けるか (プレイ中で、画面が開いていない時だけ main が true にする)。
 ## 変えると運転席と手元の道具の表示も合わせる (タイトル・画面を開いている間は隠す)。受け付け始めた時に押していた
@@ -96,8 +100,12 @@ var _rolling: bool = false
 var _roll_surface: int = -1
 ## 転がしている道具が今いる表面の点 (照準の先へ ToolRules.ROLL_SPEED_M_S で追い付く)
 var _roll_contact: Vector3 = Vector3.ZERO
-## 最後に毛を取った点 (ここから ROLL_STEP_M 進むたびに、通った帯の毛を取る)
+## 最後に毛を取った点 (ここから ROLL_STEP_M 転がるたびに、通った帯の毛を取る)
 var _roll_anchor: Vector3 = Vector3.ZERO
+## 最後に毛を取ってから転がった道のり (m。行ったり来たりした分も足す)
+var _roll_travel: float = 0.0
+## 最後に毛を取ってから、_roll_anchor からいちばん離れた点 (次に取る帯の終わり。往復しても通った所を帯に入れる)
+var _roll_far: Vector3 = Vector3.ZERO
 ## 使いかけの紙で、あと何回取れるか (0 なら次に取る時に新しい紙を使う)
 var _roll_steps_left: int = 0
 ## 今の転がしで帯にかかった毛の id の集合 (キーが id、値は true)。往復や押し始めの円と最初の帯の重なりで
@@ -300,40 +308,61 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	var result: Dictionary = _use_at(target, Vector3.INF)
 	_rolling = _rolling and bool(result["used"])
 	if _rolling:
-		_roll_surface = target["surface_index"]
-		_roll_contact = target["point"]
-		_roll_anchor = _roll_contact
+		_restart_roll(target["surface_index"], target["point"])
 	return result
 
 
-## 転がしている道具を照準の先 target へ最大 max_move_m (m) 進め、前に取った点から ToolRules.ROLL_STEP_M 進むたびに
-## 通った帯の毛を取る。照準が別の表面へ移った時はそこから転がし直し (取らずに紙も使わない)、照準の先が無い時は
-## 止まって待つ。紙が尽きると転がすのを終える。bot は max_move_m に INF を渡して target まで一度に転がす
+## 転がしている道具を照準の先 target へ最大 max_move_m (m) 進め、前に取ってから ToolRules.ROLL_STEP_M 転がるたびに
+## (行ったり来たりした道のりも数える) 通った帯の毛を取る。照準が別の表面へ移った時と、取る帯の端に手が届かない時
+## (届く距離の外・壁や家具の向こう。照準を外したまま歩いてから戻した時) は、照準の先から転がし直し (取らずに紙も
+## 使わない)、照準の先が無い時は止まって待つ。紙が尽きると転がすのを終える。bot は max_move_m に INF を渡して
+## target まで一度に転がす
 func roll_toward(target: Dictionary, max_move_m: float) -> void:
 	if not _rolling or target.is_empty():
 		return
 	var point: Vector3 = target["point"]
 	if int(target["surface_index"]) != _roll_surface:
-		_roll_surface = target["surface_index"]
-		_roll_contact = point
-		_roll_anchor = point
+		_restart_roll(target["surface_index"], point)
 		return
 	var to_target: Vector3 = point - _roll_contact
 	var move: float = minf(to_target.length(), max_move_m)
 	if move <= 0.0:
 		return
-	_roll_contact += to_target.normalized() * move
+	var direction: Vector3 = to_target.normalized()
+	var remaining: float = move
 	held_view.add_roll(move)
-	while _rolling and _roll_anchor.distance_to(_roll_contact) >= ToolRulesScript.ROLL_STEP_M:
+	while _rolling and remaining > 0.0:
+		var advance: float = minf(
+			remaining, maxf(ToolRulesScript.ROLL_STEP_M - _roll_travel, 0.0)
+		)
+		_roll_contact += direction * advance
+		_roll_travel += advance
+		remaining -= advance
+		if _roll_anchor.distance_to(_roll_contact) > _roll_anchor.distance_to(_roll_far):
+			_roll_far = _roll_contact
+		if _roll_travel < ToolRulesScript.ROLL_STEP_M - ROLL_STEP_TOLERANCE_M:
+			continue
+		if _hand != null and not (_hand.can_touch(_roll_anchor) and _hand.can_touch(_roll_far)):
+			_restart_roll(_roll_surface, point)
+			return
 		var step_from: Vector3 = _roll_anchor
-		_roll_anchor = (
-			step_from + (_roll_contact - step_from).normalized() * ToolRulesScript.ROLL_STEP_M
-		)
 		var result: Dictionary = _use_at(
-			{"surface_index": _roll_surface, "point": _roll_anchor}, step_from
+			{"surface_index": _roll_surface, "point": _roll_far}, step_from
 		)
+		_roll_anchor = _roll_contact
+		_roll_far = _roll_contact
+		_roll_travel = 0.0
 		if not bool(result["used"]):
 			_rolling = false
+
+
+## 表面 surface_index の点 point から転がし直す (前に取ってからの道のりを捨てる)
+func _restart_roll(surface_index: int, point: Vector3) -> void:
+	_roll_surface = surface_index
+	_roll_contact = point
+	_roll_anchor = point
+	_roll_far = point
+	_roll_travel = 0.0
 
 
 ## 選んでいる道具を target にかける (use_selected_tool_at・roll_toward の中身)。roll_from が有限の時は、

@@ -228,10 +228,25 @@ func _check_tweezers_yield() -> void:
 		)
 	var text: String = ToolShopPanelScript.describe_tool(tweezers, null)
 	_check(
-		text.contains("触れた毛の 15% を取り逃す") and text.contains("1 回に触れるのは 7 本まで")
+		text.contains("触れた毛の 15% を取り逃す (得意な表面 ") and text.contains("・不得意な表面 24%)")
+		and text.contains("1 回に触れるのは 7 本まで")
 		and text.contains("得意: ") and text.contains("不得意: 床") and not text.contains("取りこぼし"),
-		"道具を買う画面のピンセットの説明は、触れた毛を取り逃す割合 15%%・1 回に触れる上限と得意・不得意を出し、"
-		+ "知らせの「取りこぼし」(残った本数) と同じ語を使わない (issue #171。実際: %s)" % text,
+		(
+			"道具を買う画面のピンセットの説明は、得意でも不得意でもない表面で触れた毛を取り逃す割合 15%%と、"
+			+ "得意・不得意な表面の割合 (不得意は 1.6 倍の 24%%)・1 回に触れる上限・得意・不得意を出し、"
+			+ "知らせの「取りこぼし」(残った本数) と同じ語を使わない (issue #171。実際: %s)"
+		) % text,
+	)
+	var roller_text: String = ToolShopPanelScript.describe_tool(
+		ToolCatalogScript.TOOL_LINT_ROLLER, null
+	)
+	_check(
+		roller_text.contains("触れた毛の 35% を取り逃す (得意な表面 ")
+		and roller_text.contains("・不得意な表面 56%)")
+		and roller_text.contains("押した所と転がす 1 歩ごとに触れるのは 60 本まで")
+		and not roller_text.contains("1 回に触れるのは"),
+		"道具を買う画面の粘着ローラーの説明は、触れる上限 60 本が押した所と転がす 1 歩ごとの数だと書く (実際: %s)"
+		% roller_text,
 	)
 	# 札の 2 段 (issue #148): 上の段は名前と買っていない印、下の段は残りの説明を区切りのまま並べる
 	var lines: PackedStringArray = ToolShopPanelScript.card_lines(text)

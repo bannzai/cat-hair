@@ -6,6 +6,8 @@ extends RefCounted
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 粘着ローラーが毛を取る間隔 (ROLL_STEP_M)
+const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 道具をかける所に要る、粘着ローラーの半径の中の毛の本数 (取れた毛と取りこぼした毛の両方が出るだけの本数)
 const MIN_HAIRS_IN_RANGE: int = 8
 ## 粘着ローラーを押したまま、狙いの点を動かす距離 (m)。押した所の後に 4 歩 (0.6 m) 転がって 2 枚目の紙を使い切る前に
@@ -324,6 +326,75 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 		"離した後に視点を動かしても、毛も紙も減らない",
 	)
 	main.player.allow_uncaptured_look = false
+
+
+## 粘着ローラーを押した後、転がる点を行ったり来たりさせても転がした道のりで毛を取り、1 回で 3 歩 (0.45 m) 転がすと
+## 3 回取り、取る帯の端に手が届かない (カメラから HandController.REACH_M より遠い) 時は取らずに紙も使わないか
+## (issue #171 のレビュー)。押したままの判定 (_process) が次のフレームで転がすのを終えるため、同じフレームの中で
+## ToolController.roll_toward を直接呼ぶ
+func verify_roller_travel_and_reach(main: Node3D, game_state: Node) -> void:
+	var tools: ToolController = main.tools
+	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
+	var radius: float = float(ToolCatalogScript.find_tool(roller)["radius_m"])
+	var owned: OwnedTool = game_state.find_owned_tool(roller)
+	owned.consumable_count = 20
+	await select_with_q(checker, main, roller)
+	if await HandAim.aim_at_floor_hairs(checker, main, radius, MIN_HAIRS_IN_RANGE) < 0:
+		_check(false, "粘着ローラーを行ったり来たりさせる床の毛を狙える")
+		return
+	await checker.process_frame
+	var start: Dictionary = main.hand.aim_target()
+	var surface_index: int = start["surface_index"]
+	var origin: Vector3 = start["point"]
+	# 床の上でカメラへ近づく向きに転がす (家具に遮られにくく、届く距離の中に収まる)
+	var normal: Vector3 = main.mansion_world.get_surface_def(surface_index).basis.y.normalized()
+	var to_camera: Vector3 = main.player.get_camera().global_position - origin
+	var side: Vector3 = (to_camera - normal * to_camera.dot(normal)).normalized()
+	var at: Callable = func(distance: float) -> Dictionary:
+		return {"surface_index": surface_index, "point": origin + side * distance}
+	var steps: Array[int] = [0]
+	var on_used: Callable = func(_result: Dictionary) -> void: steps[0] += 1
+	tools.use_selected_tool_at(start)
+	tools.tool_used.connect(on_used)
+	# 0.10 m 進んで戻ると、始めの点からは離れていないが 0.20 m 転がっている
+	tools.roll_toward(at.call(0.10), INF)
+	var after_forward: int = steps[0]
+	tools.roll_toward(at.call(0.0), INF)
+	var after_back: int = steps[0]
+	# 押し直して 1 回で 0.45 m (ToolRules.ROLL_STEP_M の 3 倍) 転がす
+	tools.use_selected_tool_at(start)
+	steps[0] = 0
+	tools.roll_toward(at.call(3.0 * ToolRulesScript.ROLL_STEP_M), INF)
+	var straight: int = steps[0]
+	# 押し直してから、カメラを届く距離より遠くへ動かして転がす
+	tools.use_selected_tool_at(start)
+	steps[0] = 0
+	var paper_before_far: int = owned.consumable_count
+	var player_position: Vector3 = main.player.global_position
+	main.player.global_position = origin + side * (HandController.REACH_M * 2.0)
+	tools.roll_toward(at.call(-0.3), INF)
+	var far_steps: int = steps[0]
+	var far_paper: int = owned.consumable_count
+	main.player.global_position = player_position
+	tools.tool_used.disconnect(on_used)
+	await checker.process_frame
+	_check(
+		after_forward == 0 and after_back == 1,
+		(
+			"粘着ローラーを 0.10 m 進めて戻すと、戻る途中で転がした道のりが 0.15 m に届いて 1 回取る"
+			+ " (進んだ後 %d 回・戻った後 %d 回)"
+		)
+		% [after_forward, after_back],
+	)
+	_check(
+		straight == 3,
+		"押し直して 1 回で 0.45 m 転がすと、0.15 m ごとに 3 回取る (実際 %d 回)" % straight,
+	)
+	_check(
+		far_steps == 0 and far_paper == paper_before_far,
+		"カメラが届く距離より遠い時に転がしても、取らずに紙も使わない (取った回数 %d・紙 %d → %d 枚)"
+		% [far_steps, paper_before_far, far_paper],
+	)
 
 
 ## キーの文字 (keycode) と物理キー (physical_keycode) の両方を key にした押下・解放を流し、1 フレームずつ進める
