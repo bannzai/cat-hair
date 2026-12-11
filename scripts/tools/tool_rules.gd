@@ -23,6 +23,17 @@ const HAND_UPGRADE_BASE_PRICE: int = 300
 ## 手の強化の段の上限 (一度につまめる本数が HandRules.MAX_GRAB_COUNT の 10 本になる段)
 const MAX_HAND_UPGRADE_LEVEL: int = 9
 
+## 転がす道具 (粘着ローラー) を押している間、前に毛を取った所から照準の先へ転がってこの距離 (m) 進むたびに、
+## 通った帯 (道具の半径の 2 倍の幅 × この長さ) の毛を 1 回取る。帯の面積が 1 回で触れる上限にほぼ収まる長さ (ToolCatalog の粘着ローラーの行)
+const ROLL_STEP_M: float = 0.15
+## 転がす道具が照準の先へ追い付く速さの上限 (m / 秒)。視点を速く振っても、手で粘着ローラーを転がす速さ
+## (1 秒に腕を半分ほど動かす見当) を超えて取らない。bot は転がす秒をこの速さで見積もる
+const ROLL_SPEED_M_S: float = 0.5
+## 転がす道具の紙 1 枚で取る回数 (押し始めの 1 回を含む)。押すたびに新しい紙を 1 枚使い、転がし続けると
+## この回数ごとに次の紙を使う。紙 1 枚で 0.6 m ほど転がり、20 枚では 12 m (約 24 秒) で尽きる
+## (PROJECT.md「道具」の「紙がすごい勢いで減り」)
+const ROLL_STEPS_PER_SHEET: int = 4
+
 ## 建物を覆う粘着シートが毛を捕まえる表面 (床一面に敷くため、床とカーペット)
 const SHEET_SURFACE_TYPES: Array[StringName] = [
 	MansionLayoutScript.SURFACE_FLOOR, MansionLayoutScript.SURFACE_CARPET
@@ -124,6 +135,11 @@ static func count_owned(owned_tools: Array[OwnedTool], tool_id: StringName) -> i
 	return count
 
 
+## 押している間、照準の先を転がって毛を取り続ける道具か (ToolCatalog の rolls)
+static func rolls(tool_id: StringName) -> bool:
+	return bool(ToolCatalogScript.find_tool(tool_id).get("rolls", false))
+
+
 ## 消耗品を使う道具か
 static func uses_consumable(tool_id: StringName) -> bool:
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
@@ -187,3 +203,17 @@ static func hand_upgrade_price(current_level: int) -> int:
 	if current_level < 0 or current_level >= MAX_HAND_UPGRADE_LEVEL:
 		return -1
 	return HAND_UPGRADE_BASE_PRICE * (current_level + 1)
+
+
+## 道具をかけた結果の知らせ。取りこぼし (かけた所に残った毛。DIRECTION.md「用語」) を本数で出し、かけた所の本数と
+## そのうち残った割合を添える。place はかけた所の呼び方 (「範囲」「転がした所」)
+static func sweep_message(heading: String, place: String, in_range: int, removed: int) -> String:
+	var missed: int = in_range - removed
+	return "%s: +%d 本 / 取りこぼし %d 本 (%sの %d 本のうち %d%% が残った)" % [
+		heading,
+		removed,
+		missed,
+		place,
+		in_range,
+		roundi(100.0 * float(missed) / float(in_range)) if in_range > 0 else 0,
+	]

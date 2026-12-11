@@ -249,15 +249,20 @@ func get_found_rare_hair_ids() -> Array[StringName]:
 ## 部屋ごとにかける道具 (吸引車・粘着シート) も 1 回は 1 回で、消耗品を使う道具は面の数に関わらず 1 つ使う。
 ## 消耗品の残りが 0 の時は何も変えずに -1 を返す (持っていない道具と、無い面が 1 つでもある時も -1)。
 ## 道具で取った毛は珍しい毛を見分けない (PROJECT.md「毛と表面」: 手でつまむ段階でしか見分けられない)。
-## その面に残っている本数より多くは減らさない。戻り値は減らした本数の合計で、変わった時だけ 1 回通知する
-func apply_tool_sweep(tool_id: StringName, counts_by_surface: Dictionary) -> int:
+## その面に残っている本数より多くは減らさない。戻り値は減らした本数の合計で、変わった時だけ 1 回通知する。
+## new_consumable が false の時は使いかけの消耗品 (転がしている粘着ローラーの紙) で取り、消耗品の残りを見ず減らさない
+func apply_tool_sweep(
+	tool_id: StringName, counts_by_surface: Dictionary, new_consumable: bool = true
+) -> int:
 	var owned: OwnedTool = find_owned_tool(tool_id)
-	if owned == null or not ToolRulesScript.can_use(tool_id, owned.consumable_count):
+	if owned == null or (
+		new_consumable and not ToolRulesScript.can_use(tool_id, owned.consumable_count)
+	):
 		return -1
 	for surface_key: Variant in counts_by_surface.keys():
 		if save_data.building_progress.find_surface_hair(StringName(surface_key)) == null:
 			return -1
-	var consumed: bool = ToolRulesScript.uses_consumable(tool_id)
+	var consumed: bool = new_consumable and ToolRulesScript.uses_consumable(tool_id)
 	if consumed:
 		owned.consumable_count -= 1
 	var removed_total: int = 0

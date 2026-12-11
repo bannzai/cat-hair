@@ -199,11 +199,15 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 		ToolCatalogScript.KIND_TRANSPORT:
 			parts.append("在庫を売り先へ運び出す")
 	if ToolRulesScript.removes_hair(tool_id):
+		# 「取りこぼし」はかけた所に残った毛 (DIRECTION.md「用語」) の呼び方で、知らせが本数で出す。ここは 1 本ごとの
+		# 取り逃す割合なので別の言葉で書き、知らせと同じ語で別の数を出さない (issue #171)
 		parts.append(
-			"取りこぼし %d%%" % roundi(
+			"触れた毛の %d%% を取り逃す" % roundi(
 				100.0 * ToolRulesScript.miss_ratio(tool_id, owned.level if owned != null else 1, &"")
 			)
 		)
+		if tool_def["kind"] == ToolCatalogScript.KIND_SWEEP:
+			parts.append("1 回に触れるのは %d 本まで" % int(tool_def["max_hairs"]))
 		if not (tool_def["good"] as Array).is_empty():
 			parts.append("得意: %s" % _surface_list(tool_def["good"]))
 		if not (tool_def["bad"] as Array).is_empty():

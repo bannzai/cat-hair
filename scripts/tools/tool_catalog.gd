@@ -58,7 +58,7 @@ const KIND_AUTO: StringName = &"auto"
 const KIND_PROCESS: StringName = &"process"
 ## 道具の使い方: 在庫を積み、加工場と売り先へ運び出して売る (どこからでも呼べる)
 const KIND_TRANSPORT: StringName = &"transport"
-## 1〜0 キーで選んで使う道具の使い方 (アンドロイド・加工機・ダンプカーは選ばずに働く)
+## 選んで使う道具の使い方 (Q・道具のメニューで選ぶ。アンドロイド・加工機・ダンプカーは選ばずに働く)
 const SELECTABLE_KINDS: Array[StringName] = [
 	KIND_HAND, KIND_SWEEP, KIND_LIGHT, KIND_CAT, KIND_ROOM, KIND_SHEET
 ]
@@ -72,7 +72,7 @@ const GOOD_SURFACE_FACTOR: float = 0.5
 ## 不得意な表面で取りこぼしの割合に掛ける倍率。取りこぼしの多い道具 (45%) でも上限 90% を超えない最大の倍率に近い値
 const BAD_SURFACE_FACTOR: float = 1.6
 
-## 道具の表。並び順が選ぶキー (選べる道具の 1〜9・0) と買う画面の並び。
+## 道具の表。並び順が Q で持ち替える順・道具のメニューの並び・買う画面の並び。
 ## price は買う値段 (円)、radius_m は 1 回かけた時に届く狙いの点からの半径、max_hairs は 1 回で触れる本数の上限
 ## (部屋ごとにかける道具は表面 1 つあたり)、base_miss_ratio はレベル 1 で得意でも不得意でもない表面の取りこぼしの割合、
 ## good・bad は得意・不得意な表面、consumable_name が空でなければ消耗品を使う (initial_consumables は買った時の数、
@@ -82,6 +82,11 @@ const BAD_SURFACE_FACTOR: float = 1.6
 ## 掃除機のパックは、1 つのパックで部屋 1 つ分ほど (既定の部屋の毛を、掃除機の 1 回の上限で割った回数の見当) 吸える回数にし、
 ## 交換の値段は粘着ローラーの紙と同じく掃除機の値段の 1 割未満にして、交換のたびに止まる手間が主な負担になるようにした。
 ## max_owned がある道具は同じ物を max_owned 台まで並べて持てる (無い道具は 1 つ)。
+## usage は選んでいる間に画面の左下に出す使い方の 1 行 (選んで使う道具だけ。手は狙った毛の案内を出すため空)。
+## rolls が true の道具 (粘着ローラー) は、押している間、照準の先の表面を転がって通った所の毛を取り続ける
+## (ToolRules.ROLL_STEP_M)。粘着ローラーの radius_m は転がす時の帯の幅の半分 (幅 30 cm) で、押した所で止めた時も
+## その半径の中だけを取る。帯 1 歩の面積 (0.3 m × 0.15 m) は、owner が遊んだ既定の本数の床の密度 (約 1,400 本 / m²) で
+## 触れる上限 (60 本) にほぼ収まる広さにし、転がした帯の毛がまとめて減って見えるようにした (issue #171)。
 ## 部屋ごとにかける大型の道具 (粘着シート・吸引車・アンドロイド) の値段は、手に持つ道具でいちばん高い掃除機より高くし、
 ## 取れる量の多い順に高くした
 ## (アンドロイドは買える道具の中でいちばん高い。PROJECT.md「道具」)。加工機とダンプカーは毛を取らない代わりに売値を上げる道具で、
@@ -93,6 +98,7 @@ const BAD_SURFACE_FACTOR: float = 1.6
 const TOOLS: Array[Dictionary] = [
 	{
 		"id": TOOL_HAND,
+		"usage": "",
 		"name": "手",
 		"kind": KIND_HAND,
 		"price": 0,
@@ -109,6 +115,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_TWEEZERS,
+		"usage": "左クリック / E: 照準の先の毛を数本つまんで抜く",
 		"name": "ピンセット",
 		"kind": KIND_SWEEP,
 		"price": 250,
@@ -125,6 +132,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_PACKING_TAPE,
+		"usage": "左クリック / E: 照準の先に貼ってはがし、周りの毛を取る",
 		"name": "ガムテープ",
 		"kind": KIND_SWEEP,
 		"price": 300,
@@ -141,6 +149,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_RUBBER_GLOVE,
+		"usage": "左クリック / E: 照準の先をこすって周りの毛を集める",
 		"name": "ゴム手袋とスポンジ",
 		"kind": KIND_SWEEP,
 		"price": 600,
@@ -157,10 +166,12 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_LINT_ROLLER,
+		"usage": "左クリック / E を押したまま視点を動かす: 転がした所の毛が取れる",
+		"rolls": true,
 		"name": "粘着ローラー",
 		"kind": KIND_SWEEP,
 		"price": 750,
-		"radius_m": 0.3,
+		"radius_m": 0.15,
 		"max_hairs": 60,
 		"base_miss_ratio": 0.35,
 		"good": [
@@ -177,6 +188,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_VACUUM,
+		"usage": "左クリック / E: 照準の先の周りの毛を吸う",
 		"name": "掃除機",
 		"kind": KIND_SWEEP,
 		"price": 6000,
@@ -195,6 +207,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_GLOW_LIGHT,
+		"usage": "左クリック / E: ライトを点ける・消す (照らした所の毛が光る)",
 		"name": "毛を光らせるライト",
 		"kind": KIND_LIGHT,
 		"price": 400,
@@ -211,6 +224,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_BRUSH,
+		"usage": "猫に近づいて狙い、左クリック / E: ブラッシングする",
 		"name": "ブラシ",
 		"kind": KIND_CAT,
 		"price": 500,
@@ -227,6 +241,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_SUCTION_TRUCK,
+		"usage": "部屋の中で左クリック / E: 運転席から今いる部屋をまるごと吸う",
 		"name": "業務用の吸引車",
 		"kind": KIND_ROOM,
 		"price": 45000,
@@ -247,6 +262,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_ADHESIVE_SHEET,
+		"usage": "部屋の中で左クリック / E: 今いる部屋の床一面にシートを敷く",
 		"name": "建物を覆う粘着シート",
 		"kind": KIND_SHEET,
 		"price": 22500,
@@ -336,7 +352,7 @@ static func all_tool_ids() -> Array[StringName]:
 	return ids
 
 
-## キーで選んで使う道具の id を表の順に返す (並びの位置がキーの 1〜9・0)
+## 選んで使う道具の id を表の順に返す (Q で持ち替える順)
 static func selectable_tool_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
 	for tool_def: Dictionary in TOOLS:
@@ -357,3 +373,8 @@ static func hand_held_tools() -> Array[Dictionary]:
 static func max_owned(tool_id: StringName) -> int:
 	var tool_def: Dictionary = find_tool(tool_id)
 	return int(tool_def.get("max_owned", 1)) if not tool_def.is_empty() else 0
+
+
+## 選んでいる間に画面に出す、道具 tool_id の使い方の 1 行 (手・選ばずに働く道具・表に無い道具は空)
+static func usage(tool_id: StringName) -> String:
+	return str(find_tool(tool_id).get("usage", ""))

@@ -50,6 +50,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_tool_catalog()
 	suite._check_miss_ratio()
 	suite._check_tweezers_yield()
+	suite._check_usage_and_rolling()
 	suite._check_prices_and_consumables()
 	suite._check_hair_prices()
 	suite._check_cleanliness_mood_and_fee()
@@ -227,16 +228,18 @@ func _check_tweezers_yield() -> void:
 		)
 	var text: String = ToolShopPanelScript.describe_tool(tweezers, null)
 	_check(
-		text.contains("取りこぼし 15%") and text.contains("得意: ") and text.contains("不得意: 床"),
-		"道具を買う画面のピンセットの説明は変えた後の取りこぼし 15%% と得意・不得意を出す (実際: %s)" % text,
+		text.contains("触れた毛の 15% を取り逃す") and text.contains("1 回に触れるのは 7 本まで")
+		and text.contains("得意: ") and text.contains("不得意: 床") and not text.contains("取りこぼし"),
+		"道具を買う画面のピンセットの説明は、触れた毛を取り逃す割合 15%%・1 回に触れる上限と得意・不得意を出し、"
+		+ "知らせの「取りこぼし」(残った本数) と同じ語を使わない (issue #171。実際: %s)" % text,
 	)
 	# 札の 2 段 (issue #148): 上の段は名前と買っていない印、下の段は残りの説明を区切りのまま並べる
 	var lines: PackedStringArray = ToolShopPanelScript.card_lines(text)
 	_check(
 		lines.size() == 2 and lines[0] == "ピンセット  未購入"
-		and lines[1].begins_with("取りこぼし 15%") and lines[1].contains(" / 不得意: 床")
+		and lines[1].begins_with("触れた毛の 15% を取り逃す") and lines[1].contains(" / 不得意: 床")
 		and not lines[1].contains("ピンセット"),
-		"道具を買う画面の札は、上の段に名前と未購入、下の段に取りこぼし・得意・不得意を分ける (実際: %s)" % [lines],
+		"道具を買う画面の札は、上の段に名前と未購入、下の段に取り逃す割合・得意・不得意を分ける (実際: %s)" % [lines],
 	)
 	var hand_lines: PackedStringArray = ToolShopPanelScript.card_lines("手")
 	_check(
@@ -249,6 +252,43 @@ func _check_tweezers_yield() -> void:
 func _expected_yield(tool_id: StringName, surface_type: StringName) -> float:
 	var max_hairs: int = int(ToolCatalogScript.find_tool(tool_id)["max_hairs"])
 	return max_hairs * (1.0 - ToolRulesScript.miss_ratio(tool_id, 1, surface_type))
+
+
+## 手に持つ道具の使い方の 1 行・転がす道具・知らせの文 (issue #171)
+func _check_usage_and_rolling() -> void:
+	var missing_usage: Array[StringName] = []
+	for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
+		if tool_id != ToolCatalogScript.TOOL_HAND and ToolCatalogScript.usage(tool_id).is_empty():
+			missing_usage.append(tool_id)
+	_check(
+		missing_usage.is_empty() and ToolCatalogScript.usage(ToolCatalogScript.TOOL_HAND).is_empty()
+		and ToolCatalogScript.usage(&"no_such_tool").is_empty()
+		and ToolCatalogScript.usage(ToolCatalogScript.TOOL_LINT_ROLLER).contains("押したまま視点を動かす")
+		and ToolCatalogScript.usage(ToolCatalogScript.TOOL_SUCTION_TRUCK).contains("部屋")
+		and ToolCatalogScript.usage(ToolCatalogScript.TOOL_ADHESIVE_SHEET).contains("シート"),
+		"手以外の選べる道具にはどれも使い方の 1 行があり (無い道具: %s)、粘着ローラーは押したまま視点を動かすと書く"
+		% str(missing_usage),
+	)
+	var rolling: Array[StringName] = []
+	for tool_id: StringName in ToolCatalogScript.all_tool_ids():
+		if ToolRulesScript.rolls(tool_id):
+			rolling.append(tool_id)
+	_check(
+		rolling == [ToolCatalogScript.TOOL_LINT_ROLLER] and not ToolRulesScript.rolls(&"no_such_tool"),
+		"転がして使う道具は粘着ローラーだけ (実際: %s)" % str(rolling),
+	)
+	_check(
+		ToolRulesScript.ROLL_STEP_M > 0.0 and ToolRulesScript.ROLL_SPEED_M_S > 0.0
+		and ToolRulesScript.ROLL_STEPS_PER_SHEET >= 1,
+		"転がす 1 歩の長さ・速さ・紙 1 枚で転がす歩数が正",
+	)
+	var message: String = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 404, 47)
+	_check(
+		message == "粘着ローラー: +47 本 / 取りこぼし 357 本 (転がした所の 404 本のうち 88% が残った)"
+		and ToolRulesScript.sweep_message("ピンセット", "範囲", 0, 0).ends_with("(範囲の 0 本のうち 0% が残った)"),
+		"知らせは取れた本数・取りこぼした本数・かけた所の本数と残った割合を出し、範囲が 0 本でも割らない (実際: %s)"
+		% message,
+	)
 
 
 ## レベルを上げる値段・消耗品で使えるか・お金で買えるか・手の強化の値段が想定どおりで、上限で買えなくなるか
@@ -511,9 +551,15 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 		and state.get_found_rare_hair_ids().is_empty() and notified[0] == 2,
 		"粘着ローラーで 2 本取ると面が 2 減り、在庫に 2 本入り、紙を 1 枚使い、図鑑は変わらない",
 	)
+	_check(
+		state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 1}}, false) == 1
+		and surface.count_for_color(color_id) == before_color - 3 and owned.consumable_count == 19
+		and notified[0] == 3,
+		"転がし続けて今の紙を使い続ける時 (new_consumable が false) は、紙を減らさずに毛を取って知らせる",
+	)
 	var huge: int = state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 1000000}})
 	_check(
-		huge == before_color - 2 and surface.count_for_color(color_id) == 0,
+		huge == before_color - 3 and surface.count_for_color(color_id) == 0,
 		"面に残っている本数より多くは取れない (実際: %d 本)" % huge,
 	)
 	owned.consumable_count = 0

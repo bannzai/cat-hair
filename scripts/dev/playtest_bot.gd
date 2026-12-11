@@ -238,7 +238,33 @@ func _clean(tool_id: StringName, room_id: StringName) -> float:
 		return seconds + PolicyScript.action_seconds(action)
 	_main.tools.select_tool(tool_id)
 	_record_tool_result(_main.tools.use_selected_tool_at(target))
+	if ToolRulesScript.rolls(tool_id):
+		_record_roll(target)
 	return seconds + PolicyScript.action_seconds(action)
+
+
+## 押し付けた粘着ローラーを、狙った点 target から表面の横の向きへ PlaytestBotPolicy.ROLL_STROKE_M 転がし、
+## 転がした所で取れた本数を数える (押した所の 1 回は use_selected_tool_at の結果で数え済み)
+func _record_roll(target: Dictionary) -> void:
+	var surface: MansionLayout.SurfaceDef = _main.mansion_world.get_surface_def(
+		target["surface_index"]
+	)
+	var last: Array[Dictionary] = []
+	var on_used: Callable = func(result: Dictionary) -> void: last.append(result)
+	_main.tools.tool_used.connect(on_used)
+	_main.tools.roll_toward(
+		{
+			"surface_index": target["surface_index"],
+			"point": (
+				(target["point"] as Vector3)
+				+ surface.basis.x.normalized() * PolicyScript.ROLL_STROKE_M
+			),
+		},
+		INF,
+	)
+	_main.tools.tool_used.disconnect(on_used)
+	for result: Dictionary in last:
+		_record_tool_result(result)
 
 
 ## 道具を使った結果 result (ToolController.use_selected_tool_at の戻り値) を、取った本数と、

@@ -1,0 +1,272 @@
+extends RefCounted
+## 道具の持ち替え (Q・数字キー・道具のメニュー)、手元の道具の姿と使い方の 1 行、粘着ローラーを押したまま視点を動かして
+## 転がす操作の入力統合テスト (scripts/dev/integration_tools.gd が、道具を買った後の流れの中で呼ぶ)。
+
+## 目線を床の毛へ向ける手順
+const HandAim := preload("res://scripts/dev/hand_aim.gd")
+## 手に持って使う道具の定義
+const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 道具をかける所に要る、粘着ローラーの半径の中の毛の本数 (取れた毛と取りこぼした毛の両方が出るだけの本数)
+const MIN_HAIRS_IN_RANGE: int = 8
+## 粘着ローラーを押したまま、狙いの点を動かす距離 (m)。押した所の後に 4 歩 (0.6 m) 転がって 2 枚目の紙を使い切る前に
+## 届く長さ (ToolRules.ROLL_STEP_M・ROLL_STEPS_PER_SHEET)
+const ROLL_TRAVEL_M: float = 0.7
+## 視点を動かすマウスの移動 1 回の量 (px。既定の感度で 0.14 度)
+const LOOK_STEP_PX: float = 1.0
+## 狙いの点を ROLL_TRAVEL_M 動かすまでに流すマウスの移動の回数の上限
+const MAX_LOOK_EVENTS: int = 600
+## 視点を動かした後、転がっている点が狙いの点に追いつくのを待つ上限 (ミリ秒。ToolRules.ROLL_SPEED_M_S で 0.6 m に要る
+## 1.4 秒より長い)
+const ROLL_WAIT_MS: int = 4000
+## 離した後に流すマウスの移動の回数
+const LOOK_STEPS_AFTER_RELEASE: int = 30
+
+## 検証結果を記録する integration の SceneTree 参照
+var checker: SceneTree = null
+
+
+## Q キー (ToolController.NEXT_TOOL_KEY) を押して tool_id に持ち替える。選べる道具の数だけ押しても替わらなければ
+## (持っていない・操作が止まっている) false を返す
+static func select_with_q(tree: SceneTree, main: Node3D, tool_id: StringName) -> bool:
+	for _press: int in range(ToolCatalogScript.selectable_tool_ids().size()):
+		if main.tools.get_selected_tool_id() == tool_id:
+			return true
+		await tree._press_physical_key(ToolController.NEXT_TOOL_KEY)
+	return main.tools.get_selected_tool_id() == tool_id
+
+
+## 手に持つ道具をすべて持ち、大型の道具を持っていない時に、手から Q を押すたびに持っている道具だけを表の順に 1 つずつ
+## 進み、最後の道具の次は手に戻るか (issue #170)
+func verify_q_cycle(main: Node3D) -> void:
+	var expected: Array[StringName] = []
+	for tool_def: Dictionary in ToolCatalogScript.hand_held_tools():
+		expected.append(tool_def["id"])
+	await select_with_q(checker, main, ToolCatalogScript.TOOL_HAND)
+	var visited: Array[StringName] = [main.tools.get_selected_tool_id()]
+	for _press: int in range(expected.size()):
+		await checker._press_physical_key(ToolController.NEXT_TOOL_KEY)
+		visited.append(main.tools.get_selected_tool_id())
+	_check(
+		visited.slice(0, expected.size()) == expected
+		and visited[expected.size()] == ToolCatalogScript.TOOL_HAND,
+		"Q を押すたびに持っている道具だけを表の順に進み、最後の道具の次は手に戻る (実際: %s)" % str(visited),
+	)
+
+
+## 検証結果を integration 本体へ記録する
+func _check(condition: bool, label: String) -> void:
+	checker._check(condition, label)
+
+
+## 手を持っている時に、数字キー (1 から 9 と 0) を押しても道具を持ち替えないか (持ち替えは Q と道具のメニューだけ。issue #170)
+func verify_number_keys_do_not_switch(main: Node3D) -> void:
+	var selected_before: StringName = main.tools.get_selected_tool_id()
+	var changed: Array[Key] = []
+	var number_keys: Array[Key] = [
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0
+	]
+	for key: Key in number_keys:
+		await checker._press_physical_key(key)
+		if main.tools.get_selected_tool_id() != selected_before:
+			changed.append(key)
+	_check(
+		changed.is_empty() and main.tools.get_selected_tool_id() == selected_before,
+		"粘着ローラーを持っていても、数字キー (1 から 9 と 0) では道具を持ち替えない (持ち替わったキー: %s)" % str(changed),
+	)
+
+
+## Tab で道具のメニューが開き、持っている道具 expected_ids だけが並び、↑↓ と E / Enter・行のクリックで持ち替えて閉じ、
+## Tab・閉じるボタンでは選ばずに閉じるか。expected_ids は手と粘着ローラーの 2 つで、粘着ローラーを選んだ状態で終える
+func verify_tool_menu(main: Node3D, expected_ids: Array[StringName]) -> void:
+	var tools: ToolController = main.tools
+	var menu: ToolMenuPanel = main.tool_menu_panel
+	var game_state: Node = main.get_game_state()
+	main.open_tool_shop()
+	await checker._press_physical_key(ToolMenuPanel.TOGGLE_KEY)
+	_check(not menu.visible, "道具を買う画面を開いている間は Tab で道具のメニューが開かない")
+	main.close_tool_shop()
+	await checker._press_physical_key(ToolMenuPanel.TOGGLE_KEY)
+	var rows: PackedStringArray = menu.get_row_texts()
+	_check(
+		menu.visible and menu.get_tool_ids() == expected_ids
+		and not main.player.controls_enabled and not main.hand.enabled and not tools.enabled,
+		"Tab で道具のメニューが開き、持っている道具 %s だけが並び、歩く・つまむ・道具を使う操作が止まる (実際: %s)"
+		% [str(expected_ids), str(menu.get_tool_ids())],
+	)
+	_check(
+		rows.size() == 2 and rows[0].begins_with(ToolMenuPanel.HIGHLIGHT_MARK + "手")
+		and rows[1].contains(ToolCatalogScript.usage(expected_ids[1]))
+		and (menu.get_node("Layout/Hint") as Label).text.contains("T の画面で買う"),
+		"メニューは手に持っている道具の行に印を付け、道具ごとに使い方の 1 行を並べ、道具を買う所 (T) を案内する (実際: %s)"
+		% str(rows),
+	)
+	await checker._press_physical_key(ToolMenuPanel.TOGGLE_KEY)
+	_check(
+		not menu.visible and tools.get_selected_tool_id() == expected_ids[0]
+		and main.player.controls_enabled and main.hand.enabled,
+		"開いている時に Tab を押すと、選ばずに閉じて操作が戻る",
+	)
+	await checker._press_physical_key(ToolMenuPanel.TOGGLE_KEY)
+	await _press_key(KEY_DOWN)
+	_check(
+		menu.get_row_texts()[1].begins_with(ToolMenuPanel.HIGHLIGHT_MARK)
+		and not menu.get_row_texts()[0].begins_with(ToolMenuPanel.HIGHLIGHT_MARK),
+		"↓ で印が次の道具の行に動く (実際: %s)" % str(menu.get_row_texts()),
+	)
+	var hairs_before: int = game_state.get_total_remaining_hairs()
+	await checker._press_physical_key(KEY_E)
+	await checker.process_frame
+	_check(
+		not menu.visible and tools.get_selected_tool_id() == expected_ids[1]
+		and game_state.get_total_remaining_hairs() == hairs_before,
+		"E で決めると印の付いた道具に持ち替えて閉じ、その E で毛をつまんだり道具を使ったりしない",
+	)
+	await checker._press_physical_key(ToolMenuPanel.TOGGLE_KEY)
+	await _press_key(KEY_DOWN)
+	await _press_key(KEY_ENTER)
+	_check(
+		not menu.visible and tools.get_selected_tool_id() == expected_ids[0],
+		"最後の行で ↓ を押すと先頭の行に回り、Enter でも決められる",
+	)
+	await checker._press_physical_key(ToolMenuPanel.TOGGLE_KEY)
+	(menu.get_node("Layout/CloseButton") as Button).pressed.emit()
+	await checker.process_frame
+	_check(
+		not menu.visible and tools.get_selected_tool_id() == expected_ids[0],
+		"閉じるボタンでも選ばずに閉じる",
+	)
+	await checker._press_physical_key(ToolMenuPanel.TOGGLE_KEY)
+	(menu.get_node("Layout/ToolList/Tool_%s" % String(expected_ids[1])) as Button).pressed.emit()
+	await checker.process_frame
+	_check(
+		not menu.visible and tools.get_selected_tool_id() == expected_ids[1],
+		"道具の行をクリックすると、その道具に持ち替えて閉じる",
+	)
+
+
+## 道具 tool_id を選んでいる時に、手元の姿 (手に持つ道具だけ) がカメラに付いて見え、使い方の 1 行が出るか
+func verify_held_view(main: Node3D, tool_id: StringName) -> void:
+	var model: Node3D = main.tools.held_view.get_model()
+	var guide: Label = main.look_hud.get_node("GuideLabel")
+	var usage: String = ToolCatalogScript.usage(tool_id)
+	if tool_id == ToolCatalogScript.TOOL_HAND:
+		_check(model == null, "手を選んでいる時は手元に道具の姿を出さない")
+		return
+	_check(
+		model != null and model.is_visible_in_tree()
+		and model.get_parent() == main.player.get_camera()
+		and guide.is_visible_in_tree() and guide.text == usage,
+		"%s を選ぶと手元に道具の姿が見え、使い方の 1 行「%s」が出る (実際: %s)"
+		% [ToolCatalogScript.find_tool(tool_id)["name"], usage, guide.text],
+	)
+
+
+## 粘着ローラーを床の毛に押し付け、押したまま視点を動かすと、通った所の毛が減り続けて紙が減り、転がした帯に毛が残り、
+## 知らせが転がした所の合計を出し、手元の筒が回るか。離した後に視点を動かしても毛は減らない (issue #171)
+func verify_roller_rolls(main: Node3D, game_state: Node) -> void:
+	var tools: ToolController = main.tools
+	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
+	var radius: float = float(ToolCatalogScript.find_tool(roller)["radius_m"])
+	var owned: OwnedTool = game_state.find_owned_tool(roller)
+	owned.consumable_count = 20
+	await select_with_q(checker, main, roller)
+	var aimed: int = await HandAim.aim_at_floor_hairs(checker, main, radius, MIN_HAIRS_IN_RANGE)
+	if aimed < 0:
+		_check(false, "粘着ローラーを転がす床の毛を狙える")
+		return
+	await checker.process_frame
+	var ring: MeshInstance3D = tools.held_view.get_ring()
+	var start: Dictionary = main.hand.aim_target()
+	_check(
+		ring.visible and ring.global_position.distance_to(start["point"]) < 0.05
+		and is_equal_approx((ring.mesh as TorusMesh).outer_radius, radius),
+		"粘着ローラーで床の毛を狙うと、狙いの点に届く半径 %.2f m の輪が出る" % radius,
+	)
+	var results: Array[Dictionary] = []
+	var on_used: Callable = func(result: Dictionary) -> void: results.append(result)
+	tools.tool_used.connect(on_used)
+	var total_before: int = game_state.get_total_remaining_hairs()
+	var paper_before: int = owned.consumable_count
+	var roll_node: Node3D = tools.held_view.get_model().find_child("Roll", true, false)
+	main.player.allow_uncaptured_look = true
+	Input.action_press(HandController.ACTION_PLUCK)
+	await checker.process_frame
+	await checker.process_frame
+	var after_press: int = game_state.get_total_remaining_hairs()
+	# 視点を下へ動かし、狙いの点を足元の側 (部屋の内側) へ ROLL_TRAVEL_M 動かす
+	for _motion: int in range(MAX_LOOK_EVENTS):
+		var aim: Dictionary = main.hand.aim_target()
+		if aim.is_empty() or aim["point"].distance_to(start["point"]) >= ROLL_TRAVEL_M:
+			break
+		await checker._send_mouse_motion(Vector2(0.0, LOOK_STEP_PX))
+	var moved_to: Dictionary = main.hand.aim_target()
+	var started_ms: int = Time.get_ticks_msec()
+	while (
+		Time.get_ticks_msec() - started_ms < ROLL_WAIT_MS
+		and owned.consumable_count > paper_before - 2
+	):
+		await checker.process_frame
+	var trace: MeshInstance3D = tools.get_trace()
+	var held_message: String = tools.get_last_message()
+	var roll_angle: float = roll_node.rotation.x
+	Input.action_release(HandController.ACTION_PLUCK)
+	await checker.process_frame
+	await checker.process_frame
+	tools.tool_used.disconnect(on_used)
+	var removed: int = 0
+	var in_range: int = 0
+	for result: Dictionary in results:
+		removed += int(result["removed"])
+		in_range += int(result["in_range"])
+	_check(
+		not moved_to.is_empty() and int(moved_to["surface_index"]) == int(start["surface_index"])
+		and moved_to["point"].distance_to(start["point"]) >= ROLL_TRAVEL_M,
+		"押したまま視点を下へ動かすと、狙いの点が同じ床の上を %.2f m 動く (実際: %s)" % [ROLL_TRAVEL_M, str(moved_to)],
+	)
+	_check(
+		total_before - after_press > 0 and after_press - game_state.get_total_remaining_hairs() > 0
+		and results.size() >= 3 and total_before - game_state.get_total_remaining_hairs() == removed,
+		"押した所で毛が取れ、押したまま視点を動かすと通った所の毛が減り続ける (押した時 %d 本・転がして %d 本・%d 回)"
+		% [
+			total_before - after_press,
+			after_press - game_state.get_total_remaining_hairs(),
+			results.size(),
+		],
+	)
+	_check(
+		owned.consumable_count <= paper_before - 2 and in_range > removed,
+		"転がすと紙が減り (%d → %d 枚)、転がした所に毛が残る (%d 本のうち %d 本取れた)"
+		% [paper_before, owned.consumable_count, in_range, removed],
+	)
+	_check(
+		held_message.contains("転がした所の %d 本のうち" % in_range)
+		and held_message.contains("+%d 本" % removed),
+		"知らせは押してから転がした所の合計の本数を出す (実際: %s)" % held_message,
+	)
+	_check(
+		trace != null and trace.get_child_count() >= 2 and not is_zero_approx(roll_angle),
+		"転がした所に帯の跡が並び (%d 本)、手元の粘着ローラーの筒が回る (%.2f rad)"
+		% [trace.get_child_count() if trace != null else 0, roll_angle],
+	)
+	var released_total: int = game_state.get_total_remaining_hairs()
+	var released_paper: int = owned.consumable_count
+	for _motion: int in range(LOOK_STEPS_AFTER_RELEASE):
+		await checker._send_mouse_motion(Vector2(0.0, -LOOK_STEP_PX))
+	_check(
+		game_state.get_total_remaining_hairs() == released_total
+		and owned.consumable_count == released_paper,
+		"離した後に視点を動かしても、毛も紙も減らない",
+	)
+	main.player.allow_uncaptured_look = false
+
+
+## キーの文字 (keycode) と物理キー (physical_keycode) の両方を key にした押下・解放を流し、1 フレームずつ進める
+## (ui_up・ui_accept のような Godot の組み込みの操作は、キーの文字の側で照合するため)
+func _press_key(key: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event: InputEventKey = InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await checker.process_frame

@@ -449,6 +449,8 @@ func _check_action_seconds() -> void:
 	for pair: Array in [
 		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_HAND}, 1.0],
 		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_TWEEZERS}, 1.0 + 0.5],
+		# 粘着ローラーは押した所から紙 1 枚分 (3 歩 × 0.15 m) を 0.5 m / 秒で転がす 0.9 秒
+		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_LINT_ROLLER}, 1.0 + 0.9],
 		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_SUCTION_TRUCK}, 3.0],
 		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_ADHESIVE_SHEET}, 3.0],
 		[{"kind": PolicyScript.ACTION_BUY}, 3.0],

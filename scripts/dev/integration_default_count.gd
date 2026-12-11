@@ -7,6 +7,8 @@ const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## Q で道具を持ち替える手順
+const IntegrationHeldToolsScript := preload("res://scripts/dev/integration_held_tools.gd")
 ## 毛の描画・管理 (描く本数の上限の既定値)
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 掃除ロボットの色別の回収処理を再生する。
@@ -55,7 +57,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	main.hand.allow_uncaptured_pluck = false
 	main.tools.allow_uncaptured_use = false
 	Input.action_release(HandController.ACTION_PLUCK)
-	await checker._press_physical_key(ToolController.SELECT_KEYS[0])
+	await IntegrationHeldToolsScript.select_with_q(checker, main, ToolCatalogScript.TOOL_HAND)
 	game_state.save_data.building_progress.money = 0
 	await checker.process_frame
 
@@ -478,9 +480,7 @@ func _verify_roller_sweep(main: Node3D, game_state: Node) -> void:
 	main.tool_shop_panel.get_tool_button(roller).pressed.emit()
 	await _checker.process_frame
 	main.close_tool_shop()
-	await _checker._press_physical_key(
-		ToolController.SELECT_KEYS[ToolCatalogScript.selectable_tool_ids().find(roller)]
-	)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, roller)
 	if (
 		await HandAim.aim_at_floor_hairs(
 			_checker, main, float(ToolCatalogScript.find_tool(roller)["radius_m"]), MIN_HAIRS_IN_RANGE
