@@ -1,6 +1,6 @@
 class_name ToolMenuPanel
 extends PanelContainer
-## 道具のメニュー。Tab で開き、持っている選べる道具 (手を含む) を表の順に、名前と使い方の 1 行で並べる。
+## 道具のメニュー。Tab で開き、持っている選べる道具 (手を含む) を表の順に、絵 (ToolIcons) と名前と使い方の 1 行で並べる。
 ## 道具の行をクリックするか、↑↓ で選ぶ行を動かして E / Enter で決めると、その道具に持ち替えて閉じる。
 ## 選ばずに閉じる時は Tab か「閉じる」を押す。状態 (持っている道具・選んでいる道具) は ToolController が正で、開くたびに描き直す。
 
@@ -98,6 +98,9 @@ func open() -> void:
 		button.name = "Tool_%s" % String(_tool_ids[index])
 		button.focus_mode = Control.FOCUS_NONE
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.icon = ToolIcons.icon(_tool_ids[index])
+		# 絵は道具を買う画面と同じ大きさにそろえる
+		button.add_theme_constant_override("icon_max_width", int(ToolShopPanel.TOOL_ICON_SIZE_PX))
 		button.pressed.connect(choose.bind(index))
 		_list.add_child(button)
 		_buttons.append(button)

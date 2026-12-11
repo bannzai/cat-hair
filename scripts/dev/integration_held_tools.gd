@@ -11,8 +11,10 @@ const MIN_HAIRS_IN_RANGE: int = 8
 ## 粘着ローラーを押したまま、狙いの点を動かす距離 (m)。押した所の後に 4 歩 (0.6 m) 転がって 2 枚目の紙を使い切る前に
 ## 届く長さ (ToolRules.ROLL_STEP_M・ROLL_STEPS_PER_SHEET)
 const ROLL_TRAVEL_M: float = 0.7
-## 視点を動かすマウスの移動 1 回の量 (px。既定の感度で 0.14 度)
-const LOOK_STEP_PX: float = 1.0
+## 視点をゆっくり動かすマウスの移動 1 回の量 (px。既定の感度で 0.14 度)
+const SLOW_LOOK_STEP_PX: float = 1.0
+## 視点を速く振るマウスの移動 1 回の量 (px。1 フレームに 30 px 動かすと、転がる点が狙いの点に毎フレーム置いて行かれる)
+const FAST_LOOK_STEP_PX: float = 30.0
 ## 狙いの点を ROLL_TRAVEL_M 動かすまでに流すマウスの移動の回数の上限
 const MAX_LOOK_EVENTS: int = 600
 ## 視点を動かした後、転がっている点が狙いの点に追いつくのを待つ上限 (ミリ秒。ToolRules.ROLL_SPEED_M_S で 0.6 m に要る
@@ -93,6 +95,14 @@ func verify_tool_menu(main: Node3D, expected_ids: Array[StringName]) -> void:
 		"Tab で道具のメニューが開き、持っている道具 %s だけが並び、歩く・つまむ・道具を使う操作が止まる (実際: %s)"
 		% [str(expected_ids), str(menu.get_tool_ids())],
 	)
+	var icons_match: bool = true
+	for tool_id: StringName in expected_ids:
+		var row_button: Button = menu.get_node_or_null("Layout/ToolList/Tool_%s" % String(tool_id))
+		icons_match = (
+			icons_match and row_button != null and row_button.icon != null
+			and row_button.icon == ToolIcons.icon(tool_id)
+		)
+	_check(icons_match, "道具のメニューの各行の頭に、その道具の絵 (道具を買う画面と同じ絵) が出る")
 	_check(
 		rows.size() == 2 and rows[0].begins_with(ToolMenuPanel.HIGHLIGHT_MARK + "手")
 		and rows[1].contains(ToolCatalogScript.usage(expected_ids[1]))
@@ -164,8 +174,9 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 
 
 ## 粘着ローラーを床の毛に押し付け、押したまま視点を動かすと、通った所の毛が減り続けて紙が減り、転がした帯に毛が残り、
-## 知らせが転がした所の合計を出し、手元の筒が回るか。離した後に視点を動かしても毛は減らない (issue #171)
-func verify_roller_rolls(main: Node3D, game_state: Node) -> void:
+## 知らせが転がした所の合計を出し、手元の筒が回るか。離した後に視点を動かしても毛は減らない (issue #171)。
+## look_step_px は視点を動かすマウスの移動 1 回の量 (px)
+func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) -> void:
 	var tools: ToolController = main.tools
 	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
 	var radius: float = float(ToolCatalogScript.find_tool(roller)["radius_m"])
@@ -200,7 +211,7 @@ func verify_roller_rolls(main: Node3D, game_state: Node) -> void:
 		var aim: Dictionary = main.hand.aim_target()
 		if aim.is_empty() or aim["point"].distance_to(start["point"]) >= ROLL_TRAVEL_M:
 			break
-		await checker._send_mouse_motion(Vector2(LOOK_STEP_PX, 0.0))
+		await checker._send_mouse_motion(Vector2(look_step_px, 0.0))
 	var moved_to: Dictionary = main.hand.aim_target()
 	var started_ms: int = Time.get_ticks_msec()
 	while (
@@ -223,14 +234,18 @@ func verify_roller_rolls(main: Node3D, game_state: Node) -> void:
 	_check(
 		not moved_to.is_empty() and int(moved_to["surface_index"]) == int(start["surface_index"])
 		and moved_to["point"].distance_to(start["point"]) >= ROLL_TRAVEL_M,
-		"押したまま視点を横へ動かすと、狙いの点が同じ床の上を %.2f m 動く (押した所: %s・動いた先: %s)"
-		% [ROLL_TRAVEL_M, str(start), str(moved_to)],
+		"押したまま視点を 1 回 %.0f px ずつ横へ動かすと、狙いの点が同じ床の上を %.2f m 動く (押した所: %s・動いた先: %s)"
+		% [look_step_px, ROLL_TRAVEL_M, str(start), str(moved_to)],
 	)
 	_check(
 		total_before - after_press > 0 and after_press - game_state.get_total_remaining_hairs() > 0
 		and results.size() >= 3 and total_before - game_state.get_total_remaining_hairs() == removed,
-		"押した所で毛が取れ、押したまま視点を動かすと通った所の毛が減り続ける (押した時 %d 本・転がして %d 本・%d 回)"
+		(
+			"押した所で毛が取れ、押したまま視点を 1 回 %.0f px ずつ動かすと通った所の毛が減り続ける"
+			+ " (押した時 %d 本・転がして %d 本・%d 回)"
+		)
 		% [
+			look_step_px,
 			total_before - after_press,
 			after_press - game_state.get_total_remaining_hairs(),
 			results.size(),
@@ -254,7 +269,7 @@ func verify_roller_rolls(main: Node3D, game_state: Node) -> void:
 	var released_total: int = game_state.get_total_remaining_hairs()
 	var released_paper: int = owned.consumable_count
 	for _motion: int in range(LOOK_STEPS_AFTER_RELEASE):
-		await checker._send_mouse_motion(Vector2(-LOOK_STEP_PX, 0.0))
+		await checker._send_mouse_motion(Vector2(-SLOW_LOOK_STEP_PX, 0.0))
 	_check(
 		game_state.get_total_remaining_hairs() == released_total
 		and owned.consumable_count == released_paper,
