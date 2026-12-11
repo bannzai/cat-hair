@@ -453,6 +453,7 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 		"手以外の 7 つの道具を買える",
 	)
 	await _held.verify_q_cycle(main)
+	await _held.verify_tool_menu_fits_with_every_tool(main)
 	var used_ids: Array[StringName] = []
 	for tool_def: Dictionary in hand_tools:
 		var tool_id: StringName = tool_def["id"]

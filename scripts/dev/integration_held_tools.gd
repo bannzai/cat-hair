@@ -154,6 +154,35 @@ func verify_tool_menu(main: Node3D, expected_ids: Array[StringName]) -> void:
 	)
 
 
+## 選べる道具をすべて持った時に、道具のメニューが画面の中に収まり、全部の行と「閉じる」が見えるか。
+## 足りない道具は持たせて確かめ、終わったら持っている道具を元に戻す
+func verify_tool_menu_fits_with_every_tool(main: Node3D) -> void:
+	var progress: BuildingProgress = main.get_game_state().save_data.building_progress
+	var owned_before: Array[OwnedTool] = progress.owned_tools.duplicate()
+	for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
+		if not main.tools.owns_tool(tool_id):
+			var owned: OwnedTool = OwnedTool.new()
+			owned.tool_id = tool_id
+			progress.owned_tools.append(owned)
+	var menu: ToolMenuPanel = main.tool_menu_panel
+	await checker._press_physical_key(ToolMenuPanel.TOGGLE_KEY)
+	# 行を足した後の大きさは、コンテナが次のフレームで並べ直してから決まる
+	await checker.process_frame
+	await checker.process_frame
+	var screen: Rect2 = menu.get_viewport_rect()
+	var close_button: Button = menu.get_node("Layout/CloseButton")
+	_check(
+		menu.visible
+		and menu.get_tool_ids() == ToolCatalogScript.selectable_tool_ids()
+		and screen.encloses(menu.get_global_rect())
+		and screen.encloses(close_button.get_global_rect()),
+		"選べる道具 %d 個をすべて持っても、道具のメニュー (%s) と「閉じる」が画面 (%s) の中に収まる"
+		% [menu.get_tool_ids().size(), str(menu.get_global_rect()), str(screen)],
+	)
+	await checker._press_physical_key(ToolMenuPanel.TOGGLE_KEY)
+	progress.owned_tools.assign(owned_before)
+
+
 ## 道具 tool_id を選んでいる時に、手元の姿 (手に持つ道具だけ) がカメラに付いて見え、使い方の 1 行が出るか
 func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 	var model: Node3D = main.tools.held_view.get_model()
@@ -174,7 +203,7 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 
 
 ## 粘着ローラーを床の毛に押し付け、押したまま視点を動かすと、通った所の毛が減り続けて紙が減り、転がした帯に毛が残り、
-## 知らせが転がした所の合計を出し、手元の筒が回るか。離した後に視点を動かしても毛は減らない (issue #171)。
+## 知らせが転がした所の毛を同じ毛を重ねずに数えて出し、手元の筒が回るか。離した後に視点を動かしても毛は減らない (issue #171)。
 ## look_step_px は視点を動かすマウスの移動 1 回の量 (px)
 func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) -> void:
 	var tools: ToolController = main.tools
@@ -228,9 +257,17 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 	tools.tool_used.disconnect(on_used)
 	var removed: int = 0
 	var in_range: int = 0
+	var touched_ids: Dictionary = {}
 	for result: Dictionary in results:
 		removed += int(result["removed"])
 		in_range += int(result["in_range"])
+		for hair_id: int in result.get("hair_ids", PackedInt32Array()):
+			touched_ids[hair_id] = true
+	var hair_field: Node3D = main.mansion_world.get_hair_field()
+	var left_in_stroke: int = 0
+	for hair_id: int in touched_ids:
+		if hair_field.has_hair(hair_id):
+			left_in_stroke += 1
 	_check(
 		not moved_to.is_empty() and int(moved_to["surface_index"]) == int(start["surface_index"])
 		and moved_to["point"].distance_to(start["point"]) >= ROLL_TRAVEL_M,
@@ -252,14 +289,25 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 		],
 	)
 	_check(
-		owned.consumable_count <= paper_before - 2 and in_range > removed,
-		"転がすと紙が減り (%d → %d 枚)、転がした所に毛が残る (%d 本のうち %d 本取れた)"
-		% [paper_before, owned.consumable_count, in_range, removed],
+		owned.consumable_count <= paper_before - 2 and left_in_stroke > 0,
+		"転がすと紙が減り (%d → %d 枚)、転がした所に毛が残る (%d 本のうち %d 本取れ、%d 本残った)"
+		% [paper_before, owned.consumable_count, touched_ids.size(), removed, left_in_stroke],
 	)
+	print(
+		"integration: 粘着ローラーを %.0f px ずつ転がした所 %d 本 (1 回ずつの範囲の合計 %d 本)・取れた %d 本・残った %d 本"
+		% [look_step_px, touched_ids.size(), in_range, removed, left_in_stroke]
+	)
+	# 押した所の円と最初の帯・隣り合う帯は重なるため、1 回ずつの範囲の本数を足すと残った同じ毛を何度も数える
 	_check(
-		held_message.contains("転がした所の %d 本のうち" % in_range)
-		and held_message.contains("+%d 本" % removed),
-		"知らせは押してから転がした所の合計の本数を出す (実際: %s)" % held_message,
+		held_message.contains("転がした所の %d 本のうち" % touched_ids.size())
+		and held_message.contains("+%d 本" % removed)
+		and held_message.contains("取りこぼし %d 本" % left_in_stroke)
+		and touched_ids.size() - removed == left_in_stroke,
+		(
+			"知らせは押してから転がした所の毛を同じ毛を重ねずに数え、取りこぼしは今も残っている本数と同じ"
+			+ " (転がした所 %d 本・1 回ずつの範囲の合計 %d 本・取れた %d 本・残った %d 本。実際: %s)"
+		)
+		% [touched_ids.size(), in_range, removed, left_in_stroke, held_message],
 	)
 	_check(
 		trace != null and trace.get_child_count() >= 2 and not is_zero_approx(roll_angle),

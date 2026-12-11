@@ -12,6 +12,10 @@ const HandControllerScript := preload("res://scripts/hand/hand_controller.gd")
 const TOGGLE_KEY: Key = KEY_TAB
 ## 画面の幅 (px)。使い方の 1 行 (いちばん長い粘着ローラーの行) が折り返さずに収まる幅
 const PANEL_WIDTH: float = 620.0
+## 行の頭の絵の大きさ (px)。行の高さは絵で決まるため、道具を買う画面と同じ 40 px にすると、選べる道具 10 個を
+## すべて持った時に 10 行と見出し・案内・閉じるボタンが高さ 720 px の画面からはみ出し得る。本文の文字の行の高さと
+## 同じくらいの 24 px にする (収まることは入力統合テストの verify_tool_menu_fits_with_every_tool が確かめる)
+const ROW_ICON_SIZE_PX: int = 24
 ## 決める行の目印 (行の頭に付ける)
 const HIGHLIGHT_MARK: String = "▶ "
 
@@ -99,8 +103,7 @@ func open() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.icon = ToolIcons.icon(_tool_ids[index])
-		# 絵は道具を買う画面と同じ大きさにそろえる
-		button.add_theme_constant_override("icon_max_width", int(ToolShopPanel.TOOL_ICON_SIZE_PX))
+		button.add_theme_constant_override("icon_max_width", ROW_ICON_SIZE_PX)
 		button.pressed.connect(choose.bind(index))
 		_list.add_child(button)
 		_buttons.append(button)
@@ -180,7 +183,8 @@ func _build() -> void:
 
 	_list = VBoxContainer.new()
 	_list.name = "ToolList"
-	_list.add_theme_constant_override("separation", UiTheme.SPACE_S)
+	# 10 行を画面に収めるため、行の間は余白の段のいちばん小さい値にする
+	_list.add_theme_constant_override("separation", UiTheme.SPACE_XS)
 	layout.add_child(_list)
 
 	var hint: Label = Label.new()
