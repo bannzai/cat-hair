@@ -193,12 +193,12 @@ func verify_roller_rolls(main: Node3D, game_state: Node) -> void:
 	await checker.process_frame
 	await checker.process_frame
 	var after_press: int = game_state.get_total_remaining_hairs()
-	# 視点を下へ動かし、狙いの点を足元の側 (部屋の内側) へ ROLL_TRAVEL_M 動かす
+	# 視点を横へ動かし、狙いの点を床の上で横へ ROLL_TRAVEL_M 動かす (下へ動かすと足元に届く前に止まる)
 	for _motion: int in range(MAX_LOOK_EVENTS):
 		var aim: Dictionary = main.hand.aim_target()
 		if aim.is_empty() or aim["point"].distance_to(start["point"]) >= ROLL_TRAVEL_M:
 			break
-		await checker._send_mouse_motion(Vector2(0.0, LOOK_STEP_PX))
+		await checker._send_mouse_motion(Vector2(LOOK_STEP_PX, 0.0))
 	var moved_to: Dictionary = main.hand.aim_target()
 	var started_ms: int = Time.get_ticks_msec()
 	while (
@@ -221,7 +221,8 @@ func verify_roller_rolls(main: Node3D, game_state: Node) -> void:
 	_check(
 		not moved_to.is_empty() and int(moved_to["surface_index"]) == int(start["surface_index"])
 		and moved_to["point"].distance_to(start["point"]) >= ROLL_TRAVEL_M,
-		"押したまま視点を下へ動かすと、狙いの点が同じ床の上を %.2f m 動く (実際: %s)" % [ROLL_TRAVEL_M, str(moved_to)],
+		"押したまま視点を横へ動かすと、狙いの点が同じ床の上を %.2f m 動く (押した所: %s・動いた先: %s)"
+		% [ROLL_TRAVEL_M, str(start), str(moved_to)],
 	)
 	_check(
 		total_before - after_press > 0 and after_press - game_state.get_total_remaining_hairs() > 0
@@ -251,7 +252,7 @@ func verify_roller_rolls(main: Node3D, game_state: Node) -> void:
 	var released_total: int = game_state.get_total_remaining_hairs()
 	var released_paper: int = owned.consumable_count
 	for _motion: int in range(LOOK_STEPS_AFTER_RELEASE):
-		await checker._send_mouse_motion(Vector2(0.0, -LOOK_STEP_PX))
+		await checker._send_mouse_motion(Vector2(-LOOK_STEP_PX, 0.0))
 	_check(
 		game_state.get_total_remaining_hairs() == released_total
 		and owned.consumable_count == released_paper,

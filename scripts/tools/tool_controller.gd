@@ -55,9 +55,12 @@ const GLOW_LIGHT_RANGE_M: float = 5.0
 const GLOW_LIGHT_ANGLE_DEG: float = 28.0
 
 ## 入力を受け付けるか (プレイ中で、画面が開いていない時だけ main が true にする)。
-## 変えると運転席と手元の道具の表示も合わせる (タイトル・画面を開いている間は隠す)
+## 変えると運転席と手元の道具の表示も合わせる (タイトル・画面を開いている間は隠す)。受け付け始めた時に押していた
+## つまむ操作 (道具のメニューを E で決めて閉じた時の E) は、押し直すまで道具を使わない
 var enabled: bool = false:
 	set(value):
+		if value and not enabled:
+			_was_pressed = Input.is_action_pressed(HandController.ACTION_PLUCK)
 		enabled = value
 		_sync_held_views()
 ## マウスを捕捉していなくても使えるようにする (headless の検証用。HandController.allow_uncaptured_pluck と同じ扱い)

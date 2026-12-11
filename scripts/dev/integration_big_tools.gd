@@ -110,7 +110,11 @@ func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 		and main.tools.held_view.get_model() == null
 		and guide.is_visible_in_tree() and guide.text == ToolCatalogScript.usage(truck),
 		"Q で吸引車を選ぶと運転席からの眺めになり、枠に吸引車が出て、手元の道具の姿は出さず、"
-		+ "使い方の 1 行が出る (実際: %s)" % guide.text,
+		+ "使い方の 1 行が出る (実際: %s を選んでいて操作は %s、吸引車を持っているか %s、案内: %s)"
+		% [
+			main.tools.get_selected_tool_id(), main.tools.enabled,
+			main.tools.owns_tool(truck), guide.text,
+		],
 	)
 	await _checker.process_frame
 	var detail: Label = main.tool_detail_label
