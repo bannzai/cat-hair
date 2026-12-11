@@ -155,9 +155,11 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 	_check(
 		model != null and model.is_visible_in_tree()
 		and model.get_parent() == main.player.get_camera()
-		and guide.is_visible_in_tree() and guide.text == usage,
-		"%s を選ぶと手元に道具の姿が見え、使い方の 1 行「%s」が出る (実際: %s)"
-		% [ToolCatalogScript.find_tool(tool_id)["name"], usage, guide.text],
+		and guide.is_visible_in_tree() and guide.text == usage
+		and not main.tool_detail_label.text.contains("取りこぼし"),
+		"%s を選ぶと手元に道具の姿が見え、使い方の 1 行「%s」が出て、右下の行は知らせの「取りこぼし」と同じ語を使わない"
+		% [ToolCatalogScript.find_tool(tool_id)["name"], usage]
+		+ " (実際: %s / %s)" % [guide.text, main.tool_detail_label.text],
 	)
 
 

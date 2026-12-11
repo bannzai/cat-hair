@@ -270,6 +270,7 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 		tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND and main.hand.enabled,
 		"持っている最後の道具 (粘着ローラー) で Q を押すと手に戻る",
 	)
+	_held.verify_held_view(main, ToolCatalogScript.TOOL_HAND)
 	var menu_ids: Array[StringName] = [ToolCatalogScript.TOOL_HAND, roller]
 	await _held.verify_tool_menu(main, menu_ids)
 	_check(tools.get_selected_tool_id() == roller, "道具のメニューで粘着ローラーを選んで閉じる")
