@@ -72,6 +72,8 @@ var _refill_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _id_to_surface: PackedInt32Array = PackedInt32Array()
 ## hair_id -> 表面内スロット番号の逆引き配列 (INVALID_SLOT = -1 は削除済み)
 var _id_to_slot: PackedInt32Array = PackedInt32Array()
+## hair_id -> その ID を別の毛に使い直した回数 (_id_to_slot と同じ長さ)。ID と組にして、使い直した前後の毛を見分ける
+var _id_generation: PackedInt32Array = PackedInt32Array()
 ## 消した毛の ID を消した順に並べた列。_free_head より前は使い直し済み。新しく描く毛は、ID_REUSE_DELAY 本より前に
 ## 消した ID を使い直し、逆引き配列が取った本数に比例して伸び続けないようにする
 var _freed_ids: PackedInt32Array = PackedInt32Array()
@@ -155,6 +157,13 @@ static func remove_buried_hairs(
 	field: Node3D, surface_index: int, group: int, count: int, point: Vector3 = Vector3.INF
 ) -> int:
 	return field._remove_buried(surface_index, group, count, point)
+
+
+## field の毛 hair_id (描いている毛) を、ID を使い直した後の別の毛と見分ける鍵 (ID と使い直した回数の組) を返す。
+## 消した毛の ID は ID_REUSE_DELAY 本を消した後に別の毛に付くため、長く続く集計で同じ毛かを比べる時は ID でなくこの鍵で比べる。
+## 公開の関数の数の上限に収めるため add_hair と同じく field を受け取る
+static func hair_key(field: Node3D, hair_id: int) -> Vector2i:
+	return Vector2i(hair_id, field._id_generation[hair_id])
 
 
 ## field の全部の表面で 1 本ずつ描いている毛の本数の合計 (埋もれた毛を含めない。ふだんは draw_budget 以下だが、毛のある面が
@@ -403,9 +412,11 @@ func _next_hair_id() -> int:
 	if _freed_ids.size() - _free_head <= ID_REUSE_DELAY:
 		_id_to_slot.append(INVALID_SLOT)
 		_id_to_surface.append(INVALID_SLOT)
+		_id_generation.append(0)
 		return _id_to_slot.size() - 1
 	var hair_id: int = _freed_ids[_free_head]
 	_free_head += 1
+	_id_generation[hair_id] += 1
 	# 使い直し済みの先頭が列の半分を超えたら詰め、列が取った本数に比例して伸びないようにする
 	if _free_head * 2 > _freed_ids.size():
 		_freed_ids = _freed_ids.slice(_free_head)
@@ -654,6 +665,7 @@ func clear() -> void:
 	_buckets.clear()
 	_id_to_surface = PackedInt32Array()
 	_id_to_slot = PackedInt32Array()
+	_id_generation = PackedInt32Array()
 	_freed_ids = PackedInt32Array()
 	_free_head = 0
 
@@ -771,6 +783,7 @@ func _prepare_shared_resources(total: int) -> void:
 		_hair_material = HairLook.build_material()
 	_id_to_surface.resize(total)
 	_id_to_slot.resize(total)
+	_id_generation.resize(total)
 
 
 ## 表面ごとの本数 totals (合計 total) から、表面ごとに 1 本ずつ描く本数を返す (分け方は HairShare.drawn_counts)
