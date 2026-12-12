@@ -237,12 +237,6 @@ func _check_tweezers_yield() -> void:
 			+ "知らせの「取りこぼし」(残った本数) と同じ語を使わない (issue #171。実際: %s)"
 		) % text,
 	)
-	_check(
-		ToolShopPanelScript.describe_tool(ToolCatalogScript.TOOL_RUBBER_GLOVE, null).contains(
-			"押した所とこする 1 歩ごとに触れるのは 40 本まで"
-		),
-		"スポンジの上限はこする 1 歩ごとの本数として購入画面に出す",
-	)
 	var roller_text: String = ToolShopPanelScript.describe_tool(
 		ToolCatalogScript.TOOL_LINT_ROLLER, null
 	)

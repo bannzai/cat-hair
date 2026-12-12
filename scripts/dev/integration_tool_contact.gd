@@ -183,9 +183,11 @@ static func _check_fast_pinch(tree: SceneTree, main: Node3D, hairs: Node3D) -> v
 	tree._check(hairs.global_position.distance_to(point) < 0.02, "連打の直前にピンセットが床に届く")
 	Input.action_press(HandController.ACTION_PLUCK)
 	main.tools._process(0.01)
-	var jaw: Node3D = main.tools.held_view.get_model().get_node("ArmLeft")
-	tree._check(hairs.global_position.distance_to(point) > 0.15 and jaw.rotation.y > 0.1,
-		"すぐに押し直しても、ピンセットの先は手元で開いてから床へ向かう")
+	tree._check(
+		hairs.global_position.distance_to(point) > 0.15
+		and main.tools.held_view.get_model().get_node("ArmLeft").rotation.y > 0.1,
+		"すぐに押し直しても、ピンセットの先は手元で開いてから床へ向かう"
+	)
 	Input.action_release(HandController.ACTION_PLUCK)
 	main.tools._process(0.01)
 
