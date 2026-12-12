@@ -132,7 +132,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_PACKING_TAPE,
-		"usage": "左クリック / E: 照準の先に貼ってはがし、周りの毛を取る",
+		"usage": "左クリック / E で貼る。離すとはがれて毛が付く",
 		"name": "ガムテープ",
 		"kind": KIND_SWEEP,
 		"price": 300,
@@ -149,7 +149,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_RUBBER_GLOVE,
-		"usage": "左クリック / E: 照準の先をこすって周りの毛を集める",
+		"usage": "左クリック / E を押したまま視点を動かして、毛をかき集める",
 		"name": "ゴム手袋とスポンジ",
 		"kind": KIND_SWEEP,
 		"price": 600,
@@ -188,7 +188,7 @@ const TOOLS: Array[Dictionary] = [
 	},
 	{
 		"id": TOOL_VACUUM,
-		"usage": "左クリック / E: 照準の先の周りの毛を吸う",
+		"usage": "左クリック / E を押している間、照準の先の毛を吸い込む",
 		"name": "掃除機",
 		"kind": KIND_SWEEP,
 		"price": 6000,

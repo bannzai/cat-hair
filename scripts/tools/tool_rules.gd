@@ -29,6 +29,10 @@ const ROLL_STEP_M: float = 0.15
 ## 転がす道具が照準の先へ追い付く速さの上限 (m / 秒)。視点を速く振っても、手で粘着ローラーを転がす速さ
 ## (1 秒に腕を半分ほど動かす見当) を超えて取らない。bot は転がす秒をこの速さで見積もる
 const ROLL_SPEED_M_S: float = 0.5
+## スポンジで抵抗を感じながらこする速さ (m/秒)。ローラーよりゆっくり面に沿わせる
+const SCRUB_SPEED_M_S: float = 0.3
+## パックの容量 1 回分を吸う秒。押したままの吸引を連打と同程度の速さにする
+const VACUUM_INTERVAL_SECONDS: float = 0.5
 ## 転がす道具の紙 1 枚で取る回数 (押し始めの 1 回を含む)。押すたびに新しい紙を 1 枚使い、転がし続けると
 ## この回数ごとに次の紙を使う。紙 1 枚で 0.6 m ほど転がり、20 枚では 12 m (約 24 秒) で尽きる
 ## (PROJECT.md「道具」の「紙がすごい勢いで減り」)
@@ -138,6 +142,16 @@ static func count_owned(owned_tools: Array[OwnedTool], tool_id: StringName) -> i
 ## 押している間、照準の先を転がって毛を取り続ける道具か (ToolCatalog の rolls)
 static func rolls(tool_id: StringName) -> bool:
 	return bool(ToolCatalogScript.find_tool(tool_id).get("rolls", false))
+
+
+## 押したまま照準を動かすと通った帯の毛を取る道具か
+static func sweeps_along_path(tool_id: StringName) -> bool:
+	return rolls(tool_id) or tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE
+
+
+## 動かした照準にスポンジ・粘着ローラーが追い付く速さ (m/秒)
+static func stroke_speed(tool_id: StringName) -> float:
+	return SCRUB_SPEED_M_S if tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE else ROLL_SPEED_M_S
 
 
 ## 消耗品を使う道具か

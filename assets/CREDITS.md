@@ -58,6 +58,8 @@
 - ライセンス: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)。クレジット表記は不要
 - 改変: `kenney_interfaceSounds.zip` から取り出し、ファイル名変更のみ
 
+`audio/sfx_peel.ogg`・`audio/sfx_scrub.ogg`・`audio/sfx_suction.ogg`・`audio/sfx_pinch.ogg` は本作のために自作した効果音。Python でノイズと正弦波を合成し、テープの粘着面がはがれる断続音、スポンジの摩擦音、掃除機のモーターと風、ピンセットの短い金属音を作り、FFmpeg で Ogg Vorbis に変換した。外部音源は使用していない。
+
 ## 3D モデル
 
 屋敷に置く物の種別とモデルの対応は `scripts/mansion/furniture_models.gd` を正とする。Poly Haven の素材の利用条件は https://polyhaven.com/license (CC0 1.0)。

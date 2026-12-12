@@ -2,7 +2,6 @@ extends RefCounted
 ## 手に持つ道具 (ピンセット・ガムテープ・ゴム手袋とスポンジ・粘着ローラー・掃除機・毛を光らせるライト・ブラシ) の
 ## 手元の姿を、箱・円柱・輪の組み合わせで組み立てる。カメラの子にして画面の右下に置き、今その道具を持っていると分かるようにする。
 ## 実在の商品の意匠に似せない、色の付いた単純な形にする (DIRECTION.md「決めたこと」: 実在の商品名・メーカー名・意匠を使わない)。
-## 状態は持たない。寸法と色は CI の撮影 (tmp/screenshot-held-*.png) で、照準と毛を隠さず道具と分かる大きさを目で見て決めた値
 
 ## 道具の id (ToolCatalog と同じ)
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
@@ -63,40 +62,69 @@ static func build(tool_id: StringName) -> Node3D:
 	return model
 
 
-## ピンセット: 先の開いた細い金属の 2 本
+## ピンセットの 2 本の腕。根元を合わせ、先の開きは HeldToolView がつまむ時に閉じる
 static func _build_tweezers(model: Node3D) -> void:
-	var metal: StandardMaterial3D = _material(METAL_COLOR, 0.3)
-	var left: MeshInstance3D = _add_box(
-		model, "ArmLeft", Vector3(-0.012, 0.0, -0.06), Vector3(0.008, 0.006, 0.2), metal
-	)
-	left.rotation_degrees = Vector3(0.0, -4.0, 0.0)
-	var right: MeshInstance3D = _add_box(
-		model, "ArmRight", Vector3(0.012, 0.0, -0.06), Vector3(0.008, 0.006, 0.2), metal
-	)
-	right.rotation_degrees = Vector3(0.0, 4.0, 0.0)
+	var metal: StandardMaterial3D = _material(METAL_COLOR, 0.25)
+	metal.metallic = 0.55
+	for side: int in [-1, 1]:
+		var pivot: Node3D = Node3D.new()
+		pivot.name = "ArmLeft" if side < 0 else "ArmRight"
+		pivot.position = Vector3(side * 0.003, 0.0, 0.055)
+		pivot.rotation.y = -side * 0.12
+		model.add_child(pivot)
+		_add_box(pivot, "Shank", Vector3(0, 0, -0.09), Vector3(0.006, 0.014, 0.18), metal)
+		_add_box(pivot, "Tip", Vector3(0, -0.002, -0.198), Vector3(0.005, 0.008, 0.037), metal)
+	_add_contact(model, Vector3(0.0, -0.006, -0.16))
 
 
-## ガムテープ: 輪に巻いたテープと、輪から垂れた貼る面
+## 掌に茶色のテープを巻いた手。横を回る帯と端の重なりを付け、剥がした時に掌の粘着面が見える
 static func _build_packing_tape(model: Node3D) -> void:
-	var tape: StandardMaterial3D = _material(TAPE_COLOR, 0.8)
-	var ring: TorusMesh = TorusMesh.new()
-	ring.inner_radius = 0.035
-	ring.outer_radius = 0.07
-	var roll: MeshInstance3D = _add_mesh(model, "TapeRoll", ring, Vector3.ZERO, tape)
-	roll.rotation_degrees = Vector3(0.0, 0.0, 90.0)
-	_add_box(model, "TapeFlap", Vector3(0.0, -0.05, -0.08), Vector3(0.05, 0.004, 0.12), tape)
+	var skin: StandardMaterial3D = _material(Color(0.80, 0.54, 0.37), 0.78)
+	_add_oval(model, "Wrist", Vector3(0, 0, 0.075), Vector3(0.085, 0.055, 0.13), skin)
+	_add_oval(model, "Palm", Vector3.ZERO, Vector3(0.112, 0.06, 0.14), skin)
+	for finger: int in range(4):
+		var length: float = 0.082 - absf(finger - 1.0) * 0.009
+		_add_oval(
+			model, "Finger%d" % finger, Vector3((finger - 1.5) * 0.026, 0, -0.085),
+			Vector3(0.026, 0.032, length), skin
+		)
+	var thumb: MeshInstance3D = _add_oval(
+		model, "Thumb", Vector3(-0.056, -0.002, -0.02), Vector3(0.033, 0.036, 0.084), skin
+	)
+	thumb.rotation.z = 0.22
+	thumb.rotation.y = 0.48
+	var tape: StandardMaterial3D = _material(TAPE_COLOR, 0.34)
+	for strip: int in range(2):
+		var band: MeshInstance3D = _add_mesh(
+			model, "Wrap%d" % strip, _cylinder(0.058, 0.048),
+			Vector3(0, 0, -0.026 + strip * 0.041), tape
+		)
+		band.rotation.x = PI * 0.5
+		band.scale.z = 0.59
+	_add_box(model, "Adhesive", Vector3(0, -0.031, -0.006), Vector3(0.084, 0.006, 0.086), tape)
+	_add_contact(model, Vector3(0, -0.036, -0.008))
 
 
-## ゴム手袋とスポンジ: 橙の手袋の手のひらと、その先の黄色いスポンジ
+## ゴム手袋の手のひらで黄色いスポンジを押さえ、手前の縁にこすった毛を集める
 static func _build_rubber_glove(model: Node3D) -> void:
+	var glove: StandardMaterial3D = _material(GLOVE_COLOR, 0.42)
+	_add_oval(model, "Glove", Vector3(0, 0.013, 0.006), Vector3(0.115, 0.055, 0.14), glove)
+	_add_mesh(model, "Cuff", _cylinder(0.042, 0.062), Vector3(0, 0.015, 0.088), glove
+	).rotation.x = PI * 0.5
+	for finger: int in range(4):
+		_add_oval(
+			model, "Finger%d" % finger, Vector3((finger - 1.5) * 0.025, 0.011, -0.071),
+			Vector3(0.025, 0.032, 0.071), glove
+		)
 	_add_box(
-		model, "Glove", Vector3(0.0, 0.0, 0.03), Vector3(0.09, 0.04, 0.12),
-		_material(GLOVE_COLOR, 0.6)
+		model, "Sponge", Vector3(0, -0.018, -0.046), Vector3(0.117, 0.044, 0.13),
+		_material(SPONGE_COLOR, 0.94)
 	)
 	_add_box(
-		model, "Sponge", Vector3(0.0, -0.01, -0.07), Vector3(0.1, 0.05, 0.08),
-		_material(SPONGE_COLOR, 0.9)
+		model, "ScouringPad", Vector3(0, -0.041, -0.046), Vector3(0.117, 0.009, 0.13),
+		_material(Color(0.15, 0.34, 0.21), 0.97)
 	)
+	_add_contact(model, Vector3(0, -0.041, -0.114))
 
 
 ## 粘着ローラー: 柄と、先に横向きに付いた紙の筒 (縞で回って見える)
@@ -131,6 +159,12 @@ static func _build_vacuum(model: Node3D) -> void:
 	pipe.rotation_degrees = Vector3(70.0, 0.0, 0.0)
 	_add_box(model, "Nozzle", Vector3(0.0, -0.03, -0.13), Vector3(0.16, 0.03, 0.05), body)
 
+	_add_box(
+		model, "Intake", Vector3(0, -0.038, -0.157), Vector3(0.142, 0.012, 0.011),
+		_material(HANDLE_COLOR, 0.7)
+	)
+	_add_contact(model, Vector3(0, -0.04, -0.162))
+
 
 ## 毛を光らせるライト: 前を向いた筒と、先の光る面
 static func _build_glow_light(model: Node3D) -> void:
@@ -157,6 +191,29 @@ static func _build_brush(model: Node3D) -> void:
 		model, "Bristles", Vector3(0.0, -0.02, -0.06), Vector3(0.06, 0.03, 0.08),
 		_material(BRISTLE_COLOR, 1.0)
 	)
+
+
+## 表面に当てる点と、そこで毛が集まる位置
+static func _add_contact(model: Node3D, point: Vector3) -> void:
+	var contact: Marker3D = Marker3D.new()
+	contact.name = "Contact"
+	contact.position = point
+	model.add_child(contact)
+	var hairs: Node3D = Node3D.new()
+	hairs.name = "Hairs"
+	contact.add_child(hairs)
+
+
+## 指や掌など丸みのある部分を、指定した幅・高さ・奥行きで作る
+static func _add_oval(
+	parent: Node3D, node_name: String, point: Vector3, size: Vector3, material: Material
+) -> MeshInstance3D:
+	var mesh: SphereMesh = SphereMesh.new()
+	mesh.radial_segments = 16
+	mesh.rings = 8
+	var oval: MeshInstance3D = _add_mesh(parent, node_name, mesh, point, material)
+	oval.scale = size
+	return oval
 
 
 ## 半径 radius・長さ length の円柱の形
