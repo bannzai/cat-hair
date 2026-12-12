@@ -40,7 +40,7 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 		if tool_id == ToolCatalogScript.TOOL_GLOW_LIGHT:
 			radius = 0.3
 		if tool_id == ToolCatalogScript.TOOL_BRUSH:
-			if not await HandAim.aim_at_cat(tree, main, state.automation.get_cat_routes()[1]["cat_id"]):
+			if not await _aim_for_brushing(tree, main):
 				push_error("ブラシが届く猫を狙えない")
 				return false
 		elif await HandAim.aim_at_floor_hairs(tree, main, radius, MIN_HAIRS) < 0:
@@ -67,6 +67,14 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 			return false
 		await tree.create_timer(0.5).timeout
 	return true
+
+
+## 1 部屋の録画では猫同士が重なることがあるため、実際にブラシが届く猫を探す。
+static func _aim_for_brushing(tree: SceneTree, main: Node3D) -> bool:
+	for route: Dictionary in main.get_game_state().automation.get_cat_routes():
+		if await HandAim.aim_at_cat(tree, main, route["cat_id"]):
+			return true
+	return false
 
 
 ## 床で道具を使い、接触中と離した直後を capture_stage に渡す。入力と採取を静止画と録画でそろえる。
