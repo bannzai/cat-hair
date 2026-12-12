@@ -463,6 +463,10 @@ func _check_game_state_purchase() -> void:
 		and state.get_money() == 10000 - 750,
 		"レベル上げを買うとレベル 2 になり 750 円減る",
 	)
+	_check(
+		ToolShopPanelScript.held_summary(roller, owned).contains("Lv 2"),
+		"レベルを上げた直後の手元には新しいレベルが出る",
+	)
 	for _step: int in range(10):
 		state.purchase(GameStateScript.PURCHASE_LEVEL_UP, roller)
 	_check(
@@ -549,6 +553,11 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 	var notified: Array[int] = [0]
 	state.state_changed.connect(func() -> void: notified[0] += 1)
 	_check(
+		ToolShopPanelScript.held_summary(roller, owned).split(" ", false)
+		== PackedStringArray(["粘着ローラー", "Lv", "1", "紙:", "20", "枚"]),
+		"買った直後の手元には道具名、レベル、紙 20 枚が出る",
+	)
+	_check(
 		state.apply_tool_sweep(roller, {&"no_such_surface": {color_id: 1}}) == -1
 		and owned.consumable_count == 20 and notified[0] == 0,
 		"無い面にはかけられず、紙も減らず、知らせない",
@@ -557,6 +566,10 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 		state.apply_tool_sweep(roller, {surface.surface_id: {}}) == 0
 		and owned.consumable_count == 19 and notified[0] == 1,
 		"範囲に毛が無くても粘着ローラーをかけると紙を 1 枚使い、1 回知らせる",
+	)
+	_check(
+		ToolShopPanelScript.held_summary(roller, owned).ends_with("紙: 19 枚"),
+		"粘着ローラーを 1 回かけると手元の紙も 19 枚に減る",
 	)
 	owned.consumable_count = 20
 	var removed: int = state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 2}})
@@ -583,6 +596,10 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 		state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 1}}) == -1
 		and owned.consumable_count == 0 and state.get_raw_hair_stock_count() == stock_before,
 		"紙が 0 枚の粘着ローラーはかけられず、紙・在庫が変わらない",
+	)
+	_check(
+		ToolShopPanelScript.held_summary(roller, owned).ends_with("紙: 0 枚"),
+		"紙を使い切っても手元に 0 枚と出る",
 	)
 	state.pluck_hair(
 		state.save_data.building_progress.surface_hairs[1].surface_id,
@@ -723,6 +740,16 @@ func _check_game_state_advance_time() -> void:
 
 ## 道具を買う画面が、お金・持ち物に合わせてボタンを押せる / 押せないにし、説明に得意な表面・消耗品・探し物を傷めるかを出すか
 func _check_tool_shop_panel() -> void:
+	_check(
+		ToolShopPanelScript.held_summary(ToolCatalogScript.TOOL_HAND, null) == "手",
+		"手には名前だけが出る",
+	)
+	var light := OwnedTool.new()
+	light.tool_id = ToolCatalogScript.TOOL_GLOW_LIGHT
+	_check(
+		ToolShopPanelScript.held_summary(light.tool_id, light) == "毛を光らせるライト",
+		"レベルを上げられないライトは購入後も名前だけが出る",
+	)
 	var state: Node = GameStateScript.new()
 	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300"]))
 	var panel: PanelContainer = ToolShopPanelScript.new()
