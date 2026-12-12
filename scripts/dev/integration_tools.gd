@@ -540,6 +540,8 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 		"8 つの道具を 1 回ずつ使えた (実際: %s)" % str(used_ids),
 	)
 
+	await preload("res://scripts/dev/integration_tool_contact.gd").verify(_checker, main)
+
 
 ## 時間が 60 秒の区切りをまたぐと、機嫌に比例した掃除代が所持金に入り、今いる部屋のゲージが部屋の様子と一致するか
 func _verify_cleaning_fee(main: Node3D, game_state: Node) -> void:

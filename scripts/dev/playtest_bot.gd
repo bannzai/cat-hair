@@ -238,21 +238,21 @@ func _clean(tool_id: StringName, room_id: StringName) -> float:
 		return seconds + PolicyScript.action_seconds(action)
 	_main.tools.select_tool(tool_id)
 	_record_tool_result(_main.tools.use_selected_tool_at(target))
-	if ToolRulesScript.rolls(tool_id):
-		_record_roll(target)
+	if ToolRulesScript.sweeps_along_path(tool_id):
+		_record_stroke(target)
 	return seconds + PolicyScript.action_seconds(action)
 
 
-## 押し付けた粘着ローラーを、狙った点 target から表面の横の向きへ PlaytestBotPolicy.ROLL_STROKE_M 転がし、
+## 押し付けた粘着ローラー・スポンジを、狙った点 target から表面の横へ動かし、
 ## 転がした所で取れた本数を数える (押した所の 1 回は use_selected_tool_at の結果で数え済み)
-func _record_roll(target: Dictionary) -> void:
+func _record_stroke(target: Dictionary) -> void:
 	var surface: MansionLayout.SurfaceDef = _main.mansion_world.get_surface_def(
 		target["surface_index"]
 	)
 	var last: Array[Dictionary] = []
 	var on_used: Callable = func(result: Dictionary) -> void: last.append(result)
 	_main.tools.tool_used.connect(on_used)
-	_main.tools.roll_toward(
+	_main.tools.stroke_toward(
 		{
 			"surface_index": target["surface_index"],
 			"point": (

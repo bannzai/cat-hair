@@ -733,6 +733,10 @@ func _check_audio_catalog() -> void:
 		"mansion": "res://assets/audio/bgm_mansion.ogg",
 	}
 	var expected_sfx: Dictionary = {
+		"pinch": "res://assets/audio/sfx_pinch.ogg",
+		"suction": "res://assets/audio/sfx_suction.ogg",
+		"scrub": "res://assets/audio/sfx_scrub.ogg",
+		"peel": "res://assets/audio/sfx_peel.ogg",
 		"pluck_hair": "res://assets/audio/sfx_pluck_hair.ogg",
 		"earn_money": "res://assets/audio/sfx_earn_money.ogg",
 		"buy_tool": "res://assets/audio/sfx_buy_tool.ogg",

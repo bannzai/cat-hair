@@ -333,7 +333,7 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 ## 粘着ローラーを押した後、転がる点を行ったり来たりさせても転がした道のりで毛を取り、1 回で 3 歩 (0.45 m) 転がすと
 ## 3 回取り、取る帯の端に手が届かない (カメラから HandController.REACH_M より遠い) 時は取らずに紙も使わないか
 ## (issue #171 のレビュー)。押したままの判定 (_process) が次のフレームで転がすのを終えるため、同じフレームの中で
-## ToolController.roll_toward を直接呼ぶ
+## ToolController.stroke_toward を直接呼ぶ
 func verify_roller_travel_and_reach(main: Node3D, game_state: Node) -> void:
 	var tools: ToolController = main.tools
 	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
@@ -360,14 +360,14 @@ func verify_roller_travel_and_reach(main: Node3D, game_state: Node) -> void:
 	var jabbed_on_press: bool = tools.held_view.is_jabbing()
 	tools.tool_used.connect(on_used)
 	# 0.10 m 進んで戻ると、始めの点からは離れていないが 0.20 m 転がっている
-	tools.roll_toward(at.call(0.10), INF)
+	tools.stroke_toward(at.call(0.10), INF)
 	var after_forward: int = steps[0]
-	tools.roll_toward(at.call(0.0), INF)
+	tools.stroke_toward(at.call(0.0), INF)
 	var after_back: int = steps[0]
 	# 押し直して 1 回で 0.45 m (ToolRules.ROLL_STEP_M の 3 倍) 転がす
 	tools.use_selected_tool_at(start)
 	steps[0] = 0
-	tools.roll_toward(at.call(3.0 * ToolRulesScript.ROLL_STEP_M), INF)
+	tools.stroke_toward(at.call(3.0 * ToolRulesScript.ROLL_STEP_M), INF)
 	var straight: int = steps[0]
 	# 押し直してから、カメラを届く距離より遠くへ動かして転がす
 	tools.use_selected_tool_at(start)
@@ -375,7 +375,7 @@ func verify_roller_travel_and_reach(main: Node3D, game_state: Node) -> void:
 	var paper_before_far: int = owned.consumable_count
 	var player_position: Vector3 = main.player.global_position
 	main.player.global_position = origin + side * (HandController.REACH_M * 2.0)
-	tools.roll_toward(at.call(-0.3), INF)
+	tools.stroke_toward(at.call(-0.3), INF)
 	var far_steps: int = steps[0]
 	var far_paper: int = owned.consumable_count
 	main.player.global_position = player_position
@@ -457,10 +457,19 @@ func verify_roller_counts_reused_hair_ids(main: Node3D, game_state: Node) -> voi
 	)
 	var color_id: StringName = main.mansion_world.get_hair_color_id(reused_id)
 	surface.hair_counts[color_id] = surface.count_for_color(color_id) + 1
+	var picked_elsewhere: bool = false
+	for hair_id: int in pressed_ids:
+		if hair_field.has_hair(hair_id) and not taken_on_press.has(hair_id):
+			var picked_color: StringName = main.mansion_world.get_hair_color_id(hair_id)
+			surface.hair_counts[picked_color] = surface.count_for_color(picked_color) - 1
+			hair_field.remove_hair(hair_id)
+			picked_elsewhere = true
+			break
+	_check(picked_elsewhere, "押したまま、手元以外でも範囲の毛を 1 本回収する")
 	var rolled: Array[Dictionary] = []
 	var on_used: Callable = func(result: Dictionary) -> void: rolled.append(result)
 	tools.tool_used.connect(on_used)
-	tools.roll_toward(
+	tools.stroke_toward(
 		{"surface_index": surface_index, "point": origin + side * ToolRulesScript.ROLL_STEP_M}, INF
 	)
 	tools.tool_used.disconnect(on_used)
@@ -491,9 +500,10 @@ func verify_roller_counts_reused_hair_ids(main: Node3D, game_state: Node) -> voi
 		% [reused_id, int(pressed["stroke_in_range"]), new_in_band, expected_in_range, in_range],
 	)
 	_check(
-		in_range - removed == left_in_stroke,
-		"ID を使い直した毛を転がしても、取りこぼし (転がした所 %d 本 - 取れた %d 本) は今も残っている %d 本と同じ"
-		% [in_range, removed, left_in_stroke],
+		rolled[0]["message"] == ToolRulesScript.sweep_message(
+			"粘着ローラー", "転がした所", in_range, removed, left_in_stroke
+		) and in_range - removed == left_in_stroke + 1,
+		"手元以外で回収した 1 本は取りこぼしから除き、手元の採取数にも加えない",
 	)
 
 

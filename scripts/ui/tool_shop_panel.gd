@@ -219,14 +219,13 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 			miss_text += " (%s)" % "・".join(by_rating)
 		parts.append(miss_text)
 		if tool_def["kind"] == ToolCatalogScript.KIND_SWEEP:
-			parts.append(
-				(
-					"押した所と転がす 1 歩ごとに触れるのは %d 本まで"
-					if ToolRulesScript.rolls(tool_id)
-					else "1 回に触れるのは %d 本まで"
-				)
-				% int(tool_def["max_hairs"])
-			)
+			var limit_text: String = "1 回に触れるのは %d 本まで"
+			match tool_id:
+				ToolCatalogScript.TOOL_LINT_ROLLER:
+					limit_text = "押した所と転がす 1 歩ごとに触れるのは %d 本まで"
+				ToolCatalogScript.TOOL_RUBBER_GLOVE:
+					limit_text = "押した所とこする 1 歩ごとに触れるのは %d 本まで"
+			parts.append(limit_text % int(tool_def["max_hairs"]))
 		if not (tool_def["good"] as Array).is_empty():
 			parts.append("得意: %s" % _surface_list(tool_def["good"]))
 		if not (tool_def["bad"] as Array).is_empty():

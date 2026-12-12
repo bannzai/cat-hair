@@ -237,6 +237,12 @@ func _check_tweezers_yield() -> void:
 			+ "知らせの「取りこぼし」(残った本数) と同じ語を使わない (issue #171。実際: %s)"
 		) % text,
 	)
+	_check(
+		ToolShopPanelScript.describe_tool(ToolCatalogScript.TOOL_RUBBER_GLOVE, null).contains(
+			"押した所とこする 1 歩ごとに触れるのは 40 本まで"
+		),
+		"スポンジの上限はこする 1 歩ごとの本数として購入画面に出す",
+	)
 	var roller_text: String = ToolShopPanelScript.describe_tool(
 		ToolCatalogScript.TOOL_LINT_ROLLER, null
 	)
@@ -297,10 +303,10 @@ func _check_usage_and_rolling() -> void:
 		and ToolRulesScript.ROLL_STEPS_PER_SHEET >= 1,
 		"転がす 1 歩の長さ・速さ・紙 1 枚で転がす歩数が正",
 	)
-	var message: String = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 404, 47)
+	var message: String = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 404, 47, 357)
 	_check(
 		message == "粘着ローラー: +47 本 / 取りこぼし 357 本 (転がした所の 404 本のうち 88% が残った)"
-		and ToolRulesScript.sweep_message("ピンセット", "範囲", 0, 0).ends_with("(範囲の 0 本のうち 0% が残った)"),
+		and ToolRulesScript.sweep_message("ピンセット", "範囲", 0, 0, 0).ends_with("(範囲の 0 本のうち 0% が残った)"),
 		"知らせは取れた本数・取りこぼした本数・かけた所の本数と残った割合を出し、範囲が 0 本でも割らない (実際: %s)"
 		% message,
 	)
@@ -756,6 +762,12 @@ func _check_tool_shop_panel() -> void:
 		and panel.get_tool_button(ToolCatalogScript.TOOL_BRUSH).disabled,
 		"レベルの無い道具 (ブラシ) は買った後「持っている」と出て押せない (実際: %s)"
 		% panel.get_tool_button(ToolCatalogScript.TOOL_BRUSH).text,
+	)
+	_check(
+		ToolShopPanelScript.describe_tool(ToolCatalogScript.TOOL_RUBBER_GLOVE, null).contains(
+			"押した所とこする 1 歩ごとに触れるのは 40 本まで"
+		),
+		"スポンジの上限はこする 1 歩ごとの本数として購入画面に出す",
 	)
 	var roller_text: String = ToolShopPanelScript.describe_tool(roller, state.find_owned_tool(roller))
 	var vacuum_text: String = ToolShopPanelScript.describe_tool(ToolCatalogScript.TOOL_VACUUM, null)

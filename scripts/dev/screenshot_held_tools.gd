@@ -6,6 +6,8 @@ extends RefCounted
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 転がす道具か・転がす速さ
 const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
+## 4 道具の操作と接触の時点を録画とそろえる。
+const ToolMovie := preload("res://scripts/dev/tool_movie.gd")
 ## 目線を床の毛へ向ける手順
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 撮る絵を毎回同じにする、取りこぼしの抽選の乱数のシード
@@ -42,12 +44,25 @@ static func _capture_tool(shooter: SceneTree, main: Node3D, tool_id: StringName)
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
 	if not main.tools.select_tool(tool_id):
 		return "%s を選べない" % tool_def["name"]
-	var radius: float = maxf(0.3, float(tool_def["radius_m"]))
-	if await HandAim.aim_at_floor_hairs(shooter, main, radius, MIN_HAIRS) < 0:
+	var contact: bool = ToolMovie.TOOL_IDS.has(tool_id)
+	var radius: float = float(tool_def["radius_m"])
+	if not contact:
+		radius = maxf(0.3, radius)
+	var min_hairs: int = ToolMovie.MIN_HAIRS if contact else MIN_HAIRS
+	if await HandAim.aim_at_floor_hairs(shooter, main, radius, min_hairs) < 0:
 		return "%s をかける床の毛を狙える位置が見つからない" % tool_def["name"]
 	await _settle(shooter)
 	if not await shooter._capture_frozen(main, "tmp/screenshot-held-%s-selected.png" % tool_id):
 		return "%s を選んだ直後を保存できない" % tool_def["name"]
+	if contact:
+		var uncaptured: bool = main.tools.allow_uncaptured_use
+		main.tools.allow_uncaptured_use = true
+		await _settle(shooter)
+		var ok: bool = await ToolMovie.capture_contact(
+			shooter, main, tool_id, _press_tool, _capture_contact_stage.bind(shooter, main, tool_id)
+		)
+		main.tools.allow_uncaptured_use = uncaptured
+		return "" if ok else "%s を使っている途中と離した直後を保存できない" % tool_def["name"]
 	if ToolRulesScript.rolls(tool_id):
 		return await _capture_roll(shooter, main, tool_id)
 	main.tools.use_selected_tool()
@@ -57,6 +72,22 @@ static func _capture_tool(shooter: SceneTree, main: Node3D, tool_id: StringName)
 	if tool_id == ToolCatalogScript.TOOL_GLOW_LIGHT and main.tools.is_glow_light_on():
 		main.tools.use_selected_tool()
 	return ""
+
+
+## 照準を固定した静止画ではマウスの捕捉を変えず、遊ぶ時と同じ採取アクションを押して離す。
+static func _press_tool(pressed: bool) -> void:
+	if pressed:
+		Input.action_press(HandController.ACTION_PLUCK)
+	else:
+		Input.action_release(HandController.ACTION_PLUCK)
+
+
+## 接触した場面を止めて保存する。使った直後の画像は従来と同じパスへ出す。
+static func _capture_contact_stage(
+	stage: String, shooter: SceneTree, main: Node3D, tool_id: StringName
+) -> bool:
+	var suffix: String = "used" if stage == "after" else stage
+	return await shooter._capture_frozen(main, "tmp/screenshot-held-%s-%s.png" % [tool_id, suffix])
 
 
 ## 転がす道具 tool_id を、遊ぶ人と同じくつまむ操作を押したまま狙いを動かして転がし、押した直後・転がしている途中・

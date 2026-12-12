@@ -34,15 +34,13 @@ const BigToolSiteScript := preload("res://scripts/tools/big_tool_site.gd")
 ## 所要時間はこの値に比例して伸び縮みするため、変えた時は DIRECTION.md「決めたこと」の自動テストプレイの行も直す。
 ## 次に取る毛へ目線を向ける秒。マウスで照準を隣の毛へ動かして止める 1 動作の見積もり
 const AIM_SECONDS: float = 1.0
-## 手に持つ道具を 1 回かける秒 (狙いを合わせた後)。クリック 1 回で使い終わるため、狙う秒の半分と見積もった
+## 手に持つ道具を 1 回かける秒 (狙いを合わせた後)。テープを貼ってはがす・1 回つまむ・パック 1 回分を吸う時間の見積もり
 const SWEEP_USE_SECONDS: float = 0.5
-## 転がす道具 (粘着ローラー) を 1 回押して転がす長さ (m)。紙 1 枚で取れる回数 (押した所の 1 回 + 転がす回数) を
+## スポンジ・粘着ローラーを 1 回押して動かす長さ (m)。紙 1 枚で取れる回数 (押した所の 1 回 + 転がす回数) を
 ## 使い切る長さで、押すたびに新しい紙を使う決まり (ToolRules.ROLL_STEPS_PER_SHEET) で紙を無駄にしない転がし方
 const ROLL_STROKE_M: float = (
 	(ToolRulesScript.ROLL_STEPS_PER_SHEET - 1) * ToolRulesScript.ROLL_STEP_M
 )
-## 転がす道具を ROLL_STROKE_M 転がす秒 (狙いを合わせた後)。ゲームが転がす速さの上限 (ToolRules.ROLL_SPEED_M_S) で転がす
-const ROLL_SECONDS: float = ROLL_STROKE_M / ToolRulesScript.ROLL_SPEED_M_S
 ## 部屋ごとにかける道具 (吸引車・粘着シート) を部屋に 1 回かける秒。キーで持ち替えてクリックするまでの見積もり
 const ROOM_TOOL_SECONDS: float = 3.0
 ## 隣の部屋へ歩いて移る秒 (取る部屋を変えた時)。既定の部屋の幅 6 m の半分ずつを歩く 6 m を、歩く速さ 4.2 m/s
@@ -341,8 +339,8 @@ static func tool_rate(snapshot: Dictionary, tool_id: StringName, room: Dictionar
 		var max_hairs: float = float(tool_def["max_hairs"])
 		var density: float = float(room["hair_count"]) / maxf(MIN_AREA_M2, float(room["area_m2"]))
 		var hairs: float = minf(max_hairs, density * PI * radius * radius)
-		if ToolRulesScript.rolls(tool_id):
-			# 押した所の 1 回に、転がした帯 (幅 2 × 半径、1 回 ROLL_STEP_M) の回数を足す
+		if ToolRulesScript.sweeps_along_path(tool_id):
+			# 押した所の 1 回に、スポンジか粘着ローラーを動かした帯 (幅 2 × 半径、1 回 ROLL_STEP_M) の回数を足す
 			hairs += (
 				(ToolRulesScript.ROLL_STEPS_PER_SHEET - 1)
 				* minf(max_hairs, density * 2.0 * radius * ToolRulesScript.ROLL_STEP_M)
@@ -387,9 +385,11 @@ static func action_seconds(action: Dictionary) -> float:
 	return WAIT_SECONDS
 
 
-## 手に持つ道具 tool_id を 1 回かける 1 手の秒 (狙う秒 + かける秒。転がす道具はかける秒の代わりに転がす秒)
+## 手に持つ道具 tool_id を 1 回かける 1 手の秒 (狙う秒 + かける秒。スポンジと粘着ローラーは同じ距離の帯を各道具の速さで進む秒)
 static func _sweep_seconds(tool_id: StringName) -> float:
-	return AIM_SECONDS + (ROLL_SECONDS if ToolRulesScript.rolls(tool_id) else SWEEP_USE_SECONDS)
+	if ToolRulesScript.sweeps_along_path(tool_id):
+		return AIM_SECONDS + ROLL_STROKE_M / ToolRulesScript.stroke_speed(tool_id)
+	return AIM_SECONDS + SWEEP_USE_SECONDS
 
 
 ## 道具 tool_id を持っているか (手は最初から持っている)
