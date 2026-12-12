@@ -81,14 +81,23 @@ static func _swipe(tree: SceneTree, main: Node3D, on_press: int, radius: float) 
 	await tree.create_timer(0.5).timeout
 	tree._check(state.get_total_remaining_hairs() == on_press, "スポンジを静止させると追加で毛が減らない")
 	main.player.allow_uncaptured_look = true
-	for motion: int in range(12):
-		await tree._send_mouse_motion(Vector2(10.0, 0.0))
-	await tree.create_timer(1.6).timeout
+	var moved: float = 0.0
+	for motion: int in range(120):
+		await tree._send_mouse_motion(Vector2(6.0, 0.0))
+		var target: Dictionary = main.hand.aim_target()
+		if target.get("surface_index", -1) != start["surface_index"]:
+			break
+		moved = target["point"].distance_to(start["point"])
+		if moved >= 0.65:
+			break
+	tree._check(moved >= 0.65, "同じ床の上でスポンジを動かす入力が届く (%.2f m)" % moved)
+	await tree.create_timer(2.5).timeout
 	tree._check(state.get_total_remaining_hairs() < on_press, "押したまま横にこすると通った帯の毛が取れる")
 	var removed_beyond_start: bool = outside_start.any(
 		func(id: int) -> bool: return not field.has_hair(id)
 	)
-	tree._check(removed_beyond_start, "押した所の円の外にあった毛もこすった道のりで取れる")
+	tree._check(removed_beyond_start,
+		"こすった帯で、押した円の外の毛も取れる (候補 %d 本、視点の移動 %.2f m)" % [outside_start.size(), moved])
 	Input.action_release(HandController.ACTION_PLUCK)
 	var released: int = state.get_total_remaining_hairs()
 	await tree._send_mouse_motion(Vector2(-60.0, 0.0))
