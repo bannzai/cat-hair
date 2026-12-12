@@ -7,6 +7,8 @@ const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
 ## 毛から立つ位置までの水平距離 (m。手の届く距離より十分短く、足元の毛より少し先)
 const STAND_DISTANCE_M: float = 0.9
+## 猫の全身が収まり、ブラシが届く水平距離 (m)
+const CAT_DISTANCE_M: float = 1.0
 ## 狙いを試す毛の本数の上限 (家具に遮られる毛を飛ばして次を試す)
 const MAX_CANDIDATES: int = 40
 
@@ -165,3 +167,20 @@ static func block_view(
 	main.add_child(blocker)
 	blocker.global_position = camera_position.lerp(target_point, 0.5)
 	return blocker
+
+
+## 猫 cat_id の周りの 4 方向を順に試し、CAT_DISTANCE_M 離れた所に立って猫の体の中心を見る。画面中央の狙いがその猫に
+## 当たったら true
+static func aim_at_cat(tree: SceneTree, main: Node3D, cat_id: StringName) -> bool:
+	var player: FirstPersonPlayer = main.player
+	for quarter: int in range(4):
+		var center: Vector3 = main.automation.cat_centers()[cat_id]
+		var away: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, PI * 0.5 * float(quarter))
+		player.set_spawn(Vector3(center.x, 0.0, center.z) + away * CAT_DISTANCE_M, 0.0)
+		await tree.physics_frame
+		await tree.physics_frame
+		player.look_at_point(center)
+		await tree.physics_frame
+		if main.tools.aimed_cat_id() == cat_id:
+			return true
+	return false

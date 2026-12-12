@@ -49,7 +49,11 @@ static func _capture_tool(shooter: SceneTree, main: Node3D, tool_id: StringName)
 	if not contact:
 		radius = maxf(0.3, radius)
 	var min_hairs: int = ToolMovie.MIN_HAIRS if contact else MIN_HAIRS
-	if await HandAim.aim_at_floor_hairs(shooter, main, radius, min_hairs) < 0:
+	if tool_id == ToolCatalogScript.TOOL_BRUSH:
+		var cat_id: StringName = main.get_game_state().automation.get_cat_routes()[1]["cat_id"]
+		if not await HandAim.aim_at_cat(shooter, main, cat_id):
+			return "ブラシが届く猫を狙えない"
+	elif await HandAim.aim_at_floor_hairs(shooter, main, radius, min_hairs) < 0:
 		return "%s をかける床の毛を狙える位置が見つからない" % tool_def["name"]
 	await _settle(shooter)
 	if not await shooter._capture_frozen(main, "tmp/screenshot-held-%s-selected.png" % tool_id):
@@ -65,7 +69,13 @@ static func _capture_tool(shooter: SceneTree, main: Node3D, tool_id: StringName)
 		return "" if ok else "%s を使っている途中と離した直後を保存できない" % tool_def["name"]
 	if ToolRulesScript.rolls(tool_id):
 		return await _capture_roll(shooter, main, tool_id)
-	main.tools.use_selected_tool()
+	if not main.tools.use_selected_tool()["used"]:
+		return "%s を使えない" % tool_def["name"]
+	var view: ToolController.HeldToolViewScript = main.tools.held_view
+	view.animate(view.JAB_SECONDS * 0.5)
+	if not await shooter._capture_frozen(main, "tmp/screenshot-held-%s-during.png" % tool_id):
+		return "%s を使っている途中を保存できない" % tool_def["name"]
+	view.animate(view.JAB_SECONDS * 0.5)
 	await _settle(shooter)
 	if not await shooter._capture_frozen(main, "tmp/screenshot-held-%s-used.png" % tool_id):
 		return "%s を使った直後を保存できない" % tool_def["name"]

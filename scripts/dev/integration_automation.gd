@@ -21,8 +21,8 @@ const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 ## 状態管理 autoload スクリプト (買う物の種類の定数を使う)
 const GameStateScript := preload("res://scripts/state/game_state.gd")
-## 猫を狙う時に、猫から立つ位置までの水平距離 (m。手の届く距離より十分短い)
-const STAND_DISTANCE_M: float = 1.0
+## 撮影と同じ位置から猫を狙う
+const HandAim := preload("res://scripts/dev/hand_aim.gd")
 
 ## 検証結果を記録する integration の SceneTree 参照
 var _checker: SceneTree = null
@@ -508,7 +508,7 @@ func _verify_brush_cat(main: Node3D, game_state: Node) -> void:
 	main.hand.allow_uncaptured_pluck = true
 	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_BRUSH)
 	var cat_id: StringName = game_state.automation.get_cat_routes()[1]["cat_id"]
-	var aimed: bool = await _aim_at_cat(main, cat_id)
+	var aimed: bool = await HandAim.aim_at_cat(_checker, main, cat_id)
 	# 猫とプレイヤーの間に壁を立てると、狙いの先に猫がいてもブラシは届かない
 	var wall: StaticBody3D = StaticBody3D.new()
 	var wall_shape: CollisionShape3D = CollisionShape3D.new()
@@ -552,23 +552,6 @@ func _verify_brush_cat(main: Node3D, game_state: Node) -> void:
 	main.tools.allow_uncaptured_use = false
 	main.hand.allow_uncaptured_pluck = false
 	Input.action_release(HandController.ACTION_PLUCK)
-
-
-## 猫 cat_id の周りの 4 方向を順に試し、STAND_DISTANCE_M 離れた所に立って猫の体の中心を見る。画面中央の狙いがその猫に
-## 当たったら true
-func _aim_at_cat(main: Node3D, cat_id: StringName) -> bool:
-	var player: FirstPersonPlayer = main.player
-	for quarter: int in range(4):
-		var center: Vector3 = main.automation.cat_centers()[cat_id]
-		var away: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, PI * 0.5 * float(quarter))
-		player.set_spawn(Vector3(center.x, 0.0, center.z) + away * STAND_DISTANCE_M, 0.0)
-		await _checker.physics_frame
-		await _checker.physics_frame
-		player.look_at_point(center)
-		await _checker.physics_frame
-		if main.tools.aimed_cat_id() == cat_id:
-			return true
-	return false
 
 
 ## surface_id の面の毛を、保存データと屋敷の毛の見た目の両方から取り除く
