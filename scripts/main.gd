@@ -98,7 +98,7 @@ var big_tools: BigToolSite = null
 var robot_route_panel: RobotRoutePanel = null
 ## 猫と掃除ロボットを描き、屋敷で遊んでいる間に時計を進めるノード
 var automation: AutomationController = null
-## 選んでいる道具の様子 (レベル・得意な表面・消耗品の残り) の表示 (画面右下の一番下。LookPrototypeHud が持つ)
+## 選んでいる道具の様子 (レベル・消耗品の残り) の表示 (画面右下の一番下。LookPrototypeHud が持つ)
 var tool_detail_label: Label = null
 ## 道具の知らせ (持っていない道具を選んだ・道具を使った結果) と、部屋に入った時の住人の様子
 var notices: HudNotices = null
@@ -594,8 +594,7 @@ func _refresh_tool_slots() -> void:
 	look_hud.set_tools(owned_ids, owned_ids, selected_id)
 	look_hud.set_selected_tool(
 		selected_id,
-		ToolShopPanelScript.describe_tool(selected_id, _game_state.find_owned_tool(selected_id))
-		+ "   (%s / %s)" % [PlayGuideHudScript.SHOP_KEY_TEXT, PlayGuideHudScript.ROBOT_KEY_TEXT]
+		ToolShopPanelScript.held_summary(selected_id, _game_state.find_owned_tool(selected_id))
 	)
 
 

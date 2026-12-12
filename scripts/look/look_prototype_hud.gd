@@ -11,12 +11,8 @@ extends Control
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 画面の端からの余白 (px)。1280x720 で既存の残り本数の枠 (右上 18 px) と揃える値
 const SCREEN_MARGIN_PX: float = 18.0
-## 手に持っている道具の行の高さ (px)。道具の絵 (SELECTED_ICON_SIZE_PX) と、15 px の文字の DETAIL_MAX_LINES 行
-## (1 行 22 px) が収まる高さ
-const DETAIL_ROW_HEIGHT_PX: float = 70.0
-## 手に持っている道具の様子を折り返す行数の上限。いちばん長い業務用の吸引車の様子が、DETAIL_TEXT_WIDTH_PX の幅で
-## 3 行に収まる (2 行では末尾の「(T: 道具を買う / R: 掃除ロボット)」が切れた。2026-12-07 の CI の撮影)
-const DETAIL_MAX_LINES: int = 3
+## 道具の絵と一行の文字が上下に余白を残して収まる高さ
+const DETAIL_ROW_HEIGHT_PX: float = 40.0
 ## 手に持っている道具の行の絵の 1 辺 (px)。行の高さに収まり、線の絵の形が見分けられる大きさ
 const SELECTED_ICON_SIZE_PX: float = 32.0
 ## 手に持っている道具の行の、様子の文字の幅 (px)。1280 px の画面で、左下の今やることの案内の最も長い文言
@@ -53,7 +49,7 @@ const PLUCK_GUIDE_TEXT: String = "E / 左クリック: 毛を取る"
 var _money_label: Label = null
 ## 今やることの案内のラベル
 var _guide_label: Label = null
-## 手に持っている道具の様子 (レベル・得意な表面・消耗品の残り) のラベル
+## 手に持っている道具の様子 (レベル・消耗品の残り) のラベル
 var _detail_label: Label = null
 ## 手に持っている道具の絵
 var _selected_icon: TextureRect = null
@@ -75,10 +71,10 @@ func _init() -> void:
 	_selected_icon.modulate = UiTheme.ACCENT_COLOR
 	_anchor_bottom_right(_selected_icon, Vector2(SELECTED_ICON_SIZE_PX, DETAIL_ROW_HEIGHT_PX), 0.0)
 	add_child(_selected_icon)
-	_detail_label = make_label("ToolDetail", UiTheme.SIZE_SMALL, HORIZONTAL_ALIGNMENT_RIGHT)
+	_detail_label = make_label("ToolDetail", UiTheme.SIZE_BODY, HORIZONTAL_ALIGNMENT_RIGHT)
 	_detail_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail_label.max_lines_visible = DETAIL_MAX_LINES
+	_detail_label.max_lines_visible = 1
 	_anchor_bottom_right(_detail_label, Vector2(DETAIL_TEXT_WIDTH_PX, DETAIL_ROW_HEIGHT_PX), 0.0)
 	_detail_label.offset_left -= SELECTED_ICON_SIZE_PX + ROW_GAP_PX
 	_detail_label.offset_right -= SELECTED_ICON_SIZE_PX + ROW_GAP_PX

@@ -25,21 +25,45 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 	)
 	main.auto_advance_time = false
 	main.hud.hide()
-	for tool_id: StringName in TOOL_IDS:
+	for tool: Dictionary in ToolCatalogScript.hand_held_tools():
+		var tool_id: StringName = tool["id"]
+		if tool_id == ToolCatalogScript.TOOL_HAND:
+			continue
 		state.apply_tuning_and_rebuild(tuning, false)
-		var tool: Dictionary = ToolCatalogScript.find_tool(tool_id)
 		state.save_data.building_progress.money = int(tool["price"])
 		state.purchase(GameStateScript.PURCHASE_TOOL, tool_id)
 		if not main.tools.select_tool(tool_id):
 			push_error("録画する道具を選べない: %s" % tool_id)
 			return false
 		main.tools.set_rng_seed(20261211)
-		if await HandAim.aim_at_floor_hairs(tree, main, float(tool["radius_m"]), MIN_HAIRS) < 0:
+		var radius: float = float(tool["radius_m"])
+		if tool_id == ToolCatalogScript.TOOL_GLOW_LIGHT:
+			radius = 0.3
+		if tool_id == ToolCatalogScript.TOOL_BRUSH:
+			if not await HandAim.aim_at_cat(tree, main, state.automation.get_cat_routes()[1]["cat_id"]):
+				push_error("ブラシが届く猫を狙えない")
+				return false
+		elif await HandAim.aim_at_floor_hairs(tree, main, radius, MIN_HAIRS) < 0:
 			push_error("%s が届く床の毛を狙えない" % tool_id)
 			return false
 		await tree.create_timer(0.35).timeout
 		_mark("before", tool_id)
-		if not await capture_contact(tree, main, tool_id, mouse_button, _mark.bind(tool_id)):
+		if not TOOL_IDS.has(tool_id):
+			mouse_button.call(true)
+			await tree.create_timer(0.09).timeout
+			if not main.tools.held_view.is_jabbing():
+				push_error("%s を使えない" % tool_id)
+				return false
+			if tool_id == ToolCatalogScript.TOOL_LINT_ROLLER:
+				var start: Vector3 = main.hand.aim_target()["point"]
+				var toward: Vector3 = main.player.global_position - start
+				main.player.look_at_point(start + toward.slide(Vector3.UP).normalized() * 0.3)
+				await tree.create_timer(0.5).timeout
+			_mark("during", tool_id)
+			mouse_button.call(false)
+			await tree.create_timer(0.35).timeout
+			_mark("after", tool_id)
+		elif not await capture_contact(tree, main, tool_id, mouse_button, _mark.bind(tool_id)):
 			return false
 		await tree.create_timer(0.5).timeout
 	return true

@@ -15,10 +15,10 @@ const LIFT_SECONDS: float = 0.32
 ## 集めた塊が大きくなって道具を隠さないよう、描く毛束の本数に上限を置く
 const MAX_VISIBLE_HAIRS: int = 40
 
-## 届く範囲の輪の色 (黄色。跡の水色・毛の白・黒・三毛・床の茶色と見分けやすい色)
-const RING_COLOR: Color = Color(1.0, 0.85, 0.25)
+## 届く範囲の輪の色 (木目や毛を透かす淡い象牙色)
+const RING_COLOR: Color = Color(0.98, 0.89, 0.69, 0.64)
 ## 届く範囲の輪の線の太さ (m)。輪の内側の毛を隠さず、部屋の床・家具の上で線と分かる太さ
-const RING_WIDTH_M: float = 0.012
+const RING_WIDTH_M: float = 0.007
 ## 届く範囲の輪を表面から浮かせる距離 (m。跡の円盤 (ToolController.TRACE_LIFT_M) より上に置き、重なってもちらつかないように)
 const RING_LIFT_M: float = 0.008
 ## 使った時に手元の道具を前へ突き出して戻す秒
@@ -84,6 +84,7 @@ func setup(camera: Camera3D) -> void:
 	_ring.mesh = TorusMesh.new()
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.albedo_color = RING_COLOR
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_ring.material_override = material
@@ -230,13 +231,24 @@ func animate(delta: float) -> void:
 		return
 	if _contact != null:
 		_animate_contact(delta)
+		_align_sleeve()
 		return
 	_jab_remaining = maxf(0.0, _jab_remaining - delta)
 	var push: float = JAB_DISTANCE_M * sin(PI * _jab_remaining / JAB_SECONDS)
 	_model.position = HandToolModelsScript.HELD_OFFSET + Vector3(0.0, 0.0, -push)
+	_align_sleeve()
 	var roll: Node3D = _model.get_node_or_null("Roll")
 	if roll != null:
 		roll.rotation.x = -_roll_distance / HandToolModelsScript.ROLLER_RADIUS_M
+
+
+## 手首から画面右下の外まで袖を伸ばす。手を返すときも袖口は手首と一緒に回る。
+func _align_sleeve() -> void:
+	var wrist: Node3D = _model.get_node("Hand/Wrist")
+	var sleeve: Node3D = wrist.get_node("Sleeve")
+	var elbow: Vector3 = wrist.to_local(_camera.to_global(Vector3(0.53, -0.48, -0.19)))
+	sleeve.basis = Basis(Quaternion(Vector3.BACK, elbow.normalized()))
+	sleeve.scale.z = elbow.length() / 0.47
 
 
 ## 接触点に道具を合わせる。掌は平らに貼り、ノズルは管を寝かせ、ピンセットは腕が床を貫かない傾斜で立てる。
@@ -258,12 +270,12 @@ func _animate_contact(delta: float) -> void:
 	var rotation: Vector3 = HandToolModelsScript.HELD_ROTATION_DEG
 	var offset: Vector3 = HandToolModelsScript.HELD_OFFSET
 	if _lifted and _tool_id == Tools.TOOL_PACKING_TAPE:
-		offset += Vector3(-0.09, 0.075, 0.095)
+		offset += Vector3(-0.048, 0.018, 0.034)
 	elif _lifted and _tool_id == Tools.TOOL_TWEEZERS:
-		rotation += Vector3(12, 22, -28)
-		offset += Vector3(-0.07, 0.074, 0.095)
+		rotation += Vector3(6, 9, -15)
+		offset += Vector3(-0.034, 0.035, 0.03)
 	elif _lifted and _tool_id == Tools.TOOL_RUBBER_GLOVE:
-		offset += Vector3(-0.07, 0.075, 0.06)
+		offset += Vector3(-0.025, 0.02, 0.01)
 	var rest: Basis = Basis.from_euler(rotation * PI / 180.0)
 	if _lifted and _tool_id == Tools.TOOL_PACKING_TAPE:
 		# 粘着面は掌の -Y 側。掌の正面をカメラに向け、指先 (-Z) は画面の左上へ向ける
@@ -272,7 +284,7 @@ func _animate_contact(delta: float) -> void:
 		rest = Basis(back_of_hand.cross(wrist), back_of_hand, wrist)
 	elif _lifted and _tool_id == Tools.TOOL_RUBBER_GLOVE:
 		# 汚れを見せるように手首をひねり、スポンジの前縁 (-Z) に乗った毛を手前へ向ける
-		rest = Basis.looking_at((-offset.normalized() + Vector3(-0.85, 0.3, 0)).normalized())
+		rest = rest.rotated(Vector3.BACK, -1.35)
 	_model.transform = Transform3D(rest, offset)
 	if _reach > 0.0:
 		var side: Vector3 = _camera.global_basis.x.slide(_normal)
@@ -280,19 +292,25 @@ func _animate_contact(delta: float) -> void:
 			side = _camera.global_basis.y.slide(_normal)
 		side = side.normalized()
 		var surface: Basis = Basis(side, _normal, side.cross(_normal))
+		var turn: float = 0.76
 		match _tool_id:
 			Tools.TOOL_RUBBER_GLOVE:
-				surface = surface.rotated(_normal, 0.22 * sin(_sweep_distance * 16.0))
+				turn += 0.22 * sin(_sweep_distance * 16.0)
 			Tools.TOOL_VACUUM:
-				surface = surface.rotated(side, -0.6)
+				surface = surface.rotated(side, -0.36)
 			Tools.TOOL_TWEEZERS:
-				surface = surface.rotated(side, -0.92)
+				turn = 1.02
+				surface = surface.rotated(side, -0.46)
+		# 床までの距離に比例させ、道具の先は実際に採取した点に置く。
+		var distance: float = _camera.global_position.distance_to(_point)
+		var size: float = maxf(1.0, distance / 0.78)
+		surface = surface.rotated(_normal, turn).scaled(Vector3.ONE * size)
+		var target := Transform3D(surface, _point - surface * _contact.position)
 		_model.transform = _model.transform.interpolate_with(
-			_camera.global_transform.affine_inverse() * Transform3D(
-				surface, _point - surface * _contact.position
-			),
-			smoothstep(0.0, 1.0, _reach)
+			_camera.global_transform.affine_inverse() * target, smoothstep(0.0, 1.0, _reach)
 		)
+	# 床から飛んでくる毛は道具の拡大に巻き込まず、元の長さを保つ。
+	_contact.scale = Vector3.ONE / _model.scale.x
 	if _tool_id == Tools.TOOL_TWEEZERS:
 		var open: float = 0.0 if _lifted else 1.0 - smoothstep(
 			REACH_SECONDS * 0.9, REACH_SECONDS + PINCH_SECONDS * 0.6, _contact_age
