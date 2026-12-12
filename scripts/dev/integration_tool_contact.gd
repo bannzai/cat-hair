@@ -85,6 +85,8 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 			await _cancel_tape(tree, main)
 		if tool_id == Catalog.TOOL_TWEEZERS:
 			_check_hair_limit(tree, main, hairs)
+		if tool_id == Catalog.TOOL_VACUUM:
+			_check_next_suction(tree, main, hairs, start)
 
 
 ## 天井を向いて戻る間も押し続けた時の吸引と、吸い口へ動く毛を実際の位置で確かめる。
@@ -173,6 +175,29 @@ static func _check_hair_limit(tree: SceneTree, main: Node3D, hairs: Node3D) -> v
 		PackedVector3Array([Vector3.ZERO]), PackedColorArray([Color.WHITE])
 	)
 	tree._check(hairs.get_child_count() == 40, "41本目を取っても手元に描く毛は40本まで")
+
+
+## 吸い口に到着する直前に次の吸引が来ても、次に取った毛が床の位置に現れる。
+static func _check_next_suction(
+	tree: SceneTree, main: Node3D, hairs: Node3D, start: Vector3,
+) -> void:
+	var roots: PackedVector3Array = []
+	var colors: PackedColorArray = []
+	roots.resize(40)
+	roots.fill(start)
+	colors.resize(40)
+	colors.fill(Color.WHITE)
+	main.tools.held_view.collect_hairs(roots, colors)
+	main.tools.held_view.animate(0.5)
+	var next_root: Vector3 = start + Vector3.RIGHT * 0.2
+	roots.fill(next_root)
+	main.tools.held_view.collect_hairs(roots, colors)
+	var new_roots: int = 0
+	for hair: Node3D in hairs.get_children():
+		if hair.global_position.is_equal_approx(next_root):
+			new_roots += 1
+	tree._check(new_roots == 40 and hairs.get_child_count() == 40,
+		"40本を吸った0.5秒後に次の40本を吸うと、新しい毛が次の床の位置から動き出す")
 
 
 ## 視点の静止中・横移動中・解放後の毛の本数を比べる。

@@ -177,6 +177,8 @@ func end_contact() -> void:
 func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void:
 	if _hairs == null:
 		return
+	if _tool_id == Tools.TOOL_VACUUM and not points.is_empty():
+		clear_caught_hairs()
 	for i: int in range(mini(points.size(), MAX_VISIBLE_HAIRS - _hairs.get_child_count())):
 		var slot: int = _hairs.get_child_count()
 		var hair: CaughtHair = CaughtHair.new()
