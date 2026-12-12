@@ -78,18 +78,20 @@ static func _wipe_floor(
 	forward.y = 0.0
 	forward = forward.normalized()
 	var across: Vector3 = main.player.get_camera().global_basis.x.slide(Vector3.UP).normalized()
-	var surface: MansionLayout.SurfaceDef = main.mansion_world.get_surface_def(
-		main.hand.aim_target()["surface_index"]
-	)
-	if across.dot(surface.center - start) < 0.0:
+	if (
+		across.dot(
+			main.mansion_world.get_surface_def(main.hand.aim_target()["surface_index"]).center
+			- start
+		)
+		< 0.0
+	):
 		across = -across
 	await tree.create_timer(0.25).timeout
 	# 30 fps で 2 秒掛け、毛の間を横へ 32 cm 掃いてから戻る。最後は比較撮影と同じく手前 30 cm。
 	var ok: bool = false
 	for step: int in range(1, 61):
 		var travel: float = float(step) / 60.0
-		var lateral: float = 0.32 * sin(PI * travel)
-		main.player.look_at_point(start + forward * 0.30 * travel + across * lateral)
+		main.player.look_at_point(start + forward * 0.30 * travel + across * 0.32 * sin(PI * travel))
 		await tree.process_frame
 		if step == 30:
 			ok = await capture_stage.call("during")
