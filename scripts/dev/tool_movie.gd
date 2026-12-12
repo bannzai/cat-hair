@@ -91,8 +91,7 @@ static func _wipe_floor(
 	var ok: bool = false
 	for step: int in range(1, 61):
 		var travel: float = float(step) / 60.0
-		var lateral: float = 0.32 * sin(PI * travel)
-		main.player.look_at_point(start + forward * 0.30 * travel + across * lateral)
+		main.player.look_at_point(start + forward * 0.30 * travel + across * 0.32 * sin(PI * travel))
 		await tree.process_frame
 		if step == 30:
 			ok = await capture_stage.call("during")
