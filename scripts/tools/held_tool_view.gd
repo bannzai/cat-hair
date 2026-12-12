@@ -6,10 +6,10 @@ const HandToolModelsScript := preload("res://scripts/tools/hand_tool_models.gd")
 
 ## 道具の識別子
 const Tools := preload("res://scripts/tools/tool_catalog.gd")
-## 屋敷に生えていた毛と同じ毛束を使う
-const HairLook := preload("res://scripts/hair_look.gd")
 ## 貼る・つまむ瞬間を短いクリックでも見せるための片道の時間
 const REACH_SECONDS: float = 0.17
+## ピンセットの先が閉じるところを床の上で見せる時間
+const PINCH_SECONDS: float = 0.15
 ## はがしながら手首を返す動きの時間
 const LIFT_SECONDS: float = 0.32
 ## 集めた塊が大きくなって道具を隠さないよう、描く毛束の本数に上限を置く
@@ -50,8 +50,7 @@ var _using: bool = false
 var _released: bool = false
 var _lifted: bool = false
 var _sweep_distance: float = 0.0
-var _hair_mesh: ArrayMesh = HairLook.build_mesh()
-var _hair_material: StandardMaterial3D = HairLook.build_material()
+var _hair_mesh: ArrayMesh = HandToolModelsScript.build_caught_hair()
 
 
 ## 取った毛の出発点と、手元の道具のどこに付くか
@@ -163,23 +162,31 @@ func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void
 		hair.start = points[i]
 		hair.mesh = _hair_mesh
 		hair.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var material: StandardMaterial3D = _hair_material.duplicate()
+		var material: StandardMaterial3D = StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		material.albedo_color = colors[i]
 		hair.material_override = material
-		var angle: float = slot * 2.4
+		var angle: float = slot * 2.39996
 		hair.rotation.y = angle
 		match _tool_id:
 			Tools.TOOL_PACKING_TAPE:
-				hair.landing = Vector3(sin(angle) * 0.028, -0.002, cos(angle) * 0.025)
+				# 毛の根元を面の内側に散らし、毛先を少しずつ違う方向に寝かせる
+				var x: float = (fmod(slot * 0.618 + 0.28, 1.0) - 0.5) * 0.064
+				var z: float = (fmod(slot * 0.415 + 0.51, 1.0) - 0.5) * 0.060
+				hair.landing = Vector3(x, -0.002, z)
 				hair.rotation.x = PI
-				hair.scale = Vector3(2.3, 1.0, 0.72)
+				hair.scale = Vector3(0.85, 0.8, 0.64)
 			Tools.TOOL_RUBBER_GLOVE:
-				hair.landing = Vector3(sin(angle) * 0.023, 0.008, -0.009 + cos(angle) * 0.009)
-				hair.scale = Vector3(1.8, 2.0, 0.75)
+				hair.landing = Vector3(sin(angle) * 0.032, 0.013, -0.021 + cos(angle) * 0.011)
+				hair.rotation.x = -0.5 - 0.45 * sin(angle)
+				hair.scale = Vector3(1.45, 1.8, 0.8)
 			Tools.TOOL_TWEEZERS:
-				hair.rotation.x = 0.78
+				hair.rotation.y = 1.3 + 0.5 * sin(angle)
+				hair.rotation.z = -0.65
+				hair.scale = Vector3(1.15, 1.3, 1.5)
 			Tools.TOOL_VACUUM:
-				hair.scale = Vector3(2.0, 1.5, 1.3)
+				hair.scale = Vector3(2.2, 2.0, 1.8)
 		_hairs.add_child(hair)
 		hair.global_position = hair.start
 
@@ -203,7 +210,11 @@ func animate(delta: float) -> void:
 func _animate_contact(delta: float) -> void:
 	if _using:
 		_contact_age += delta
-		if _contact_age >= REACH_SECONDS and (_released or _tool_id == Tools.TOOL_TWEEZERS):
+		var lift_now: bool = (
+			_contact_age >= REACH_SECONDS + PINCH_SECONDS if _tool_id == Tools.TOOL_TWEEZERS
+			else _released and _contact_age >= REACH_SECONDS
+		)
+		if lift_now:
 			_using = false
 			_lifted = true
 			_reach = 1.0
@@ -216,14 +227,19 @@ func _animate_contact(delta: float) -> void:
 	if _lifted and _tool_id == Tools.TOOL_PACKING_TAPE:
 		offset += Vector3(-0.09, 0.075, 0.095)
 	elif _lifted and _tool_id == Tools.TOOL_TWEEZERS:
-		rotation += Vector3(18, -10, -16)
-		offset += Vector3(-0.03, 0.058, 0)
+		rotation += Vector3(12, 22, -28)
+		offset += Vector3(-0.07, 0.074, 0.095)
+	elif _lifted and _tool_id == Tools.TOOL_RUBBER_GLOVE:
+		offset += Vector3(-0.07, 0.075, 0.06)
 	var rest: Basis = Basis.from_euler(rotation * PI / 180.0)
 	if _lifted and _tool_id == Tools.TOOL_PACKING_TAPE:
 		# 粘着面は掌の -Y 側。掌の正面をカメラに向け、指先 (-Z) は画面の左上へ向ける
 		var back_of_hand: Vector3 = offset.normalized()
 		var wrist: Vector3 = Vector3(0.52, -1.0, 0.0).slide(back_of_hand).normalized()
 		rest = Basis(back_of_hand.cross(wrist), back_of_hand, wrist)
+	elif _lifted and _tool_id == Tools.TOOL_RUBBER_GLOVE:
+		# 汚れを見せるように手首をひねり、スポンジの前縁 (-Z) に乗った毛を手前へ向ける
+		rest = Basis.looking_at((-offset.normalized() + Vector3(-0.85, 0.3, 0)).normalized())
 	_model.transform = Transform3D(rest, offset)
 	if _reach > 0.0:
 		var side: Vector3 = _camera.global_basis.x.slide(_normal)
@@ -244,7 +260,9 @@ func _animate_contact(delta: float) -> void:
 			_camera.global_transform.affine_inverse() * at_surface, weight
 		)
 	if _tool_id == Tools.TOOL_TWEEZERS:
-		var open: float = 0.0 if _lifted else 1.0 - smoothstep(0.68, 1.0, _reach)
+		var open: float = 0.0 if _lifted else 1.0 - smoothstep(
+			REACH_SECONDS * 0.9, REACH_SECONDS + PINCH_SECONDS * 0.6, _contact_age
+		)
 		(_model.get_node("ArmLeft") as Node3D).rotation.y = 0.12 * open
 		(_model.get_node("ArmRight") as Node3D).rotation.y = -0.12 * open
 	_animate_hairs(delta)
@@ -255,11 +273,17 @@ func _animate_hairs(delta: float) -> void:
 	for hair: CaughtHair in _hairs.get_children():
 		hair.age += delta
 		if _tool_id == Tools.TOOL_VACUUM or _tool_id == Tools.TOOL_RUBBER_GLOVE:
-			var progress: float = smoothstep(0.0, 0.32, hair.age)
+			var progress: float = smoothstep(0.0, 0.38, hair.age)
+			if _tool_id == Tools.TOOL_VACUUM:
+				progress = smoothstep(0.0, 0.52, hair.age)
 			hair.global_position = hair.start.lerp(_hairs.to_global(hair.landing), progress)
-			if progress >= 1.0 and _tool_id == Tools.TOOL_VACUUM:
-				_hairs.remove_child(hair)
-				hair.queue_free()
+			if _tool_id == Tools.TOOL_VACUUM:
+				var arc: float = sin(progress * PI)
+				hair.global_position += _normal * arc * 0.16
+				hair.rotation.z = arc * 1.4
+				if progress >= 1.0:
+					_hairs.remove_child(hair)
+					hair.queue_free()
 		elif _reach < 1.0 and _using:
 			hair.global_position = hair.start
 		else:

@@ -94,7 +94,15 @@ static func _build_packing_tape(model: Node3D) -> void:
 	)
 	thumb.rotation.z = 0.22
 	thumb.rotation.y = 0.48
-	var tape: StandardMaterial3D = _material(TAPE_COLOR, 0.34)
+	var tape: StandardMaterial3D = _material(Color(0.48, 0.27, 0.11), 0.52)
+	var roll: MeshInstance3D = _add_mesh(
+		model, "TapeRoll", _tape_spool(), Vector3(-0.081, 0.002, 0.026), null
+	)
+	roll.rotation.z = -0.35
+	var flap: MeshInstance3D = _add_box(
+		model, "UnwoundTape", Vector3(-0.044, 0.022, 0.033), Vector3(0.081, 0.003, 0.041), tape
+	)
+	flap.rotation.z = 0.33
 	for strip: int in range(2):
 		var band: MeshInstance3D = _add_mesh(
 			model, "Wrap%d" % strip, _cylinder(0.058, 0.048),
@@ -154,20 +162,30 @@ static func _build_lint_roller(model: Node3D) -> void:
 	)
 
 
-## 掃除機: 細い管と、先の平たい吸い口
+## 掃除機の吸い口。先は平たく幅広く、金属管の手前を黒い蛇腹のホースに接続する
 static func _build_vacuum(model: Node3D) -> void:
-	var body: StandardMaterial3D = _material(VACUUM_COLOR, 0.4)
+	var body: StandardMaterial3D = _material(VACUUM_COLOR, 0.35)
+	var rubber: StandardMaterial3D = _material(Color(0.085, 0.095, 0.10), 0.82)
+	var ridge: StandardMaterial3D = _material(Color(0.22, 0.23, 0.24), 0.65)
 	var pipe: MeshInstance3D = _add_mesh(
-		model, "Pipe", _cylinder(0.016, 0.26), Vector3(0.0, 0.02, 0.0), _material(METAL_COLOR, 0.3)
+		model, "Wand", _cylinder(0.022, 0.24), Vector3(0, 0.03, -0.014), _material(METAL_COLOR, 0.3)
 	)
-	pipe.rotation_degrees = Vector3(70.0, 0.0, 0.0)
-	_add_box(model, "Nozzle", Vector3(0.0, -0.03, -0.13), Vector3(0.16, 0.03, 0.05), body)
-
-	_add_box(
-		model, "Intake", Vector3(0, -0.038, -0.157), Vector3(0.142, 0.012, 0.011),
-		_material(HANDLE_COLOR, 0.7)
-	)
-	_add_contact(model, Vector3(0, -0.04, -0.162))
+	pipe.rotation.x = 1.15
+	_add_oval(model, "Swivel", Vector3(0, -0.004, -0.12), Vector3(0.075, 0.076, 0.077), rubber)
+	_add_box(model, "Nozzle", Vector3(0, -0.037, -0.16), Vector3(0.215, 0.048, 0.090), body)
+	_add_box(model, "Intake", Vector3(0, -0.050, -0.207), Vector3(0.193, 0.021, 0.014), rubber)
+	var hose_point: Vector3 = Vector3(0, 0.078, 0.095)
+	for i: int in range(14):
+		var t: float = (i + 1.0) / 14.0
+		var next: Vector3 = Vector3(0.16 * t * t, 0.078 + 0.036 * sin(t * PI), 0.095 + 0.22 * t)
+		var joint: Basis = Basis(Quaternion(Vector3.UP, hose_point.direction_to(next)))
+		var middle: Vector3 = (hose_point + next) * 0.5
+		_add_mesh(
+			model, "Hose%d" % i, _cylinder(0.022, hose_point.distance_to(next) + 0.004), middle, rubber
+		).basis = joint
+		_add_mesh(model, "Rib%d" % i, _cylinder(0.027, 0.008), middle, ridge).basis = joint
+		hose_point = next
+	_add_contact(model, Vector3(0, -0.054, -0.217))
 
 
 ## 毛を光らせるライト: 前を向いた筒と、先の光る面
@@ -195,6 +213,69 @@ static func _build_brush(model: Node3D) -> void:
 		model, "Bristles", Vector3(0.0, -0.02, -0.06), Vector3(0.06, 0.03, 0.08),
 		_material(BRISTLE_COLOR, 1.0)
 	)
+
+
+## 手の脇に持つ紙テープの巻き。側面の紙と内側の芯を色分けし、真ん中の穴を空ける
+static func _tape_spool() -> ArrayMesh:
+	var geometry: SurfaceTool = SurfaceTool.new()
+	geometry.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var material: StandardMaterial3D = _material(Color.WHITE, 0.64)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.vertex_color_use_as_albedo = true
+	geometry.set_material(material)
+	var profile: Array[Vector2] = [
+		Vector2(0.047, -0.022), Vector2(0.047, 0.022),
+		Vector2(0.030, 0.022), Vector2(0.026, 0.022),
+		Vector2(0.026, -0.022), Vector2(0.030, -0.022),
+	]
+	var paper: Color = Color(0.63, 0.41, 0.19)
+	var core: Color = Color(0.27, 0.16, 0.08)
+	for i: int in range(32):
+		var a: float = TAU * i / 32.0
+		var b: float = TAU * (i + 1) / 32.0
+		for j: int in range(profile.size()):
+			var start: Vector2 = profile[j]
+			var end: Vector2 = profile[(j + 1) % profile.size()]
+			geometry.set_color(core if j in [2, 3, 4] else paper)
+			var corners: Array[Vector3] = [
+				Vector3(cos(a) * start.x, start.y, sin(a) * start.x),
+				Vector3(cos(b) * start.x, start.y, sin(b) * start.x),
+				Vector3(cos(b) * end.x, end.y, sin(b) * end.x),
+				Vector3(cos(a) * end.x, end.y, sin(a) * end.x)
+			]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				geometry.add_vertex(corners[k])
+	geometry.generate_normals()
+	return geometry.commit()
+
+
+## 道具に集まる実物の毛の色を付ける 3 本の毛筋。一緒に運ばれても根元から先まで曲線が分かれる
+static func build_caught_hair() -> ArrayMesh:
+	var geometry: SurfaceTool = SurfaceTool.new()
+	geometry.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for strand: int in range(3):
+		var previous: PackedVector3Array = []
+		for i: int in range(9):
+			var t: float = i / 8.0
+			var bend: float = sin(t * PI)
+			var middle: Vector3 = Vector3(
+				(strand - 1.0) * (0.0018 + 0.0035 * t) + bend * (0.005 + 0.001 * strand),
+				bend * (0.002 + 0.0008 * strand), t * (0.043 - 0.004 * strand)
+			)
+			var radius: float = 0.00085 * (1.0 - 0.8 * t)
+			var ring: PackedVector3Array = []
+			for side: int in range(3):
+				var angle: float = TAU * side / 3.0
+				ring.append(middle + Vector3(cos(angle), sin(angle), 0) * radius)
+			if i > 0:
+				for side: int in range(3):
+					var next: int = (side + 1) % 3
+					for vertex: Vector3 in [
+						previous[side], previous[next], ring[next], previous[side], ring[next], ring[side]
+					]:
+						geometry.add_vertex(vertex)
+			previous = ring
+	return geometry.commit()
 
 
 ## 表面に当てる点と、そこで毛が集まる位置

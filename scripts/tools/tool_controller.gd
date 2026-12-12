@@ -43,6 +43,8 @@ const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 const NEXT_TOOL_KEY: Key = KEY_Q
 ## 跡の円盤の色 (半透明の水色。残った毛の白・黒・三毛と見分けやすい色)
 const TRACE_COLOR: Color = Color(0.45, 0.8, 1.0, 0.28)
+## 手元の毛を見せる道具の跡。床の色と取りこぼした毛を透かし、吸い口や手元の動きを見やすくする
+const CONTACT_TRACE_COLOR: Color = Color(0.32, 0.52, 0.60, 0.055)
 ## 跡の円盤を表面から浮かせる距離 (m。表面と重なってちらつかないように)
 const TRACE_LIFT_M: float = 0.004
 ## 毛を光らせるライトの色。部屋の暖かい明かりの中で照らした所が見分けられ、白・黒・三毛の毛の色を変えすぎない薄い青白
@@ -886,6 +888,9 @@ func _get_trace_material() -> StandardMaterial3D:
 	if _trace_material == null:
 		_trace_material = _make_unshaded_material(TRACE_COLOR)
 		_trace_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_trace_material.albedo_color = (
+		TRACE_COLOR if ToolRulesScript.rolls(_selected_tool_id) else CONTACT_TRACE_COLOR
+	)
 	return _trace_material
 
 

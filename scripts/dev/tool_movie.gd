@@ -33,20 +33,14 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 			push_error("%s が届く床の毛を狙えない" % tool_id)
 			return false
 		var start: Vector3 = main.hand.aim_target()["point"]
-		var toward: Vector3 = main.player.global_position - start
-		toward.y = 0.0
 		await tree.create_timer(0.35).timeout
 		_mark(tool_id, "before")
 		var before: int = state.get_total_remaining_hairs()
 		mouse_button.call(true)
 		if tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE:
-			for step: int in range(1, 7):
-				main.player.look_at_point(start + toward.normalized() * float(step) * 0.05)
-				await tree.create_timer(0.08).timeout
-				if step == 3:
-					_mark(tool_id, "during")
+			await _wipe_floor(tree, main, start)
 		else:
-			var delay: float = 0.09 if tool_id == ToolCatalogScript.TOOL_TWEEZERS else 0.23
+			var delay: float = 0.25 if tool_id == ToolCatalogScript.TOOL_TWEEZERS else 0.23
 			await tree.create_timer(delay).timeout
 			_mark(tool_id, "during")
 		await tree.create_timer(0.45).timeout
@@ -58,6 +52,29 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 			return false
 		await tree.create_timer(0.5).timeout
 	return true
+
+
+## スポンジを当ててから、立ち位置側に引きながら横へぬぐう。
+## 左右のうち床の中心へ近づく側に振り、壁を越えずに同じ面をこする。
+static func _wipe_floor(tree: SceneTree, main: Node3D, start: Vector3) -> void:
+	var forward: Vector3 = main.player.global_position - start
+	forward.y = 0.0
+	forward = forward.normalized()
+	var across: Vector3 = main.player.get_camera().global_basis.x.slide(Vector3.UP).normalized()
+	var surface: MansionLayout.SurfaceDef = main.mansion_world.get_surface_def(
+		main.hand.aim_target()["surface_index"]
+	)
+	if across.dot(surface.center - start) < 0.0:
+		across = -across
+	await tree.create_timer(0.25).timeout
+	# 30 fps で 2 秒掛け、毛の間を横へ 32 cm 掃いてから戻る。最後は比較撮影と同じく手前 30 cm。
+	for step: int in range(1, 61):
+		var travel: float = float(step) / 60.0
+		var lateral: float = 0.32 * sin(PI * travel)
+		main.player.look_at_point(start + forward * 0.30 * travel + across * lateral)
+		await tree.process_frame
+		if step == 30:
+			_mark(ToolCatalogScript.TOOL_RUBBER_GLOVE, "during")
 
 
 ## 直前に描いたフレームを静止画の保存対象にする

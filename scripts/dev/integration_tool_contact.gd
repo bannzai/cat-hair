@@ -37,6 +37,10 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 					"テープを押し当てている間は床の毛が取れず、貼った面にも毛が付かない")
 			Catalog.TOOL_RUBBER_GLOVE:
 				await _swipe(tree, main, on_press, radius)
+			Catalog.TOOL_TWEEZERS:
+				await tree.create_timer(0.24).timeout
+				tree._check(hairs.global_position.distance_to(start) < 0.02,
+					"ピンセットの先が床の毛に届き、つまんだ瞬間が見える")
 			Catalog.TOOL_VACUUM:
 				tree._check(hairs.get_child_count() > 0, "掃除機に向かって吸い込まれる毛がある")
 				await tree.create_timer(1.1).timeout
