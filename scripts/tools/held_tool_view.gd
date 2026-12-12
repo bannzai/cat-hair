@@ -250,7 +250,7 @@ func _align_sleeve() -> void:
 	var sleeve: Node3D = wrist.get_node("Sleeve")
 	var elbow: Vector3 = wrist.to_local(_camera.to_global(Vector3(0.53, -0.48, -0.19)))
 	sleeve.basis = Basis(Quaternion(Vector3.BACK, elbow.normalized()))
-	sleeve.scale.z = elbow.length() / 0.47
+	sleeve.scale.z = elbow.length() / HandToolModelsScript.SLEEVE_LENGTH_M
 
 
 ## 接触点に道具を合わせる。掌は平らに貼り、ノズルは管を寝かせ、ピンセットは腕が床を貫かない傾斜で立てる。

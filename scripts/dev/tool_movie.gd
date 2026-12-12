@@ -10,7 +10,7 @@ const GameStateScript := preload("res://scripts/state/game_state.gd")
 
 ## 接触中と採取後で床の毛を見比べられるよう、初めの範囲に残す最低本数。
 const MIN_HAIRS: int = 5
-## 貼る・こする・吸う・つまむ動きをこの順に撮る
+## 床に先を当て、接触中と採取後を撮る道具
 const TOOL_IDS: Array[StringName] = [
 	ToolCatalogScript.TOOL_PACKING_TAPE, ToolCatalogScript.TOOL_RUBBER_GLOVE,
 	ToolCatalogScript.TOOL_VACUUM, ToolCatalogScript.TOOL_TWEEZERS,
@@ -40,7 +40,7 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 		if tool_id == ToolCatalogScript.TOOL_GLOW_LIGHT:
 			radius = 0.3
 		if tool_id == ToolCatalogScript.TOOL_BRUSH:
-			if not await _aim_for_brushing(tree, main):
+			if not await aim_for_brushing(tree, main):
 				push_error("ブラシが届く猫を狙えない")
 				return false
 		elif await HandAim.aim_at_floor_hairs(tree, main, radius, MIN_HAIRS) < 0:
@@ -70,7 +70,7 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 
 
 ## 1 部屋の録画では猫同士が重なることがあるため、実際にブラシが届く猫を探す。
-static func _aim_for_brushing(tree: SceneTree, main: Node3D) -> bool:
+static func aim_for_brushing(tree: SceneTree, main: Node3D) -> bool:
 	for route: Dictionary in main.get_game_state().automation.get_cat_routes():
 		if await HandAim.aim_at_cat(tree, main, route["cat_id"]):
 			return true

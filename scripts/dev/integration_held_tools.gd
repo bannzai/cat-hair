@@ -199,6 +199,8 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 		var hand: Node3D = model.get_node_or_null("Hand")
 		var colors: Array[Color] = []
 		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if part is ToolController.HeldToolViewScript.CaughtHair:
+				continue
 			if hand != null and hand.is_ancestor_of(part):
 				continue
 			var material: StandardMaterial3D = part.get_active_material(0) as StandardMaterial3D

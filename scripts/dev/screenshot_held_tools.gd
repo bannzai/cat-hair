@@ -50,8 +50,7 @@ static func _capture_tool(shooter: SceneTree, main: Node3D, tool_id: StringName)
 		radius = maxf(0.3, radius)
 	var min_hairs: int = ToolMovie.MIN_HAIRS if contact else MIN_HAIRS
 	if tool_id == ToolCatalogScript.TOOL_BRUSH:
-		var cat_id: StringName = main.get_game_state().automation.get_cat_routes()[1]["cat_id"]
-		if not await HandAim.aim_at_cat(shooter, main, cat_id):
+		if not await ToolMovie.aim_for_brushing(shooter, main):
 			return "ブラシが届く猫を狙えない"
 	elif await HandAim.aim_at_floor_hairs(shooter, main, radius, min_hairs) < 0:
 		return "%s をかける床の毛を狙える位置が見つからない" % tool_def["name"]

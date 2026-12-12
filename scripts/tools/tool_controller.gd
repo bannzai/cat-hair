@@ -893,7 +893,7 @@ func _add_trace_band(from: Vector3, to: Vector3, surface_index: int, tool_def: D
 	)
 
 
-## 跡の円盤と帯の材質 を返す
+## 跡の円盤と帯の材質を返す
 func _get_trace_material() -> StandardMaterial3D:
 	if _trace_material == null:
 		_trace_material = _make_unshaded_material(TRACE_COLOR)

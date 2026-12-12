@@ -8,6 +8,8 @@ const HELD_OFFSET: Vector3 = Vector3(0.25, -0.145, -0.48)
 const HELD_ROTATION_DEG: Vector3 = Vector3(9, 36, -14)
 ## 紙の外周を転がした距離から回転角を求める半径
 const ROLLER_RADIUS_M: float = 0.045
+## 手首から袖の最後の断面までの長さ。肘まで伸ばすときの基準にする。
+const SLEEVE_LENGTH_M: float = 0.47
 ## 反射が強い窓際でも表情が残る、濃い灰色のゴムとつや消し金属
 const RUBBER := Color("20252b")
 const STEEL := Color("878e96")
@@ -107,7 +109,7 @@ static func _build_hand(model: Node3D, tool_id: StringName) -> void:
 	_profile(wrist, "Sleeve", cloth, [
 		Vector4(8, 30, 24, 0), Vector4(26, 39, 33, 0), Vector4(33, 43, 35, 0),
 		Vector4(39, 39, 34, 0), Vector4(55, 48, 39, 2), Vector4(80, 46, 41, -2),
-		Vector4(112, 52, 45, 0), Vector4(142, 49, 42, 2), Vector4(470, 61, 52, 0)
+		Vector4(112, 52, 45, 0), Vector4(142, 49, 42, 2), Vector4(SLEEVE_LENGTH_M * 1000, 61, 52, 0)
 	], 0.85)
 
 
