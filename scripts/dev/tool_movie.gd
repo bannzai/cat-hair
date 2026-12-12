@@ -15,10 +15,13 @@ const TOOL_IDS: Array[StringName] = [
 ## 同じ初期状態・同じ乱数から道具ごとに床の毛を取り、動画から切り出すフレーム番号を残す
 static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> bool:
 	var state: Node = main.get_game_state()
+	var tuning: MansionTuning = MansionTuning.from_cmdline_args(
+		OS.get_cmdline_user_args(), state.get_tuning()
+	)
 	main.auto_advance_time = false
 	main.hud.hide()
 	for tool_id: StringName in TOOL_IDS:
-		state.apply_tuning_and_rebuild(state.get_tuning(), false)
+		state.apply_tuning_and_rebuild(tuning, false)
 		var tool: Dictionary = ToolCatalogScript.find_tool(tool_id)
 		state.save_data.building_progress.money = int(tool["price"])
 		state.purchase(GameStateScript.PURCHASE_TOOL, tool_id)
