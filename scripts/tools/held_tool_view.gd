@@ -206,7 +206,8 @@ func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void
 			Tools.TOOL_TWEEZERS:
 				hair.rotation.y = 1.3 + 0.5 * sin(angle)
 				hair.rotation.z = -0.65
-				hair.scale = Vector3(1.15, 1.3, 1.5)
+				# 閉じた銀色の先と重ならないよう、毛の曲がった先を長く見せる
+				hair.scale = Vector3(2.8, 2.5, 3.5)
 			Tools.TOOL_VACUUM:
 				hair.scale = Vector3(2.2, 2.0, 1.8)
 		_hairs.add_child(hair)
@@ -300,6 +301,9 @@ func _animate_hairs(delta: float) -> void:
 			if _tool_id == Tools.TOOL_VACUUM:
 				progress = smoothstep(0.0, 0.52, hair.age)
 			hair.global_position = hair.start.lerp(_hairs.to_global(hair.landing), progress)
+			if _tool_id == Tools.TOOL_RUBBER_GLOVE:
+				# 床の木目から離し、こすった毛がスポンジの縁へ巻き上がるところを見せる
+				hair.global_position += _normal * sin(progress * PI) * 0.055
 			if _tool_id == Tools.TOOL_VACUUM:
 				var arc: float = sin(progress * PI)
 				hair.global_position += _normal * arc * 0.16

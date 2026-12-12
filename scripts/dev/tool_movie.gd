@@ -1,8 +1,11 @@
 extends RefCounted
 ## 手元の道具を実際のクリックで使うところを、道具名を隠して同じ床で撮る。
 
+## シーン内の床にある毛へ照準を合わせる。
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
+## 撮影する道具の識別子を参照する。
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 撮影を始める時のゲーム状態を用意する。
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 
 ## 貼る・こする・吸う・つまむ動きをこの順に撮る
@@ -40,8 +43,7 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 		if tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE:
 			await _wipe_floor(tree, main, start)
 		else:
-			var delay: float = 0.25 if tool_id == ToolCatalogScript.TOOL_TWEEZERS else 0.23
-			await tree.create_timer(delay).timeout
+			await tree.create_timer(0.25 if tool_id == ToolCatalogScript.TOOL_TWEEZERS else 0.23).timeout
 			_mark(tool_id, "during")
 		await tree.create_timer(0.45).timeout
 		mouse_button.call(false)

@@ -98,8 +98,11 @@ static func _vacuum(
 		await tree.create_timer(0.24).timeout
 		tree._check(is_instance_valid(fur) and fur.global_position.y > from.y + 0.05,
 			"吸い込む途中の毛が床から浮き上がる")
-		tree._check(hairs.global_position.distance_to(start) < 0.02
-			and hairs.global_basis.y.dot(Vector3.UP) < 0.95, "掃除機が先を傾けて吸い口を床に当てる")
+		var aim: Dictionary = main.hand.aim_target()
+		var distance: float = hairs.global_position.distance_to(aim.get("point", Vector3.INF))
+		var tilt: float = hairs.global_basis.y.dot(Vector3.UP)
+		tree._check(distance < 0.02 and tilt < 0.95,
+			"掃除機は採取後の表面に先を傾けて当てる (現在の照準との差 %.3f m、法線の内積 %.2f)" % [distance, tilt])
 		if is_instance_valid(fur):
 			var middle_distance: float = fur.global_position.distance_to(hairs.global_position)
 			await tree.create_timer(0.18).timeout
