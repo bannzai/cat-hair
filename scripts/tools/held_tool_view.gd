@@ -137,8 +137,16 @@ func add_roll(distance_m: float) -> void:
 	_roll_distance += distance_m
 
 
-## 道具を新しく使う時、前の押下で取った毛を手元から外す
-func clear_caught_hairs() -> void:
+## 新しい押下は手元から伸ばし直し、前の押下で取った毛を外す
+func start_use() -> void:
+	_reach = 0.0
+	_using = false
+	_lifted = false
+	_clear_caught_hairs()
+
+
+## 手元の毛をすべて外す
+func _clear_caught_hairs() -> void:
 	if _hairs != null:
 		for hair: Node in _hairs.get_children():
 			_hairs.remove_child(hair)
@@ -178,7 +186,7 @@ func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void
 	if _hairs == null:
 		return
 	if _tool_id == Tools.TOOL_VACUUM and not points.is_empty():
-		clear_caught_hairs()
+		_clear_caught_hairs()
 	for i: int in range(mini(points.size(), MAX_VISIBLE_HAIRS - _hairs.get_child_count())):
 		var slot: int = _hairs.get_child_count()
 		var hair: CaughtHair = CaughtHair.new()

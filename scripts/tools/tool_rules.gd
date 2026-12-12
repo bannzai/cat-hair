@@ -221,8 +221,9 @@ static func hand_upgrade_price(current_level: int) -> int:
 
 ## 道具をかけた結果の知らせ。取りこぼし (かけた所に残った毛。DIRECTION.md「用語」) を本数で出し、かけた所の本数と
 ## そのうち残った割合を添える。place はかけた所の呼び方 (「範囲」「転がした所」)
-static func sweep_message(heading: String, place: String, in_range: int, removed: int) -> String:
-	var missed: int = in_range - removed
+static func sweep_message(
+	heading: String, place: String, in_range: int, removed: int, missed: int
+) -> String:
 	return "%s: +%d 本 / 取りこぼし %d 本 (%sの %d 本のうち %d%% が残った)" % [
 		heading,
 		removed,

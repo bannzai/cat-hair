@@ -457,6 +457,15 @@ func verify_roller_counts_reused_hair_ids(main: Node3D, game_state: Node) -> voi
 	)
 	var color_id: StringName = main.mansion_world.get_hair_color_id(reused_id)
 	surface.hair_counts[color_id] = surface.count_for_color(color_id) + 1
+	var picked_elsewhere: bool = false
+	for hair_id: int in pressed_ids:
+		if hair_field.has_hair(hair_id) and not taken_on_press.has(hair_id):
+			var picked_color: StringName = main.mansion_world.get_hair_color_id(hair_id)
+			surface.hair_counts[picked_color] = surface.count_for_color(picked_color) - 1
+			hair_field.remove_hair(hair_id)
+			picked_elsewhere = true
+			break
+	_check(picked_elsewhere, "押したまま、手元以外でも範囲の毛を 1 本回収する")
 	var rolled: Array[Dictionary] = []
 	var on_used: Callable = func(result: Dictionary) -> void: rolled.append(result)
 	tools.tool_used.connect(on_used)
@@ -491,9 +500,10 @@ func verify_roller_counts_reused_hair_ids(main: Node3D, game_state: Node) -> voi
 		% [reused_id, int(pressed["stroke_in_range"]), new_in_band, expected_in_range, in_range],
 	)
 	_check(
-		in_range - removed == left_in_stroke,
-		"ID を使い直した毛を転がしても、取りこぼし (転がした所 %d 本 - 取れた %d 本) は今も残っている %d 本と同じ"
-		% [in_range, removed, left_in_stroke],
+		rolled[0]["message"] == ToolRulesScript.sweep_message(
+			"粘着ローラー", "転がした所", in_range, removed, left_in_stroke
+		) and in_range - removed == left_in_stroke + 1,
+		"手元以外で回収した 1 本は取りこぼしから除き、手元の採取数にも加えない",
 	)
 
 

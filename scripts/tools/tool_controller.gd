@@ -112,10 +112,10 @@ var _stroke_travel: float = 0.0
 var _stroke_far: Vector3 = Vector3.ZERO
 ## 使いかけの紙で、あと何回取れるか (0 なら次に取る時に新しい紙を使う)
 var _roll_steps_left: int = 0
-## 今の転がしで帯にかかった毛の集合 (キーが HairField.hair_key の鍵、値は true)。往復や押し始めの円と最初の帯の重なりで
-## 同じ毛に何度かかっても 1 本と数え、知らせの「範囲の本数」をこの数にする。転がしている間に取った毛の ID が
-## 別の毛に使い直されても、その毛は別の 1 本と数える
-var _stroke_hair_keys: Dictionary = {}
+## 同じ押下で触れ、まだ床に残っている毛（ID と世代）。別の道具による回収も表示に反映する。
+var _stroke_remaining: Dictionary[Vector2i, bool] = {}
+## 同じ押下で触れた異なる毛の累計。ID を再利用した毛は新しく数える。
+var _stroke_in_range: int = 0
 ## 今の転がしで取れた本数の合計
 var _stroke_removed: int = 0
 ## 最後に道具を使った結果の文言
@@ -124,6 +124,8 @@ var _last_message: String = ""
 var _tape_target: Dictionary = {}
 ## 次の吸引までの残り秒。負なら掃除機を止めている
 var _vacuum_wait: float = -1.0
+## 押している間、直前のフレームで吸い口が表面に向いていたか
+var _vacuum_on_surface: bool = false
 ## 前のフレームでつまむ操作が押されていたか (押した瞬間だけ使うため)
 var _was_pressed: bool = false
 ## 前のフレームでマウスを捕捉していたか (捕捉する最初のクリックで道具を使わないため)
@@ -173,7 +175,7 @@ func _process(delta: float) -> void:
 	):
 		var target: Dictionary = _hand.aim_target() if _hand != null else {}
 		if _selected_tool_id == ToolCatalogScript.TOOL_PACKING_TAPE and not target.is_empty():
-			held_view.clear_caught_hairs()
+			held_view.start_use()
 			_tape_target = target
 			_begin_contact(target)
 		else:
@@ -204,17 +206,19 @@ func _continue_use(delta: float) -> void:
 		stroke_toward(_hand.aim_target(), ToolRulesScript.stroke_speed(_selected_tool_id) * delta)
 	elif _vacuum_wait >= 0.0:
 		var target: Dictionary = _hand.aim_target()
+		_vacuum_wait = maxf(0.0, _vacuum_wait - delta)
 		if target.is_empty():
-			held_view.end_contact()
-			_vacuum_wait = 0.0
+			if _vacuum_on_surface:
+				held_view.end_contact()
+			_vacuum_on_surface = false
 			return
-		if is_zero_approx(_vacuum_wait):
+		if not _vacuum_on_surface:
+			_vacuum_on_surface = true
 			_begin_contact(target)
 		else:
 			held_view.move_contact(
 				target["point"], _world.get_surface_def(target["surface_index"]).basis.y
 			)
-		_vacuum_wait -= delta
 		if _vacuum_wait <= 0.0:
 			var result: Dictionary = _use_at(target, Vector3.INF)
 			_vacuum_wait = ToolRulesScript.VACUUM_INTERVAL_SECONDS if result["used"] else -1.0
@@ -227,6 +231,7 @@ func _cancel_use() -> void:
 	_tape_target = {}
 	_stroking = false
 	_vacuum_wait = -1.0
+	_vacuum_on_surface = false
 	held_view.end_contact()
 
 
@@ -359,7 +364,7 @@ func use_selected_tool() -> Dictionary:
 ## 転がす道具 (粘着ローラー) は押し付けた所で 1 回取り (新しい紙を 1 枚使う)、取れた時は転がし始める。
 ## 手袋と粘着ローラーは押した所から stroke_toward で表面に沿って動かせる。テープは貼る・はがす 1 往復を行う
 func use_selected_tool_at(target: Dictionary) -> Dictionary:
-	held_view.clear_caught_hairs()
+	held_view.start_use()
 	_stroking = ToolRulesScript.sweeps_along_path(_selected_tool_id)
 	if not target.is_empty() and _selected_tool_id in [
 		ToolCatalogScript.TOOL_PACKING_TAPE, ToolCatalogScript.TOOL_RUBBER_GLOVE,
@@ -367,11 +372,13 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	]:
 		_begin_contact(target)
 	_roll_steps_left = 0
-	_stroke_hair_keys.clear()
+	_stroke_remaining.clear()
+	_stroke_in_range = 0
 	_stroke_removed = 0
 	var result: Dictionary = _use_at(target, Vector3.INF)
 	_stroking = _stroking and bool(result["used"])
 	if _selected_tool_id == ToolCatalogScript.TOOL_VACUUM:
+		_vacuum_on_surface = result["used"]
 		if result["used"]:
 			_vacuum_wait = ToolRulesScript.VACUUM_INTERVAL_SECONDS
 		else:
@@ -484,12 +491,12 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 	if _stroking and bool(result["used"]):
 		# 知らせは 1 回ずつでなく、押してから今までに転がした所の毛 (同じ毛は 1 本) と取れた本数の合計を出す
 		_stroke_removed += int(result["removed"])
-		result["stroke_in_range"] = _stroke_hair_keys.size()
+		result["stroke_in_range"] = _stroke_in_range
 		result["stroke_removed"] = _stroke_removed
 		result["message"] = ToolRulesScript.sweep_message(
 			str(tool_def["name"]),
 			"転がした所" if ToolRulesScript.rolls(_selected_tool_id) else "こすった所",
-			_stroke_hair_keys.size(), _stroke_removed
+			_stroke_in_range, _stroke_removed, _stroke_remaining.size()
 		)
 	_last_message = str(result["message"])
 	tool_used.emit(result)
@@ -664,7 +671,10 @@ func _use_sweep_tool_on_target(
 		return
 	if _stroking:
 		for hair_id: int in hair_ids:
-			_stroke_hair_keys[HairFieldScript.hair_key(hair_field, hair_id)] = true
+			var key := HairFieldScript.hair_key(hair_field, hair_id)
+			if not _stroke_remaining.has(key):
+				_stroke_remaining[key] = true
+				_stroke_in_range += 1
 	var points: PackedVector3Array = []
 	var colors: PackedColorArray = []
 	for hair_id: int in removed_ids:
@@ -672,6 +682,10 @@ func _use_sweep_tool_on_target(
 			points.append(hair_field.get_hair_transform(hair_id).origin)
 			colors.append(hair_field.get_hair_color(hair_id))
 		hair_field.remove_hair(hair_id)
+	if _stroking:
+		for key: Vector2i in _stroke_remaining.keys():
+			if not hair_field.has_hair(key.x) or HairFieldScript.hair_key(hair_field, key.x) != key:
+				_stroke_remaining.erase(key)
 	if not points.is_empty():
 		held_view.collect_hairs(points, colors)
 	if not rolled_band:
@@ -719,6 +733,7 @@ func _finish_result(
 		"範囲",
 		in_range,
 		removed,
+		in_range - removed,
 	)
 	match tool_def["id"]:
 		ToolCatalogScript.TOOL_TWEEZERS:

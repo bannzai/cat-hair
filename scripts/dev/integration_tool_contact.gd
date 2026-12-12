@@ -85,8 +85,10 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 			await _cancel_tape(tree, main)
 		if tool_id == Catalog.TOOL_TWEEZERS:
 			_check_hair_limit(tree, main, hairs)
+			_check_fast_pinch(tree, main, hairs)
 		if tool_id == Catalog.TOOL_VACUUM:
 			_check_next_suction(tree, main, hairs, start)
+			_check_suction_interval(tree, main, start)
 
 
 ## 天井を向いて戻る間も押し続けた時の吸引と、吸い口へ動く毛を実際の位置で確かめる。
@@ -161,6 +163,49 @@ static func _cancel_tape(tree: SceneTree, main: Node3D) -> void:
 		await tree.process_frame
 		await tree.process_frame
 		tree._check(before == state.get_total_remaining_hairs(), "テープを貼った後に%sと、離しても採取しない" % interruption)
+
+
+## 閉じた先をまだ引き上げていない時に押し直すと、開いた先は手元から再出発する。
+static func _check_fast_pinch(tree: SceneTree, main: Node3D, hairs: Node3D) -> void:
+	var target: Dictionary = main.hand.aim_target()
+	if target.is_empty():
+		tree._check(false, "ピンセットを続けて使える床を狙っている")
+		return
+	main.tools.use_selected_tool_at(target)
+	main.tools.held_view.animate(0.33)
+	var point: Vector3 = target["point"]
+	tree._check(hairs.global_position.distance_to(point) < 0.02, "連打の直前にピンセットが床に届く")
+	Input.action_press(HandController.ACTION_PLUCK)
+	main.tools._process(0.01)
+	var jaw: Node3D = main.tools.held_view.get_model().get_node("ArmLeft")
+	tree._check(hairs.global_position.distance_to(point) > 0.15 and jaw.rotation.y > 0.1,
+		"すぐに押し直しても、ピンセットの先は手元で開いてから床へ向かう")
+	Input.action_release(HandController.ACTION_PLUCK)
+	main.tools._process(0.01)
+
+
+## 吸い始めた直後に天井へ照準を外して戻しても、次の吸引までは合計 0.5 秒を要する。
+static func _check_suction_interval(tree: SceneTree, main: Node3D, point: Vector3) -> void:
+	var pack: OwnedTool = main.get_game_state().find_owned_tool(Catalog.TOOL_VACUUM)
+	var ceiling: Vector3 = main.player.get_camera().global_position + Vector3.UP
+	var before: int = pack.consumable_count
+	main.player.look_at_point(ceiling)
+	Input.action_press(HandController.ACTION_PLUCK)
+	main.tools._process(0.01)
+	tree._check(main.hand.aim_target().is_empty() and pack.consumable_count == before,
+		"掃除機を天井に向けて押すと、パックは減らない")
+	main.player.look_at_point(point)
+	main.tools._process(0.01)
+	tree._check(pack.consumable_count == before - 1, "押したまま初めて床を向くとすぐに吸う")
+	main.player.look_at_point(ceiling)
+	main.tools._process(0.25)
+	main.player.look_at_point(point)
+	main.tools._process(0.24)
+	tree._check(pack.consumable_count == before - 1, "床へ向き直っても前回から0.49秒では吸わない")
+	main.tools._process(0.02)
+	tree._check(pack.consumable_count == before - 2, "天井を向いた時間も含めて0.51秒で再び吸う")
+	Input.action_release(HandController.ACTION_PLUCK)
+	main.tools._process(0.01)
 
 
 ## 毛束の表示上限ちょうどと、同じ操作にもう1本加わった時の本数を確かめる。

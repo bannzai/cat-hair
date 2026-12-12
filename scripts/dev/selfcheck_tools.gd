@@ -297,10 +297,10 @@ func _check_usage_and_rolling() -> void:
 		and ToolRulesScript.ROLL_STEPS_PER_SHEET >= 1,
 		"転がす 1 歩の長さ・速さ・紙 1 枚で転がす歩数が正",
 	)
-	var message: String = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 404, 47)
+	var message: String = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 404, 47, 357)
 	_check(
 		message == "粘着ローラー: +47 本 / 取りこぼし 357 本 (転がした所の 404 本のうち 88% が残った)"
-		and ToolRulesScript.sweep_message("ピンセット", "範囲", 0, 0).ends_with("(範囲の 0 本のうち 0% が残った)"),
+		and ToolRulesScript.sweep_message("ピンセット", "範囲", 0, 0, 0).ends_with("(範囲の 0 本のうち 0% が残った)"),
 		"知らせは取れた本数・取りこぼした本数・かけた所の本数と残った割合を出し、範囲が 0 本でも割らない (実際: %s)"
 		% message,
 	)
