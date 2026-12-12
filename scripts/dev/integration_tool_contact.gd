@@ -1,9 +1,13 @@
 extends RefCounted
 ## 毛の採取・手元に付いた毛・押したままの操作を、屋敷の入力から確かめる。
 
+## 検証する道具の識別子と採取範囲。
 const Catalog := preload("res://scripts/tools/tool_catalog.gd")
+## 再生を担当するオーディオマネージャー。
 const Audio := preload("res://scripts/audio/audio_manager.gd")
+## 道具ごとに期待する効果音。
 const Sounds := preload("res://scripts/audio/audio_catalog.gd")
+## 床の毛へ照準を合わせる入力テスト用の操作。
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 
 
@@ -27,7 +31,7 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 		var sound_count: int = audio.get_sfx_play_count()
 		var target: Dictionary = main.hand.aim_target()
 		var start: Vector3 = target["point"]
-		var rest: Transform3D = main.tools.held_view.get_model().transform
+		var initial_height: float = main.tools.held_view.get_model().position.y
 		var before: int = state.get_total_remaining_hairs()
 		Input.action_press(HandController.ACTION_PLUCK)
 		await tree.process_frame
@@ -64,14 +68,15 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 		else:
 			tree._check(hairs.get_child_count() > 0, "%s の先に取れた毛が残る" % tool_id)
 		if tool_id == Catalog.TOOL_PACKING_TAPE:
-			var eye: Vector3 = main.player.get_camera().global_position
-			var to_eye: Vector3 = hairs.global_position.direction_to(eye)
+			var to_eye: Vector3 = hairs.global_position.direction_to(
+				main.player.get_camera().global_position
+			)
 			tree._check((-hairs.global_basis.y).dot(to_eye) > 0.5,
 				"はがした後、毛が付いた粘着面はカメラの方を向く")
 		if tool_id == Catalog.TOOL_TWEEZERS:
 			var model: Node3D = main.tools.held_view.get_model()
-			var jaw: Node3D = model.get_node("ArmLeft")
-			tree._check(absf(jaw.rotation.y) < 0.01 and model.position.y > rest.origin.y,
+			tree._check(absf((model.get_node("ArmLeft") as Node3D).rotation.y) < 0.01
+				and model.position.y > initial_height,
 				"ピンセットの先が閉じ、毛をつまんだまま手元へ引き上げる")
 
 		var empty: Dictionary = target.duplicate()
@@ -102,8 +107,9 @@ static func _vacuum(
 		await tree.create_timer(0.24).timeout
 		tree._check(is_instance_valid(fur) and fur.global_position.y > from.y + 0.05,
 			"吸い込む途中の毛が床から浮き上がる")
-		var aim: Dictionary = main.hand.aim_target()
-		var distance: float = hairs.global_position.distance_to(aim.get("point", Vector3.INF))
+		var distance: float = hairs.global_position.distance_to(
+			main.hand.aim_target().get("point", Vector3.INF)
+		)
 		var tilt: float = hairs.global_basis.y.dot(Vector3.UP)
 		tree._check(distance < 0.02 and tilt < 0.95,
 			"掃除機は採取後の表面に先を傾けて当てる (現在の照準との差 %.3f m、法線の内積 %.2f)" % [distance, tilt])
