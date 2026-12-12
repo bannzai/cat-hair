@@ -211,8 +211,8 @@ func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void
 				hair.rotation.x = PI
 				hair.scale = Vector3(0.85, 0.8, 0.64)
 			Tools.TOOL_RUBBER_GLOVE:
-				hair.landing = Vector3(sin(angle) * 0.032, 0.013, -0.021 + cos(angle) * 0.011)
-				hair.rotation.x = -0.5 - 0.45 * sin(angle)
+				hair.landing = Vector3(sin(angle) * 0.042, -0.002, 0.019 + cos(angle) * 0.014)
+				hair.rotation.x = PI
 				hair.scale = Vector3(1.45, 1.8, 0.8)
 			Tools.TOOL_TWEEZERS:
 				hair.rotation.y = 1.3 + 0.5 * sin(angle)
@@ -236,6 +236,8 @@ func animate(delta: float) -> void:
 	_jab_remaining = maxf(0.0, _jab_remaining - delta)
 	var push: float = JAB_DISTANCE_M * sin(PI * _jab_remaining / JAB_SECONDS)
 	_model.position = HandToolModelsScript.HELD_OFFSET + Vector3(0.0, 0.0, -push)
+	if _tool_id == Tools.TOOL_LINT_ROLLER:
+		_model.position.x -= 0.06
 	_align_sleeve()
 	var roll: Node3D = _model.get_node_or_null("Roll")
 	if roll != null:
@@ -275,7 +277,7 @@ func _animate_contact(delta: float) -> void:
 		rotation += Vector3(6, 9, -15)
 		offset += Vector3(-0.034, 0.035, 0.03)
 	elif _lifted and _tool_id == Tools.TOOL_RUBBER_GLOVE:
-		offset += Vector3(-0.025, 0.02, 0.01)
+		offset += Vector3(-0.025, -0.025, 0.01)
 	var rest: Basis = Basis.from_euler(rotation * PI / 180.0)
 	if _lifted and _tool_id == Tools.TOOL_PACKING_TAPE:
 		# 粘着面は掌の -Y 側。掌の正面をカメラに向け、指先 (-Z) は画面の左上へ向ける
@@ -284,7 +286,7 @@ func _animate_contact(delta: float) -> void:
 		rest = Basis(back_of_hand.cross(wrist), back_of_hand, wrist)
 	elif _lifted and _tool_id == Tools.TOOL_RUBBER_GLOVE:
 		# 汚れを見せるように手首をひねり、スポンジの前縁 (-Z) に乗った毛を手前へ向ける
-		rest = rest.rotated(Vector3.BACK, -1.35)
+		rest = rest.rotated(Vector3.BACK, -1.78)
 	_model.transform = Transform3D(rest, offset)
 	if _reach > 0.0:
 		var side: Vector3 = _camera.global_basis.x.slide(_normal)
@@ -303,7 +305,7 @@ func _animate_contact(delta: float) -> void:
 				surface = surface.rotated(side, -0.46)
 		# 床までの距離に比例させ、道具の先は実際に採取した点に置く。
 		var distance: float = _camera.global_position.distance_to(_point)
-		var size: float = maxf(1.0, distance / 0.78)
+		var size: float = maxf(1.0, distance / (0.68 if _tool_id == Tools.TOOL_TWEEZERS else 0.78))
 		surface = surface.rotated(_normal, turn).scaled(Vector3.ONE * size)
 		var target := Transform3D(surface, _point - surface * _contact.position)
 		_model.transform = _model.transform.interpolate_with(

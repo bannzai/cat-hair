@@ -39,6 +39,9 @@ static func build(tool_id: StringName) -> Node3D:
 	_build_hand(model, tool_id)
 	model.position = HELD_OFFSET
 	model.rotation_degrees = HELD_ROTATION_DEG
+	if tool_id == ToolCatalogScript.TOOL_LINT_ROLLER:
+		# 紙の幅と外側の金具が重ならない角度。
+		model.rotation_degrees = Vector3(26, 6, -12)
 	return model
 
 
@@ -50,7 +53,7 @@ static func _build_hand(model: Node3D, tool_id: StringName) -> void:
 	var scrub: bool = tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE
 	var flat: bool = scrub or tool_id == ToolCatalogScript.TOOL_PACKING_TAPE
 	var pinch: bool = tool_id == ToolCatalogScript.TOOL_TWEEZERS
-	var glove := _material(Color("bf6419") if scrub else Color("215053"), 0.52)
+	var glove := _material(Color("ac5213") if scrub else Color("215053"), 0.52)
 	var edge := _material(Color("793910") if scrub else Color("122d31"), 0.74)
 	var trim := _material(Color("d39139"), 0.48)
 	if flat:
@@ -98,12 +101,13 @@ static func _build_hand(model: Node3D, tool_id: StringName) -> void:
 		Vector4(-15, 35, 26, 0), Vector4(-11, 40, 30, 0), Vector4(16, 42, 32, 0),
 		Vector4(21, 40, 30, 0)
 	])
-	for z: int in [-7, 10]:
-		_bar(wrist, "Hem", trim, Vector3(0, 0, z), 41, 3).scale.z = 0.78
-	_profile(wrist, "Sleeve", _material(Color("253048"), 0.92), [
-		Vector4(10, 36, 29, 0), Vector4(26, 46, 38, 0), Vector4(33, 48, 39, 0),
-		Vector4(39, 45, 37, 0), Vector4(55, 52, 41, 0), Vector4(80, 51, 44, 0),
-		Vector4(112, 56, 49, 0), Vector4(470, 72, 60, 0)
+	for z: int in [-7, 5]:
+		_bar(wrist, "Hem", trim, Vector3(0, 0, z), 43, 2).scale.z = 0.78
+	var cloth := _fabric(Color("657ca6"), 0.31)
+	_profile(wrist, "Sleeve", cloth, [
+		Vector4(8, 30, 24, 0), Vector4(26, 39, 33, 0), Vector4(33, 43, 35, 0),
+		Vector4(39, 39, 34, 0), Vector4(55, 48, 39, 2), Vector4(80, 46, 41, -2),
+		Vector4(112, 52, 45, 0), Vector4(142, 49, 42, 2), Vector4(470, 61, 52, 0)
 	], 0.85)
 
 
@@ -132,12 +136,12 @@ static func _build_tweezers(model: Node3D) -> void:
 
 ## 手に巻いたテープ。紙の小口・芯・粘着面を別の材質にする。
 static func _build_packing_tape(model: Node3D) -> void:
-	var tape := _material(Color("94501e"), 0.38)
+	var tape := _material(Color("844015"), 0.5)
 	var paper := _material(Color("b28550"), 0.72)
 	var spool := Node3D.new()
 	model.add_child(spool)
-	spool.position = Vector3(-0.089, 0.006, 0.025)
-	spool.rotation = Vector3(PI * 0.5, -0.28, 0)
+	spool.position = Vector3(-0.09, 0.007, 0.031)
+	spool.rotation = Vector3(2.07, -0.28, 0)
 	_profile(spool, "TapeRoll", tape, [
 		Vector4(-22, 28, 28, 0), Vector4(-22, 46, 46, 0), Vector4(-20, 48, 48, 0),
 		Vector4(20, 48, 48, 0), Vector4(22, 46, 46, 0), Vector4(22, 28, 28, 0),
@@ -157,7 +161,7 @@ static func _build_packing_tape(model: Node3D) -> void:
 ## スポンジの厚みと研磨面が上からも見えるよう、手袋の指先より前に出す。
 static func _build_rubber_glove(model: Node3D) -> void:
 	var foam := _material(Color("d99c2b"), 0.97)
-	var scrub := _material(Color("134735"), 0.94)
+	var scrub := _fabric(Color("29ae89"), 0.58)
 	_pad(model, "Sponge", foam, Vector3(0, -34, -55), Vector3(143, 40, 174))
 	_pad(model, "ScouringPad", scrub, Vector3(0, -56, -55), Vector3(144, 11, 175))
 	_add_contact(model, Vector3(0, -0.062, -0.144))
@@ -223,7 +227,7 @@ static func _build_glow_light(model: Node3D) -> void:
 	for i: int in range(4):
 		_bar(model, "Fin", body, Vector3(0, 0, -129 + i * 8), 41 - 4 * i, 4)
 	_bar(model, "Bezel", trim, Vector3(0, 0, -167), 43, 7)
-	_bar(model, "Switch", trim, Vector3(0, 20, -71), 9, 7).rotation.x = PI / 2
+	_bar(model, "Switch", trim, Vector3(0, 20, -71), 9, 7).rotation.x = 0
 	var glass := _material(Color("8ebac7"), 0.16, 0.35)
 	_bar(model, "Lens", glass, Vector3(0, 0, -174), 37, 4)
 
@@ -247,7 +251,7 @@ static func _build_brush(model: Node3D) -> void:
 				continue
 			var tuft := _bar(model, "Bristles", bristle,
 				Vector3(col * 12, -28, -220 + row * 13), 4, 30)
-			tuft.rotation = Vector3(PI / 2, 0, col * 0.056)
+			tuft.rotation = Vector3(0, 0, col * 0.056)
 
 
 ## 木や樹脂の面取り。長手方向の両端を絞り、角は丸い四角の断面にする。
@@ -354,6 +358,15 @@ static func _part(
 	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(part)
 	return part
+
+
+## 手元で動く布や研磨面の繊維。屋敷にある布目を部品の座標で投影する。
+static func _fabric(color: Color, repeat_m: float) -> StandardMaterial3D:
+	var material := _material(color, 0.94)
+	material.albedo_texture = LookPrototypeRoom.SUIT_ALBEDO
+	material.uv1_triplanar = true
+	material.uv1_scale = Vector3.ONE / repeat_m
+	return material
 
 
 ## 同じ室内光での色、表面の粗さ、金属の反射。
