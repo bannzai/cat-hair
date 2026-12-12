@@ -3,6 +3,9 @@ extends RefCounted
 ## 手元の姿を、箱・円柱・輪の組み合わせで組み立てる。カメラの子にして画面の右下に置き、今その道具を持っていると分かるようにする。
 ## 実在の商品の意匠に似せない、色の付いた単純な形にする (DIRECTION.md「決めたこと」: 実在の商品名・メーカー名・意匠を使わない)。
 
+## 手に持つ部分は掌の幅約 0.1 m を基準にし、指やピンセットの間には画面で隙間が見える幅を残す。
+## テープは肌より濃い茶と暗い芯、スポンジは黄色い面と緑の研磨面、掃除機は金属管と黒い蛇腹の組み合わせで見分ける。
+
 ## 道具の id (ToolCatalog と同じ)
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 
@@ -20,8 +23,8 @@ const HANDLE_COLOR: Color = Color(0.2, 0.21, 0.23)
 const ROLLER_PAPER_COLOR: Color = Color(0.93, 0.92, 0.86)
 ## 粘着ローラーの紙の切れ目の縞の色 (筒が回っていると分かる印)
 const ROLLER_STRIPE_COLOR: Color = Color(0.55, 0.6, 0.66)
-## ガムテープの色 (茶色の紙のテープ)
-const TAPE_COLOR: Color = Color(0.72, 0.56, 0.36)
+## ブラシの木の柄の色
+const BRUSH_HANDLE_COLOR: Color = Color(0.72, 0.56, 0.36)
 ## ゴム手袋の色 (橙)
 const GLOVE_COLOR: Color = Color(0.95, 0.55, 0.2)
 ## スポンジの色 (黄色)
@@ -83,10 +86,9 @@ static func _build_packing_tape(model: Node3D) -> void:
 	_add_oval(model, "Wrist", Vector3(0, 0, 0.075), Vector3(0.085, 0.055, 0.13), skin)
 	_add_oval(model, "Palm", Vector3.ZERO, Vector3(0.112, 0.06, 0.14), skin)
 	for finger: int in range(4):
-		var length: float = 0.082 - absf(finger - 1.0) * 0.009
 		var digit: MeshInstance3D = _add_oval(
 			model, "Finger%d" % finger, Vector3((finger - 1.5) * 0.028, 0, -0.085),
-			Vector3(0.024, 0.032, length), skin
+			Vector3(0.024, 0.032, 0.082 - absf(finger - 1.0) * 0.009), skin
 		)
 		digit.rotation.y = (1.5 - finger) * 0.045
 	var thumb: MeshInstance3D = _add_oval(
@@ -167,10 +169,9 @@ static func _build_vacuum(model: Node3D) -> void:
 	var body: StandardMaterial3D = _material(VACUUM_COLOR, 0.35)
 	var rubber: StandardMaterial3D = _material(Color(0.085, 0.095, 0.10), 0.82)
 	var ridge: StandardMaterial3D = _material(Color(0.22, 0.23, 0.24), 0.65)
-	var pipe: MeshInstance3D = _add_mesh(
+	_add_mesh(
 		model, "Wand", _cylinder(0.022, 0.24), Vector3(0, 0.03, -0.014), _material(METAL_COLOR, 0.3)
-	)
-	pipe.rotation.x = 1.15
+	).rotation.x = 1.15
 	_add_oval(model, "Swivel", Vector3(0, -0.004, -0.12), Vector3(0.075, 0.076, 0.077), rubber)
 	_add_box(model, "Nozzle", Vector3(0, -0.037, -0.16), Vector3(0.215, 0.048, 0.090), body)
 	_add_box(model, "Intake", Vector3(0, -0.050, -0.207), Vector3(0.193, 0.021, 0.014), rubber)
@@ -207,7 +208,7 @@ static func _build_glow_light(model: Node3D) -> void:
 static func _build_brush(model: Node3D) -> void:
 	_add_box(
 		model, "BrushHandle", Vector3(0.0, 0.0, 0.03), Vector3(0.04, 0.02, 0.16),
-		_material(TAPE_COLOR, 0.6)
+		_material(BRUSH_HANDLE_COLOR, 0.6)
 	)
 	_add_box(
 		model, "Bristles", Vector3(0.0, -0.02, -0.06), Vector3(0.06, 0.03, 0.08),
@@ -215,7 +216,7 @@ static func _build_brush(model: Node3D) -> void:
 	)
 
 
-## 手の脇に持つ紙テープの巻き。側面の紙と内側の芯を色分けし、真ん中の穴を空ける
+## 手の脇に持つ紙テープの巻き。手元に戻した時も巻いた紙と芯の両方の幅が見えるよう、穴を外径の約半分にする
 static func _tape_spool() -> ArrayMesh:
 	var geometry: SurfaceTool = SurfaceTool.new()
 	geometry.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -249,7 +250,7 @@ static func _tape_spool() -> ArrayMesh:
 	return geometry.commit()
 
 
-## 道具に集まる実物の毛の色を付ける 3 本の毛筋。一緒に運ばれても根元から先まで曲線が分かれる
+## 道具に付く毛は数 cm の長さにし、近づけた時にも板状に見えないよう、先に向かって細く曲がる 3 本の毛筋に分ける
 static func build_caught_hair() -> ArrayMesh:
 	var geometry: SurfaceTool = SurfaceTool.new()
 	geometry.begin(Mesh.PRIMITIVE_TRIANGLES)

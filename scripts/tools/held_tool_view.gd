@@ -10,7 +10,7 @@ const Tools := preload("res://scripts/tools/tool_catalog.gd")
 const REACH_SECONDS: float = 0.17
 ## ピンセットの先が閉じるところを床の上で見せる時間
 const PINCH_SECONDS: float = 0.15
-## はがしながら手首を返す動きの時間
+## 手首を返す途中で粘着面が見えるよう、戻りには押し当てる時の約 2 倍の秒数を取る
 const LIFT_SECONDS: float = 0.32
 ## 集めた塊が大きくなって道具を隠さないよう、描く毛束の本数に上限を置く
 const MAX_VISIBLE_HAIRS: int = 40
@@ -38,25 +38,39 @@ var _jab_remaining: float = 0.0
 var _roll_distance: float = 0.0
 
 
-## 接触中の道具と、その先端に生えた毛の見た目
+## 手元に表示している道具の識別子
 var _tool_id: StringName
+## 表面に当たる道具の先端・粘着面の中心
 var _contact: Marker3D
+## この押下で取れた毛束を置く接触点の子
 var _hairs: Node3D
+## 現在触れている表面のワールド座標
 var _point: Vector3
+## 接触面から外に向く単位法線
 var _normal: Vector3
+## 今回の接触を始めてからの秒数
 var _contact_age: float = 0.0
+## 手元 (0) から表面 (1) までの進み具合
 var _reach: float = 0.0
+## 手を伸ばしている間と表面に触れている間は true
 var _using: bool = false
+## 接触を始めた後で入力を離したか、照準を外したか
 var _released: bool = false
+## 生えていた毛を見せる向きに道具を戻しているか
 var _lifted: bool = false
+## 今回の接触からスポンジが表面をこすった距離 (m)
 var _sweep_distance: float = 0.0
+## 実際の毛の色で描くため、道具どうしで共有する毛筋の形
 var _hair_mesh: ArrayMesh = HandToolModelsScript.build_caught_hair()
 
 
 ## 取った毛の出発点と、手元の道具のどこに付くか
 class CaughtHair extends MeshInstance3D:
+	## 取る前に毛が生えていたワールド座標
 	var start: Vector3
+	## 道具の接触点から見た付着位置
 	var landing: Vector3
+	## 毛を取ってからの秒数
 	var age: float = 0.0
 
 
@@ -123,13 +137,18 @@ func add_roll(distance_m: float) -> void:
 	_roll_distance += distance_m
 
 
-## 照準の表面に手を伸ばす。前回持ち帰った毛は、この操作を始めた時点で手元から外れる
+## 道具を新しく使う時、前の押下で取った毛を手元から外す
+func clear_caught_hairs() -> void:
+	if _hairs != null:
+		for hair: Node in _hairs.get_children():
+			_hairs.remove_child(hair)
+			hair.queue_free()
+
+
+## 照準の表面に手を伸ばす。押したまま別の面に触れ直した場合も、手元の毛は付いたまま動く
 func begin_contact(point: Vector3, normal: Vector3) -> void:
 	if _contact == null:
 		return
-	for hair: Node in _hairs.get_children():
-		_hairs.remove_child(hair)
-		hair.queue_free()
 	_point = point
 	_normal = normal.normalized()
 	_using = true
@@ -152,7 +171,9 @@ func end_contact() -> void:
 	_released = true
 
 
-## 実際に取れた毛だけを、屋敷に生えていた位置・色で吸い口へ動かすか、道具に付ける
+## 実際に取れた毛だけを、屋敷に生えていた位置・色で吸い口へ動かすか、道具に付ける。
+## テープでは毛先が面から大きくはみ出さない長さにし、スポンジでは前縁に絡んだ毛が重なる幅に分散する。
+## ピンセットの先には垂れる長さを出し、遠くの吸い口へ向かう毛は床から浮いた軌道を追える大きさにする
 func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void:
 	if _hairs == null:
 		return
@@ -172,9 +193,10 @@ func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void
 		match _tool_id:
 			Tools.TOOL_PACKING_TAPE:
 				# 毛の根元を面の内側に散らし、毛先を少しずつ違う方向に寝かせる
-				var x: float = (fmod(slot * 0.618 + 0.28, 1.0) - 0.5) * 0.064
-				var z: float = (fmod(slot * 0.415 + 0.51, 1.0) - 0.5) * 0.060
-				hair.landing = Vector3(x, -0.002, z)
+				hair.landing = Vector3(
+					(fmod(slot * 0.618 + 0.28, 1.0) - 0.5) * 0.064, -0.002,
+					(fmod(slot * 0.415 + 0.51, 1.0) - 0.5) * 0.060
+				)
 				hair.rotation.x = PI
 				hair.scale = Vector3(0.85, 0.8, 0.64)
 			Tools.TOOL_RUBBER_GLOVE:
@@ -191,7 +213,7 @@ func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void
 		hair.global_position = hair.start
 
 
-## 毎フレーム、突き出しと筒の回転を描き直す
+## 道具が表面に当たって戻る様子と毛の移動、粘着ローラーの突き出しと筒の回転を進める
 func animate(delta: float) -> void:
 	if get_model() == null:
 		return
@@ -206,15 +228,15 @@ func animate(delta: float) -> void:
 		roll.rotation.x = -_roll_distance / HandToolModelsScript.ROLLER_RADIUS_M
 
 
-## 接触点に道具を合わせる。掌は平らに貼り、ノズルとピンセットは先を下げて狙う
+## 接触点に道具を合わせる。掌は平らに貼り、ノズルは管を寝かせ、ピンセットは腕が床を貫かない傾斜で立てる。
+## スポンジは短いひとこすりで手首が少しひねられる振幅にする。戻す位置は毛が見えるよう右下の構えより少し中央寄りにする
 func _animate_contact(delta: float) -> void:
 	if _using:
 		_contact_age += delta
-		var lift_now: bool = (
+		if (
 			_contact_age >= REACH_SECONDS + PINCH_SECONDS if _tool_id == Tools.TOOL_TWEEZERS
 			else _released and _contact_age >= REACH_SECONDS
-		)
-		if lift_now:
+		):
 			_using = false
 			_lifted = true
 			_reach = 1.0
@@ -254,10 +276,11 @@ func _animate_contact(delta: float) -> void:
 				surface = surface.rotated(side, -0.6)
 			Tools.TOOL_TWEEZERS:
 				surface = surface.rotated(side, -0.92)
-		var at_surface: Transform3D = Transform3D(surface, _point - surface * _contact.position)
-		var weight: float = smoothstep(0.0, 1.0, _reach)
 		_model.transform = _model.transform.interpolate_with(
-			_camera.global_transform.affine_inverse() * at_surface, weight
+			_camera.global_transform.affine_inverse() * Transform3D(
+				surface, _point - surface * _contact.position
+			),
+			smoothstep(0.0, 1.0, _reach)
 		)
 	if _tool_id == Tools.TOOL_TWEEZERS:
 		var open: float = 0.0 if _lifted else 1.0 - smoothstep(

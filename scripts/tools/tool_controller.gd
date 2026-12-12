@@ -160,14 +160,11 @@ func _process(delta: float) -> void:
 	)
 	var action: StringName = HandController.ACTION_PLUCK
 	var held: bool = Input.is_action_pressed(action)
-	var tapped: bool = (
-		not held and Input.is_action_just_pressed(action) and Input.is_action_just_released(action)
-	)
 	# 押した瞬間は、選んでいる道具や操作できるかに関わらず入力そのものの立ち上がりで見る。
 	# 手でつまむ入力を押したまま道具に持ち替えた時に、押し直していないのに道具を使わないため。
 	# マウスを捕捉する最初のクリック (前のフレームでは捕捉していない) でも使わない (HandController と同じ)
 	if (
-		(held or tapped)
+		(held or (Input.is_action_just_pressed(action) and Input.is_action_just_released(action)))
 		and not _was_pressed
 		and _was_captured
 		and captured
@@ -176,6 +173,7 @@ func _process(delta: float) -> void:
 	):
 		var target: Dictionary = _hand.aim_target() if _hand != null else {}
 		if _selected_tool_id == ToolCatalogScript.TOOL_PACKING_TAPE and not target.is_empty():
+			held_view.clear_caught_hairs()
 			_tape_target = target
 			_begin_contact(target)
 		else:
@@ -203,8 +201,7 @@ func _begin_contact(target: Dictionary) -> void:
 ## 押したままの視点の移動と吸引の経過時間を道具に反映する
 func _continue_use(delta: float) -> void:
 	if _stroking:
-		var speed: float = ToolRulesScript.stroke_speed(_selected_tool_id)
-		stroke_toward(_hand.aim_target(), speed * delta)
+		stroke_toward(_hand.aim_target(), ToolRulesScript.stroke_speed(_selected_tool_id) * delta)
 	elif _vacuum_wait >= 0.0:
 		var target: Dictionary = _hand.aim_target()
 		if target.is_empty():
@@ -362,6 +359,7 @@ func use_selected_tool() -> Dictionary:
 ## 転がす道具 (粘着ローラー) は押し付けた所で 1 回取り (新しい紙を 1 枚使う)、取れた時は転がし始める。
 ## 手袋と粘着ローラーは押した所から stroke_toward で表面に沿って動かせる。テープは貼る・はがす 1 往復を行う
 func use_selected_tool_at(target: Dictionary) -> Dictionary:
+	held_view.clear_caught_hairs()
 	_stroking = ToolRulesScript.sweeps_along_path(_selected_tool_id)
 	if not target.is_empty() and _selected_tool_id in [
 		ToolCatalogScript.TOOL_PACKING_TAPE, ToolCatalogScript.TOOL_RUBBER_GLOVE,
@@ -386,11 +384,9 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	return result
 
 
-## 転がしている道具を照準の先 target へ最大 max_move_m (m) 進め、前に取ってから ToolRules.ROLL_STEP_M 転がるたびに
-## (行ったり来たりした道のりも数える) 通った帯の毛を取る。照準が別の表面へ移った時と、取る帯の端に手が届かない時
-## (届く距離の外・壁や家具の向こう。照準を外したまま歩いてから戻した時) は、照準の先から転がし直し (取らずに紙も
-## 使わない)、照準の先が無い時は止まって待つ。紙が尽きると転がすのを終える。bot は max_move_m に INF を渡して
-## target まで一度に転がす
+## 押したまま道具を照準の先へ最大 max_move_m 進め、通った帯の毛を取る。bot は INF で照準まで動かす。
+## 表面が変わった時と前の帯の端に届かなくなった時は、新しい面の照準から始める。粘着ローラーは対象が無い間その場で待ち、
+## 紙が尽きると止まる。スポンジは対象が無い間は手元へ戻り、次の表面へそれまで集めた毛を持っていく
 func stroke_toward(target: Dictionary, max_move_m: float) -> void:
 	if not _stroking:
 		return
@@ -481,7 +477,6 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 				result.merge(brush_cat(aimed_cat_id()), true)
 			_:
 				result["message"] = "手はつまむ操作で使う"
-	# 押した時の 1 回は粘着ローラーも突き出し、転がして取る帯 (roll_from が有限) では突き出さない
 	if bool(result["used"]) and not roll_from.is_finite() and (
 		tool_def["kind"] != ToolCatalogScript.KIND_SWEEP or ToolRulesScript.rolls(_selected_tool_id)
 	):
@@ -707,7 +702,7 @@ func _use_room_tool(tool_def: Dictionary, result: Dictionary) -> void:
 	_finish_result(tool_def, result, int(plan["in_range"]), removed, room.display_name)
 
 
-## 道具を使えた結果 (範囲の本数・取れた本数・取りこぼし) と文言を result に入れ、取れた時は効果音を鳴らす
+## 道具を使えた結果と文言を result に入れる。動作音を持つ道具は空振りでも鳴り、ほかの道具は取れた時だけ鳴る
 func _finish_result(
 	tool_def: Dictionary, result: Dictionary, in_range: int, removed: int, room_name: String
 ) -> void:
@@ -739,7 +734,7 @@ func _finish_result(
 				_play_sfx(AudioCatalog.SFX_PLUCK_HAIR)
 
 
-## 毛が取れた時の効果音を鳴らす
+## 指定した出来事の効果音を鳴らす
 func _play_sfx(event: String) -> void:
 	var audio_manager: AudioManagerScript = (
 		AudioManagerScript.resolve(get_tree()) as AudioManagerScript
@@ -836,7 +831,7 @@ static func apply_room_removal(world: MansionWorld, plan: Dictionary) -> void:
 		hair_field.remove_hair(hair_id)
 
 
-## 道具をかけた範囲に、表面に沿った半透明の円盤を出す (前の跡は消す)。取りこぼした毛は円盤の中に残って見える
+## 道具をかけた表面に半透明の跡を残す。テープは押し当てた長方形、ほかの道具は円で範囲を示す
 func _show_trace(point: Vector3, surface_def: MansionLayout.SurfaceDef, radius: float) -> void:
 	if get_trace() != null:
 		_trace.queue_free()

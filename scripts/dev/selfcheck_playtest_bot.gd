@@ -449,6 +449,7 @@ func _check_action_seconds() -> void:
 	for pair: Array in [
 		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_HAND}, 1.0],
 		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_TWEEZERS}, 1.0 + 0.5],
+		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_RUBBER_GLOVE}, 2.5],
 		# 粘着ローラーは押した所から紙 1 枚分 (3 歩 × 0.15 m) を 0.5 m / 秒で転がす 0.9 秒
 		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_LINT_ROLLER}, 1.0 + 0.9],
 		[{"kind": PolicyScript.ACTION_CLEAN, "tool_id": ToolCatalogScript.TOOL_SUCTION_TRUCK}, 3.0],
@@ -490,6 +491,12 @@ func _check_total_rate_parts() -> void:
 			PolicyScript.total_rate(both),
 		]
 	)
+	# 床に100本/m²なら半径0.25mの押し跡と幅0.5m×長さ0.45mの帯で約42.13本に触れる。
+	var glove: StringName = ToolCatalogScript.TOOL_RUBBER_GLOVE
+	var floor_patch: Dictionary = {"hair_count": 100, "area_m2": 1.0}
+	var scrub_rate: float = PolicyScript.tool_rate(_with_tool(base, glove), glove, floor_patch)
+	_checker._check(absf(scrub_rate - 10.11) < 0.01,
+		"スポンジは床で6割を集め、狙ってこする2.5秒で毎秒約10.11本取る (実際 %.2f)" % scrub_rate)
 	var android: Dictionary = _with_tool(base, ToolCatalogScript.TOOL_ANDROID)
 	for room: Dictionary in android["rooms"]:
 		room["covered"] = {ToolCatalogScript.TOOL_ANDROID: {"hairs": 20, "surfaces": 2}}
