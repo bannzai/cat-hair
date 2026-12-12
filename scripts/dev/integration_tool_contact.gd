@@ -51,8 +51,10 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 		else:
 			tree._check(hairs.get_child_count() > 0, "%s の先に取れた毛が残る" % tool_id)
 		if tool_id == Catalog.TOOL_PACKING_TAPE:
-			tree._check(not rest.basis.is_equal_approx(main.tools.held_view.get_model().basis),
-				"はがした手首が返り、毛が付いた面を向ける")
+			var eye: Vector3 = main.player.get_camera().global_position
+			var to_eye: Vector3 = hairs.global_position.direction_to(eye)
+			tree._check((-hairs.global_basis.y).dot(to_eye) > 0.5,
+				"はがした後、毛が付いた粘着面はカメラの方を向く")
 			var empty: Dictionary = main.hand.aim_target().duplicate()
 			empty["point"] += Vector3.RIGHT * 100.0
 			var result: Dictionary = main.tools.use_selected_tool_at(empty)

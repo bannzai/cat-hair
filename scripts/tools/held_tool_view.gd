@@ -172,7 +172,7 @@ func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void
 			Tools.TOOL_PACKING_TAPE:
 				hair.landing = Vector3(sin(angle) * 0.028, -0.002, cos(angle) * 0.025)
 				hair.rotation.x = PI
-				hair.scale = Vector3(1.6, 1.0, 0.72)
+				hair.scale = Vector3(2.3, 1.0, 0.72)
 			Tools.TOOL_RUBBER_GLOVE:
 				hair.landing = Vector3(sin(angle) * 0.023, 0.008, -0.009 + cos(angle) * 0.009)
 				hair.scale = Vector3(1.8, 2.0, 0.75)
@@ -214,12 +214,16 @@ func _animate_contact(delta: float) -> void:
 	var rotation: Vector3 = HandToolModelsScript.HELD_ROTATION_DEG
 	var offset: Vector3 = HandToolModelsScript.HELD_OFFSET
 	if _lifted and _tool_id == Tools.TOOL_PACKING_TAPE:
-		rotation += Vector3(-24, 0, 153)
-		offset += Vector3(-0.075, 0.064, 0.065)
+		offset += Vector3(-0.09, 0.075, 0.095)
 	elif _lifted and _tool_id == Tools.TOOL_TWEEZERS:
 		rotation += Vector3(18, -10, -16)
 		offset += Vector3(-0.03, 0.058, 0)
 	var rest: Basis = Basis.from_euler(rotation * PI / 180.0)
+	if _lifted and _tool_id == Tools.TOOL_PACKING_TAPE:
+		# 粘着面は掌の -Y 側。掌の正面をカメラに向け、指先 (-Z) は画面の左上へ向ける
+		var back_of_hand: Vector3 = offset.normalized()
+		var wrist: Vector3 = Vector3(0.52, -1.0, 0.0).slide(back_of_hand).normalized()
+		rest = Basis(back_of_hand.cross(wrist), back_of_hand, wrist)
 	_model.transform = Transform3D(rest, offset)
 	if _reach > 0.0:
 		var side: Vector3 = _camera.global_basis.x.slide(_normal)

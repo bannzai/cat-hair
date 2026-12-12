@@ -84,10 +84,11 @@ static func _build_packing_tape(model: Node3D) -> void:
 	_add_oval(model, "Palm", Vector3.ZERO, Vector3(0.112, 0.06, 0.14), skin)
 	for finger: int in range(4):
 		var length: float = 0.082 - absf(finger - 1.0) * 0.009
-		_add_oval(
-			model, "Finger%d" % finger, Vector3((finger - 1.5) * 0.026, 0, -0.085),
-			Vector3(0.026, 0.032, length), skin
+		var digit: MeshInstance3D = _add_oval(
+			model, "Finger%d" % finger, Vector3((finger - 1.5) * 0.028, 0, -0.085),
+			Vector3(0.024, 0.032, length), skin
 		)
+		digit.rotation.y = (1.5 - finger) * 0.045
 	var thumb: MeshInstance3D = _add_oval(
 		model, "Thumb", Vector3(-0.056, -0.002, -0.02), Vector3(0.033, 0.036, 0.084), skin
 	)
@@ -101,7 +102,10 @@ static func _build_packing_tape(model: Node3D) -> void:
 		)
 		band.rotation.x = PI * 0.5
 		band.scale.z = 0.59
-	_add_box(model, "Adhesive", Vector3(0, -0.031, -0.006), Vector3(0.084, 0.006, 0.086), tape)
+	_add_box(
+		model, "Adhesive", Vector3(0, -0.031, -0.006), Vector3(0.084, 0.006, 0.086),
+		_material(Color(0.48, 0.30, 0.15), 0.62)
+	)
 	_add_contact(model, Vector3(0, -0.036, -0.008))
 
 
