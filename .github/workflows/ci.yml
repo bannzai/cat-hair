@@ -188,6 +188,8 @@ jobs:
         run: make movie GODOT="${{ steps.godot.outputs.godot }}"
       - name: 毛を一度押して取る操作の録画
         run: make movie-pull GODOT="${{ steps.godot.outputs.godot }}"
+      - name: 手元の道具で毛を取る操作の録画
+        run: make movie-tools GODOT="${{ steps.godot.outputs.godot }}"
       - name: Movie of the cleaning robots
         run: make movie-automation GODOT="${{ steps.godot.outputs.godot }}"
       - name: Hair benchmark
@@ -209,6 +211,8 @@ jobs:
             tmp/scenebench.json
             tmp/movie.mp4
             tmp/pull-*.png
+            tmp/tools-*.png
+            tmp/movie-tools.mp4
             tmp/movie-pull.mp4
             tmp/movie-automation.mp4
             tmp/playtest.mp4

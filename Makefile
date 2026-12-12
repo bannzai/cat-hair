@@ -50,7 +50,7 @@ SCENEBENCH_DRAW_BUDGETS ?=
 # scenebench target の屋敷の毛の本数の上書き (未指定時は scripts/data/mansion_tuning.gd の DEFAULT_HAIR_COUNT)
 SCENEBENCH_HAIR_COUNT ?=
 
-.PHONY: import check selfcheck integration failure-path lint check-generated uid uidcheck test verify screenshot movie movie-pull movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web build-all clean
+.PHONY: import check selfcheck integration failure-path lint check-generated uid uidcheck test verify screenshot movie movie-pull movie-tools movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web build-all clean
 
 # ログ・撮影の出力先。.gdignore を置き、撮影した PNG を Godot に import させない
 $(LOG_DIR)/.gdignore:
@@ -205,17 +205,17 @@ movie: import
 	rm -f $(LOG_DIR)/movie.avi
 	bash scripts/ci/check-movie-brightness.sh $(LOG_DIR)/movie.mp4
 
-# 床・上着・ソファの毛をクリックする前後を録画し、対応するフレームを動画から切り出す。
-movie-pull: import
-	rm -f $(LOG_DIR)/movie-pull.avi $(LOG_DIR)/movie-pull.mp4 $(LOG_DIR)/pull-*.png
-	"$(GODOT)" $(ENGINE_LOG) --path . $(WINDOWED_FLAGS) --write-movie $(LOG_DIR)/movie-pull.avi --fixed-fps $(MOVIE_FPS) --quit-after $$((30 * $(MOVIE_FPS))) --script res://scripts/dev/pull_movie.gd > $(LOG_DIR)/movie-pull.log 2>&1
-	grep -q '^pull movie OK$$' $(LOG_DIR)/movie-pull.log
-	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/movie-pull.log
-	ffmpeg -loglevel error -y -i $(LOG_DIR)/movie-pull.avi -c:v libx264 -pix_fmt yuv420p $(LOG_DIR)/movie-pull.mp4
-	rm -f $(LOG_DIR)/movie-pull.avi
-	bash scripts/ci/check-movie-brightness.sh $(LOG_DIR)/movie-pull.mp4
-	awk '/^PULL_FRAME / {print $$2, $$3}' $(LOG_DIR)/movie-pull.log | while read -r stage frame; do \
-		ffmpeg -nostdin -loglevel error -y -i $(LOG_DIR)/movie-pull.mp4 -vf "select=eq(n\,$$frame)" -frames:v 1 $(LOG_DIR)/pull-$$stage.png && test -s $(LOG_DIR)/pull-$$stage.png || exit 1; \
+# 床・上着・ソファの毛をクリックする前後、または手元の道具を使う前・途中・直後を録画し、対応するフレームを動画から切り出す。
+movie-pull movie-tools: import
+	rm -f $(LOG_DIR)/$@.avi $(LOG_DIR)/$@.mp4 $(LOG_DIR)/$(patsubst movie-%,%,$@)-*.png
+	"$(GODOT)" $(ENGINE_LOG) --path . $(WINDOWED_FLAGS) --write-movie $(LOG_DIR)/$@.avi --fixed-fps $(MOVIE_FPS) --quit-after $$((30 * $(MOVIE_FPS))) --script res://scripts/dev/pull_movie.gd $(if $(filter movie-tools,$@),-- --tools --room-count=1 --hair-count=15000) > $(LOG_DIR)/$@.log 2>&1
+	grep -q '^$(patsubst movie-%,%,$@) movie OK$$' $(LOG_DIR)/$@.log
+	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/$@.log
+	ffmpeg -loglevel error -y -i $(LOG_DIR)/$@.avi -c:v libx264 -pix_fmt yuv420p $(LOG_DIR)/$@.mp4
+	rm -f $(LOG_DIR)/$@.avi
+	bash scripts/ci/check-movie-brightness.sh $(LOG_DIR)/$@.mp4
+	awk '/^PULL_FRAME / {print $$2, $$3}' $(LOG_DIR)/$@.log | while read -r stage frame; do \
+		ffmpeg -nostdin -loglevel error -y -i $(LOG_DIR)/$@.mp4 -vf "select=eq(n\,$$frame)" -frames:v 1 $(LOG_DIR)/$(patsubst movie-%,%,$@)-$$stage.png && test -s $(LOG_DIR)/$(patsubst movie-%,%,$@)-$$stage.png || exit 1; \
 	done
 
 # 屋敷に入って掃除ロボットを置き、猫と掃除ロボットの時計を速めて、掃除ロボットが毛を取って残り本数が減る様子を
@@ -326,8 +326,8 @@ build-all: build-macos build-windows build-linux
 # ディレクトリごとや *.log をまとめては消さない)。ログは target ごとの <target>.log と、ENGINE_LOG の <target>.godot.log
 clean:
 	rm -rf build
-	rm -f $(foreach target,import check selfcheck integration integration-cmdline uidcheck failure-path bot-play-failure-path simulate-failure-path simulate-json-failure-path hairbench-failure-path hairbench-json-failure-path screenshot movie movie-pull movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web,$(LOG_DIR)/$(target).log $(LOG_DIR)/$(target).godot.log)
-	rm -f $(LOG_DIR)/screenshot-*.png $(LOG_DIR)/hairbench-*.png $(LOG_DIR)/hairbench.json $(LOG_DIR)/scenebench-*.png $(LOG_DIR)/scenebench.json $(LOG_DIR)/movie.avi $(LOG_DIR)/movie.mp4 $(LOG_DIR)/movie-automation.avi $(LOG_DIR)/movie-automation.mp4
+	rm -f $(foreach target,import check selfcheck integration integration-cmdline uidcheck failure-path bot-play-failure-path simulate-failure-path simulate-json-failure-path hairbench-failure-path hairbench-json-failure-path screenshot movie movie-pull movie-tools movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web,$(LOG_DIR)/$(target).log $(LOG_DIR)/$(target).godot.log)
+	rm -f $(LOG_DIR)/screenshot-*.png $(LOG_DIR)/hairbench-*.png $(LOG_DIR)/hairbench.json $(LOG_DIR)/scenebench-*.png $(LOG_DIR)/scenebench.json $(LOG_DIR)/movie.avi $(LOG_DIR)/movie.mp4 $(LOG_DIR)/movie-tools.mp4 $(LOG_DIR)/movie-tools.avi $(LOG_DIR)/tools-*.png $(LOG_DIR)/movie-automation.avi $(LOG_DIR)/movie-automation.mp4
 	rm -f $(LOG_DIR)/movie-pull.avi $(LOG_DIR)/movie-pull.mp4 $(LOG_DIR)/pull-*.png
 	rm -f $(LOG_DIR)/simulate.json $(LOG_DIR)/simulate-fail.json $(LOG_DIR)/playtest.avi $(LOG_DIR)/playtest.mp4
 

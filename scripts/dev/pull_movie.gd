@@ -40,13 +40,12 @@ func _run() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	await process_frame
 	await process_frame
-	var ok: bool = true
-	for surface: StringName in [MansionLayout.SURFACE_FLOOR, MansionLayout.SURFACE_SUIT,
-			MansionLayout.SURFACE_SOFA]:
-		if not await _record_surface(main, surface):
-			push_error("最初の部屋の %s の操作を録画できない" % surface)
-			ok = false
-			break
+	var tools_movie: bool = OS.get_cmdline_user_args().has("--tools")
+	var ok: bool
+	if tools_movie:
+		ok = await preload("res://scripts/dev/tool_movie.gd").record(self, main, _mouse_button)
+	else:
+		ok = await _record_surfaces(main)
 	_mouse_button(false)
 	Input.action_release("move_forward")
 	audio.manager.stop_all()
@@ -55,8 +54,18 @@ func _run() -> void:
 	main.free()
 	SaveStorageScript.delete_save_file(SAVE_PATH)
 	if ok:
-		print("pull movie OK")
+		print("tools movie OK" if tools_movie else "pull movie OK")
 	quit(0 if ok else 1)
+
+
+## 面ごとに歩き、クリックで毛が取れたことを録画する
+func _record_surfaces(main: Node3D) -> bool:
+	for surface: StringName in [MansionLayout.SURFACE_FLOOR, MansionLayout.SURFACE_SUIT,
+			MansionLayout.SURFACE_SOFA]:
+		if not await _record_surface(main, surface):
+			push_error("最初の部屋の %s の操作を録画できない" % surface)
+			return false
+	return true
 
 
 ## 本物の照準とクリックで毛が取れた前後を撮り、対応するコマの番号を残す。歩いた後の照準が別の面 (毛の近くの物の
