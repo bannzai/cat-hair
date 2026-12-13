@@ -114,6 +114,14 @@ static func _build_gauge_cluster(body: StandardMaterial3D, accent: StandardMater
 		face_instance.rotation_degrees = Vector3(90.0, 0.0, 0.0)
 		var bezel: MeshInstance3D = _add_mesh(dial, "Bezel", bezel_mesh, Vector3.ZERO, accent)
 		bezel.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+		# 針先を囲む半周に目盛りを置き、運転席から針の傾きを読める間隔を空ける。
+		for index: int in range(9):
+			var angle: float = (index - 4) * PI / 8.0
+			var tick: MeshInstance3D = _add_box(
+				dial, "Tick%d" % index, Vector3.UP.rotated(Vector3.BACK, angle) * 0.05
+				+ Vector3.BACK * 0.006, Vector3(0.003, 0.009, 0.001), body
+			)
+			tick.rotation.z = angle
 		var needle_pivot: Node3D = Node3D.new()
 		needle_pivot.name = "NeedlePivot"
 		needle_pivot.rotation = Vector3(0.0, 0.0, dial_def[2])

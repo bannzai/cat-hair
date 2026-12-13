@@ -78,10 +78,7 @@ const DAYLIGHT_RANGE_RATIO: float = 1.6
 const DAYLIGHT_SPOT_ANGLE_DEG: float = 55.0
 ## 窓から差す光を下へ傾ける角度 (rad)。昼過ぎの日差しが床に斜めに落ちる角度 (約 35 度)
 const DAYLIGHT_TILT_RAD: float = 0.6
-## 窓の外の景色の絵を光らせる強さ。ACES の色調は結果を tonemap_white (既定 1.0) の色調の値で割る
-## (Godot 4.7.2 の servers/rendering/renderer_rd/shaders/effects/tonemap.glsl の tonemap_aces) ため、
-## 1.0 以上の明るさは白になる。いちばん明るい地平の空 (線形の青 0.85) に露出 (PROTOTYPE_EXPOSURE) を掛けても 1 を下回り、空の青と木立・芝生の暗さの差が残る値
-## (変更前の 2.2 では窓の外が一様な白に飛んだ。issue #180 の変更前の撮影)
+## 木立と空の明暗を残し、空の青が白く飛ばないようにする発光の強さ
 const WINDOW_VIEW_ENERGY: float = 0.75
 ## 試作の部屋の環境光の強さ。既定 (main.tscn の WorldEnvironment) より下げ、窓と灯りの影が見える値 (CI の撮影で影が見えることを目視した)
 const PROTOTYPE_AMBIENT_ENERGY: float = 0.45
@@ -322,6 +319,9 @@ static func build_prototype_environment(base: Environment) -> Environment:
 	environment.ambient_light_energy = PROTOTYPE_AMBIENT_ENERGY
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.tonemap_exposure = PROTOTYPE_EXPOSURE
+	# 日なたの猫とソファの白に階調を残す。写実寄りの照明向けに推奨される下限を使う。
+	# https://docs.godotengine.org/en/stable/classes/class_environment.html#class-environment-property-tonemap-white
+	environment.tonemap_white = 6.0
 	environment.ssao_enabled = true
 	environment.ssao_intensity = PROTOTYPE_SSAO_INTENSITY
 	return environment

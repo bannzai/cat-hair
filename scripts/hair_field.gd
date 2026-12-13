@@ -781,6 +781,11 @@ func _prepare_shared_resources(total: int) -> void:
 		_hair_aabb = compute_mesh_aabb(_hair_mesh)
 	if _hair_material == null:
 		_hair_material = HairLook.build_material()
+		# 窓下では縮小した毛束を画素ごとに抜くと点だけが残る。屋敷に置く毛は床と混ぜて毛先まで線をつなぎ、
+		# 縁の光を毛色に寄せて、黒や三毛が木目の反射と同じ白に見えるのを抑える。
+		_hair_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_hair_material.rim = 0.25
+		_hair_material.rim_tint = 0.8
 	_id_to_surface.resize(total)
 	_id_to_slot.resize(total)
 	_id_generation.resize(total)

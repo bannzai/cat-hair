@@ -936,4 +936,3 @@ func _rare_count(stocks: Array[HairStock]) -> int:
 			total += stock.count
 	return total
 
-

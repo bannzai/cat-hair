@@ -50,14 +50,12 @@ static func build_material() -> StandardMaterial3D:
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.metallic = 0.0
 	# 細い毛は光を透かして縁が明るく見えるため、縁を明るくして柔らかさを出し、艶を少し上げる。
-	# 縁の光は視線が面をかすめるほど強く、毛束の法線は真上のため、遠くの床の毛ほど色に依らず明るい点になる。
-	# rim 0.5 (Godot の既定 1.0 の半分) では窓下や巾木の際の毛が木目の照り返しと同じ明るい点に見えたため
-	# (issue #180 の変更前の撮影 screenshot-held-packing_tape-selected)、0.25 に下げて黒・三毛の毛の色を残す。
-	# rim_tint 0.8 は既定 0.5 より縁の光を毛の色に寄せる側
+	# rim 0.5 は Godot の既定 1.0 の半分で、縁の光で毛の色が白く飛ばないよう抑えた。rim_tint 0.6 は既定 0.5 より
+	# 縁の光を毛の色に寄せる側。どちらも仮の値で、CI の撮影で白飛びが無いことを見た (値を振って比べてはいない)
 	material.roughness = 0.6
 	material.rim_enabled = true
-	material.rim = 0.25
-	material.rim_tint = 0.8
+	material.rim = 0.5
+	material.rim_tint = 0.6
 	material.albedo_texture = preload("res://assets/textures/hair_wisp_card.png")
 	# 毛の無い透明な所を、画素ごとに乱数の閾値で抜く。決まった閾値で抜く方式 (alpha scissor 0.35) では、遠くで
 	# 縮小した絵の細い毛の不透明度が閾値を下回り、ソファの座面の毛がほぼ消えた (余った Mac の hairbench で、

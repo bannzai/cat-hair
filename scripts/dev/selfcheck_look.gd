@@ -79,7 +79,8 @@ func _check_prototype_environment() -> void:
 			prototype.ambient_light_energy, LookPrototypeRoomScript.PROTOTYPE_AMBIENT_ENERGY
 		)
 		and prototype.ssao_enabled
-		and prototype.tonemap_mode == Environment.TONE_MAPPER_ACES,
+		and prototype.tonemap_mode == Environment.TONE_MAPPER_ACES
+		and prototype.tonemap_white > prototype.tonemap_exposure,
 		"試作の環境は既定の環境の写しで、環境光を下げ、家具の陰と ACES の色調を持つ",
 	)
 	_check(
@@ -375,9 +376,11 @@ func _check_window_view() -> void:
 		)
 	look_room.free()
 
+	if glass_material == null or glass_material.emission_texture == null:
+		return
 	var view: Image = LookPrototypeRoomScript.make_outdoor_image()
 	var gain: float = (
-		LookPrototypeRoomScript.WINDOW_VIEW_ENERGY * LookPrototypeRoomScript.PROTOTYPE_EXPOSURE
+		glass_material.emission_energy_multiplier * LookPrototypeRoomScript.PROTOTYPE_EXPOSURE
 	)
 	var brightest: float = 0.0
 	for y: int in range(view.get_height()):
@@ -385,7 +388,7 @@ func _check_window_view() -> void:
 			var linear: Color = view.get_pixel(x, y).srgb_to_linear()
 			brightest = maxf(brightest, maxf(linear.r, maxf(linear.g, linear.b)) * gain)
 	_check(
-		brightest < 1.0,
+		brightest > 0.0 and brightest < 1.0,
 		"窓の外の景色のいちばん明るい所も、光らせる強さと露出を掛けて 1 未満で、ACES の色調で白く飛ばない (%.2f)"
 		% brightest,
 	)

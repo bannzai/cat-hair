@@ -38,6 +38,7 @@ func _check_cockpit_model() -> void:
 		if (
 			dial == null or dial.get_node_or_null("Face") == null
 			or dial.get_node_or_null("Bezel") == null
+			or dial.get_node_or_null("Tick0") == null or dial.get_node_or_null("Tick8") == null
 			or pivot == null or pivot.get_node_or_null("Needle") == null
 		):
 			dials_ok = false
@@ -46,7 +47,7 @@ func _check_cockpit_model() -> void:
 	_check(
 		dials_ok and needle_angles.size() == 2
 		and not is_equal_approx(needle_angles[0], needle_angles[1]),
-		"運転席の計器は文字盤・縁・針のある丸い計器 2 つで、針の向きが違う",
+		"運転席の計器は文字盤・目盛り・縁・針のある丸い計器 2 つで、針の向きが違う",
 	)
 	var display: MeshInstance3D = cockpit.get_node_or_null("Gauge/Display") as MeshInstance3D
 	_check(
