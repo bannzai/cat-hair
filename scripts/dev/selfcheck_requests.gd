@@ -295,12 +295,15 @@ func _check_found_item_flow_in_game_state() -> void:
 	_set_surface_count(surface, initial)
 	state.requests.after_hairs_removed()
 	_check(item.condition == FoundItemProgress.Condition.FOUND, "猫がまた毛を落として面の毛が増えても、出てきた探し物は埋もれ直さない")
-	var other_room: StringName = &""
-	for room: MansionLayout.RoomDef in state.current_layout.rooms:
-		if room.room_id != spot.room_id:
-			other_room = room.room_id
 	_check(
-		state.requests.return_item(spot.found_item_id, spot.room_id) == 0,
+		state.current_layout.found_item_spots.all(
+			func(each: MansionLayout.FoundItemSpotDef) -> bool:
+				return each.owner_room_id != each.room_id and not each.owner_room_id.is_empty()
+		),
+		"探し物の持ち主は、埋まっている部屋と別の部屋の住人 (取ったその場で返し終わらない)",
+	)
+	_check(
+		state.requests.return_item(spot.found_item_id, spot.owner_room_id) == 0,
 		"見つけただけで取っていない探し物は返せない",
 	)
 	var reach: Array[StringName] = state.requests.items_in_reach(spot.position, 0.05)
@@ -317,28 +320,28 @@ func _check_found_item_flow_in_game_state() -> void:
 	var money_before: int = state.get_money()
 	_check(
 		item.condition == FoundItemProgress.Condition.CLEAN
-		and state.requests.return_item(spot.found_item_id, other_room) == 0
+		and state.requests.return_item(spot.found_item_id, spot.room_id) == 0
 		and state.get_money() == money_before,
-		"合う道具で取るときれいになり、持ち主でない部屋では返せない",
+		"合う道具で取るときれいになり、持ち主でない部屋 (埋まっていた部屋) では返せない",
 	)
-	var paid: int = state.requests.return_item(spot.found_item_id, spot.room_id)
+	var paid: int = state.requests.return_item(spot.found_item_id, spot.owner_room_id)
 	_check(
 		paid == RequestRulesScript.REWARD_CLEAN and state.get_money() == money_before
-		and state.requests.pending_reward(spot.room_id) == paid
-		and item.is_returned and state.requests.return_item(spot.found_item_id, spot.room_id) == 0
+		and state.requests.pending_reward(spot.owner_room_id) == paid
+		and item.is_returned and state.requests.return_item(spot.found_item_id, spot.owner_room_id) == 0
 		and state.requests.remaining_item_count() == state.current_layout.found_item_spots.size() - 1,
 		"きれいな探し物を持ち主の部屋で返すと、お礼 %d 円が次の掃除代に上乗せされ、残りが 1 件減り、2 度は返せない"
 		% paid,
 	)
 	var added: int = reward_in_next_payment(state)
 	_check(
-		added == paid and state.requests.pending_reward(spot.room_id) == 0,
+		added == paid and state.requests.pending_reward(spot.owner_room_id) == 0,
 		"次の掃除代でお礼 %d 円が所持金に入り、上乗せが消える (実際: %d 円)" % [paid, added],
 	)
 	var second: MansionLayout.FoundItemSpotDef = state.current_layout.found_item_spots[1]
 	var second_ids: Array[StringName] = [second.found_item_id]
 	state.requests.apply_tool(ToolCatalogScript.TOOL_VACUUM, second_ids)
-	var damaged_paid: int = state.requests.return_item(second.found_item_id, second.room_id)
+	var damaged_paid: int = state.requests.return_item(second.found_item_id, second.owner_room_id)
 	_check(
 		state.requests.find_item(second.found_item_id).condition == FoundItemProgress.Condition.DAMAGED
 		and damaged_paid == RequestRulesScript.REWARD_DAMAGED and damaged_paid < paid,
@@ -479,12 +482,12 @@ func _check_runaway_cat() -> void:
 		"逃げ出す前の猫は抱えられない",
 	)
 	state.advance_time(RequestRulesScript.RUNAWAY_START_SECONDS)
-	var escaped_events: Array = events.filter(
-		func(event: Dictionary) -> bool: return event["kind"] == RequestStateScript.EVENT_CAT_ESCAPED
-	)
 	_check(
 		state.requests.runaway_status() == &"escaped" and state.requests.is_cat_away(cat_id)
-		and escaped_events.size() == 1,
+		and events.filter(
+			func(event: Dictionary) -> bool:
+				return event["kind"] == RequestStateScript.EVENT_CAT_ESCAPED
+		).size() == 1,
 		"遊んだ時間が %.0f 秒になると猫が逃げ、知らせる" % RequestRulesScript.RUNAWAY_START_SECONDS,
 	)
 	# 面の毛の上限で落とせない状態を除くため、全部の面を空にしてから時計を進める
@@ -760,11 +763,15 @@ func _check_runaway_timing_and_reset() -> void:
 
 ## 一覧の行と知らせの文言が、探し物・スーツ・猫の状態ごとに分かれるか。抱えられる距離の境目
 func _check_texts() -> void:
-	var layout: MansionLayout = _fixed_layout([[&"room_a", 0, 0, false, false, false, false]])
+	var layout: MansionLayout = _fixed_layout([
+		[&"room_a", 0, 0, false, true, false, false], [&"room_b", 1, 0, true, false, false, false],
+	])
 	layout.rooms[0].display_name = "玄関"
+	layout.rooms[1].display_name = "居間"
 	var spot: MansionLayout.FoundItemSpotDef = MansionLayout.FoundItemSpotDef.new()
 	spot.found_item_id = &"found_item_0"
 	spot.room_id = &"room_a"
+	spot.owner_room_id = &"room_b"
 	var item: FoundItemProgress = FoundItemProgressScript.new()
 	var item_texts: Array[String] = []
 	for condition: FoundItemProgress.Condition in [
@@ -776,10 +783,11 @@ func _check_texts() -> void:
 	item.is_returned = true
 	item_texts.append(RequestListPanelScript._item_text(spot, item, layout))
 	_check(
-		item_texts[0].contains("埋もれている") and item_texts[1].contains("ピンセットで丁寧に取る")
+		item_texts[0].contains("玄関の毛の山に埋もれている")
+		and item_texts[1].contains("玄関で見つけた: ピンセットで丁寧に取る")
 		and item_texts[2].contains("きれいに取った") and item_texts[3].contains("傷めて取った")
 		and item_texts[4].contains("返した (お礼 %d 円)" % RequestRulesScript.REWARD_DAMAGED)
-		and item_texts[0].begins_with("・懐中時計 (玄関の住人)"),
+		and item_texts[0].begins_with("・懐中時計 (居間の住人)"),
 		"一覧の探し物の行は、埋もれた・見つけた・きれい・傷んだ・返したで文言が分かれる (実際: %s)"
 		% str(item_texts),
 	)
@@ -805,7 +813,7 @@ func _check_texts() -> void:
 	var notices: Array[String] = [
 		RequestControllerScript.notice_text({
 			"kind": RequestStateScript.EVENT_TAKEN, "found_item_id": &"found_item_0",
-			"condition": FoundItemProgress.Condition.DAMAGED,
+			"condition": FoundItemProgress.Condition.DAMAGED, "owner_room_name": "居間",
 		}),
 		RequestControllerScript.notice_text(
 			{"kind": RequestStateScript.EVENT_SUIT_CLEARED, "reward": 150}
@@ -815,7 +823,7 @@ func _check_texts() -> void:
 		RequestControllerScript.notice_text({"kind": &"unknown"}),
 	]
 	_check(
-		notices[0] == "懐中時計を傷めて取った"
+		notices[0] == "懐中時計を傷めて取った: 居間の住人に返す"
 		and notices[1] == "黒いスーツの毛を取り切った: 次の掃除代に +150 円"
 		and notices[2].ends_with("毛の跡をたどって探す") and notices[3].ends_with("持ち主の部屋に届ける")
 		and notices[4].is_empty(),
@@ -828,6 +836,16 @@ func _check_texts() -> void:
 		and HudNotices.room_status_text("玄関", 0.5, 13, 250) == plain_status + "   次はお礼 +250 円",
 		"部屋に入った時の住人の様子は、上乗せするお礼がある時だけ次のお礼を添える (実際: %s)" % plain_status,
 	)
+	var hud_notices: HudNotices = HudNotices.new()
+	hud_notices.show_request_notice("知らせ")
+	hud_notices._process(HudNotices.REQUEST_NOTICE_SECONDS - 0.1)
+	var shown_until_end: bool = hud_notices.request_label.visible
+	hud_notices._process(0.2)
+	_check(
+		shown_until_end and not hud_notices.request_label.visible,
+		"依頼の知らせは %.0f 秒の直前まで出ていて、過ぎると消える" % HudNotices.REQUEST_NOTICE_SECONDS,
+	)
+	hud_notices.free()
 	var carry_range: float = RequestControllerScript.CARRY_RANGE_M
 	_check(
 		RequestControllerScript.can_carry(Vector3(carry_range - 0.01, 5.0, 0.0), Vector3.ZERO)

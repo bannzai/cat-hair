@@ -6,6 +6,8 @@ extends RefCounted
 const RequestRulesScript := preload("res://scripts/requests/request_rules.gd")
 ## 探し物の状態の型 (Condition の定数)
 const FoundItemProgressScript := preload("res://scripts/data/found_item_progress.gd")
+## 掃除ロボットの決まり (部屋の id から部屋を引く)
+const RobotRulesScript := preload("res://scripts/automation/robot_rules.gd")
 ## 屋敷ビルダー (部屋の住人の id)
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
 
@@ -123,7 +125,14 @@ func apply_tool(tool_id: StringName, found_item_ids: Array[StringName]) -> Array
 			continue
 		item.condition = after
 		changed.append(found_item_id)
-		_emit({"kind": EVENT_TAKEN, "found_item_id": found_item_id, "condition": after})
+		_emit({
+			"kind": EVENT_TAKEN,
+			"found_item_id": found_item_id,
+			"condition": after,
+			"owner_room_name": RobotRulesScript.find_room(
+				_game_state.current_layout, find_spot(found_item_id).owner_room_id
+			).display_name,
+		})
 	return changed
 
 
@@ -156,7 +165,7 @@ func items_on_surfaces(surface_ids: Array) -> Array[StringName]:
 func return_item(found_item_id: StringName, room_id: StringName) -> int:
 	var item: FoundItemProgress = find_item(found_item_id)
 	var spot: MansionLayout.FoundItemSpotDef = find_spot(found_item_id)
-	if item == null or spot == null or item.is_returned or spot.room_id != room_id:
+	if item == null or spot == null or item.is_returned or spot.owner_room_id != room_id:
 		return 0
 	var reward_amount: int = RequestRulesScript.reward(item.condition)
 	if reward_amount <= 0:

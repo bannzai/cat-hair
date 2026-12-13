@@ -69,15 +69,18 @@ static func _item_text(
 	spot: MansionLayout.FoundItemSpotDef, item: FoundItemProgress, layout: MansionLayout
 ) -> String:
 	var kind: Dictionary = RequestRulesScript.kind_for_item_id(spot.found_item_id)
-	var state_text: String = "毛の山に埋もれている (面の毛が半分になると出てくる)"
+	var state_text: String = "%sの毛の山に埋もれている (面の毛が半分になると出てくる)" % (
+		_room_name(layout, spot.room_id)
+	)
 	if item != null and item.is_returned:
 		state_text = "返した (お礼 %d 円)" % RequestRulesScript.reward(item.condition)
 	elif item != null:
 		match item.condition:
 			FoundItemProgressScript.Condition.FOUND:
-				state_text = "見つけた: %sで丁寧に取る" % (
-					ToolCatalogScript.find_tool(kind["match_tool"]).get("name", "")
-				)
+				state_text = "%sで見つけた: %sで丁寧に取る" % [
+					_room_name(layout, spot.room_id),
+					ToolCatalogScript.find_tool(kind["match_tool"]).get("name", ""),
+				]
 			FoundItemProgressScript.Condition.CLEAN:
 				state_text = "きれいに取った: 持ち主の部屋で返す (お礼 %d 円)" % (
 					RequestRulesScript.REWARD_CLEAN
@@ -86,7 +89,7 @@ static func _item_text(
 				state_text = "傷めて取った: 持ち主の部屋で返す (お礼 %d 円)" % (
 					RequestRulesScript.REWARD_DAMAGED
 				)
-	return "・%s (%sの住人): %s" % [kind["name"], _room_name(layout, spot.room_id), state_text]
+	return "・%s (%sの住人): %s" % [kind["name"], _room_name(layout, spot.owner_room_id), state_text]
 
 
 ## 黒いスーツの服の毛の依頼 1 件の行の文言 (suit は RequestState.suit_requests の要素)

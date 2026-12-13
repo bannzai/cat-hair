@@ -647,6 +647,12 @@ static func _build_found_item_spots(layout: MansionLayout, tuning: MansionTuning
 		candidate_surfaces.append(layout.find_surface(object_surface_id(obj.object_id)))
 	if candidate_surfaces.is_empty():
 		candidate_surfaces = layout.surfaces
+	# 持ち主は、埋める部屋の次の部屋の住人にする。埋めた部屋の住人にすると、取ったその場で返し終わり、返しに歩くことが無い
+	var owner_room_ids: Dictionary = {}
+	for room_idx: int in range(layout.rooms.size()):
+		owner_room_ids[layout.rooms[room_idx].room_id] = (
+			layout.rooms[(room_idx + 1) % layout.rooms.size()].room_id
+		)
 
 	for spot_idx: int in range(tuning.found_item_count):
 		var surface: MansionLayout.SurfaceDef = (
@@ -655,6 +661,7 @@ static func _build_found_item_spots(layout: MansionLayout, tuning: MansionTuning
 		var spot: MansionLayout.FoundItemSpotDef = MansionLayoutScript.FoundItemSpotDef.new()
 		spot.found_item_id = StringName("found_item_%d" % spot_idx)
 		spot.room_id = surface.room_id
+		spot.owner_room_id = owner_room_ids[surface.room_id]
 		spot.surface_id = surface.surface_id
 		var angle_rad: float = float(spot_idx) * GOLDEN_ANGLE_RAD
 		var radius_scale: float = (

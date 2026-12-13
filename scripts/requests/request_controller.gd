@@ -220,6 +220,11 @@ func get_trail_state() -> Dictionary:
 	return {"count": _trail_root.get_child_count(), "visible": _trail_root.visible}
 
 
+## 毛の跡の毛の塊のノード (検証用)
+func get_trail_clumps() -> Array[Node]:
+	return _trail_root.get_children() if _trail_root != null else []
+
+
 ## プレイヤーが足元 player_position にいる時の操作を行う: 隠れている逃げた猫に近ければ抱え、持ち主の部屋にいれば
 ## 抱えた猫を届け、その部屋の住人の取った探し物を返す。プレイ中に毎フレーム呼ぶ
 func interact_at(player_position: Vector3) -> void:
@@ -235,7 +240,7 @@ func interact_at(player_position: Vector3) -> void:
 		return
 	requests.deliver_runaway_cat(room.room_id)
 	for spot: MansionLayout.FoundItemSpotDef in layout.found_item_spots:
-		if spot.room_id == room.room_id:
+		if spot.owner_room_id == room.room_id:
 			requests.return_item(spot.found_item_id, room.room_id)
 
 
@@ -322,9 +327,9 @@ static func _add_quad(tool: SurfaceTool, corners: Array[Vector3], color: Color) 
 ## 毛の跡の塊の芯の表面の点。向き angle、中心から縁までの割合 from_center (1 より外は床の上) の所の、塊の中の座標
 static func _trail_surface(angle: float, from_center: float) -> Vector3:
 	# 周期の違う 2 つの波を足し、丸い円盤に見えない不揃いな縁にする (1 周で元に戻るよう、波の数は整数)
-	var outline: float = 1.0 + 0.1 * sin(angle * 3.0 + 0.7) + 0.05 * sin(angle * 7.0 + 2.0)
 	return (
-		Vector3.RIGHT.rotated(Vector3.UP, angle) * from_center * outline * TRAIL_CLUMP_RADIUS_M
+		Vector3.RIGHT.rotated(Vector3.UP, angle) * from_center * TRAIL_CLUMP_RADIUS_M
+		* (1.0 + 0.1 * sin(angle * 3.0 + 0.7) + 0.05 * sin(angle * 7.0 + 2.0))
 		+ Vector3.UP * maxf(0.0, 1.0 - from_center * from_center) * TRAIL_CLUMP_HEIGHT_M
 	)
 
@@ -375,9 +380,10 @@ static func notice_text(event: Dictionary) -> String:
 				kind["name"], ToolCatalogScript.find_tool(kind["match_tool"]).get("name", "")
 			]
 		RequestStateScript.EVENT_TAKEN:
-			return "%sを%s取った" % [
+			return "%sを%s取った: %sの住人に返す" % [
 				RequestRulesScript.kind_for_item_id(event["found_item_id"])["name"],
 				"きれいに" if event["condition"] == FoundItemProgressScript.Condition.CLEAN else "傷めて",
+				event["owner_room_name"],
 			]
 		RequestStateScript.EVENT_RETURNED:
 			return "%sを返した: 次の掃除代にお礼 +%d 円" % [

@@ -15,12 +15,16 @@ const GameStateScript := preload("res://scripts/state/game_state.gd")
 const SelfcheckRequestsScript := preload("res://scripts/dev/selfcheck_requests.gd")
 ## 屋敷ビルダー (住人の id)
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
+## 毛を描くノード (描く本数の上限の既定値)
+const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 検証の間だけ屋敷を組み直す毛の本数。手でつまむ回数を少なくし、探し物の面の毛を短い時間で半分にできて、物の面のどれにも
 ## 毛が付く本数 (面は物 1 つに 5〜9 枚あり、600 本では毛の無い面ができて、埋めた探し物が最初から出てくる)
 const FEW_HAIR_COUNT: int = 6000
 ## 粘着ローラーの 1 回で毛が取れることを確かめる時の毛の本数。FEW_HAIR_COUNT では面の毛がまばらで、ローラーの範囲に 1 本も
 ## 入らない所があるため、10 倍にして範囲に何本も入るようにする
 const DENSE_HAIR_COUNT: int = FEW_HAIR_COUNT * 10
+## 床の毛を層の面にする時の、描く毛の本数の上限。DENSE_HAIR_COUNT の 1/10 にし、残りが埋もれた毛になって層ができるようにする
+const LAYER_DRAW_BUDGET: int = DENSE_HAIR_COUNT / 10
 ## 取りこぼしのある道具を、1 本以上取れるまでかける回数の上限 (粘着ローラーは取りこぼすより取れることが多く、
 ## この回数続けて 1 本も取れないのは、狙う所に毛が無い時だけ)
 const SAME_USE_MAX_ATTEMPTS: int = 10
@@ -49,6 +53,8 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_room_tool_damages(main, game_state)
 	await suite._verify_android_cleans_items(main, game_state)
 	await suite._verify_same_use_reveal(main, game_state)
+	await suite._verify_heights_on_floor_hair(main, game_state)
+	await suite._verify_hidden_during_comparison(main, game_state)
 	await suite._verify_runaway_cat(main, game_state)
 	main.tools.allow_uncaptured_use = false
 	main.tools.select_tool(ToolCatalogScript.TOOL_HAND)
@@ -94,6 +100,14 @@ func _verify_request_list_screen(main: Node3D, game_state: Node) -> void:
 		not panel.visible and main.player.controls_enabled and main.tools.enabled,
 		"J キーをもう一度押すと依頼の一覧が閉じ、操作が戻る",
 	)
+	await _checker._press_physical_key(KEY_J)
+	var opened_again: bool = panel.visible
+	(panel.find_child("CloseButton", true, false) as Button).pressed.emit()
+	await _checker.process_frame
+	_check(
+		opened_again and not panel.visible and main.player.controls_enabled,
+		"依頼の一覧は「閉じる」ボタンでも閉じ、操作が戻る",
+	)
 	main.open_tool_shop()
 	await _checker._press_physical_key(KEY_J)
 	var opened_over_shop: bool = panel.visible
@@ -120,8 +134,8 @@ func _verify_find_take_and_return(main: Node3D, game_state: Node) -> void:
 		"面の毛を手でつまんで半分にすると、%s が毛の上に出てきて知らせが出る (実際: %s)"
 		% [kind["name"], main.notices.request_label.text],
 	)
-	# 持ち主の部屋に立ったまま取ると、取った直後に返してしまうため、別の部屋に立ってから道具をかける
-	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
+	# 普通に遊ぶ時と同じに、埋まっている部屋に立って道具をかける
+	await _stand_in_room(main, spot.room_id)
 	var match_tool: StringName = kind["match_tool"]
 	# 合う道具と掃除機を両方買っても足りなくならない額 (ToolCatalog の値段より十分大きい)
 	game_state.save_data.building_progress.money = 100000
@@ -131,24 +145,26 @@ func _verify_find_take_and_return(main: Node3D, game_state: Node) -> void:
 	await _checker.process_frame
 	_check(
 		bool(result["used"]) and item.condition == FoundItemProgressScript.Condition.CLEAN
-		and not item_node.visible and popups.has("%sをきれいに取った" % kind["name"]),
+		and not item_node.visible and popups.any(
+			func(text: String) -> bool: return text.begins_with("%sをきれいに取った: " % kind["name"])
+		),
 		"合う道具 (%s) で探し物をかけるときれいに取れ、屋敷から消える (実際: 状態 %d・%s)"
 		% [ToolCatalogScript.find_tool(match_tool)["name"], item.condition, str(result)],
 	)
-	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
-	_check(not item.is_returned, "持ち主でない部屋に入っても探し物は返さない")
 	await _stand_in_room(main, spot.room_id)
+	_check(not item.is_returned, "取った部屋に居続けても、持ち主の部屋に入るまで探し物は返さない")
+	await _stand_in_room(main, spot.owner_room_id)
 	main.requests.toggle_panel()
 	var rows: PackedStringArray = main.requests.panel.get_row_texts()
 	var summary: String = main.requests.panel.get_summary_text()
 	main.requests.toggle_panel()
-	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
 	await _stand_in_room(main, spot.room_id)
+	await _stand_in_room(main, spot.owner_room_id)
 	var status_with_reward: String = main.notices.room_status_label.text
 	var money_before: int = game_state.get_money()
 	var added: int = SelfcheckRequestsScript.reward_in_next_payment(game_state)
-	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
 	await _stand_in_room(main, spot.room_id)
+	await _stand_in_room(main, spot.owner_room_id)
 	_check(
 		status_with_reward.ends_with("次はお礼 +%d 円" % RequestRulesScript.REWARD_CLEAN)
 		and not main.notices.room_status_label.text.contains("次はお礼"),
@@ -176,7 +192,7 @@ func _verify_rough_tool_damages(main: Node3D, game_state: Node) -> void:
 	var spot: MansionLayout.FoundItemSpotDef = game_state.current_layout.found_item_spots[1]
 	var item: FoundItemProgress = game_state.requests.find_item(spot.found_item_id)
 	pluck_until_revealed(game_state, spot)
-	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
+	await _stand_in_room(main, spot.room_id)
 	var vacuum: StringName = ToolCatalogScript.TOOL_VACUUM
 	game_state.purchase(GameStateScript.PURCHASE_TOOL, vacuum)
 	main.tools.select_tool(vacuum)
@@ -186,7 +202,7 @@ func _verify_rough_tool_damages(main: Node3D, game_state: Node) -> void:
 		item.condition == FoundItemProgressScript.Condition.DAMAGED,
 		"掃除機で探し物を吸うと傷む (実際: 状態 %d・%s)" % [item.condition, str(result)],
 	)
-	await _stand_in_room(main, spot.room_id)
+	await _stand_in_room(main, spot.owner_room_id)
 	var paid: int = SelfcheckRequestsScript.reward_in_next_payment(game_state)
 	_check(
 		item.is_returned and paid == RequestRulesScript.REWARD_DAMAGED
@@ -328,7 +344,7 @@ func _verify_same_use_reveal(main: Node3D, game_state: Node) -> void:
 	progress.money = 100000
 	game_state.purchase(GameStateScript.PURCHASE_TOOL, match_tool)
 	main.tools.select_tool(match_tool)
-	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
+	await _stand_in_room(main, spot.room_id)
 	# 道具は取りこぼすことがあるため、1 本以上取れた回まで繰り返す。それまでの回は埋もれたままのはず
 	var hidden_before: bool = item.condition == FoundItemProgressScript.Condition.HIDDEN
 	var result: Dictionary = {}
@@ -347,6 +363,91 @@ func _verify_same_use_reveal(main: Node3D, game_state: Node) -> void:
 		],
 	)
 	main.tools.select_tool(ToolCatalogScript.TOOL_HAND)
+
+
+## 出てきた探し物と毛の跡が、1 本ずつ重なる床の毛でも、層の面になる床の毛でも、毛の上に乗り続けるか。
+## 高さを下げておき、合わせ直した後に毛の上へ戻ることを見る
+func _verify_heights_on_floor_hair(main: Node3D, game_state: Node) -> void:
+	for layered: bool in [false, true]:
+		main.mansion_world.hair_draw_budget = (
+			LAYER_DRAW_BUDGET if layered else HairFieldScript.DEFAULT_DRAW_BUDGET
+		)
+		game_state.apply_tuning_and_rebuild(game_state.get_tuning(), false)
+		await _checker.process_frame
+		var spot: MansionLayout.FoundItemSpotDef = game_state.current_layout.found_item_spots[0]
+		game_state.requests.find_item(spot.found_item_id).condition = (
+			FoundItemProgressScript.Condition.FOUND
+		)
+		# 隠れる部屋に立っていると逃げた直後に抱え、毛の跡が消えてしまうため、持ち主の部屋に立つ
+		await _stand_in_room(
+			main, RequestRulesScript.runaway_owner_room(game_state.current_layout).room_id
+		)
+		game_state.advance_time(RequestRulesScript.RUNAWAY_START_SECONDS)
+		var item_node: Node3D = main.requests.get_item_node(spot.found_item_id)
+		var clumps: Array[Node] = main.requests.get_trail_clumps()
+		item_node.position.y = -1.0
+		for clump: Node3D in clumps:
+			clump.position.y = -1.0
+		# 待つ秒数はフレーム数の上限に響くため、次のフレームで合わせ直させる。SceneTree の process_frame はノードの
+		# _process より前に出るため、2 フレーム待つ
+		main.requests.refresh()
+		await _checker.process_frame
+		await _checker.process_frame
+		var lowest: float = INF
+		var highest: float = -INF
+		for clump: Node3D in clumps:
+			lowest = minf(lowest, clump.position.y)
+			highest = maxf(highest, clump.position.y)
+		var layer_height: float = main.mansion_world.get_hair_field().floor_height_at(
+			(clumps[0] as Node3D).position
+		)
+		_check(
+			item_node.position.y >= spot.position.y - 0.001 and lowest >= 0.0 and highest > 0.0
+			and (layer_height > 0.0) == layered
+			and (not layered or is_equal_approx((clumps[0] as Node3D).position.y, layer_height)),
+			"探し物と毛の跡は床の毛 (%s) の上に乗る (実際: 探し物 %.3f / 置き場所 %.3f・跡 %.3f〜%.3f・層 %.3f)" % [
+				"層の面" if layered else "1 本ずつ", item_node.position.y, spot.position.y, lowest, highest,
+				layer_height,
+			],
+		)
+	main.mansion_world.hair_draw_budget = HairFieldScript.DEFAULT_DRAW_BUDGET
+
+
+## 描き方を比べる屋敷にいる間は、探し物・毛の跡・知らせを隠して J キーで一覧を開かず、戻ると探し物と毛の跡がまた見えるか
+func _verify_hidden_during_comparison(main: Node3D, game_state: Node) -> void:
+	var item_node: Node3D = main.requests.get_item_node(
+		game_state.current_layout.found_item_spots[0].found_item_id
+	)
+	var shown_before: bool = (
+		item_node.is_visible_in_tree() and main.requests.get_trail_state()["visible"]
+	)
+	main.notices.show_request_notice("比較の前の知らせ")
+	main.open_dev_panel()
+	main.dev_tuning_panel.comparison_mode.select(0)
+	main.dev_tuning_panel.compare_button.pressed.emit()
+	await _checker.process_frame
+	var compared: bool = main.comparison != null and not main.dev_tuning_panel.visible
+	var hidden: bool = (
+		not item_node.is_visible_in_tree() and not main.requests.is_visible_in_tree()
+		and not main.notices.request_label.visible
+	)
+	await _checker._press_physical_key(KEY_J)
+	var opened: bool = main.requests.panel.visible
+	main.open_dev_panel()
+	main.dev_tuning_panel.return_button.pressed.emit()
+	await _checker.process_frame
+	_check(
+		shown_before and compared and hidden and not opened,
+		"比較の屋敷では探し物・毛の跡・知らせが隠れ、J キーで一覧が開かない (実際: 前に見えた %s・比較中 %s・隠れた %s・開いた %s)"
+		% [shown_before, compared, hidden, opened],
+	)
+	_check(
+		main.comparison == null and item_node.is_visible_in_tree(),
+		"比較から戻ると探し物がまた見える",
+	)
+	# 続く逃げた猫の検証は、逃げる前の屋敷から始める
+	game_state.apply_tuning_and_rebuild(game_state.get_tuning(), false)
+	await _checker.process_frame
 
 
 ## 猫が逃げると毛の跡が出て、隠れている所へ歩くと抱え、持ち主の部屋に入ると届けて住人がご機嫌になるか
@@ -430,12 +531,4 @@ func _stand_in_room(main: Node3D, room_id: StringName) -> void:
 			main.player.set_spawn(room.center, 0.0)
 	for _frame: int in range(SETTLE_FRAMES):
 		await _checker.physics_frame
-
-
-## room_id と違う部屋の id
-static func _other_room_id(game_state: Node, room_id: StringName) -> StringName:
-	for room: MansionLayout.RoomDef in game_state.current_layout.rooms:
-		if room.room_id != room_id:
-			return room.room_id
-	return &""
 
