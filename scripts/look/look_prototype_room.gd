@@ -320,7 +320,7 @@ static func build_prototype_environment(base: Environment) -> Environment:
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.tonemap_exposure = PROTOTYPE_EXPOSURE
 	# 日なたの猫とソファの白に階調を残す。写実寄りの照明向けに推奨される下限を使う。
-	# https://docs.godotengine.org/en/stable/classes/class_environment.html#class-environment-property-tonemap-white
+	# https://docs.godotengine.org/en/stable/classes/class_environment.html
 	environment.tonemap_white = 6.0
 	environment.ssao_enabled = true
 	environment.ssao_intensity = PROTOTYPE_SSAO_INTENSITY
