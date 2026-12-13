@@ -99,6 +99,13 @@ func _check_item_shapes() -> void:
 			and bounds.size.y < 0.06,
 			"探し物 %s に形があり、置く面に接して手のひらに乗る大きさ (実際: %s)" % [kind["name"], bounds],
 		)
+	var clump: AABB = RequestControllerScript._build_trail_core().get_aabb()
+	_check(
+		absf(clump.position.y) < 0.001 and clump.size.x > 0.12 and clump.size.x < 0.24
+		and is_equal_approx(clump.size.y, RequestControllerScript.TRAIL_CLUMP_HEIGHT_M)
+		and RequestControllerScript._build_trail_strands().instance_count == RequestControllerScript.TRAIL_STRANDS,
+		"毛の跡の塊は、床に接した猫の抜け毛の塊の大きさの山で、表面に毛束が並ぶ (実際: %s)" % clump,
+	)
 
 
 ## 道具ごとに、探し物がきれい・傷む・変わらないのどれになるか (PROJECT.md「住人・依頼・探し物」と「道具」の文から書いた期待値)

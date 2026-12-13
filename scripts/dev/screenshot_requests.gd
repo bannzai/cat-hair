@@ -110,7 +110,11 @@ static func _shoot_item(
 	await shooter.process_frame
 	await shooter.process_frame
 	main.player.look_at_point(main.requests.get_item_node(spot.found_item_id).global_position)
-	if not await shooter._capture_frozen(main, path):
+	# 通りかかった猫が探し物を隠すことがあるため、撮る間だけ猫と掃除ロボットを隠す
+	main.automation.hide()
+	var saved: bool = await shooter._capture_frozen(main, path)
+	main.automation.show()
+	if not saved:
 		return "毛の上に出てきた探し物 %s を保存できない" % spot.found_item_id
 	return ""
 

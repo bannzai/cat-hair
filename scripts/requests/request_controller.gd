@@ -25,14 +25,14 @@ const HairLook := preload("res://scripts/hair_look.gd")
 const TOGGLE_KEY: Key = KEY_J
 ## 探し物の名前の札の、物の上の高さ (m)。札が物に重ならず、物と一緒に視界に入る高さ
 const ITEM_LABEL_LIFT_M: float = 0.22
-## 毛の跡の塊 1 つの毛の本数。塊が毛の層の上で 1 かたまりに見える本数
-const TRAIL_STRANDS: int = 70
+## 毛の跡の塊 1 つの表面に寝かせる毛束の本数。芯の面が毛羽立って見え、輪郭から毛先が飛び出す本数
+const TRAIL_STRANDS: int = 90
 ## 毛の跡の塊の半径 (m)。立った目線から床の毛と見分けられ、猫 1 匹の抜け毛の塊に見える大きさ
 const TRAIL_CLUMP_RADIUS_M: float = 0.08
 ## 毛の跡の塊の高さ (m)。平たい円盤に見えず、床の毛から盛り上がって見える高さ
 const TRAIL_CLUMP_HEIGHT_M: float = 0.045
-## 毛の跡の毛の大きさの倍率。床の毛 (1 本ずつの毛束) より少し長くして、塊の輪郭を毛羽立たせる
-const TRAIL_STRAND_SCALE: float = 1.4
+## 毛の跡の塊の芯の、1 周の区切りの数と、中心から縁までの区切りの数。半径 8 cm の塊の輪郭が、見下ろす距離で角張って見えない数
+const TRAIL_CORE_SEGMENTS: Vector2i = Vector2i(20, 6)
 ## 毛の跡の毛の色 (逃げる猫の白い毛。床の白い毛より明るくして跡をたどれるようにする)
 const TRAIL_COLOR: Color = Color(1.0, 0.99, 0.96)
 ## 毛の跡の塊の形を決める乱数の種。撮影で毎回同じ形にするための固定値 (値に意味は無く、作った日付)
@@ -142,17 +142,21 @@ func rebuild() -> void:
 		var item: Node3D = _build_item(spot)
 		add_child(item)
 		_item_nodes[spot.found_item_id] = item
-	var clump: MultiMesh = _build_trail_clump()
-	var clump_material: StandardMaterial3D = HairLook.build_material()
+	var core: ArrayMesh = _build_trail_core()
+	var strands: MultiMesh = _build_trail_strands()
+	var strand_material: StandardMaterial3D = HairLook.build_material()
 	for point: Vector3 in RequestRulesScript.trail_points(layout):
-		var node: MultiMeshInstance3D = MultiMeshInstance3D.new()
-		node.multimesh = clump
-		node.material_override = clump_material
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.position = point
+		var clump: MeshInstance3D = MeshInstance3D.new()
+		clump.mesh = core
+		clump.position = point
 		# 同じ形の塊が並んで見えないよう、場所ごとに回す
-		node.rotation.y = point.x * 2.3 + point.z * 3.1
-		_trail_root.add_child(node)
+		clump.rotation.y = point.x * 2.3 + point.z * 3.1
+		_trail_root.add_child(clump)
+		var fluff: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		fluff.multimesh = strands
+		fluff.material_override = strand_material
+		fluff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		clump.add_child(fluff)
 	refresh()
 
 
@@ -246,29 +250,66 @@ static func can_carry(player_position: Vector3, hiding: Vector3) -> bool:
 	)
 
 
-## 毛の跡の塊 1 つ (屋敷の毛と同じ形の白い毛束を、中心ほど高い小さな山に重ねた形)
-static func _build_trail_clump() -> MultiMesh:
+## 毛の跡の塊の芯。縁の不揃いな低い山で、毛束の隙間から床が透けて点の集まりに見えるのを防ぐ
+static func _build_trail_core() -> ArrayMesh:
+	var tool: SurfaceTool = SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring: int in range(TRAIL_CORE_SEGMENTS.y):
+		for segment: int in range(TRAIL_CORE_SEGMENTS.x):
+			# 1 つの四角を三角形 2 枚にする (x が 1 周の向き、y が中心から縁の向きの番号)
+			for corner: Vector2i in [
+				Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1),
+				Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1),
+			]:
+				var angle: float = TAU * float(segment + corner.x) / float(TRAIL_CORE_SEGMENTS.x)
+				var from_center: float = float(ring + corner.y) / float(TRAIL_CORE_SEGMENTS.y)
+				# 縁ほど床の影を受けて暗く見えるよう、縁に向けて 2 割まで暗くする
+				tool.set_color(TRAIL_COLOR.darkened(0.2 * from_center * from_center))
+				tool.add_vertex(_trail_surface(angle, from_center))
+	tool.index()
+	tool.generate_normals()
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	# 毛の塊は光を返さないので、つやを出さない
+	material.roughness = 1.0
+	tool.set_material(material)
+	return tool.commit()
+
+
+## 毛の跡の塊の芯の表面の点。向き angle、中心から縁までの割合 from_center (0〜1) の所の、塊の中の座標
+static func _trail_surface(angle: float, from_center: float) -> Vector3:
+	# 周期の違う 2 つの波を足し、丸い円盤に見えない不揃いな縁にする (1 周で元に戻るよう、波の数は整数)
+	var outline: float = 1.0 + 0.16 * sin(angle * 3.0 + 0.7) + 0.09 * sin(angle * 7.0 + 2.0)
+	return (
+		Vector3.RIGHT.rotated(Vector3.UP, angle) * from_center * outline * TRAIL_CLUMP_RADIUS_M
+		+ Vector3.UP * (1.0 - from_center * from_center) * TRAIL_CLUMP_HEIGHT_M
+	)
+
+
+## 毛の跡の塊の表面に寝かせる毛束 (屋敷の毛と同じ形)。中心から外へ流し、山の傾きに沿わせる
+static func _build_trail_strands() -> MultiMesh:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = TRAIL_SEED
-	var clump: MultiMesh = MultiMesh.new()
-	clump.transform_format = MultiMesh.TRANSFORM_3D
-	clump.use_colors = true
-	clump.mesh = HairLook.build_mesh()
-	clump.instance_count = TRAIL_STRANDS
+	var strands: MultiMesh = MultiMesh.new()
+	strands.transform_format = MultiMesh.TRANSFORM_3D
+	strands.use_colors = true
+	strands.mesh = HairLook.build_mesh()
+	strands.instance_count = TRAIL_STRANDS
 	for strand: int in range(TRAIL_STRANDS):
-		# 平方根を取ると円の中に一様に散る
-		var from_center: float = sqrt(rng.randf())
-		var place: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * from_center
+		var angle: float = rng.randf() * TAU
+		# 平方根を取ると円の中に一様に散る。縁の 8 割までに根元を置き、毛先だけが輪郭から出るようにする
+		var from_center: float = sqrt(rng.randf()) * 0.8
+		# 毛束は +Z に伸びるため、外向きに揃えるには向きに 90 度を足す。左右に 1 rad まで散らして放射状に見せない
 		var basis: Basis = Basis.from_euler(Vector3(
-			-rng.randf_range(0.1, 0.9), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)
-		)).scaled(Vector3.ONE * TRAIL_STRAND_SCALE)
-		clump.set_instance_transform(strand, Transform3D(basis, Vector3(
-			place.x * TRAIL_CLUMP_RADIUS_M,
-			rng.randf() * (1.0 - from_center * from_center) * TRAIL_CLUMP_HEIGHT_M,
-			place.z * TRAIL_CLUMP_RADIUS_M,
-		)))
-		clump.set_instance_color(strand, TRAIL_COLOR.darkened(rng.randf() * 0.08))
-	return clump
+			atan(2.0 * from_center * TRAIL_CLUMP_HEIGHT_M / TRAIL_CLUMP_RADIUS_M),
+			angle + PI * 0.5 + rng.randf_range(-1.0, 1.0), 0.0
+		))
+		# 芯の面と重なってちらつかないよう、3 mm 浮かせる
+		strands.set_instance_transform(
+			strand, Transform3D(basis, _trail_surface(angle, from_center) + Vector3.UP * 0.003)
+		)
+		strands.set_instance_color(strand, TRAIL_COLOR.darkened(rng.randf() * 0.12))
+	return strands
 
 
 ## 探し物 1 つの見た目 (種類の形と名前の札) を、埋めた面の向きに合わせて作る
