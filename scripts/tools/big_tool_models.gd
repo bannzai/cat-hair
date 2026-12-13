@@ -25,8 +25,8 @@ const RELEASE_PAPER_COLOR: Color = Color(0.95, 0.93, 0.88)
 const SHEET_EDGE_WIDTH_M: float = 0.06
 ## 粘着シート 1 枚の幅 (m)。この幅ごとに継ぎ目を入れ、ロール状のシートを並べて床を覆った見た目にする
 const SHEET_STRIP_WIDTH_M: float = 1.2
-## 粘着シートを床から浮かせる高さ (m)。カーペットの上面より上に置き、カーペットに隠れない高さ
-const SHEET_LIFT_M: float = 0.03
+## 粘着シートを床から浮かせる高さ (m)。カーペットの上面から 2 mm 離し、重なる部分の縞を防ぐ
+const SHEET_LIFT_M: float = 0.032
 ## アンドロイドの外装の色 (明るい灰色。住人 (焦げ茶の作業着の買取業者) と見分けられ、日なたでも白く飛ばずに陰が残る明るさ)
 const ANDROID_COLOR: Color = Color(0.68, 0.71, 0.74)
 ## アンドロイドの関節の色 (黒に近い灰色。明るい外装の間に挟まり、首・肩・肘・腰・膝の位置が見える色)
