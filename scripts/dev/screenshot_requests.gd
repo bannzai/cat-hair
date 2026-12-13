@@ -1,6 +1,6 @@
 extends RefCounted
 ## 住人の依頼の場面の撮影 (scripts/dev/screenshot.gd から呼ぶ)。毛の上に出てきた探し物 4 種類、住人の依頼の一覧の画面、
-## 逃げた猫の毛の跡を撮る。
+## 逃げた猫の毛の跡を撮る。探し物と毛の跡は、描く上限を超える本数 (床の毛が層の面になる) の屋敷でも撮り、層に沈まないことを見る。
 
 ## 依頼の計算
 const RequestRulesScript := preload("res://scripts/requests/request_rules.gd")
@@ -12,6 +12,8 @@ const RobotRulesScript := preload("res://scripts/automation/robot_rules.gd")
 const AutomationControllerScript := preload("res://scripts/automation/automation_controller.gd")
 ## 見たい所との間に家具を挟まずに立つ所を選ぶ手順
 const ViewPointScript := preload("res://scripts/dev/view_point.gd")
+## 床に積もった毛の撮影 (描く上限を超える屋敷の毛の本数)
+const ScreenshotFloorPilesScript := preload("res://scripts/dev/screenshot_floor_piles.gd")
 ## 探し物の状態の型
 const FoundItemProgressScript := preload("res://scripts/data/found_item_progress.gd")
 ## 探し物を撮る時に立つ、探し物からの水平距離 (m)。手が届いて、物と名前の札が画面に収まる距離
@@ -22,7 +24,8 @@ const STAND_DISTANCE_M: float = 1.1
 ## 撮れたら空文字、失敗したら最初の失敗の理由を返す
 static func capture_all(shooter: SceneTree, main: Node3D) -> String:
 	var game_state: Node = main.get_game_state()
-	game_state.apply_tuning_and_rebuild(game_state.get_tuning(), false)
+	var original_tuning: MansionTuning = game_state.get_tuning()
+	game_state.apply_tuning_and_rebuild(original_tuning, false)
 	await shooter.process_frame
 	var layout: MansionLayout = game_state.current_layout
 	if layout.found_item_spots.size() < RequestRulesScript.ITEM_KINDS.size():
@@ -37,8 +40,10 @@ static func capture_all(shooter: SceneTree, main: Node3D) -> String:
 	if not await shooter._capture_frozen(main, "tmp/screenshot-requests.png"):
 		return "住人の依頼の一覧を保存できない"
 	main.requests.toggle_panel()
-	var trail_error: String = await _capture_trail(shooter, main)
-	game_state.apply_tuning_and_rebuild(game_state.get_tuning(), false)
+	var trail_error: String = await _capture_trail(shooter, main, "")
+	if trail_error.is_empty():
+		trail_error = await _capture_on_layer(shooter, main)
+	game_state.apply_tuning_and_rebuild(original_tuning, false)
 	await shooter.process_frame
 	return trail_error
 
@@ -64,6 +69,33 @@ static func _capture_item(
 			main.mansion_world, layout.surfaces.find(layout.find_surface(spot.surface_id)), color_id,
 			int(before[color_id]) - surface.count_for_color(color_id), spot.position
 		)
+	return await _shoot_item(shooter, main, spot, "tmp/screenshot-found-item-%d.png" % (index + 1))
+
+
+## 描く上限を超える本数の屋敷で、敷物の上の探し物と毛の跡を撮る
+static func _capture_on_layer(shooter: SceneTree, main: Node3D) -> String:
+	var game_state: Node = main.get_game_state()
+	var layer_tuning: MansionTuning = game_state.get_tuning().clamped()
+	layer_tuning.hair_count = ScreenshotFloorPilesScript.LAYER_HAIR_COUNT
+	game_state.apply_tuning_and_rebuild(layer_tuning, false)
+	await shooter.process_frame
+	var spot: MansionLayout.FoundItemSpotDef = game_state.current_layout.found_item_spots[0]
+	# 面の毛は数十万本あり 1 本ずつ取ると時間がかかるため、見え方だけを撮れるよう、出てきた状態を直接作る
+	game_state.requests.find_item(spot.found_item_id).condition = (
+		FoundItemProgressScript.Condition.FOUND
+	)
+	main.requests.refresh()
+	var item_error: String = await _shoot_item(
+		shooter, main, spot, "tmp/screenshot-found-item-layer.png"
+	)
+	return item_error if not item_error.is_empty() else await _capture_trail(shooter, main, "-layer")
+
+
+## 出てきた探し物 spot を、手の届く所から見下ろして path に撮る
+static func _shoot_item(
+	shooter: SceneTree, main: Node3D, spot: MansionLayout.FoundItemSpotDef, path: String
+) -> String:
+	var layout: MansionLayout = main.get_game_state().current_layout
 	var room: MansionLayout.RoomDef = RobotRulesScript.find_room(layout, spot.room_id)
 	# 縦の面 (上着の前身頃) に埋めた探し物は、面の前から見る
 	var outward: Vector3 = layout.find_surface(spot.surface_id).basis.y
@@ -74,17 +106,17 @@ static func _capture_item(
 		ViewPointScript.clear_spot(layout, room, spot.position, STAND_DISTANCE_M, toward), 0.0
 	)
 	await shooter.physics_frame
+	# 探し物の高さを床の毛に合わせる処理と、部屋に入った時の知らせを 1 回ずつ通してから、合わせた高さの探し物を見る
+	await shooter.process_frame
+	await shooter.process_frame
 	main.player.look_at_point(main.requests.get_item_node(spot.found_item_id).global_position)
-	# 探し物の高さを床の毛に合わせる処理と、部屋に入った時の知らせを 1 回ずつ通す
-	await shooter.process_frame
-	await shooter.process_frame
-	if not await shooter._capture_frozen(main, "tmp/screenshot-found-item-%d.png" % (index + 1)):
+	if not await shooter._capture_frozen(main, path):
 		return "毛の上に出てきた探し物 %s を保存できない" % spot.found_item_id
 	return ""
 
 
-## 猫が逃げた後、持ち主の部屋の中心から隠れた部屋へ続く毛の跡を撮る
-static func _capture_trail(shooter: SceneTree, main: Node3D) -> String:
+## 猫が逃げた後、持ち主の部屋の中心から隠れた部屋へ続く毛の跡を、名前の末尾 suffix を付けて撮る
+static func _capture_trail(shooter: SceneTree, main: Node3D, suffix: String) -> String:
 	var layout: MansionLayout = main.get_game_state().current_layout
 	main.get_game_state().advance_time(RequestRulesScript.RUNAWAY_START_SECONDS)
 	main.player.set_spawn(RequestRulesScript.runaway_owner_room(layout).center, 0.0)
@@ -96,6 +128,6 @@ static func _capture_trail(shooter: SceneTree, main: Node3D) -> String:
 	main.player.look_at_point(trail[mini(3, trail.size() - 1)])
 	await shooter.process_frame
 	await shooter.process_frame
-	if not await shooter._capture_frozen(main, "tmp/screenshot-runaway-trail.png"):
+	if not await shooter._capture_frozen(main, "tmp/screenshot-runaway-trail%s.png" % suffix):
 		return "逃げた猫の毛の跡を保存できない"
 	return ""
