@@ -340,6 +340,7 @@ func _check_found_item_flow_in_game_state() -> void:
 		"次の掃除代でお礼 %d 円が所持金に入り、上乗せが消える (実際: %d 円)" % [paid, added],
 	)
 	var second: MansionLayout.FoundItemSpotDef = state.current_layout.found_item_spots[1]
+	# state は型の無い Node なので、配列をその場で書くと型付きの引数 (Array[StringName]) に渡せずエラーになる
 	var second_ids: Array[StringName] = [second.found_item_id]
 	state.requests.apply_tool(ToolCatalogScript.TOOL_VACUUM, second_ids)
 	var damaged_paid: int = state.requests.return_item(second.found_item_id, second.owner_room_id)

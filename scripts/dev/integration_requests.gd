@@ -23,8 +23,9 @@ const FEW_HAIR_COUNT: int = 6000
 ## 粘着ローラーの 1 回で毛が取れることを確かめる時の毛の本数。FEW_HAIR_COUNT では面の毛がまばらで、ローラーの範囲に 1 本も
 ## 入らない所があるため、10 倍にして範囲に何本も入るようにする
 const DENSE_HAIR_COUNT: int = FEW_HAIR_COUNT * 10
-## 床の毛を層の面にする時の、描く毛の本数の上限。DENSE_HAIR_COUNT の 1/10 (FEW_HAIR_COUNT) にし、残りが埋もれた毛になって層ができるようにする
-const LAYER_DRAW_BUDGET: int = FEW_HAIR_COUNT
+## 床の毛を層の面にする時の毛の本数。層の厚みは 1 cm 刻みで (FloorFur.build)、埋もれた毛が床 1 m2 あたり 2,000 本ほど無いと
+## 0 に丸められて層ができないため、既定の屋敷の床で数 cm の層になる本数にする
+const LAYER_HAIR_COUNT: int = 1000000
 ## 取りこぼしのある道具を、1 本以上取れるまでかける回数の上限 (粘着ローラーは取りこぼすより取れることが多く、
 ## この回数続けて 1 本も取れないのは、狙う所に毛が無い時だけ)
 const SAME_USE_MAX_ATTEMPTS: int = 10
@@ -368,11 +369,15 @@ func _verify_same_use_reveal(main: Node3D, game_state: Node) -> void:
 ## 出てきた探し物と毛の跡が、1 本ずつ重なる床の毛でも、層の面になる床の毛でも、毛の上に乗り続けるか。
 ## 高さを下げておき、合わせ直した後に毛の上へ戻ることを見る
 func _verify_heights_on_floor_hair(main: Node3D, game_state: Node) -> void:
-	for layered: bool in [false, true]:
+	# 層の屋敷を先に確かめ、続く検証は毛の少ない屋敷で行う
+	for layered: bool in [true, false]:
+		# 描く本数を絞って組み立てを速くし、残りを埋もれた毛にする
 		main.mansion_world.hair_draw_budget = (
-			LAYER_DRAW_BUDGET if layered else HairFieldScript.DEFAULT_DRAW_BUDGET
+			FEW_HAIR_COUNT if layered else HairFieldScript.DEFAULT_DRAW_BUDGET
 		)
-		game_state.apply_tuning_and_rebuild(game_state.get_tuning(), false)
+		var tuning: MansionTuning = game_state.get_tuning().clamped()
+		tuning.hair_count = LAYER_HAIR_COUNT if layered else DENSE_HAIR_COUNT
+		game_state.apply_tuning_and_rebuild(tuning, false)
 		await _checker.process_frame
 		var spot: MansionLayout.FoundItemSpotDef = game_state.current_layout.found_item_spots[0]
 		game_state.requests.find_item(spot.found_item_id).condition = (
@@ -410,7 +415,6 @@ func _verify_heights_on_floor_hair(main: Node3D, game_state: Node) -> void:
 				layer_height,
 			],
 		)
-	main.mansion_world.hair_draw_budget = HairFieldScript.DEFAULT_DRAW_BUDGET
 
 
 ## 描き方を比べる屋敷にいる間は、探し物・毛の跡・知らせを隠して J キーで一覧を開かず、戻ると探し物と毛の跡がまた見えるか

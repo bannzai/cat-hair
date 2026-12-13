@@ -101,9 +101,7 @@ static func silk_scarf() -> ArrayMesh:
 		radii.append(Vector2(0.0045, 0.034 + 0.007 * sin(float(index) * 1.9)))
 	var smooth: Array = SweptMesh.smoothed(path, radii, 6)
 	var tool: SurfaceTool = SweptMesh.begin()
-	var paint: Callable = func(point: Vector3) -> Color:
-		return SCARF_TRIM_COLOR if point.x < -0.128 or point.x > 0.15 else SCARF_COLOR
-	SweptMesh.sweep(tool, smooth[0], smooth[1], paint, Vector3.UP)
+	SweptMesh.sweep(tool, smooth[0], smooth[1], _paint_scarf, Vector3.UP)
 	for tip: Array in [[path[0], path[0] - path[1]], [path[-1], path[-1] - path[-2]]]:
 		var out: Vector3 = (tip[1] as Vector3).slide(Vector3.UP).normalized()
 		var across: Vector3 = out.cross(Vector3.UP)
@@ -115,6 +113,11 @@ static func silk_scarf() -> ArrayMesh:
 			], 0.0016, SCARF_TRIM_COLOR)
 	# 絹の艶が出る粗さ (毛糸の 0.95 と金属の 0.35 の間)
 	return SweptMesh.finish(tool, 0.42)
+
+
+## スカーフの頂点の色。両端 (帯と房) だけ色を変える
+static func _paint_scarf(point: Vector3) -> Color:
+	return SCARF_TRIM_COLOR if point.x < -0.128 or point.x > 0.15 else SCARF_COLOR
 
 
 ## イヤホン: 絡んだ白い線の両端に耳に入れる 2 つの先、反対の端に差し込む先
