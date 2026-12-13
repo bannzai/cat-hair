@@ -185,6 +185,10 @@ func _verify_advance_from_shop(
 		not button.disabled,
 		"道具を買う画面を開いたまま住人全員がご機嫌になると「次の建物へ進む」を押せる (実際: %s)" % button.text,
 	)
+	_check(
+		button.text.contains("お金・道具・在庫は置いていく"),
+		"押せる時は、売っていない在庫も置いていくことを押す前に出す (実際: %s)" % button.text,
+	)
 	button.pressed.emit()
 	await _checker.process_frame
 	await _checker.process_frame
