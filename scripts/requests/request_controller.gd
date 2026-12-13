@@ -19,27 +19,33 @@ const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const CatRulesScript := preload("res://scripts/automation/cat_rules.gd")
 ## 部屋の判定 (今いる部屋)
 const LookPrototypeRoomScript := preload("res://scripts/look/look_prototype_room.gd")
-## 屋敷の文字のフォント
-const FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
-## 探し物の箱の大きさ (m)。毛の山の上で一目で分かり、家具の天面からはみ出さない大きさ
-const ITEM_SIZE: Vector3 = Vector3(0.16, 0.08, 0.12)
+## 猫の毛の見た目 (毛の跡の毛束に、屋敷の毛と同じ形と素材を使う)
+const HairLook := preload("res://scripts/hair_look.gd")
+## 依頼の一覧を開閉するキー (ほかの画面のキーと重ならず、移動の WASD から手を離さずに届くキー)
+const TOGGLE_KEY: Key = KEY_J
 ## 探し物の名前の札の、物の上の高さ (m)。札が物に重ならず、物と一緒に視界に入る高さ
 const ITEM_LABEL_LIFT_M: float = 0.22
-## 毛の跡の毛の塊の半径 (m)。立った目線から床の毛と見分けられ、廊下の幅に 1 つ収まる大きさ
-const TRAIL_CLUMP_RADIUS_M: float = 0.09
-## 毛の跡の毛の塊の高さ (m)。床に平たく積もって見える高さ
-const TRAIL_CLUMP_HEIGHT_M: float = 0.02
-## 毛の跡を床から浮かせる高さ (m)。床の毛と重なってちらつかない高さ
-const TRAIL_LIFT_M: float = 0.012
-## 毛の跡の毛の色 (逃げる猫の毛の色。白い猫は床で見えるよう少し灰色にする)
-const TRAIL_COLOR: Color = Color(0.9, 0.9, 0.88)
+## 毛の跡の塊 1 つの毛の本数。塊が毛の層の上で 1 かたまりに見える本数
+const TRAIL_STRANDS: int = 70
+## 毛の跡の塊の半径 (m)。立った目線から床の毛と見分けられ、猫 1 匹の抜け毛の塊に見える大きさ
+const TRAIL_CLUMP_RADIUS_M: float = 0.08
+## 毛の跡の塊の高さ (m)。平たい円盤に見えず、床の毛から盛り上がって見える高さ
+const TRAIL_CLUMP_HEIGHT_M: float = 0.045
+## 毛の跡の毛の大きさの倍率。床の毛 (1 本ずつの毛束) より少し長くして、塊の輪郭を毛羽立たせる
+const TRAIL_STRAND_SCALE: float = 1.4
+## 毛の跡の毛の色 (逃げる猫の白い毛。床の白い毛より明るくして跡をたどれるようにする)
+const TRAIL_COLOR: Color = Color(1.0, 0.99, 0.96)
+## 毛の跡の塊の形を決める乱数の種。撮影で毎回同じ形にするための固定値 (値に意味は無く、作った日付)
+const TRAIL_SEED: int = 20261213
 ## 隠れている逃げた猫を抱えられる、プレイヤーの足元からの水平距離 (m)。手の届く距離 (HandController.REACH_M) より短い、
 ## しゃがんで手を伸ばす距離
 const CARRY_RANGE_M: float = 1.5
-## 知らせを出しておく秒数。毛を抜いた「+N 本」の知らせ (Main.PLUCK_POPUP_SECONDS) より長い文なので、読み切れる長さにする
-const NOTICE_SECONDS: float = 4.0
+## 探し物と毛の跡の高さを床の毛に合わせ直す間隔 (秒)。床の毛は取るたびに下がるが、毎フレーム測り直すほどは変わらない
+const HEIGHT_REFRESH_SECONDS: float = 0.25
+## 床の毛が 1 本ずつ重なる屋敷 (層の面を作らない本数) で、物の下にある毛とみなす水平の半径 (m)。探し物の大きさの半分ほど
+const LOOSE_HAIR_RADIUS_M: float = 0.1
 
-## 住人の依頼の一覧の画面 (setup で作り、ui_root に足す)
+## 住人の依頼の一覧の画面 (create で作り、ui_root に足す)
 var panel: RequestListPanel = null
 ## 参照中の GameState
 var _game_state: Node = null
@@ -47,44 +53,45 @@ var _game_state: Node = null
 var _item_nodes: Dictionary = {}
 ## 毛の跡の毛の塊の親
 var _trail_root: Node3D = null
-## 依頼の知らせを出す Label。毛を抜いた「+N 本」の知らせと別の所に出し、同じフレームの知らせで上書きされないようにする
-var _notice_label: Label = null
-## 知らせを消すまでの残りの秒
-var _notice_remaining: float = 0.0
+## 依頼の出来事を出す画面の知らせ
+var _notices: HudNotices = null
+## 床の毛の層の高さを取る屋敷
+var _world: MansionWorld = null
+## 一覧を開閉してよいか (プレイ中で、ほかの画面が開いていない時に true を返す。main が渡す)
+var _can_toggle: Callable = Callable()
+## 床の面 (扉の開口の床を含む) の HairField の添字
+var _floor_indices: Array[int] = []
+## 探し物と毛の跡の高さを次に合わせ直すまでの残り秒数
+var _height_remaining: float = 0.0
 
 
-## GameState・画面のルート (一覧の画面の親) を受け取る
-func setup(game_state: Node, ui_root: Control) -> void:
-	_game_state = game_state
-	panel = RequestListPanel.new()
-	panel.name = "RequestListPanel"
-	panel.visible = false
-	# 1280x720 の画面で、探し物 5 行・スーツ 4 行・猫 1 行が折り返さずに収まる大きさ (CI の撮影で確かめた)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	panel.offset_left = -440.0
-	panel.offset_right = 440.0
-	panel.offset_top = -300.0
-	panel.offset_bottom = 300.0
-	ui_root.add_child(panel)
-	_notice_label = Label.new()
-	_notice_label.name = "RequestNotice"
-	_notice_label.visible = false
-	# 文字の色・縁取りは毛を抜いた知らせ (Main の PluckPopup) とそろえ、文が長いので一段小さくする
-	_notice_label.add_theme_font_size_override("font_size", 30)
-	_notice_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
-	_notice_label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.05))
-	_notice_label.add_theme_constant_override("outline_size", 8)
-	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# 画面の上の残り本数の段より下、照準と「+N 本」の知らせより上の帯に出す
-	_notice_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_notice_label.offset_left = -560.0
-	_notice_label.offset_right = 560.0
-	_notice_label.offset_top = 150.0
-	_notice_label.offset_bottom = 200.0
-	_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui_root.add_child(_notice_label)
-	if not _game_state.request_event.is_connected(_on_request_event):
-		_game_state.request_event.connect(_on_request_event)
+## 依頼のノードを作って host (メインシーン) に足し、閉じたままの一覧の画面を ui_root の中央に置いて返す。
+## can_toggle は一覧を開閉してよいか (プレイ中で、ほかの画面が開いていない時に true) を返す
+static func create(
+	host: Node, game_state: Node, world: MansionWorld, notices: HudNotices, ui_root: Control,
+	can_toggle: Callable
+) -> RequestController:
+	var controller: RequestController = RequestController.new()
+	controller.name = "Requests"
+	controller._game_state = game_state
+	controller._world = world
+	controller._notices = notices
+	controller._can_toggle = can_toggle
+	host.add_child(controller)
+	controller.panel = RequestListPanel.new()
+	controller.panel.name = "RequestListPanel"
+	controller.panel.visible = false
+	# 1280x720 の画面で、探し物 5 行・スーツ・猫 1 行が折り返さずに収まる大きさ (CI の撮影で確かめた)
+	controller.panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	controller.panel.offset_left = -440.0
+	controller.panel.offset_right = 440.0
+	controller.panel.offset_top = -300.0
+	controller.panel.offset_bottom = 300.0
+	ui_root.add_child(controller.panel)
+	controller.panel.close_requested.connect(controller.toggle_panel)
+	game_state.request_event.connect(controller._on_request_event)
+	game_state.state_changed.connect(controller.refresh)
+	return controller
 
 
 ## ツリー離脱時にシグナル接続を外す
@@ -92,6 +99,27 @@ func _exit_tree() -> void:
 	if _game_state != null and is_instance_valid(_game_state):
 		if _game_state.request_event.is_connected(_on_request_event):
 			_game_state.request_event.disconnect(_on_request_event)
+			_game_state.state_changed.disconnect(refresh)
+
+
+## J キーで一覧を開閉する (開いている間は main が歩く・つまむ・道具を使う操作を止める)
+func _unhandled_input(event: InputEvent) -> void:
+	var key_event: InputEventKey = event as InputEventKey
+	if (
+		key_event != null and key_event.pressed and not key_event.echo
+		and key_event.physical_keycode == TOGGLE_KEY and bool(_can_toggle.call())
+	):
+		toggle_panel()
+		get_viewport().set_input_as_handled()
+
+
+## 一覧の開閉を切り替える (開く時はマウスの捕捉を解く。headless ではマウスモードを変えない)
+func toggle_panel() -> void:
+	if not panel.visible:
+		panel.refresh(_game_state)
+		if DisplayServer.get_name() != "headless":
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	panel.visible = not panel.visible
 
 
 ## 屋敷を組み直した時に、探し物と毛の跡のノードを作り直す
@@ -106,23 +134,25 @@ func rebuild() -> void:
 	var layout: MansionLayout = _game_state.current_layout if _game_state != null else null
 	if layout == null:
 		return
+	_floor_indices.clear()
+	for surface_index: int in range(layout.surfaces.size()):
+		if layout.surfaces[surface_index].surface_type == MansionLayout.SURFACE_FLOOR:
+			_floor_indices.append(surface_index)
 	for spot: MansionLayout.FoundItemSpotDef in layout.found_item_spots:
 		var item: Node3D = _build_item(spot)
 		add_child(item)
 		_item_nodes[spot.found_item_id] = item
-	var clump_mesh: SphereMesh = SphereMesh.new()
-	clump_mesh.radius = TRAIL_CLUMP_RADIUS_M
-	clump_mesh.height = TRAIL_CLUMP_HEIGHT_M
-	var clump_material: StandardMaterial3D = StandardMaterial3D.new()
-	clump_material.albedo_color = TRAIL_COLOR
-	# 毛の塊は光を返さないので、つやを出さない
-	clump_material.roughness = 1.0
-	clump_mesh.material = clump_material
+	var clump: MultiMesh = _build_trail_clump()
+	var clump_material: StandardMaterial3D = HairLook.build_material()
 	for point: Vector3 in RequestRulesScript.trail_points(layout):
-		var clump: MeshInstance3D = MeshInstance3D.new()
-		clump.mesh = clump_mesh
-		clump.position = point + Vector3.UP * TRAIL_LIFT_M
-		_trail_root.add_child(clump)
+		var node: MultiMeshInstance3D = MultiMeshInstance3D.new()
+		node.multimesh = clump
+		node.material_override = clump_material
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.position = point
+		# 同じ形の塊が並んで見えないよう、場所ごとに回す
+		node.rotation.y = point.x * 2.3 + point.z * 3.1
+		_trail_root.add_child(node)
 	refresh()
 
 
@@ -137,28 +167,44 @@ func refresh() -> void:
 		)
 	if _trail_root != null:
 		_trail_root.visible = _game_state.requests.runaway_status() == &"escaped"
+	# 見えるようになった物が、次に高さを合わせ直すまで床の毛の下に沈んで見えないよう、次のフレームで合わせる
+	_height_remaining = 0.0
 	if panel != null and panel.visible:
 		panel.refresh(_game_state)
 
 
-## 出している知らせを、出してから NOTICE_SECONDS 秒たったら消す
+## 見えている探し物と毛の跡を、床の毛の今の高さに乗せる (床の毛は取ると下がり、猫が落とすと上がる)
 func _process(delta: float) -> void:
-	if _notice_remaining <= 0.0:
+	_height_remaining -= delta
+	if _height_remaining > 0.0 or _world == null or _world.get_hair_field() == null:
 		return
-	_notice_remaining -= delta
-	if _notice_remaining <= 0.0 and _notice_label != null:
-		_notice_label.visible = false
+	_height_remaining = HEIGHT_REFRESH_SECONDS
+	for found_item_id: Variant in _item_nodes.keys():
+		var item: Node3D = _item_nodes[found_item_id]
+		if item.visible:
+			item.position.y = maxf(
+				_game_state.requests.find_spot(found_item_id).position.y, floor_hair_top(item.position)
+			)
+	if _trail_root != null and _trail_root.visible:
+		for clump: Node3D in _trail_root.get_children():
+			clump.position.y = floor_hair_top(clump.position)
 
 
-## 出している知らせの文言 (出していなければ空。検証用)
-func get_notice_text() -> String:
-	return _notice_label.text if _notice_label != null and _notice_label.visible else ""
-
-
-## 依頼の一覧を開く
-func open_panel() -> void:
-	panel.refresh(_game_state)
-	panel.visible = true
+## 点 point の真上の、床の毛の上端の高さ (m)。層の面がある屋敷は層の高さ、1 本ずつ重なる屋敷は近くの毛の根元のいちばん高い所
+func floor_hair_top(point: Vector3) -> float:
+	var field: Node3D = _world.get_hair_field()
+	var top: float = field.floor_height_at(point)
+	if top > 0.0:
+		return top
+	# 照会は根元までの直線の距離で行うため、重なる毛の層の真ん中の高さから探す
+	var center: Vector3 = Vector3(point.x, LooseHairPiles.LAYER_HEIGHT_M * 0.5, point.z)
+	for surface_index: int in _floor_indices:
+		for hair_id: int in field.find_hairs_near(
+			surface_index, center, LOOSE_HAIR_RADIUS_M, field.get_surface_remaining_count(surface_index),
+			false
+		):
+			top = maxf(top, field.get_hair_transform(hair_id).origin.y)
+	return top
 
 
 ## 探し物のノードを返す (無い探し物は null。検証用)
@@ -200,35 +246,52 @@ static func can_carry(player_position: Vector3, hiding: Vector3) -> bool:
 	)
 
 
-## 探し物 1 つの見た目 (種類の色の箱と名前の札) を作る
+## 毛の跡の塊 1 つ (屋敷の毛と同じ形の白い毛束を、中心ほど高い小さな山に重ねた形)
+static func _build_trail_clump() -> MultiMesh:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = TRAIL_SEED
+	var clump: MultiMesh = MultiMesh.new()
+	clump.transform_format = MultiMesh.TRANSFORM_3D
+	clump.use_colors = true
+	clump.mesh = HairLook.build_mesh()
+	clump.instance_count = TRAIL_STRANDS
+	for strand: int in range(TRAIL_STRANDS):
+		# 平方根を取ると円の中に一様に散る
+		var from_center: float = sqrt(rng.randf())
+		var place: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, rng.randf() * TAU) * from_center
+		var basis: Basis = Basis.from_euler(Vector3(
+			-rng.randf_range(0.1, 0.9), rng.randf() * TAU, rng.randf_range(-0.5, 0.5)
+		)).scaled(Vector3.ONE * TRAIL_STRAND_SCALE)
+		clump.set_instance_transform(strand, Transform3D(basis, Vector3(
+			place.x * TRAIL_CLUMP_RADIUS_M,
+			rng.randf() * (1.0 - from_center * from_center) * TRAIL_CLUMP_HEIGHT_M,
+			place.z * TRAIL_CLUMP_RADIUS_M,
+		)))
+		clump.set_instance_color(strand, TRAIL_COLOR.darkened(rng.randf() * 0.08))
+	return clump
+
+
+## 探し物 1 つの見た目 (種類の形と名前の札) を、埋めた面の向きに合わせて作る
 func _build_item(spot: MansionLayout.FoundItemSpotDef) -> Node3D:
 	var kind: Dictionary = RequestRulesScript.kind_for_item_id(spot.found_item_id)
 	var root: Node3D = Node3D.new()
 	root.name = "FoundItem_%s" % String(spot.found_item_id)
 	root.position = spot.position
-	var box: BoxMesh = BoxMesh.new()
-	box.size = ITEM_SIZE
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = kind["color"]
-	# 機械は金属のつや、衣類は布のつやの無い見た目にして、毛の山の上で種類を見分けられるようにする
-	material.metallic = 0.6 if kind["category"] == RequestRulesScript.CATEGORY_MACHINE else 0.0
-	material.roughness = 0.35 if kind["category"] == RequestRulesScript.CATEGORY_MACHINE else 0.9
-	box.material = material
 	var body: MeshInstance3D = MeshInstance3D.new()
 	body.name = "Body"
-	body.mesh = box
-	body.position = Vector3.UP * ITEM_SIZE.y * 0.5
+	body.mesh = FoundItemShapes.mesh(kind["id"])
+	body.basis = _game_state.current_layout.find_surface(spot.surface_id).basis.orthonormalized()
 	root.add_child(body)
 	var label: Label3D = Label3D.new()
 	label.name = "NameLabel"
 	label.text = str(kind["name"])
-	label.font = FONT
-	# 文字の大きさ・縁取りは猫の名前の札 (AutomationController) とそろえ、表示の大きさ (pixel_size) は、
-	# 毛に埋もれた小さな物を部屋の入口から見つけられるよう、猫の札 (0.0022) の倍ほどにする
+	label.font = UiTheme.FONT
+	# 文字の大きさ・縁取り・表示の大きさは猫の名前の札 (AutomationController) とそろえる
 	label.font_size = 40
-	label.pixel_size = 0.004
+	label.pixel_size = 0.0022
 	label.outline_size = 10
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	# 毛や家具の縁に隠れた小さな物の場所が分かるよう、札は手前の物を透かして見せる
 	label.no_depth_test = true
 	label.position = Vector3.UP * ITEM_LABEL_LIFT_M
 	root.add_child(label)
@@ -241,10 +304,7 @@ func _on_request_event(event: Dictionary) -> void:
 	var text: String = notice_text(event)
 	if text.is_empty():
 		return
-	if _notice_label != null:
-		_notice_label.text = text
-		_notice_label.visible = true
-		_notice_remaining = NOTICE_SECONDS
+	_notices.show_request_notice(text)
 	notice_posted.emit(text)
 
 

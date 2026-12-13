@@ -136,34 +136,28 @@ func _add_row(text: String) -> void:
 	var row: Label = Label.new()
 	row.text = text
 	row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	# 図鑑の画面の見出しの下の行 (18) と同じ大きさ。10 行が一覧の高さに収まる
-	row.add_theme_font_size_override("font_size", 18)
 	_rows.add_child(row)
 
 
 ## 見出し・行の親・案内・閉じるボタンを組み立てる
 func _build() -> void:
-	# 背景・角丸・余白・見出しの大きさは、図鑑の画面 (HairBookPanel) とそろえる
-	var background: StyleBoxFlat = StyleBoxFlat.new()
-	background.bg_color = Color(0.16, 0.12, 0.09, 0.96)
-	background.set_corner_radius_all(8)
-	background.set_content_margin_all(24.0)
-	add_theme_stylebox_override("panel", background)
+	add_theme_stylebox_override("panel", UiTheme.panel_style())
 	var layout: VBoxContainer = VBoxContainer.new()
 	layout.name = "Layout"
-	layout.add_theme_constant_override("separation", 10)
+	layout.add_theme_constant_override("separation", UiTheme.SPACE_M)
 	add_child(layout)
 
 	var title: Label = Label.new()
 	title.name = "Title"
 	title.text = "住人の依頼"
-	title.add_theme_font_size_override("font_size", 28)
+	UiTheme.make_heading(title)
 	layout.add_child(title)
 
 	_summary_label = Label.new()
 	_summary_label.name = "Summary"
-	# 行 (18) より一段大きくして、残りの数を先に読めるようにする
-	_summary_label.add_theme_font_size_override("font_size", 20)
+	# 行より一段大きく太くして、残りの数を先に読めるようにする
+	_summary_label.add_theme_font_override("font", UiTheme.strong_font())
+	_summary_label.add_theme_font_size_override("font_size", UiTheme.SIZE_LARGE)
 	layout.add_child(_summary_label)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
@@ -174,8 +168,8 @@ func _build() -> void:
 	_rows = VBoxContainer.new()
 	_rows.name = "Rows"
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# 行どうしは見出しの間 (10) より詰め、一覧として 1 かたまりに見せる
-	_rows.add_theme_constant_override("separation", 6)
+	# 行どうしは見出しの間より詰め、一覧として 1 かたまりに見せる
+	_rows.add_theme_constant_override("separation", UiTheme.SPACE_S)
 	scroll.add_child(_rows)
 
 	var hint: Label = Label.new()
@@ -188,8 +182,7 @@ func _build() -> void:
 		"・".join(damaging)
 	)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	# 案内は補足なので行 (18) より小さくし、図鑑の画面の案内 (14) とそろえる
-	hint.add_theme_font_size_override("font_size", 14)
+	UiTheme.make_muted(hint)
 	layout.add_child(hint)
 
 	var close_button: Button = Button.new()

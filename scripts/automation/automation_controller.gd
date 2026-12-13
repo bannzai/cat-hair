@@ -126,7 +126,9 @@ func update_positions() -> void:
 			and _game_state.requests.runaway_status() == &"carried"
 		)
 		if _game_state.requests.is_cat_away(route["cat_id"]):
-			cat.position = RequestRulesScript.runaway_hiding_point(_game_state.current_layout)
+			cat.position = _on_floor_fur(
+				RequestRulesScript.runaway_hiding_point(_game_state.current_layout)
+			)
 			continue
 		var position_now: Vector3 = RouteClockScript.position_at(route, now)
 		var moved: Vector3 = position_now - cat.position

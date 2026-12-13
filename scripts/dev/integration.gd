@@ -36,8 +36,6 @@ const IntegrationTools := preload("res://scripts/dev/integration_tools.gd")
 const IntegrationAutomation := preload("res://scripts/dev/integration_automation.gd")
 ## 大型の道具の入力統合テスト
 const IntegrationBigTools := preload("res://scripts/dev/integration_big_tools.gd")
-## 住人の依頼 (探し物・逃げた猫) の入力統合テスト
-const IntegrationRequests := preload("res://scripts/dev/integration_requests.gd")
 ## 屋敷に入った後の BGM の入力統合テスト
 const IntegrationMansionBGM := preload("res://scripts/dev/integration_mansion_bgm.gd")
 
@@ -112,7 +110,6 @@ func _run() -> void:
 	await IntegrationTools.run_all(self, main, game_state)
 	await IntegrationAutomation.run_all(self, main, game_state)
 	await IntegrationBigTools.run_all(self, main, game_state)
-	await IntegrationRequests.run_all(self, main, game_state)
 	await _verify_manual_save_and_close_request(game_state)
 	_check(await HairComparisonCheck.close_during_comparison(
 			self, main, TEST_SAVE_PATH), "比較中の終了で通常の未保存進行を保存する")

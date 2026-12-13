@@ -684,9 +684,7 @@ func _use_sweep_tool_on_target(
 		hair_field.remove_hair(hair_id)
 	_game_state.requests.apply_tool(
 		tool_id,
-		_game_state.requests.items_in_reach(
-			surface_def.surface_id, target["point"], float(tool_def["radius_m"])
-		),
+		_game_state.requests.items_in_reach(target["point"], float(tool_def["radius_m"])),
 	)
 	if _stroking:
 		for key: Vector2i in _stroke_remaining.keys():

@@ -45,6 +45,7 @@ static func run_all(checker: SceneTree) -> void:
 	var suite: RefCounted = load("res://scripts/dev/selfcheck_requests.gd").new()
 	suite._checker = checker
 	suite._check_item_kinds()
+	suite._check_item_shapes()
 	suite._check_condition_after_tool()
 	suite._check_rewards()
 	suite._check_reveal_and_suit_rules()
@@ -85,6 +86,19 @@ func _check_item_kinds() -> void:
 		and RequestRulesScript.kind_for_item_id(&"found_item_4")["id"] == &"pocket_watch",
 		"探し物の id の番号の順に種類を繰り返して割り当てる (0 = 懐中時計、1 = 絹のスカーフ、4 = 懐中時計)",
 	)
+
+
+## 探し物の種類ごとに、箱ではない形 (断面を掃いた多くの三角形) があり、置く面から浮かず沈まず、手のひらに乗る大きさか
+func _check_item_shapes() -> void:
+	for kind: Dictionary in RequestRulesScript.ITEM_KINDS:
+		var shape: ArrayMesh = FoundItemShapes.mesh(kind["id"])
+		var bounds: AABB = shape.get_aabb()
+		_check(
+			shape.get_faces().size() > 300 and absf(bounds.position.y) < 0.01
+			and maxf(bounds.size.x, bounds.size.z) > 0.08 and maxf(bounds.size.x, bounds.size.z) < 0.45
+			and bounds.size.y < 0.06,
+			"探し物 %s に形があり、置く面に接して手のひらに乗る大きさ (実際: %s)" % [kind["name"], bounds],
+		)
 
 
 ## 道具ごとに、探し物がきれい・傷む・変わらないのどれになるか (PROJECT.md「住人・依頼・探し物」と「道具」の文から書いた期待値)
@@ -280,12 +294,12 @@ func _check_found_item_flow_in_game_state() -> void:
 		state.requests.return_item(spot.found_item_id, spot.room_id) == 0,
 		"見つけただけで取っていない探し物は返せない",
 	)
-	var reach: Array[StringName] = state.requests.items_in_reach(spot.surface_id, spot.position, 0.05)
+	var reach: Array[StringName] = state.requests.items_in_reach(spot.position, 0.05)
 	_check(
 		reach.has(spot.found_item_id)
-		and not state.requests.items_in_reach(
-			spot.surface_id, spot.position + Vector3(1.0, 0.0, 0.0), 0.05
-		).has(spot.found_item_id),
+		and not state.requests.items_in_reach(spot.position + Vector3(1.0, 0.0, 0.0), 0.05).has(
+			spot.found_item_id
+		),
 		"道具の範囲 (半径 + %.2f m) に入った探し物だけが道具に当たる" % RequestRulesScript.ITEM_REACH_MARGIN_M,
 	)
 	state.requests.apply_tool(
@@ -330,17 +344,33 @@ func _check_suit_bonus_in_game_state() -> void:
 	var state: Node = GameStateScript.new()
 	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=6000"]))
 	var suits: Array[Dictionary] = state.requests.suit_requests()
-	_check(not suits.is_empty(), "既定の屋敷に黒いスーツの依頼がある (実際: %d 件)" % suits.size())
+	var rack_count: int = 0
+	for obj: MansionLayout.ObjectDef in state.current_layout.objects:
+		if obj.object_kind == MansionLayoutScript.OBJECT_SUIT_RACK:
+			rack_count += 1
+	_check(
+		not suits.is_empty() and suits.size() == rack_count,
+		"黒いスーツの依頼は、毛の面の数によらず上着 1 着に 1 件 (依頼 %d 件・スーツ掛け %d 個)"
+		% [suits.size(), rack_count],
+	)
 	if suits.is_empty():
 		state.free()
 		SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
 		return
 	var progress: BuildingProgress = state.save_data.building_progress
-	var suit: SurfaceHair = progress.find_surface_hair(suits[0]["surface_id"])
+	var faces: Array[StringName] = RequestRulesScript.suits(state.current_layout)[0]["surface_ids"]
 	var suit_room: StringName = suits[0]["room_id"]
+	for face_id: StringName in faces:
+		_set_surface_count(progress.find_surface_hair(face_id), 0)
+	# 前身頃だけを取り切っても、袖に 1 本残っている間は取り切ったことにならない
+	var suit: SurfaceHair = progress.find_surface_hair(faces[-1])
 	_set_surface_count(suit, 1)
 	state.requests.after_hairs_removed()
-	_check(state.requests.pending_reward(suit_room) == 0, "スーツに毛が 1 本残っている間は上乗せが無い")
+	_check(
+		faces.size() > 1 and state.requests.pending_reward(suit_room) == 0
+		and state.requests.suit_requests()[0]["remaining"] == 1,
+		"上着の面 %d 枚のどれかに毛が 1 本残っている間は上乗せが無く、残りは面の合計で 1 本と出る" % faces.size(),
+	)
 	progress.elapsed_seconds = RequestRulesScript.SUIT_DEADLINE_SECONDS
 	_set_surface_count(suit, 0)
 	state.requests.after_hairs_removed()
@@ -356,8 +386,8 @@ func _check_suit_bonus_in_game_state() -> void:
 	_check(
 		state.requests.pending_reward(suit_room) == RequestRulesScript.SUIT_BONUS
 		and reward_in_next_payment(state) == RequestRulesScript.SUIT_BONUS
-		and progress.cleared_suit_surface_ids.size() == 1
-		and progress.cleared_suit_surface_ids[0] == suits[0]["surface_id"]
+		and progress.cleared_suit_object_ids.size() == 1
+		and progress.cleared_suit_object_ids[0] == suits[0]["object_id"]
 		and state.requests.suit_requests()[0]["status"] == &"done",
 		"出かける前にスーツの毛が 0 本なら、次の掃除代に +%d 円が 1 回だけ上乗せされる"
 		% RequestRulesScript.SUIT_BONUS,
@@ -374,7 +404,7 @@ func _check_save_round_trip() -> void:
 	item.condition = FoundItemProgress.Condition.DAMAGED
 	item.is_returned = true
 	progress.found_items.append(item)
-	progress.cleared_suit_surface_ids.append(&"surface_9")
+	progress.cleared_suit_object_ids.append(&"surface_9")
 	progress.runaway_cat_returned = true
 	progress.pending_rewards[&"resident_room_1"] = 250
 	var progress_dict: Dictionary = JSON.parse_string(JSON.stringify(progress.to_dict()))
@@ -383,29 +413,29 @@ func _check_save_round_trip() -> void:
 		loaded != null and loaded.found_items.size() == 1
 		and loaded.found_items[0].condition == FoundItemProgress.Condition.DAMAGED
 		and loaded.found_items[0].is_returned
-		and loaded.cleared_suit_surface_ids.size() == 1
-		and loaded.cleared_suit_surface_ids[0] == &"surface_9" and loaded.runaway_cat_returned
+		and loaded.cleared_suit_object_ids.size() == 1
+		and loaded.cleared_suit_object_ids[0] == &"surface_9" and loaded.runaway_cat_returned
 		and int(loaded.pending_rewards.get(&"resident_room_1", 0)) == 250,
 		"探し物の状態 (傷んだ・返した)・取り切ったスーツ・猫を届けたか・次の掃除代の上乗せが保存と読み込みで戻る",
 	)
 	var old_save: Dictionary = progress_dict.duplicate(true)
-	old_save.erase("cleared_suit_surface_ids")
+	old_save.erase("cleared_suit_object_ids")
 	old_save.erase("runaway_cat_returned")
 	old_save.erase("pending_rewards")
 	var old_loaded: BuildingProgress = BuildingProgressScript.from_dict(old_save)
 	_check(
-		old_loaded != null and old_loaded.cleared_suit_surface_ids.is_empty()
+		old_loaded != null and old_loaded.cleared_suit_object_ids.is_empty()
 		and not old_loaded.runaway_cat_returned and old_loaded.pending_rewards.is_empty(),
 		"依頼を足す前の保存データ (キーが無い) は、依頼を始める前の値で読める",
 	)
 	var returned_not_bool: Dictionary = progress_dict.duplicate(true)
 	returned_not_bool["runaway_cat_returned"] = "yes"
 	var bad_suits: Dictionary = progress_dict.duplicate(true)
-	bad_suits["cleared_suit_surface_ids"] = [3]
+	bad_suits["cleared_suit_object_ids"] = [3]
 	var bad_rewards: Dictionary = progress_dict.duplicate(true)
 	bad_rewards["pending_rewards"] = {"resident_room_1": "many"}
 	var suits_not_array: Dictionary = progress_dict.duplicate(true)
-	suits_not_array["cleared_suit_surface_ids"] = "surface_9"
+	suits_not_array["cleared_suit_object_ids"] = "surface_9"
 	var rewards_not_dict: Dictionary = progress_dict.duplicate(true)
 	rewards_not_dict["pending_rewards"] = [250]
 	_check(
@@ -561,6 +591,10 @@ func _check_reveal_by_tool_and_robot() -> void:
 		return
 	var robot_item: FoundItemProgress = robot_state.requests.find_item(floor_spot.found_item_id)
 	var robot_initial: int = robot_state.automation.get_initial_surface_hairs(floor_spot.surface_id)
+	# ロボットは床とカーペットのうち残りの多い面から取るため、同じ部屋のほかの面を空にして探し物の面から取らせる
+	for surface_def: MansionLayout.SurfaceDef in robot_state.current_layout.surfaces:
+		if surface_def.room_id == floor_spot.room_id and surface_def.surface_id != floor_spot.surface_id:
+			_set_surface_count(robot_progress.find_surface_hair(surface_def.surface_id), 0)
 	# 半分の境目のすぐ上に置き、ロボットが数本取れば境目を越えるようにする
 	_set_surface_count(
 		robot_progress.find_surface_hair(floor_spot.surface_id),
@@ -583,22 +617,27 @@ func _check_reveal_by_tool_and_robot() -> void:
 	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
 
 
-## 道具の範囲の境目: 半径 + 余白の 1 mm 内は当たり、1 mm 外と別の面は当たらない
+## 道具の範囲の境目: 半径 + 余白の 1 mm 内は当たり、1 mm 外は当たらない。上に積もった毛の面を狙っても届き、深すぎる所と
+## 面の裏側からは届かない
 func _check_reach_boundaries() -> void:
-	var spot: MansionLayout.FoundItemSpotDef = MansionLayout.FoundItemSpotDef.new()
-	spot.surface_id = &"surface_a"
-	spot.position = Vector3.ZERO
 	var radius: float = 0.05
 	var edge: float = radius + RequestRulesScript.ITEM_REACH_MARGIN_M
+	var depth: float = RequestRulesScript.ITEM_REACH_DEPTH_M
+	var reaches: Callable = func(point: Vector3) -> bool:
+		return RequestRulesScript.is_in_reach(Vector3.ZERO, Vector3.UP, point, radius)
 	# Vector3 は単精度のため、境目ちょうどの値は丸めで外に出ることがある。境目の 1 mm 内と 1 mm 外で確かめる
 	_check(
-		RequestRulesScript.is_in_reach(spot, &"surface_a", Vector3(edge - 0.001, 0.0, 0.0), radius)
-		and not RequestRulesScript.is_in_reach(
-			spot, &"surface_a", Vector3(edge + 0.001, 0.0, 0.0), radius
-		)
-		and not RequestRulesScript.is_in_reach(spot, &"surface_b", Vector3.ZERO, radius),
-		"道具の範囲は半径 + %.2f m の 1 mm 内まで当たり、1 mm 外と別の面には当たらない"
+		reaches.call(Vector3(edge - 0.001, 0.0, 0.0))
+		and not reaches.call(Vector3(edge + 0.001, 0.0, 0.0)),
+		"道具の範囲は面に沿って半径 + %.2f m の 1 mm 内まで当たり、1 mm 外には当たらない"
 		% RequestRulesScript.ITEM_REACH_MARGIN_M,
+	)
+	_check(
+		reaches.call(Vector3(0.0, depth - 0.001, 0.0))
+		and not reaches.call(Vector3(0.0, depth + 0.001, 0.0))
+		and reaches.call(Vector3(0.0, -RequestRulesScript.ITEM_REACH_MARGIN_M + 0.001, 0.0))
+		and not reaches.call(Vector3(0.0, -RequestRulesScript.ITEM_REACH_MARGIN_M - 0.001, 0.0)),
+		"積もった毛の上を狙っても %.1f m 下の探し物まで届き、それより深い所と面の裏側には届かない" % depth,
 	)
 
 
@@ -760,6 +799,12 @@ func _check_texts() -> void:
 		"知らせの文言は、傷めて取った・スーツ・猫が逃げた・抱えたで分かれ、知らない出来事は出さない (実際: %s)"
 		% str(notices),
 	)
+	var plain_status: String = HudNotices.room_status_text("玄関", 0.5, 13, 0)
+	_check(
+		not plain_status.contains("お礼")
+		and HudNotices.room_status_text("玄関", 0.5, 13, 250) == plain_status + "   次はお礼 +250 円",
+		"部屋に入った時の住人の様子は、上乗せするお礼がある時だけ次のお礼を添える (実際: %s)" % plain_status,
+	)
 	var carry_range: float = RequestControllerScript.CARRY_RANGE_M
 	_check(
 		RequestControllerScript.can_carry(Vector3(carry_range - 0.01, 5.0, 0.0), Vector3.ZERO)
@@ -775,20 +820,21 @@ func _check_texts() -> void:
 func _check_suit_without_initial_hairs() -> void:
 	var state: Node = GameStateScript.new()
 	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=6000"]))
-	var suit: MansionLayout.SurfaceDef = RequestRulesScript.suit_surfaces(state.current_layout)[0]
+	var suit: Dictionary = RequestRulesScript.suits(state.current_layout)[0]
 	var initial_hairs: Dictionary = {}
 	for surface_def: MansionLayout.SurfaceDef in state.current_layout.surfaces:
 		initial_hairs[surface_def.surface_id] = state.automation.get_initial_surface_hairs(
 			surface_def.surface_id
 		)
-	initial_hairs[suit.surface_id] = 0
+	for face_id: StringName in suit["surface_ids"]:
+		initial_hairs[face_id] = 0
+		_set_surface_count(state.save_data.building_progress.find_surface_hair(face_id), 0)
 	state.automation.reset(state.current_layout, initial_hairs)
-	_set_surface_count(state.save_data.building_progress.find_surface_hair(suit.surface_id), 0)
 	state.requests.after_hairs_removed()
 	_check(
-		state.requests.pending_reward(suit.room_id) == 0
+		state.requests.pending_reward(suit["room_id"]) == 0
 		and not state.requests.suit_requests().any(
-			func(request: Dictionary) -> bool: return request["surface_id"] == suit.surface_id
+			func(request: Dictionary) -> bool: return request["object_id"] == suit["object_id"]
 		),
 		"最初から毛の無いスーツは、残り 0 本で出かける前でも上乗せせず、依頼の一覧にも出さない",
 	)

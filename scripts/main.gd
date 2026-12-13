@@ -41,8 +41,6 @@ const TOGGLE_SHOP_KEY: Key = KEY_T
 const TOGGLE_ROBOT_KEY: Key = KEY_R
 ## 操作の案内の一覧を閉じる・開くキー (Help の H)
 const TOGGLE_GUIDE_KEY: Key = KEY_H
-## 住人の依頼の一覧を開閉するキー (ほかの画面のキーと重ならず、移動の WASD から手を離さずに届くキー)
-const TOGGLE_REQUESTS_KEY: Key = KEY_J
 ## 操作の案内・マウスの捕捉の案内のスクリプト
 const PlayGuideHudScript := preload("res://scripts/ui/play_guide_hud.gd")
 ## 猫と掃除ロボットを描いて時計を進めるノードのスクリプト
@@ -238,7 +236,7 @@ func _exit_tree() -> void:
 
 
 ## 照準を合わせた相手に応じて毛を取るか買取業者の画面を開く。
-## プレイ中の F1 (開発者調整画面開閉)・B (図鑑開閉)・T (道具を買う画面の開閉)・R (掃除ロボットの回る順の画面の開閉)・J (住人の依頼の一覧の開閉)・
+## プレイ中の F1 (開発者調整画面開閉)・B (図鑑開閉)・T (道具を買う画面の開閉)・R (掃除ロボットの回る順の画面の開閉)・
 ## F5 (手動セーブ)・F3 (開発者向け表示の出し入れ)・H (操作の案内の開閉。画面を開いていない時だけ) を処理する。
 ## 画面は 1 つずつしか開かない (開いている画面と別の画面のキーは何もしない)。F3 は画面を開いていても効く (画面を開いた時の重さも読めるように)
 func _unhandled_input(event: InputEvent) -> void:
@@ -274,9 +272,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _is_key_press(event, TOGGLE_ROBOT_KEY):
 		if _is_playing and _no_panel_open_except(robot_route_panel):
 			toggle_robot_route()
-	elif _is_key_press(event, TOGGLE_REQUESTS_KEY):
-		if _is_playing and _no_panel_open_except(requests.panel):
-			toggle_requests()
 	elif _is_key_press(event, TOGGLE_GUIDE_KEY):
 		if _is_playing and _no_panel_open_except(null):
 			play_guide.toggle_controls_guide()
@@ -419,16 +414,6 @@ func open_robot_route() -> void:
 ## 掃除ロボットの回る順の画面を閉じる
 func close_robot_route() -> void:
 	robot_route_panel.visible = false
-	_sync_controls()
-
-
-## 住人の依頼の一覧の開閉を切り替える (開いている間は歩く・つまむ・道具を使う操作を止める)
-func toggle_requests() -> void:
-	if requests.panel.visible:
-		requests.panel.visible = false
-	else:
-		requests.open_panel()
-		_release_mouse()
 	_sync_controls()
 
 
@@ -603,8 +588,6 @@ func _refresh_hud() -> void:
 		tool_shop_panel.refresh(_game_state, is_near_trader())
 	if robot_route_panel != null and robot_route_panel.visible:
 		robot_route_panel.refresh(_game_state)
-	if requests != null:
-		requests.refresh()
 
 
 ## 画面右下の道具の枠を、持っている道具だけ (キーの番号と絵と名前) で描き直し、
@@ -648,9 +631,6 @@ func _refresh_room_gauge() -> void:
 		int(status["cleaning_fee"]),
 		int(EconomyRulesScript.PAYMENT_INTERVAL_SECONDS),
 	]
-	var reward: int = _game_state.requests.pending_reward(room.room_id)
-	if reward > 0:
-		cleaning_fee_label.text += " (次はお礼 +%d 円)" % reward
 
 
 ## 遊んでいる間に今いる部屋が変わった時、入った部屋の住人の機嫌と掃除代を短く知らせる (部屋の外へ出た時と、
@@ -668,7 +648,8 @@ func _notify_room_change() -> void:
 		return
 	var status: Dictionary = _game_state.get_room_status(room_id)
 	notices.show_room_status(
-		room.display_name, float(status["mood"]), int(status["cleaning_fee"])
+		room.display_name, float(status["mood"]), int(status["cleaning_fee"]),
+		_game_state.requests.pending_reward(room_id)
 	)
 
 
@@ -806,8 +787,8 @@ func _build_tool_ui() -> void:
 	room_name_label = Label.new()
 	room_name_label.name = "RoomName"
 	gauge_layout.add_child(room_name_label)
-	cleanliness_bar = _add_gauge(gauge_layout, "きれいさ", "CleanlinessBar")
-	mood_bar = _add_gauge(gauge_layout, "機嫌", "MoodBar")
+	cleanliness_bar = UiTheme.add_gauge(gauge_layout, "きれいさ", "CleanlinessBar")
+	mood_bar = UiTheme.add_gauge(gauge_layout, "機嫌", "MoodBar")
 	cleaning_fee_label = Label.new()
 	cleaning_fee_label.name = "CleaningFee"
 	cleaning_fee_label.add_theme_font_size_override("font_size", 14)
@@ -852,28 +833,11 @@ func _build_tool_ui() -> void:
 	)
 	tool_menu_panel.visibility_changed.connect(_sync_controls)
 
-	requests = RequestController.new()
-	requests.name = "Requests"
-	add_child(requests)
-	requests.setup(_game_state, ui_root)
-	requests.panel.close_requested.connect(toggle_requests)
-
-
-## 見出しと 0〜100 のゲージの行を足し、ゲージを返す
-func _add_gauge(parent: VBoxContainer, caption: String, bar_name: String) -> ProgressBar:
-	var caption_label: Label = Label.new()
-	caption_label.text = caption
-	caption_label.add_theme_font_size_override("font_size", 14)
-	parent.add_child(caption_label)
-	var bar: ProgressBar = ProgressBar.new()
-	bar.name = bar_name
-	bar.min_value = 0.0
-	bar.max_value = 100.0
-	# 既定の刻み 1 だと 1% 未満の変化が丸められ、きれいさ・機嫌の値とゲージがずれるため刻みを無くす
-	bar.step = 0.0
-	bar.custom_minimum_size = Vector2(240.0, 16.0)
-	parent.add_child(bar)
-	return bar
+	requests = RequestController.create(
+		self, _game_state, mansion_world, notices, ui_root, func() -> bool:
+			return comparison == null and _is_playing and _no_panel_open_except(requests.panel)
+	)
+	requests.panel.visibility_changed.connect(_sync_controls)
 
 
 ## 毛が抜けた時に「+N 本」と、珍しい毛ならその名前を画面中央に出す

@@ -15,7 +15,7 @@ const EVENT_REVEALED: StringName = &"revealed"
 const EVENT_TAKEN: StringName = &"taken"
 ## 出来事の種類: 探し物を返し、お礼が次の掃除代に上乗せされた ({"kind", "found_item_id", "reward"})
 const EVENT_RETURNED: StringName = &"returned"
-## 出来事の種類: スーツの毛を取り切り、次の掃除代に上乗せされた ({"kind", "surface_id", "reward"})
+## 出来事の種類: スーツの毛を取り切り、次の掃除代に上乗せされた ({"kind", "object_id", "reward"})
 const EVENT_SUIT_CLEARED: StringName = &"suit_cleared"
 ## 出来事の種類: 猫が逃げた ({"kind", "cat_id"})
 const EVENT_CAT_ESCAPED: StringName = &"cat_escaped"
@@ -91,19 +91,19 @@ func after_hairs_removed() -> void:
 		):
 			item.condition = FoundItemProgressScript.Condition.FOUND
 			_emit({"kind": EVENT_REVEALED, "found_item_id": item.found_item_id})
-	for suit: MansionLayout.SurfaceDef in RequestRulesScript.suit_surfaces(_game_state.current_layout):
+	for suit: Dictionary in RequestRulesScript.suits(_game_state.current_layout):
 		if (
-			not progress.cleared_suit_surface_ids.has(suit.surface_id)
-			and _game_state.automation.get_initial_surface_hairs(suit.surface_id) > 0
+			not progress.cleared_suit_object_ids.has(suit["object_id"])
+			and _initial_suit_hairs(suit) > 0
 			and RequestRulesScript.suit_cleared_now(
-				_game_state.get_surface_hair_count(suit.surface_id), progress.elapsed_seconds
+				_remaining_suit_hairs(suit), progress.elapsed_seconds
 			)
 		):
-			progress.cleared_suit_surface_ids.append(suit.surface_id)
-			_add_pending_reward(suit.room_id, RequestRulesScript.SUIT_BONUS)
+			progress.cleared_suit_object_ids.append(suit["object_id"])
+			_add_pending_reward(suit["room_id"], RequestRulesScript.SUIT_BONUS)
 			_emit({
 				"kind": EVENT_SUIT_CLEARED,
-				"surface_id": suit.surface_id,
+				"object_id": suit["object_id"],
 				"reward": RequestRulesScript.SUIT_BONUS,
 			})
 
@@ -127,12 +127,15 @@ func apply_tool(tool_id: StringName, found_item_ids: Array[StringName]) -> Array
 	return changed
 
 
-## 面 surface_id の点 point から半径 radius の道具の範囲に入る探し物の id を返す
-func items_in_reach(surface_id: StringName, point: Vector3, radius: float) -> Array[StringName]:
+## 点 point に当てた半径 radius の道具の範囲に入る探し物の id を返す
+func items_in_reach(point: Vector3, radius: float) -> Array[StringName]:
 	var ids: Array[StringName] = []
-	if _game_state.current_layout != null:
-		for spot: MansionLayout.FoundItemSpotDef in _game_state.current_layout.found_item_spots:
-			if RequestRulesScript.is_in_reach(spot, surface_id, point, radius):
+	var layout: MansionLayout = _game_state.current_layout
+	if layout != null:
+		for spot: MansionLayout.FoundItemSpotDef in layout.found_item_spots:
+			if RequestRulesScript.is_in_reach(
+				spot.position, layout.find_surface(spot.surface_id).basis.y.normalized(), point, radius
+			):
 				ids.append(spot.found_item_id)
 	return ids
 
@@ -165,28 +168,44 @@ func return_item(found_item_id: StringName, room_id: StringName) -> int:
 	return reward_amount
 
 
-## 黒いスーツの服の毛の依頼を表の順に返す。要素は {"surface_id", "room_id", "remaining": 残りの本数,
+## 黒いスーツの服の毛の依頼を表の順に返す。要素は {"object_id", "room_id", "remaining": 1 着の残りの本数,
 ## "status": RequestRules.suit_status, "seconds_left": 出かけるまでの秒}。最初から毛の無いスーツは依頼にしない
 func suit_requests() -> Array[Dictionary]:
 	var requests: Array[Dictionary] = []
 	var progress: BuildingProgress = _progress()
 	if progress == null:
 		return requests
-	for suit: MansionLayout.SurfaceDef in RequestRulesScript.suit_surfaces(_game_state.current_layout):
-		if _game_state.automation.get_initial_surface_hairs(suit.surface_id) <= 0:
+	for suit: Dictionary in RequestRulesScript.suits(_game_state.current_layout):
+		if _initial_suit_hairs(suit) <= 0:
 			continue
 		requests.append({
-			"surface_id": suit.surface_id,
-			"room_id": suit.room_id,
-			"remaining": _game_state.get_surface_hair_count(suit.surface_id),
+			"object_id": suit["object_id"],
+			"room_id": suit["room_id"],
+			"remaining": _remaining_suit_hairs(suit),
 			"status": RequestRulesScript.suit_status(
-				progress.cleared_suit_surface_ids.has(suit.surface_id), progress.elapsed_seconds
+				progress.cleared_suit_object_ids.has(suit["object_id"]), progress.elapsed_seconds
 			),
 			"seconds_left": maxf(
 				0.0, RequestRulesScript.SUIT_DEADLINE_SECONDS - progress.elapsed_seconds
 			),
 		})
 	return requests
+
+
+## スーツ 1 着 suit (RequestRules.suits の要素) の上着の面に最初に付いていた毛の本数の合計
+func _initial_suit_hairs(suit: Dictionary) -> int:
+	var total: int = 0
+	for surface_id: StringName in suit["surface_ids"]:
+		total += int(_game_state.automation.get_initial_surface_hairs(surface_id))
+	return total
+
+
+## スーツ 1 着 suit (RequestRules.suits の要素) の上着の面に残っている毛の本数の合計
+func _remaining_suit_hairs(suit: Dictionary) -> int:
+	var total: int = 0
+	for surface_id: StringName in suit["surface_ids"]:
+		total += int(_game_state.get_surface_hair_count(surface_id))
+	return total
 
 
 ## 遊んだ時間が elapsed_before 秒から elapsed_after 秒へ進んだ時に呼ぶ。猫が逃げ出す時刻をまたいだら知らせる

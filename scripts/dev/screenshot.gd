@@ -383,6 +383,9 @@ func _capture_mansion_scenes(main: Node3D) -> String:
 	var tool_error: String = await _capture_tool_scenes(main)
 	if not tool_error.is_empty():
 		return tool_error
+	var request_error: String = await ScreenshotRequests.capture_all(self, main)
+	if not request_error.is_empty():
+		return request_error
 	main.open_dev_panel()
 	return "" if await _capture("tmp/screenshot-dev-panel.png") else "開発者向け調整画面を保存できない"
 
@@ -408,7 +411,7 @@ func _capture_perf_overlay(main: Node3D) -> String:
 	return "" if ok else "fps と 1 フレームの時間の表示を保存できない"
 
 
-## 道具 (手に持つ道具)・猫と掃除ロボット・住人の依頼・大型の道具の場面を順に撮る。撮れたら空文字、失敗したら最初の失敗の理由を返す
+## 道具 (手に持つ道具)・猫と掃除ロボット・大型の道具の場面を順に撮る。撮れたら空文字、失敗したら最初の失敗の理由を返す
 func _capture_tool_scenes(main: Node3D) -> String:
 	var tool_error: String = await _capture_tools(main)
 	if not tool_error.is_empty():
@@ -419,9 +422,6 @@ func _capture_tool_scenes(main: Node3D) -> String:
 	var automation_error: String = await _capture_automation(main)
 	if not automation_error.is_empty():
 		return automation_error
-	var request_error: String = await ScreenshotRequests.capture_all(self, main)
-	if not request_error.is_empty():
-		return request_error
 	var props_error: String = await ScreenshotProps.capture(main, _capture_frozen)
 	if not props_error.is_empty():
 		return props_error

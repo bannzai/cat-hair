@@ -11,6 +11,8 @@ const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 屋敷レイアウト型スクリプト (表面の種類の定数)
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
+## 屋敷ビルダー (物の面の id)
+const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
 ## 猫の通り道の計算 (猫の表と、部屋の中の空いた所)
 const CatRulesScript := preload("res://scripts/automation/cat_rules.gd")
 
@@ -20,35 +22,31 @@ const CATEGORY_CLOTH: StringName = &"cloth"
 const CATEGORY_MACHINE: StringName = &"machine"
 ## 探し物の種類。置き場所の番号の順に繰り返して割り当てる。match_tool は丁寧に取れる道具
 ## (衣類は毛を巻き取る粘着ローラー、機械は隙間の毛を 1 本ずつ抜くピンセット。PROJECT.md「道具」)。
-## color は屋敷に置く見た目の色
+## id は屋敷に置く形 (FoundItemShapes) の名前
 const ITEM_KINDS: Array[Dictionary] = [
 	{
 		"id": &"pocket_watch",
 		"name": "懐中時計",
 		"category": CATEGORY_MACHINE,
 		"match_tool": ToolCatalogScript.TOOL_TWEEZERS,
-		"color": Color(0.83, 0.68, 0.3),
 	},
 	{
 		"id": &"silk_scarf",
 		"name": "絹のスカーフ",
 		"category": CATEGORY_CLOTH,
 		"match_tool": ToolCatalogScript.TOOL_LINT_ROLLER,
-		"color": Color(0.62, 0.12, 0.2),
 	},
 	{
 		"id": &"earphones",
 		"name": "イヤホン",
 		"category": CATEGORY_MACHINE,
 		"match_tool": ToolCatalogScript.TOOL_TWEEZERS,
-		"color": Color(0.93, 0.93, 0.95),
 	},
 	{
 		"id": &"knit_glove",
 		"name": "毛糸の手袋",
 		"category": CATEGORY_CLOTH,
 		"match_tool": ToolCatalogScript.TOOL_LINT_ROLLER,
-		"color": Color(0.2, 0.42, 0.68),
 	},
 ]
 ## 探し物の種類と関係なく、見分けて丁寧に取る道具 (アンドロイド。PROJECT.md「道具」: 探し物の見分けと適切な掃除を自動でする)。
@@ -65,6 +63,9 @@ const REWARD_DAMAGED: int = 50
 const REVEAL_REMAINING_RATIO: float = 0.5
 ## 毛を取る道具の範囲に探し物が入るとみなす余白 (m)。道具の半径にこの分を足した距離の中にあれば当たる。探し物の大きさの半分ほど
 const ITEM_REACH_MARGIN_M: float = 0.1
+## 道具が当たった点の下に、探し物が埋まっていても届くとみなす深さ (m)。敷物などの低い物は床の毛の層に埋もれ、その上を狙うと
+## 床の面に当たるため、面の id ではなく深さで届くかを決める。床の毛が最も厚く積もる部屋の隅 (約 45 cm) を覆う深さ
+const ITEM_REACH_DEPTH_M: float = 0.5
 ## 黒いスーツの住人が出かけるまでの、建物で遊んだ時間 (秒)。この時間までにスーツの毛を取り切ると上乗せがある。
 ## 粘着ローラーを買ってスーツにかけ、最後の毛を手で抜く時間を見込んだ
 const SUIT_DEADLINE_SECONDS: float = 1800.0
@@ -128,13 +129,17 @@ static func is_revealed(remaining: int, initial: int) -> bool:
 	return float(maxi(0, remaining)) <= float(maxi(0, initial)) * REVEAL_REMAINING_RATIO
 
 
-## 探し物 spot が、面 surface_id の点 point から半径 radius の道具の範囲に入るか (同じ面で、半径に余白を足した距離の中)
+## 外向きの法線が normal の面の item_position に置いた探し物が、点 point に当てた半径 radius の道具の範囲に入るか。
+## 面に沿った距離が半径に余白を足した中で、点が面の外側 ITEM_REACH_DEPTH_M まで (面の裏側は余白の分だけ) にあれば入る
 static func is_in_reach(
-	spot: MansionLayout.FoundItemSpotDef, surface_id: StringName, point: Vector3, radius: float
+	item_position: Vector3, normal: Vector3, point: Vector3, radius: float
 ) -> bool:
+	var offset: Vector3 = point - item_position
+	var height: float = offset.dot(normal)
 	return (
-		spot.surface_id == surface_id
-		and spot.position.distance_to(point) <= maxf(0.0, radius) + ITEM_REACH_MARGIN_M
+		(offset - normal * height).length() <= maxf(0.0, radius) + ITEM_REACH_MARGIN_M
+		and height >= -ITEM_REACH_MARGIN_M
+		and height <= ITEM_REACH_DEPTH_M
 	)
 
 
@@ -147,19 +152,33 @@ static func suit_status(already_cleared: bool, elapsed_seconds: float) -> String
 	return &"open"
 
 
-## スーツの面の毛が remaining 本の時、遊んだ時間 elapsed_seconds で上乗せを受け取れるか (出かける前に 0 本)
+## スーツ 1 着の毛が remaining 本の時、遊んだ時間 elapsed_seconds で上乗せを受け取れるか (出かける前に 0 本)
 static func suit_cleared_now(remaining: int, elapsed_seconds: float) -> bool:
 	return remaining <= 0 and elapsed_seconds < SUIT_DEADLINE_SECONDS
 
 
-## 屋敷のスーツの面 (服の毛の依頼の対象) を表の順に返す
-static func suit_surfaces(layout: MansionLayout) -> Array[MansionLayout.SurfaceDef]:
-	var suits: Array[MansionLayout.SurfaceDef] = []
-	if layout != null:
+## 屋敷の黒いスーツ (服の毛の依頼の対象) を物の順に返す。要素は {"object_id", "room_id", "surface_ids"}。
+## surface_ids は上着の面 (前身頃・背・左右の袖) で、掛けている金属の台の面は含めない
+static func suits(layout: MansionLayout) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if layout == null:
+		return found
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if obj.object_kind != MansionLayoutScript.OBJECT_SUIT_RACK:
+			continue
+		var surface_ids: Array[StringName] = []
+		var main_id: String = String(MansionBuilderScript.object_surface_id(obj.object_id))
 		for surface: MansionLayout.SurfaceDef in layout.surfaces:
-			if surface.surface_type == MansionLayoutScript.SURFACE_SUIT:
-				suits.append(surface)
-	return suits
+			if (
+				surface.surface_type == MansionLayoutScript.SURFACE_SUIT
+				and String(surface.surface_id).begins_with(main_id)
+			):
+				surface_ids.append(surface.surface_id)
+		if not surface_ids.is_empty():
+			found.append(
+				{"object_id": obj.object_id, "room_id": obj.room_id, "surface_ids": surface_ids}
+			)
+	return found
 
 
 ## 逃げる猫の id

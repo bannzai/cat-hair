@@ -1,5 +1,5 @@
 extends RefCounted
-## 住人の依頼の入力統合テスト (scripts/dev/integration.gd から呼ぶ)。メインシーンを動かし、J キーで依頼を聞く →
+## 住人の依頼の入力統合テスト (scripts/dev/integration_big_tools.gd から呼ぶ)。メインシーンを動かし、J キーで依頼を聞く →
 ## 毛を取って探し物を見つける → 合う道具で取る → 持ち主の部屋に入って返す → お金が増える、の一連と、合わない道具 (掃除機) で
 ## 取ると傷んでお礼が減ること、逃げた猫を毛の跡の先で抱えて持ち主の部屋に届けると住人がご機嫌になることを確かめる。
 
@@ -15,8 +15,9 @@ const GameStateScript := preload("res://scripts/state/game_state.gd")
 const SelfcheckRequestsScript := preload("res://scripts/dev/selfcheck_requests.gd")
 ## 屋敷ビルダー (住人の id)
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
-## 検証の間だけ屋敷を組み直す毛の本数。手でつまむ回数を少なくし、探し物の面の毛を短い時間で半分にできる本数
-const FEW_HAIR_COUNT: int = 600
+## 検証の間だけ屋敷を組み直す毛の本数。手でつまむ回数を少なくし、探し物の面の毛を短い時間で半分にできて、物の面のどれにも
+## 毛が付く本数 (面は物 1 つに 5〜9 枚あり、600 本では毛の無い面ができて、埋めた探し物が最初から出てくる)
+const FEW_HAIR_COUNT: int = 6000
 ## 部屋の中心へ立たせた後に、歩いて起きる操作 (返す・届ける) を待つフレーム数
 const SETTLE_FRAMES: int = 3
 
@@ -106,10 +107,10 @@ func _verify_find_take_and_return(main: Node3D, game_state: Node) -> void:
 	var item_node: Node3D = main.requests.get_item_node(spot.found_item_id)
 	_check(
 		item.condition == FoundItemProgressScript.Condition.FOUND
-		and item_node != null and item_node.visible
-		and main.requests.get_notice_text().begins_with("探し物が出てきた: %s" % kind["name"]),
+		and item_node != null and item_node.visible and main.notices.request_label.is_visible_in_tree()
+		and main.notices.request_label.text.begins_with("探し物が出てきた: %s" % kind["name"]),
 		"面の毛を手でつまんで半分にすると、%s が毛の上に出てきて知らせが出る (実際: %s)"
-		% [kind["name"], main.requests.get_notice_text()],
+		% [kind["name"], main.notices.request_label.text],
 	)
 	# 持ち主の部屋に立ったまま取ると、取った直後に返してしまうため、別の部屋に立ってから道具をかける
 	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
@@ -123,24 +124,28 @@ func _verify_find_take_and_return(main: Node3D, game_state: Node) -> void:
 	_check(
 		bool(result["used"]) and item.condition == FoundItemProgressScript.Condition.CLEAN
 		and not item_node.visible and popups.has("%sをきれいに取った" % kind["name"]),
-		"合う道具 (%s) で探し物をかけるときれいに取れ、屋敷から消える"
-		% ToolCatalogScript.find_tool(match_tool)["name"],
+		"合う道具 (%s) で探し物をかけるときれいに取れ、屋敷から消える (実際: 状態 %d・%s)"
+		% [ToolCatalogScript.find_tool(match_tool)["name"], item.condition, str(result)],
 	)
 	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
 	_check(not item.is_returned, "持ち主でない部屋に入っても探し物は返さない")
 	await _stand_in_room(main, spot.room_id)
-	main.toggle_requests()
+	main.requests.toggle_panel()
 	var rows: PackedStringArray = main.requests.panel.get_row_texts()
-	await _checker.process_frame
-	var gauge_with_reward: String = main.cleaning_fee_label.text
+	var summary: String = main.requests.panel.get_summary_text()
+	main.requests.toggle_panel()
+	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
+	await _stand_in_room(main, spot.room_id)
+	var status_with_reward: String = main.notices.room_status_label.text
 	var money_before: int = game_state.get_money()
 	var added: int = SelfcheckRequestsScript.reward_in_next_payment(game_state)
-	await _checker.process_frame
+	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
+	await _stand_in_room(main, spot.room_id)
 	_check(
-		gauge_with_reward.ends_with("(次はお礼 +%d 円)" % RequestRulesScript.REWARD_CLEAN)
-		and not main.cleaning_fee_label.text.contains("次はお礼"),
-		"返した後は部屋のゲージの掃除代の横に次のお礼が出て、払った後は消える (実際: %s → %s)"
-		% [gauge_with_reward, main.cleaning_fee_label.text],
+		status_with_reward.ends_with("次はお礼 +%d 円" % RequestRulesScript.REWARD_CLEAN)
+		and not main.notices.room_status_label.text.contains("次はお礼"),
+		"返した後に部屋に入ると住人の様子に次のお礼が出て、払った後は出ない (実際: %s → %s)"
+		% [status_with_reward, main.notices.room_status_label.text],
 	)
 	_check(
 		item.is_returned and added == RequestRulesScript.REWARD_CLEAN
@@ -149,13 +154,12 @@ func _verify_find_take_and_return(main: Node3D, game_state: Node) -> void:
 			"%sを返した: 次の掃除代にお礼 +%d 円" % [kind["name"], RequestRulesScript.REWARD_CLEAN]
 		)
 		and rows[0].contains("返した")
-		and main.requests.panel.get_summary_text().begins_with(
+		and summary.begins_with(
 			"探し物: 残り %d " % (game_state.current_layout.found_item_spots.size() - 1)
 		),
 		"持ち主の部屋に入ると探し物を返し、次の掃除代でお礼 %d 円が入ってお金が増え、一覧の残りが 1 件減る (実際: %d 円・%s)"
 		% [RequestRulesScript.REWARD_CLEAN, added, rows[0]],
 	)
-	main.toggle_requests()
 	main.requests.notice_posted.disconnect(on_notice)
 
 
@@ -168,11 +172,11 @@ func _verify_rough_tool_damages(main: Node3D, game_state: Node) -> void:
 	var vacuum: StringName = ToolCatalogScript.TOOL_VACUUM
 	game_state.purchase(GameStateScript.PURCHASE_TOOL, vacuum)
 	main.tools.select_tool(vacuum)
-	main.tools.use_selected_tool_at(_target_at(main, spot))
+	var result: Dictionary = main.tools.use_selected_tool_at(_target_at(main, spot))
 	await _checker.process_frame
 	_check(
 		item.condition == FoundItemProgressScript.Condition.DAMAGED,
-		"掃除機で探し物を吸うと傷む",
+		"掃除機で探し物を吸うと傷む (実際: 状態 %d・%s)" % [item.condition, str(result)],
 	)
 	await _stand_in_room(main, spot.room_id)
 	var paid: int = SelfcheckRequestsScript.reward_in_next_payment(game_state)
@@ -288,12 +292,15 @@ func _verify_android_and_same_use_reveal(main: Node3D, game_state: Node) -> void
 	var item: FoundItemProgress = game_state.requests.find_item(spot.found_item_id)
 	item.condition = FoundItemProgressScript.Condition.HIDDEN
 	item.is_returned = false
-	# 道具の 1 回で 1 本以上取れば境目を越える、半分の境目のすぐ上の本数にする
+	# 道具の 1 回で 1 本以上取れば境目を越える、半分の境目のすぐ上の本数にする (どの色の毛を取っても減るよう 3 色に分ける)
+	var just_above: int = floori(
+		game_state.automation.get_initial_surface_hairs(spot.surface_id)
+		* RequestRulesScript.REVEAL_REMAINING_RATIO
+	) + 1
 	progress.find_surface_hair(spot.surface_id).hair_counts = {
-		SurfaceHair.COLOR_WHITE: floori(
-			game_state.automation.get_initial_surface_hairs(spot.surface_id)
-			* RequestRulesScript.REVEAL_REMAINING_RATIO
-		) + 1
+		SurfaceHair.COLOR_WHITE: just_above - 2 * floori(just_above / 3.0),
+		SurfaceHair.COLOR_BLACK: floori(just_above / 3.0),
+		SurfaceHair.COLOR_CALICO: floori(just_above / 3.0),
 	}
 	var match_tool: StringName = RequestRulesScript.kind_for_item_id(spot.found_item_id)["match_tool"]
 	game_state.purchase(GameStateScript.PURCHASE_TOOL, match_tool)
