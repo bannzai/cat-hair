@@ -18,6 +18,12 @@ const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd"
 ## 検証の間だけ屋敷を組み直す毛の本数。手でつまむ回数を少なくし、探し物の面の毛を短い時間で半分にできて、物の面のどれにも
 ## 毛が付く本数 (面は物 1 つに 5〜9 枚あり、600 本では毛の無い面ができて、埋めた探し物が最初から出てくる)
 const FEW_HAIR_COUNT: int = 6000
+## 粘着ローラーの 1 回で毛が取れることを確かめる時の毛の本数。FEW_HAIR_COUNT では面の毛がまばらで、ローラーの範囲に 1 本も
+## 入らない所があるため、10 倍にして範囲に何本も入るようにする
+const DENSE_HAIR_COUNT: int = FEW_HAIR_COUNT * 10
+## 取りこぼしのある道具を、1 本以上取れるまでかける回数の上限 (粘着ローラーの取りこぼしは 4 割に満たず、10 回続けて
+## 1 本も取れないのは、狙う所に毛が無い時だけ)
+const SAME_USE_MAX_ATTEMPTS: int = 10
 ## 部屋の中心へ立たせた後に、歩いて起きる操作 (返す・届ける) を待つフレーム数
 const SETTLE_FRAMES: int = 3
 
@@ -25,7 +31,7 @@ const SETTLE_FRAMES: int = 3
 var _checker: SceneTree = null
 
 
-## 住人の依頼の検証をすべて実行する (main はプレイ中のメインシーン)。終わったら元の調整値で屋敷を組み直す
+## 住人の依頼の検証をすべて実行する (main はプレイ中のメインシーン)。終わったら時計の進み方と屋敷を元に戻す
 static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	var suite: RefCounted = load("res://scripts/dev/integration_requests.gd").new()
 	suite._checker = checker
@@ -34,17 +40,19 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	few_tuning.hair_count = FEW_HAIR_COUNT
 	game_state.apply_tuning_and_rebuild(few_tuning, false)
 	await checker.process_frame
+	var clock_was_running: bool = main.auto_advance_time
 	main.auto_advance_time = false
 	main.tools.allow_uncaptured_use = true
 	await suite._verify_request_list_screen(main, game_state)
 	await suite._verify_find_take_and_return(main, game_state)
 	await suite._verify_rough_tool_damages(main, game_state)
 	await suite._verify_room_tool_damages(main, game_state)
-	await suite._verify_android_and_same_use_reveal(main, game_state)
+	await suite._verify_android_cleans_items(main, game_state)
+	await suite._verify_same_use_reveal(main, game_state)
 	await suite._verify_runaway_cat(main, game_state)
 	main.tools.allow_uncaptured_use = false
 	main.tools.select_tool(ToolCatalogScript.TOOL_HAND)
-	main.auto_advance_time = true
+	main.auto_advance_time = clock_was_running
 	game_state.apply_tuning_and_rebuild(original_tuning, false)
 	await checker.process_frame
 
@@ -245,9 +253,8 @@ func _verify_room_tool_damages(main: Node3D, game_state: Node) -> void:
 	main.tools.select_tool(ToolCatalogScript.TOOL_HAND)
 
 
-## アンドロイドが掃除した部屋の探し物は埋もれていてもきれいに取れ、別の部屋の探し物は変わらないか。
-## 合う道具の 1 回で面の毛が半分になった時は、毛を減らしてから判定するので、埋もれていた探し物がそのままきれいに取れるか
-func _verify_android_and_same_use_reveal(main: Node3D, game_state: Node) -> void:
+## アンドロイドが掃除した部屋の探し物は埋もれていてもきれいに取れ、別の部屋の探し物は変わらないか
+func _verify_android_cleans_items(main: Node3D, game_state: Node) -> void:
 	var progress: BuildingProgress = game_state.save_data.building_progress
 	for item: FoundItemProgress in progress.found_items:
 		item.condition = FoundItemProgressScript.Condition.HIDDEN
@@ -281,7 +288,18 @@ func _verify_android_and_same_use_reveal(main: Node3D, game_state: Node) -> void
 		"アンドロイドが掃除した部屋 (%s) の探し物は埋もれていてもきれいに取れ、別の部屋の探し物は取らない"
 		% cleaned_room,
 	)
-	# 前の検証で手とピンセットが探し物の近くの毛を取っているため、範囲の広い粘着ローラーが合う探し物 (衣類) を使う
+
+
+## 合う道具の 1 回で面の毛が半分になった時は、毛を減らしてから判定するので、埋もれていた探し物がそのままきれいに取れるか
+func _verify_same_use_reveal(main: Node3D, game_state: Node) -> void:
+	# 前の検証の吸引車とアンドロイドが部屋の毛を取っているため、毛の揃った屋敷に組み直し、狙う所に取れる毛を残す
+	var dense_tuning: MansionTuning = game_state.get_tuning().clamped()
+	dense_tuning.hair_count = DENSE_HAIR_COUNT
+	game_state.apply_tuning_and_rebuild(dense_tuning, false)
+	await _checker.process_frame
+	var progress: BuildingProgress = game_state.save_data.building_progress
+	var spots: Array[MansionLayout.FoundItemSpotDef] = game_state.current_layout.found_item_spots
+	# ピンセットは 1 回に 1 本の所しか狙わないため、範囲の広い粘着ローラーが合う探し物 (衣類) を使う
 	var spot: MansionLayout.FoundItemSpotDef = spots[0]
 	for candidate: MansionLayout.FoundItemSpotDef in spots:
 		if (
@@ -290,8 +308,6 @@ func _verify_android_and_same_use_reveal(main: Node3D, game_state: Node) -> void
 		):
 			spot = candidate
 	var item: FoundItemProgress = game_state.requests.find_item(spot.found_item_id)
-	item.condition = FoundItemProgressScript.Condition.HIDDEN
-	item.is_returned = false
 	# 道具の 1 回で 1 本以上取れば境目を越える、半分の境目のすぐ上の本数にする (どの色の毛を取っても減るよう 3 色に分ける)
 	var just_above: int = floori(
 		game_state.automation.get_initial_surface_hairs(spot.surface_id)
@@ -303,15 +319,27 @@ func _verify_android_and_same_use_reveal(main: Node3D, game_state: Node) -> void
 		SurfaceHair.COLOR_CALICO: floori(just_above / 3.0),
 	}
 	var match_tool: StringName = RequestRulesScript.kind_for_item_id(spot.found_item_id)["match_tool"]
+	# 粘着ローラー (ToolCatalog の値段) を買っても足りなくならない額
+	progress.money = 100000
 	game_state.purchase(GameStateScript.PURCHASE_TOOL, match_tool)
 	main.tools.select_tool(match_tool)
 	await _stand_in_room(main, _other_room_id(game_state, spot.room_id))
-	var result: Dictionary = main.tools.use_selected_tool_at(_target_at(main, spot))
+	# 道具は取りこぼすことがあるため、1 本以上取れた回まで繰り返す。それまでの回は埋もれたままのはず
+	var hidden_before: bool = item.condition == FoundItemProgressScript.Condition.HIDDEN
+	var result: Dictionary = {}
+	for _attempt: int in range(SAME_USE_MAX_ATTEMPTS):
+		hidden_before = item.condition == FoundItemProgressScript.Condition.HIDDEN
+		result = main.tools.use_selected_tool_at(_target_at(main, spot))
+		if int(result.get("removed", 0)) > 0:
+			break
 	_check(
-		bool(result.get("used", false)) and int(result.get("removed", 0)) > 0
+		hidden_before and int(result.get("removed", 0)) > 0
 		and item.condition == FoundItemProgressScript.Condition.CLEAN,
-		"合う道具の 1 回で面の毛が半分になると、埋もれていた探し物がその 1 回できれいに取れる (実際: %s・状態 %d)"
-		% [str(result), item.condition],
+		"合う道具の 1 回で面の毛が半分になると、埋もれていた探し物がその 1 回できれいに取れる (実際: %s・直前に埋もれていた %s・状態 %d・%s・面の初期 %d 本)"
+		% [
+			str(result), hidden_before, item.condition, spot.surface_id,
+			game_state.automation.get_initial_surface_hairs(spot.surface_id),
+		],
 	)
 	main.tools.select_tool(ToolCatalogScript.TOOL_HAND)
 
