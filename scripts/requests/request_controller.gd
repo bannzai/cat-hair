@@ -36,7 +36,7 @@ const TRAIL_CLUMP_HEIGHT_M: float = 0.045
 ## 毛の跡の塊の芯の、1 周の区切りの数と、中心から縁までの区切りの数。半径 8 cm の塊の輪郭が、見下ろす距離で角張って見えない数
 const TRAIL_CORE_SEGMENTS: Vector2i = Vector2i(20, 6)
 ## 毛の跡の毛の色 (逃げる猫の白い毛。床の白い毛より明るくして跡をたどれるようにする)
-const TRAIL_COLOR: Color = Color(1.0, 0.99, 0.96)
+const TRAIL_COLOR: Color = Color(0.95, 0.94, 0.91)
 ## 毛の跡の塊の形を決める乱数の種。撮影で毎回同じ形にするための固定値 (値に意味は無く、作った日付)
 const TRAIL_SEED: int = 20261213
 ## 隠れている逃げた猫を抱えられる、プレイヤーの足元からの水平距離 (m)。手の届く距離 (HandController.REACH_M) より短い、
@@ -126,6 +126,8 @@ func toggle_panel() -> void:
 
 ## 屋敷を組み直した時に、探し物と毛の跡のノードを作り直す
 func rebuild() -> void:
+	# 前の屋敷の出来事の知らせを、組み直した屋敷 (次の建物を含む) に残さない
+	_notices.hide_request_notice()
 	for child: Node in get_children():
 		remove_child(child)
 		child.free()
@@ -274,6 +276,8 @@ static func _build_trail_clump() -> ArrayMesh:
 	tool.generate_normals()
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
+	# 頂点の色は sRGB の値で書く。読ませないと芯の影の色も白く飛び、毛の 1 本ずつが見えなくなる (CI の撮影で確かめた)
+	material.vertex_color_is_srgb = true
 	# 毛の塊は光を返さないので、つやを出さない
 	material.roughness = 1.0
 	# 毛の細い面は横からは裏も見えるため、両面を描く

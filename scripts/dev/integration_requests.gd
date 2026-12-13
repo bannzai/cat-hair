@@ -295,8 +295,13 @@ func _verify_same_use_reveal(main: Node3D, game_state: Node) -> void:
 	# 前の検証の吸引車とアンドロイドが部屋の毛を取っているため、毛の揃った屋敷に組み直し、狙う所に取れる毛を残す
 	var dense_tuning: MansionTuning = game_state.get_tuning().clamped()
 	dense_tuning.hair_count = DENSE_HAIR_COUNT
+	main.notices.show_request_notice("前の屋敷の知らせ")
 	game_state.apply_tuning_and_rebuild(dense_tuning, false)
 	await _checker.process_frame
+	_check(
+		not main.notices.request_label.visible,
+		"屋敷を組み直す (次の建物へ進む時も同じ) と、前の屋敷の依頼の知らせが消える",
+	)
 	var progress: BuildingProgress = game_state.save_data.building_progress
 	var spots: Array[MansionLayout.FoundItemSpotDef] = game_state.current_layout.found_item_spots
 	# ピンセットは 1 回に 1 本の所しか狙わないため、範囲の広い粘着ローラーが合う探し物 (衣類) を使う
