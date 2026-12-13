@@ -688,6 +688,7 @@ func _build_hand_ui() -> void:
 	pluck_popup_label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.05))
 	pluck_popup_label.add_theme_constant_override("outline_size", 8)
 	pluck_popup_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pluck_popup_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pluck_popup_label.anchor_left = 0.5
 	pluck_popup_label.anchor_right = 0.5
 	pluck_popup_label.anchor_top = 0.5

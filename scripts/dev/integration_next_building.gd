@@ -201,6 +201,14 @@ func _verify_advance_from_shop(
 		"進むと道具を買う画面を閉じ、進んだことと成績を知らせる (実際: %s)" % main.get_pluck_popup_text(),
 	)
 	_check(
+		absf(
+			main.pluck_popup_label.get_global_rect().get_center().x
+			- main.get_viewport().get_visible_rect().get_center().x
+		) < 1.0,
+		"進んだ知らせは、長い文でも画面の左右の中央に出る (実際: %s)"
+		% str(main.pluck_popup_label.get_global_rect()),
+	)
+	_check(
 		main.mansion_world.get_room_node_count() == next_tuning.room_count
 		and game_state.current_layout.rooms.size() == next_tuning.room_count
 		and game_state.get_total_remaining_hairs() == next_tuning.hair_count,
