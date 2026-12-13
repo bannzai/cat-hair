@@ -58,7 +58,7 @@ var save_path: String = SaveStorageScript.DEFAULT_SAVE_PATH
 var save_data: SaveData = null
 ## 現在の調整値から組み立てた屋敷レイアウト
 var current_layout: MansionLayout = null
-## 起動時に有効なセーブデータを整合したまま読み込めたか
+## 起動時に有効なセーブデータを読み込めたか (今のレイアウトに合わない進行は今の作りに移して読み込む)
 var loaded_from_save: bool = false
 ## コマンドライン引数で調整値を上書き起動したか (既存セーブの意図しない終了時上書きを防ぐ)
 var launched_with_cmdline_override: bool = false
@@ -259,15 +259,20 @@ func get_found_rare_hair_ids() -> Array[StringName]:
 ## 部屋ごとにかける道具 (吸引車・粘着シート) も 1 回は 1 回で、消耗品を使う道具は面の数に関わらず 1 つ使う。
 ## 消耗品の残りが 0 の時は何も変えずに -1 を返す (持っていない道具と、無い面が 1 つでもある時も -1)。
 ## 道具で取った毛は珍しい毛を見分けない (PROJECT.md「毛と表面」: 手でつまむ段階でしか見分けられない)。
-## その面に残っている本数より多くは減らさない。戻り値は減らした本数の合計で、変わった時だけ 1 回通知する
-func apply_tool_sweep(tool_id: StringName, counts_by_surface: Dictionary) -> int:
+## その面に残っている本数より多くは減らさない。戻り値は減らした本数の合計で、変わった時だけ 1 回通知する。
+## new_consumable が false の時は使いかけの消耗品 (転がしている粘着ローラーの紙) で取り、消耗品の残りを見ず減らさない
+func apply_tool_sweep(
+	tool_id: StringName, counts_by_surface: Dictionary, new_consumable: bool = true
+) -> int:
 	var owned: OwnedTool = find_owned_tool(tool_id)
-	if owned == null or not ToolRulesScript.can_use(tool_id, owned.consumable_count):
+	if owned == null or (
+		new_consumable and not ToolRulesScript.can_use(tool_id, owned.consumable_count)
+	):
 		return -1
 	for surface_key: Variant in counts_by_surface.keys():
 		if save_data.building_progress.find_surface_hair(StringName(surface_key)) == null:
 			return -1
-	var consumed: bool = ToolRulesScript.uses_consumable(tool_id)
+	var consumed: bool = new_consumable and ToolRulesScript.uses_consumable(tool_id)
 	if consumed:
 		owned.consumable_count -= 1
 	var removed_total: int = 0
@@ -589,65 +594,13 @@ func _create_fresh_save(target_tuning: MansionTuning) -> void:
 	)
 
 
-## 読み込んだ進行の面・探し物・住人の ID 一覧が現在レイアウトと一致しない場合は
-## 進行を作り直し、タイトルで「続きから」を出さないよう loaded_from_save を降ろす
+## 読み込んだ進行の面・探し物・住人を、所持金・道具・在庫を保ったまま今のレイアウトに合わせる
 func _reconcile_progress_with_layout() -> void:
 	if save_data == null or save_data.building_progress == null or current_layout == null:
 		return
-	if (
-		not _surface_ids_match_layout()
-		or not _found_item_ids_match_layout()
-		or not _resident_ids_match_layout()
-	):
-		save_data.building_progress = MansionBuilderScript.build_initial_progress(
-			current_layout,
-			save_data.tuning,
-		)
-		loaded_from_save = false
-
-
-## 保存データの surface_hairs の件数と ID 集合が現在レイアウトの surfaces と完全一致するか
-func _surface_ids_match_layout() -> bool:
-	if save_data.building_progress.surface_hairs.size() != current_layout.surfaces.size():
-		return false
-	var expected_ids: Dictionary = {}
-	for surface: MansionLayout.SurfaceDef in current_layout.surfaces:
-		expected_ids[surface.surface_id] = true
-	var actual_ids: Dictionary = {}
-	for entry: SurfaceHair in save_data.building_progress.surface_hairs:
-		actual_ids[entry.surface_id] = true
-	return _id_sets_equal(expected_ids, actual_ids)
-
-
-## 保存データの found_items の件数と ID 集合が現在レイアウトの found_item_spots と完全一致するか
-func _found_item_ids_match_layout() -> bool:
-	if save_data.building_progress.found_items.size() != current_layout.found_item_spots.size():
-		return false
-	var expected_ids: Dictionary = {}
-	for spot: MansionLayout.FoundItemSpotDef in current_layout.found_item_spots:
-		expected_ids[spot.found_item_id] = true
-	var actual_ids: Dictionary = {}
-	for item: FoundItemProgress in save_data.building_progress.found_items:
-		actual_ids[item.found_item_id] = true
-	return _id_sets_equal(expected_ids, actual_ids)
-
-
-## 保存データの resident_moods の件数と住人 ID 集合が現在レイアウトの rooms と完全一致するか
-func _resident_ids_match_layout() -> bool:
-	var expected_ids: Dictionary = {}
-	for room: MansionLayout.RoomDef in current_layout.rooms:
-		expected_ids[MansionBuilderScript.resident_id_for_room(room.room_id)] = true
-	return _id_sets_equal(expected_ids, save_data.building_progress.resident_moods)
-
-
-## 2 つの辞書のキー集合が件数・要素ともに一致するか
-static func _id_sets_equal(expected_keys: Dictionary, actual_keys: Dictionary) -> bool:
-	if expected_keys.size() != actual_keys.size():
-		return false
-	for expected_key: Variant in expected_keys.keys():
-		if not actual_keys.has(expected_key):
-			return false
-	return true
+	MansionBuilderScript.migrate_progress(
+		save_data.building_progress, current_layout, save_data.tuning
+	)
 
 
 ## 起動時のユーザー引数 (`--` 以降) を返す

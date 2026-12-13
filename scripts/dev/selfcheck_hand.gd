@@ -1,11 +1,9 @@
 extends RefCounted
-## 手で毛を取るルール (引く時間・手の強化・珍しい毛・図鑑)・GameState の 1 本取り・HairField の照会と向きの付いた表面・
+## 手で毛を取るルール (つまむ半径・手の強化・珍しい毛・図鑑)・GameState の 1 本取り・HairField の照会と向きの付いた表面・
 ## 物の毛が乗る面の検証スイート (scripts/dev/selfcheck.gd から呼ぶ)。
 
 ## 手で毛を取る時のルールの計算
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
-## 狙った毛をつまんで抜く操作 (毛を伸ばす見た目の純粋関数を使う)
-const HandControllerScript := preload("res://scripts/hand/hand_controller.gd")
 ## 毛を 1 本ずつ持って描くノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 屋敷レイアウト型スクリプト
@@ -37,7 +35,7 @@ var _checker: SceneTree = null
 static func run_all(checker: SceneTree) -> void:
 	var suite: RefCounted = load("res://scripts/dev/selfcheck_hand.gd").new()
 	suite._checker = checker
-	suite._check_pull_seconds()
+	suite._check_grab_radius()
 	suite._check_grab_count_and_levels()
 	suite._check_rare_hair_roll()
 	suite._check_register_rare_hair()
@@ -46,42 +44,12 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_group_counts_and_exclusions()
 	suite._check_object_surface_faces()
 	suite._check_world_hairs_match_progress()
-	suite._check_stretched_hair_transform()
 	suite._check_hair_book_panel()
-	suite._check_failure_messages_and_guide_text()
+	suite._check_mouse_hint()
 
 
-## 抜けなかった理由ごとに別の文言が出て、知らない理由は空文字か。マウスの案内は取られている間だけ Esc で放すことを書くか
-func _check_failure_messages_and_guide_text() -> void:
-	var messages: Array[String] = []
-	for reason: StringName in [
-		HandController.REASON_RELEASED,
-		HandController.REASON_NO_HAIR,
-		HandController.REASON_OUT_OF_REACH,
-		HandController.REASON_BLOCKED,
-	]:
-		messages.append(HandController.failure_message(reason))
-	var distinct: bool = true
-	for index: int in range(messages.size()):
-		distinct = distinct and not messages[index].is_empty()
-		distinct = distinct and messages.find(messages[index]) == index
-	_check(
-		distinct and HandController.failure_message(&"no_such_reason").is_empty(),
-		"抜けなかった 4 つの理由 (途中で離した・毛が無い・届かない・手前に物) の文言がどれも空でなく互いに違い、知らない理由は空文字",
-	)
-	_check(
-		messages[0].contains("離した") and messages[1].contains("毛が無い")
-		and messages[2].contains("届かない")
-		and messages[2].contains("%.1f m" % HandController.REACH_M),
-		"途中で離した・毛が無い・届かない (手の届く距離 REACH_M を添える) の文言が、それぞれの理由の言葉を含む",
-	)
-	# 屋敷に置く前 (カメラ・屋敷を受け取る前) の手は、光線を調べられないので「狙った所に毛が無い」を返す
-	var unprepared_hand: HandController = HandController.new()
-	_check(
-		unprepared_hand.pull_failure_reason() == HandController.REASON_NO_HAIR,
-		"カメラと屋敷を受け取る前の手で抜けなかった理由を求めると、「狙った所に毛が無い」を返す",
-	)
-	unprepared_hand.free()
+## マウスの捕捉状態に合う案内か。
+func _check_mouse_hint() -> void:
 	_check(
 		PlayGuideHud.mouse_hint_text(true).contains("Esc: マウスを放す")
 		and not PlayGuideHud.mouse_hint_text(false).contains("Esc"),
@@ -90,49 +58,20 @@ func _check_failure_messages_and_guide_text() -> void:
 
 
 ## 検証結果を selfcheck 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
-## 表面の種類と器用さの段から引く時間が決まり、絡む面ほど長く、強化で短くなり、下限で止まるか
-func _check_pull_seconds() -> void:
-	var floor_seconds: float = HandRulesScript.pull_seconds(MansionLayoutScript.SURFACE_FLOOR, 0)
-	var knit_seconds: float = HandRulesScript.pull_seconds(MansionLayoutScript.SURFACE_KNIT, 0)
-	var carpet_seconds: float = HandRulesScript.pull_seconds(MansionLayoutScript.SURFACE_CARPET, 0)
-	_check(
-		is_equal_approx(floor_seconds, 0.45)
-		and is_equal_approx(carpet_seconds, 1.0)
-		and is_equal_approx(knit_seconds, 1.3),
-		"強化なしの引く時間が床 0.45 秒・カーペット 1.0 秒・ニット 1.3 秒",
-	)
-	_check(
-		knit_seconds > carpet_seconds and carpet_seconds > floor_seconds,
-		"毛が繊維に絡む面ほど引く時間が長い (ニット > カーペット > 床)",
-	)
-	_check(
-		is_equal_approx(
-			HandRulesScript.pull_seconds(MansionLayoutScript.SURFACE_KNIT, 1), 1.3 * 0.85
-		)
-		and is_equal_approx(
-			HandRulesScript.pull_seconds(MansionLayoutScript.SURFACE_KNIT, 2), 1.3 * 0.85 * 0.85
-		),
-		"器用さ 1 段で 15% ずつ引く時間が短くなる",
-	)
-	_check(
-		is_equal_approx(
-			HandRulesScript.pull_seconds(MansionLayoutScript.SURFACE_FLOOR, 100),
-			HandRulesScript.MIN_PULL_SECONDS,
-		),
-		"器用さを上げ続けても引く時間は下限 MIN_PULL_SECONDS で止まる",
-	)
-	_check(
-		is_equal_approx(HandRulesScript.pull_seconds(MansionLayoutScript.SURFACE_FLOOR, -3), 0.45)
-		and is_equal_approx(
-			HandRulesScript.pull_seconds(&"unknown_surface", 0),
-			HandRulesScript.DEFAULT_PULL_SECONDS,
-		),
-		"負の段は 0 段として扱い、表に無い面は既定の引く時間になる",
-	)
+## 同じずれで床の毛を取れても布では取りにくく、器用さを上げると狙える範囲が広がる。
+func _check_grab_radius() -> void:
+	for surface: StringName in [MansionLayout.SURFACE_FLOOR, MansionLayout.SURFACE_FURNITURE]:
+		_check(is_equal_approx(HandRulesScript.grab_radius(surface, 0), 0.08),
+			"%s のつまむ範囲は 8 cm" % surface)
+	for surface: StringName in [MansionLayout.SURFACE_SOFA, MansionLayout.SURFACE_SUIT,
+			MansionLayout.SURFACE_CARPET, MansionLayout.SURFACE_KNIT]:
+		_check(is_equal_approx(HandRulesScript.grab_radius(surface, -1), 0.04)
+			and is_equal_approx(HandRulesScript.grab_radius(surface, 2), 0.06),
+			"%s のつまむ範囲は初期 4 cm、器用さを 2 段上げると 6 cm" % surface)
 
 
 ## 一度につまめる本数が段に応じて増え、上下限で止まり、段の辞書の読み取りが欠落・負値に耐えるか
@@ -353,6 +292,15 @@ func _check_oriented_surface_and_queries() -> void:
 	var target_root: Vector3 = field.get_hair_transform(target_id).origin
 	var nearest: PackedInt32Array = field.find_hairs_near(0, target_root, 0.05, 1)
 	var many: PackedInt32Array = field.find_hairs_near(0, Vector3(0, 1, 0), 10.0, 100)
+	var next_id: int = field.get_hair_id_at_slot(0, 1)
+	var next_root: Vector3 = field.get_hair_transform(next_id).origin
+	_check(
+		field.find_hairs_near(0, next_root, 10.0, 1, false) == PackedInt32Array([target_id])
+		and field.find_hairs_near(0, next_root, 10.0, 1) == PackedInt32Array([next_id])
+		and field.find_hairs_near(0, next_root, 0.0, 1, false) == PackedInt32Array([next_id])
+		and field.find_hairs_near(0, Vector3(5, 5, 5), 0.05, 1, false).is_empty(),
+		"案内は範囲内で最初の毛を見つけ、同じ範囲でつまむ時は最寄りの毛を選ぶ",
+	)
 	_check(
 		nearest.size() == 1 and nearest[0] == target_id,
 		"毛の根元を狙うと、つまめる 1 本はその毛になる",
@@ -391,16 +339,6 @@ func _check_oriented_surface_and_queries() -> void:
 		"半径内に毛が無い・面の添字が範囲外・本数 0 なら空を返す",
 	)
 
-	var rest: Transform3D = field.get_hair_transform(target_id)
-	field.set_hair_display_transform(target_id, Transform3D(Basis.IDENTITY, Vector3(9, 9, 9)))
-	var changed_display: bool = field.get_multimesh_slot_transform(0, 0).origin == Vector3(9, 9, 9)
-	var kept_rest: bool = field.get_hair_transform(target_id) == rest
-	field.set_hair_display_transform(target_id, rest)
-	_check(
-		kept_rest and field.get_hair_transform(target_id) == rest
-		and (changed_display or DisplayServer.get_name() == "headless"),
-		"伸ばす見た目を変えても照会用の位置は変わらず、元に戻せる",
-	)
 	field.free()
 
 
@@ -507,10 +445,8 @@ func _check_object_surface_faces() -> void:
 	_check(
 		(table["center"] as Vector3).is_equal_approx(Vector3(0.0, 0.75, 0.0))
 		and (table["size"] as Vector2).is_equal_approx(Vector2(1.2, 0.8))
-		and is_equal_approx(
-			(sideboard["center"] as Vector3).y, 0.9 + MansionBuilderScript.SIDEBOARD_TOP_TRIM_HEIGHT_M
-		),
-		"テーブルの面は天板の上面全体、サイドボードは装飾縁の上面",
+		and is_equal_approx((sideboard["center"] as Vector3).y, 0.9),
+		"テーブルの面は天板の上面全体、サイドボードは天板の上面 (モデルの上端)",
 	)
 
 	var layout: MansionLayout = MansionBuilderScript.build_layout(null)
@@ -533,6 +469,7 @@ func _check_object_surface_faces() -> void:
 
 
 ## MansionWorld の毛 (HairField) が SurfaceHair と面ごと・色ごとに同じ本数で、床の毛が物の真下に無いか
+## (層より低い物の上に積もった毛は真下に数えない。脚の間が開いた物の下の床は除く)
 func _check_world_hairs_match_progress() -> void:
 	var tuning: MansionTuning = MansionTuningScript.new()
 	tuning.room_count = 4
@@ -568,8 +505,10 @@ func _check_world_hairs_match_progress() -> void:
 	)
 	_check(
 		_floor_hairs_clear_of_objects(layout, hair_field),
-		"床とカーペットの毛が同じ部屋のほかの物の真下に置かれない",
+		"床とカーペットの毛が同じ部屋のほかの物 (床では脚の間が開いた物を除く) の真下に置かれない",
 	)
+	_check_entrance_floor_coverage(layout, hair_field)
+	_check_hairs_over_low_objects(layout, hair_field)
 	var first_hair: int = hair_field.get_hair_id_at_slot(0, 0)
 	_check(
 		world.get_hair_color_id(first_hair)
@@ -598,6 +537,113 @@ func _check_world_hairs_match_progress() -> void:
 	world.free()
 
 
+## 1 本ずつ描く屋敷で、層より低い物 (敷物・床置きのスーツ掛けの台) の範囲にも床の毛が積もり、根元が物の上面から
+## 層の上端までにあるか (物が毛に埋もれる。issue #133)
+func _check_hairs_over_low_objects(layout: MansionLayout, field: Node3D) -> void:
+	var lift_limit: float = HairFieldScript.HairLook.HAIR_LENGTH_M * 0.5 + 0.002
+	for kind: StringName in [MansionLayout.OBJECT_CARPET, MansionLayout.OBJECT_SUIT_RACK]:
+		var inside: int = 0
+		var in_range: bool = true
+		for obj: MansionLayout.ObjectDef in layout.objects:
+			if obj.object_kind != kind or obj.wall_mounted:
+				continue
+			var top: float = MansionWorldScript.floor_height_of(obj)
+			var half_depth: float = obj.size.z * 0.5 * (
+				MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO
+				if kind == MansionLayout.OBJECT_SUIT_RACK else 1.0
+			)
+			var inverse: Transform3D = (
+				Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position).affine_inverse()
+			)
+			for surface_idx: int in range(layout.surfaces.size()):
+				var surface: MansionLayout.SurfaceDef = layout.surfaces[surface_idx]
+				if surface.surface_type != MansionLayout.SURFACE_FLOOR or surface.room_id != obj.room_id:
+					continue
+				for slot: int in range(field.get_surface_visible_instance_count(surface_idx)):
+					var root: Vector3 = field.get_hair_transform(
+						field.get_hair_id_at_slot(surface_idx, slot)
+					).origin
+					var local: Vector3 = inverse * root
+					if absf(local.x) < obj.size.x * 0.5 - 0.001 and absf(local.z) < half_depth - 0.001:
+						inside += 1
+						in_range = in_range and root.y >= top - 0.001 and (
+							root.y <= LooseHairPiles.LAYER_HEIGHT_M * FloorDrift.LOOSE_SHAPE_MAX + lift_limit
+						)
+		_check(inside > 0 and in_range,
+			"1 本ずつ描く屋敷で、%s の上に床の毛が積もり、根元が物の上面から層の上端までにある (%d 本)"
+			% [kind, inside])
+	_check_dropped_hair_over_carpet(layout, field)
+
+
+## 敷物の上 (ほかの物の真下でない所) に猫が毛を落とす経路 (HairField.add_hair) で 1 本足すと、根元が敷物の上面より上に
+## 乗り、敷物の中に入らないか (issue #133)
+func _check_dropped_hair_over_carpet(layout: MansionLayout, field: Node3D) -> void:
+	for carpet: MansionLayout.ObjectDef in layout.objects:
+		if carpet.object_kind != MansionLayout.OBJECT_CARPET:
+			continue
+		var floor_index: int = -1
+		for index: int in range(layout.surfaces.size()):
+			if layout.surfaces[index].surface_id == StringName("%s_floor" % carpet.room_id):
+				floor_index = index
+		var frame := Transform3D(Basis(Vector3.UP, carpet.rotation_y), carpet.position)
+		for fx: float in [-0.3, 0.0, 0.3]:
+			for fz: float in [-0.3, 0.0, 0.3]:
+				var point: Vector3 = frame * Vector3(carpet.size.x * fx, 0.0, carpet.size.z * fz)
+				if _under_other_object(layout, carpet, point):
+					continue
+				var id: int = HairFieldScript.add_hair(
+					field, floor_index, point, 0.0, 0, RandomNumberGenerator.new()
+				)
+				var root: Vector3 = field.get_hair_transform(id).origin
+				_check(id >= 0 and root.y >= MansionWorldScript.floor_height_of(carpet) - 0.001,
+					"敷物 %s の上に落ちた毛は敷物の上面 (%.2f m) より上に乗る (根元 %.3f m)"
+					% [carpet.object_id, MansionWorldScript.floor_height_of(carpet), root.y])
+				return
+	_check(false, "毛を落とせる敷物の上の点がある")
+
+
+## point が物 except 以外の、床に置いた物 (壁掛けを除く) の範囲に入るか
+func _under_other_object(
+	layout: MansionLayout, except: MansionLayout.ObjectDef, point: Vector3
+) -> bool:
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if obj == except or obj.wall_mounted or obj.room_id != except.room_id:
+			continue
+		var frame := Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position)
+		var local: Vector3 = frame.affine_inverse() * point
+		if absf(local.x) <= obj.size.x * 0.5 and absf(local.z) <= obj.size.z * 0.5:
+			return true
+	return false
+
+
+## 塊の隙間に床板を残しながら、玄関の四方に毛があり、半数以上は床に置かれるか。
+func _check_entrance_floor_coverage(layout: MansionLayout, field: Node3D) -> void:
+	var room: MansionLayout.RoomDef = layout.rooms[0]
+	var occupied: Dictionary = {}
+	var floor_count: int = 0
+	var object_count: int = 0
+	for index: int in range(layout.surfaces.size()):
+		var surface: MansionLayout.SurfaceDef = layout.surfaces[index]
+		if surface.room_id != room.room_id:
+			continue
+		var count: int = field.get_surface_visible_instance_count(index)
+		if surface.surface_type != MansionLayoutScript.SURFACE_FLOOR:
+			object_count += count
+			continue
+		floor_count += count
+		for slot: int in range(count):
+			var id: int = field.get_hair_id_at_slot(index, slot)
+			var point: Vector3 = field.get_hair_transform(id).origin - room.center
+			var cell: Vector2i = Vector2i(
+				floori((point.x / room.size.x + 0.5) * 2),
+				floori((point.z / room.size.z + 0.5) * 2),
+			)
+			if Rect2i(0, 0, 2, 2).has_point(cell):
+				occupied[cell] = true
+	_check(occupied.size() == 4, "玄関の床の四方に描画される毛がある (%d/4)" % occupied.size())
+	_check(floor_count > object_count, "玄関では家具に集中せず床に半数以上の毛が散っている")
+
+
 ## 床とカーペットの表面の毛の根元が、同じ部屋のほかの物の床の占有範囲の内側に 1 本も無いか
 func _floor_hairs_clear_of_objects(layout: MansionLayout, hair_field: Node3D) -> bool:
 	for surface_idx: int in range(layout.surfaces.size()):
@@ -610,37 +656,35 @@ func _floor_hairs_clear_of_objects(layout: MansionLayout, hair_field: Node3D) ->
 			).origin
 			for obj: MansionLayout.ObjectDef in layout.objects:
 				if (
-					obj.room_id != surface.room_id
+					obj.room_id != surface.room_id or obj.wall_mounted
 					or MansionBuilderScript.object_surface_id(obj.object_id) == surface.surface_id
+				):
+					continue
+				# 脚の間が開いた物 (机・サイドボード) の下の床には、横に流れた毛を置く (issue #140)
+				if (
+					surface.surface_type == MansionLayout.SURFACE_FLOOR
+					and MansionBuilderScript.OPEN_UNDER_KINDS.has(obj.object_kind)
 				):
 					continue
 				var local: Vector3 = (
 					Transform3D(Basis(Vector3.UP, obj.rotation_y), obj.position).affine_inverse()
 					* root
 				)
+				# 層より低い物 (敷物・床置きのスーツ掛けの台) の上は、物の上面より上に積もった毛なら真下ではない (issue #133)
+				var low: bool = MansionWorldScript.floor_height_of(obj) < LooseHairPiles.LAYER_HEIGHT_M
+				# 床置きのスーツ掛けが床を占めるのは足元の台だけ (上着は宙に掛かる)
+				var depth_ratio: float = (
+					MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO
+					if obj.object_kind == MansionLayout.OBJECT_SUIT_RACK
+					else 1.0
+				)
 				if (
 					absf(local.x) < obj.size.x * 0.5 - 0.001
-					and absf(local.z) < obj.size.z * 0.5 - 0.001
+					and absf(local.z) < obj.size.z * 0.5 * depth_ratio - 0.001
+					and not (low and root.y >= MansionWorldScript.floor_height_of(obj) - 0.001)
 				):
 					return false
 	return true
-
-
-## 引いている毛の見た目が、根元を保ったまま面の法線へ起き、長く・太くなるか
-func _check_stretched_hair_transform() -> void:
-	var rest: Transform3D = Transform3D(Basis.IDENTITY, Vector3(1.0, 0.0, 2.0))
-	var at_zero: Transform3D = HandControllerScript.stretched_hair_transform(rest, Vector3.UP, 0.0)
-	var at_one: Transform3D = HandControllerScript.stretched_hair_transform(rest, Vector3.UP, 1.0)
-	_check(at_zero.is_equal_approx(rest), "進み具合 0 では配置時と同じ見た目")
-	_check(
-		at_one.origin.is_equal_approx(rest.origin)
-		and is_equal_approx(at_one.basis.z.length(), HandControllerScript.MAX_STRETCH_RATIO)
-		and is_equal_approx(at_one.basis.x.length(), HandControllerScript.PULL_WIDTH_RATIO)
-		and at_one.basis.z.normalized().dot(Vector3.UP) > 0.9,
-		"引き終える時は根元を保ったまま、長さ 2.2 倍・幅 3 倍で法線 (上) へ起きる",
-	)
-	var over: Transform3D = HandControllerScript.stretched_hair_transform(rest, Vector3.UP, 5.0)
-	_check(over.is_equal_approx(at_one), "進み具合が 1 を超えても 1 と同じ見た目")
 
 
 ## 図鑑の画面が、見つけた珍しい毛だけ名前を出し、見つけた数を数えるか

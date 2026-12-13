@@ -1,0 +1,136 @@
+extends RefCounted
+## 手元の道具を実際のクリックで使うところを、道具名を隠して同じ床で撮る。
+
+## シーン内の床にある毛へ照準を合わせる。
+const HandAim := preload("res://scripts/dev/hand_aim.gd")
+## 撮影する道具の識別子を参照する。
+const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 撮影を始める時のゲーム状態を用意する。
+const GameStateScript := preload("res://scripts/state/game_state.gd")
+
+## 接触中と採取後で床の毛を見比べられるよう、初めの範囲に残す最低本数。
+const MIN_HAIRS: int = 5
+## 床に先を当て、接触中と採取後を撮る道具
+const TOOL_IDS: Array[StringName] = [
+	ToolCatalogScript.TOOL_PACKING_TAPE, ToolCatalogScript.TOOL_RUBBER_GLOVE,
+	ToolCatalogScript.TOOL_VACUUM, ToolCatalogScript.TOOL_TWEEZERS,
+]
+
+
+## 同じ初期状態・同じ乱数から道具ごとに床の毛を取り、動画から切り出すフレーム番号を残す
+static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> bool:
+	var state: Node = main.get_game_state()
+	var tuning: MansionTuning = MansionTuning.from_cmdline_args(
+		OS.get_cmdline_user_args(), state.get_tuning()
+	)
+	main.auto_advance_time = false
+	main.hud.hide()
+	for tool: Dictionary in ToolCatalogScript.hand_held_tools():
+		var tool_id: StringName = tool["id"]
+		if tool_id == ToolCatalogScript.TOOL_HAND:
+			continue
+		state.apply_tuning_and_rebuild(tuning, false)
+		state.save_data.building_progress.money = int(tool["price"])
+		state.purchase(GameStateScript.PURCHASE_TOOL, tool_id)
+		if not main.tools.select_tool(tool_id):
+			push_error("録画する道具を選べない: %s" % tool_id)
+			return false
+		main.tools.set_rng_seed(20261211)
+		var radius: float = float(tool["radius_m"])
+		if tool_id == ToolCatalogScript.TOOL_GLOW_LIGHT:
+			radius = 0.3
+		if tool_id == ToolCatalogScript.TOOL_BRUSH:
+			if not await aim_for_brushing(tree, main):
+				push_error("ブラシが届く猫を狙えない")
+				return false
+		elif await HandAim.aim_at_floor_hairs(tree, main, radius, MIN_HAIRS) < 0:
+			push_error("%s が届く床の毛を狙えない" % tool_id)
+			return false
+		await tree.create_timer(0.35).timeout
+		_mark("before", tool_id)
+		if not TOOL_IDS.has(tool_id):
+			mouse_button.call(true)
+			await tree.create_timer(0.09).timeout
+			if not main.tools.held_view.is_jabbing():
+				push_error("%s を使えない" % tool_id)
+				return false
+			if tool_id == ToolCatalogScript.TOOL_LINT_ROLLER:
+				var start: Vector3 = main.hand.aim_target()["point"]
+				var toward: Vector3 = main.player.global_position - start
+				main.player.look_at_point(start + toward.slide(Vector3.UP).normalized() * 0.3)
+				await tree.create_timer(0.5).timeout
+			_mark("during", tool_id)
+			mouse_button.call(false)
+			await tree.create_timer(0.35).timeout
+			_mark("after", tool_id)
+		elif not await capture_contact(tree, main, tool_id, mouse_button, _mark.bind(tool_id)):
+			return false
+		await tree.create_timer(0.5).timeout
+	return true
+
+
+## 1 部屋の録画では猫同士が重なることがあるため、実際にブラシが届く猫を探す。
+static func aim_for_brushing(tree: SceneTree, main: Node3D) -> bool:
+	for route: Dictionary in main.get_game_state().automation.get_cat_routes():
+		if await HandAim.aim_at_cat(tree, main, route["cat_id"]):
+			return true
+	return false
+
+
+## 床で道具を使い、接触中と離した直後を capture_stage に渡す。入力と採取を静止画と録画でそろえる。
+static func capture_contact(
+	tree: SceneTree, main: Node3D, tool_id: StringName, mouse_button: Callable, capture_stage: Callable
+) -> bool:
+	var start: Vector3 = main.hand.aim_target()["point"]
+	var state: Node = main.get_game_state()
+	var before: int = state.get_total_remaining_hairs()
+	mouse_button.call(true)
+	var during_ok: bool
+	if tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE:
+		during_ok = await _wipe_floor(tree, main, start, capture_stage)
+	else:
+		await tree.create_timer(0.25 if tool_id == ToolCatalogScript.TOOL_TWEEZERS else 0.23).timeout
+		during_ok = await capture_stage.call("during")
+	await tree.create_timer(0.45).timeout
+	mouse_button.call(false)
+	await tree.create_timer(0.35).timeout
+	var after_ok: bool = await capture_stage.call("after")
+	if state.get_total_remaining_hairs() >= before:
+		push_error("撮影中に %s で毛が取れなかった" % tool_id)
+		return false
+	return during_ok and after_ok
+
+
+## スポンジを当ててから、立ち位置側に引きながら横へぬぐう。
+## 左右のうち床の中心へ近づく側に振り、壁を越えずに同じ面をこする。
+static func _wipe_floor(
+	tree: SceneTree, main: Node3D, start: Vector3, capture_stage: Callable
+) -> bool:
+	var forward: Vector3 = main.player.global_position - start
+	forward.y = 0.0
+	forward = forward.normalized()
+	var across: Vector3 = main.player.get_camera().global_basis.x.slide(Vector3.UP).normalized()
+	if (
+		across.dot(
+			main.mansion_world.get_surface_def(main.hand.aim_target()["surface_index"]).center
+			- start
+		)
+		< 0.0
+	):
+		across = -across
+	await tree.create_timer(0.25).timeout
+	# 30 fps で 2 秒掛け、毛の間を横へ 32 cm 掃いてから戻る。最後は比較撮影と同じく手前 30 cm。
+	var ok: bool = false
+	for step: int in range(1, 61):
+		var travel: float = float(step) / 60.0
+		main.player.look_at_point(start + forward * 0.30 * travel + across * 0.32 * sin(PI * travel))
+		await tree.process_frame
+		if step == 30:
+			ok = await capture_stage.call("during")
+	return ok
+
+
+## 直前に描いたフレームを静止画の保存対象にする
+static func _mark(stage: String, tool_id: StringName) -> bool:
+	print("PULL_FRAME %s-%s %d" % [tool_id, stage, Engine.get_frames_drawn() - 1])
+	return true

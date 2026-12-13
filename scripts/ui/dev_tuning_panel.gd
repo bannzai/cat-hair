@@ -1,12 +1,21 @@
 class_name DevTuningPanel
 extends PanelContainer
 ## 開発者向けの調整値編集パネル。
-## 5 つの調整値を変更して屋敷を作り直す操作を提供する。
+## 5 つの調整値を変更して屋敷を作り直す操作と、屋敷を作り直さずに所持金を足す操作・買取業者の見た目を切り替える
+## 操作を提供する。
 
 ## 「屋敷を作り直す」押下時に現在の入力値から組み立てた調整値を通知する
 signal apply_requested(tuning: MansionTuning)
 ## 「閉じる」押下時にパネル終了要求を通知する
 signal close_requested
+## 選んだ描き方の比較を最初から始める。
+signal comparison_requested(mode: int)
+## 比較を終えて元の屋敷へ戻る。
+signal return_requested
+## 所持金を足すボタンの押下時に、足す額 (円) を通知する
+signal money_grant_requested(amount: int)
+## 買取業者の見た目の欄で選んだ時に、選んだ見た目 (MansionWorld.TraderLook) を通知する
+signal trader_look_requested(look: int)
 
 ## 開発者向け調整値データ型スクリプト
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
@@ -17,6 +26,9 @@ const HAIR_COUNT_ARROW_STEP: float = 100.0
 const ROOM_SIZE_ARROW_STEP: float = 0.5
 ## 部屋幅 (m) SpinBox の内部刻み (0.0 で連続値とし、コマンドライン引数や手入力の小数を丸めない)
 const ROOM_SIZE_VALUE_STEP: float = 0.0
+## 所持金を足すボタンの額 (円)。少ない額は掃除ロボット (1,500 円) や安い道具を数個買える額、多い額は一番高い道具
+## (scripts/tools/tool_catalog.gd の 100,000 円) を 1 回で買える額。ボタンの文字を「+N 万円」で出すため 1 万円の倍数にする
+const MONEY_GRANT_AMOUNTS: Array[int] = [10000, 100000]
 
 ## 毛の本数の入力欄
 var hair_count_spin: SpinBox = null
@@ -32,6 +44,19 @@ var room_count_spin: SpinBox = null
 var apply_button: Button = null
 ## パネルを閉じるボタン
 var close_button: Button = null
+
+## 毛の描き方を選ぶ欄。
+var comparison_mode: OptionButton
+## 選んだ描き方を最初から試すボタン。
+var compare_button: Button
+## 比較中だけ表示する通常プレイへの復帰ボタン。
+var return_button: Button
+## 所持金を足すボタンの行 (比較中は通常プレイの所持金を変えないよう隠す)
+var money_grant_row: HBoxContainer = null
+## 所持金を足すボタン (MONEY_GRANT_AMOUNTS と同じ並び)
+var money_grant_buttons: Array[Button] = []
+## 買取業者の見た目を選ぶ欄 (項目の id は MansionWorld.TraderLook の値。既定は帽子の見た目)
+var trader_look_option: OptionButton = null
 
 ## UI 構築済みフラグ (遅延構築の重複実行を防ぐ)
 var _built: bool = false
@@ -55,6 +80,15 @@ func load_from_tuning(tuning: MansionTuning) -> void:
 	room_count_spin.value = float(safe_tuning.room_count)
 
 
+## 比較中は通常プレイの調整値を変更する操作を隠す。
+func set_comparing(active: bool) -> void:
+	_ensure_ui()
+	hair_count_spin.get_parent().visible = not active
+	apply_button.visible = not active
+	money_grant_row.visible = not active
+	return_button.visible = active
+
+
 ## 現在の入力欄の値から MansionTuning を組み立てて返す
 func build_tuning_from_inputs() -> MansionTuning:
 	_ensure_ui()
@@ -73,13 +107,7 @@ func _ensure_ui() -> void:
 		return
 	_built = true
 
-	var panel_style: StyleBoxFlat = StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.11, 0.11, 0.14, 0.94)
-	panel_style.border_color = Color(0.55, 0.52, 0.46, 1.0)
-	panel_style.set_border_width_all(2)
-	panel_style.set_corner_radius_all(8)
-	panel_style.set_content_margin_all(20)
-	add_theme_stylebox_override("panel", panel_style)
+	add_theme_stylebox_override("panel", UiTheme.panel_style())
 
 	var content_box: VBoxContainer = VBoxContainer.new()
 	content_box.name = "Content"
@@ -89,7 +117,7 @@ func _ensure_ui() -> void:
 	var title_label: Label = Label.new()
 	title_label.name = "PanelTitle"
 	title_label.text = "開発者向け 調整値"
-	title_label.add_theme_font_size_override("font_size", 24)
+	UiTheme.make_heading(title_label)
 	content_box.add_child(title_label)
 
 	var fields_grid: GridContainer = GridContainer.new()
@@ -150,11 +178,63 @@ func _ensure_ui() -> void:
 		float(MansionTuningScript.DEFAULT_ROOM_COUNT),
 	)
 
+	money_grant_row = HBoxContainer.new()
+	money_grant_row.name = "MoneyGrant"
+	money_grant_row.add_theme_constant_override("separation", 12)
+	content_box.add_child(money_grant_row)
+	var money_label: Label = Label.new()
+	money_label.text = "所持金を足す (屋敷はそのまま)"
+	money_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	money_grant_row.add_child(money_label)
+	for amount: int in MONEY_GRANT_AMOUNTS:
+		var grant_button: Button = Button.new()
+		grant_button.name = "MoneyGrant%dButton" % amount
+		grant_button.text = "+%d 万円" % int(amount / 10000.0)
+		grant_button.pressed.connect(func() -> void: money_grant_requested.emit(amount))
+		money_grant_row.add_child(grant_button)
+		money_grant_buttons.append(grant_button)
+
+	var trader_look_row: HBoxContainer = HBoxContainer.new()
+	trader_look_row.name = "TraderLook"
+	trader_look_row.add_theme_constant_override("separation", 12)
+	content_box.add_child(trader_look_row)
+	var trader_look_label: Label = Label.new()
+	trader_look_label.text = "買取業者の見た目"
+	trader_look_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trader_look_row.add_child(trader_look_label)
+	trader_look_option = OptionButton.new()
+	trader_look_option.name = "TraderLookOption"
+	for look: MansionWorld.TraderLook in MansionWorld.TRADER_LOOK_CAPTIONS:
+		trader_look_option.add_item(MansionWorld.TRADER_LOOK_CAPTIONS[look], look)
+	trader_look_option.item_selected.connect(
+		func(index: int) -> void: trader_look_requested.emit(trader_look_option.get_item_id(index))
+	)
+	trader_look_row.add_child(trader_look_option)
+
+	var comparison_row := HBoxContainer.new()
+	content_box.add_child(comparison_row)
+	comparison_mode = OptionButton.new()
+	comparison_mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for caption: String in ComparisonSession.MODE_NAMES:
+		comparison_mode.add_item(caption)
+	comparison_row.add_child(comparison_mode)
+	compare_button = Button.new()
+	compare_button.text = "比較を始める"
+	compare_button.pressed.connect(
+		func() -> void: comparison_requested.emit(comparison_mode.selected))
+	comparison_row.add_child(compare_button)
+
 	var button_row: HBoxContainer = HBoxContainer.new()
 	button_row.name = "Buttons"
 	button_row.add_theme_constant_override("separation", 12)
 	button_row.alignment = BoxContainer.ALIGNMENT_END
 	content_box.add_child(button_row)
+
+	return_button = Button.new()
+	return_button.text = "通常プレイに戻る"
+	return_button.pressed.connect(func() -> void: return_requested.emit())
+	button_row.add_child(return_button)
+	return_button.hide()
 
 	close_button = Button.new()
 	close_button.name = "CloseButton"

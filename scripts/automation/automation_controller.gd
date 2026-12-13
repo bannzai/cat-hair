@@ -18,24 +18,11 @@ const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 const RequestRulesScript := preload("res://scripts/requests/request_rules.gd")
 ## 猫の名札の字 (日本語の字形を持つ。出典は assets/CREDITS.md)
 const FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
-## 猫の毛の色ごとの体の色。白・黒は毛の色そのもの、三毛は白地 (茶と黒のぶちは別に付ける)
-const CAT_BODY_COLORS: Dictionary = {
-	SurfaceHairScript.COLOR_WHITE: Color(0.93, 0.92, 0.88),
-	SurfaceHairScript.COLOR_BLACK: Color(0.09, 0.08, 0.08),
-	SurfaceHairScript.COLOR_CALICO: Color(0.95, 0.93, 0.88),
-}
-## 三毛猫のぶちの色 (茶・黒)
-const CALICO_PATCH_COLORS: Array[Color] = [Color(0.82, 0.47, 0.18), Color(0.12, 0.1, 0.09)]
 ## 猫が落とした毛を、立ち止まった所から面に沿って散らす半径 (m)。猫の体の大きさほどの範囲
 const DROP_SPREAD_M: float = 0.35
-## 猫の体の長さ (m。家猫の頭を除いた胴の標準 45 cm 前後)
-const CAT_BODY_LENGTH_M: float = 0.42
-## 猫の胴の半径 (m。家猫の胴回りの標準 60 cm 前後を円にした半径より少し細い、遠目で猫の形に見える太さ)
-const CAT_BODY_RADIUS_M: float = 0.1
-## 猫の脚の長さ (m。家猫の肩までの高さの標準 25 cm 前後から胴の太さを引いた長さ)
-const CAT_LEG_LENGTH_M: float = 0.12
-## 昼寝している猫の胴を下げる高さ (m。脚をたたんで伏せた形)
-const NAP_LOWER_M: float = CAT_LEG_LENGTH_M * 0.85
+## 昼寝している猫の胴を下げる高さ (m。脚をたたんで伏せた形)。CatShape の胴の腹の下端 (床から約 0.13 m) を、
+## 床から 2〜3 cm の高さまで下げる量
+const NAP_LOWER_M: float = 0.105
 ## 掃除ロボットの半径 (m。見た目の試作の置き物と同じ大きさ)
 const ROBOT_RADIUS_M: float = LookPrototypeRoom.ROBOT_RADIUS_M
 ## 掃除ロボットの高さ (m。見た目の試作の置き物と同じ大きさ)
@@ -60,6 +47,8 @@ var _robots_root: Node3D = null
 var _cat_nodes: Dictionary = {}
 ## 面の id -> HairField の表面の添字 (layout.surfaces の並び)
 var _surface_index_by_id: Dictionary = {}
+## 猫と掃除ロボットの足元の高さを取る、今の屋敷の床の層。
+var _floor_layers: Array[FloorFur] = []
 ## 猫が落とした毛の置き方の乱数
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
@@ -89,6 +78,7 @@ func rebuild() -> void:
 		child.free()
 	_cat_nodes.clear()
 	_surface_index_by_id.clear()
+	_floor_layers.clear()
 	# 猫が落とした毛の置き方を、撮影と録画で毎回同じにする固定の種 (値に意味は無く、作った日付)
 	_rng.seed = 20261127
 	_cats_root = Node3D.new()
@@ -99,6 +89,11 @@ func rebuild() -> void:
 	add_child(_robots_root)
 	if _game_state == null or _game_state.current_layout == null:
 		return
+	var field: Node3D = _world.get_hair_field()
+	if field != null:
+		for node: Node in field.find_children("*", "MeshInstance3D", true, false):
+			if node is FloorFur:
+				_floor_layers.append(node)
 	var layout: MansionLayout = _game_state.current_layout
 	for surface_index: int in range(layout.surfaces.size()):
 		_surface_index_by_id[layout.surfaces[surface_index].surface_id] = surface_index
@@ -136,7 +131,7 @@ func update_positions() -> void:
 		var position_now: Vector3 = RouteClockScript.position_at(route, now)
 		var moved: Vector3 = position_now - cat.position
 		moved.y = 0.0
-		cat.position = position_now
+		cat.position = _on_floor_fur(position_now)
 		if moved.length() > TURN_MIN_MOVE_M:
 			cat.rotation.y = atan2(-moved.x, -moved.z)
 		var stop_index: int = RouteClockScript.stop_index_at(route, now)
@@ -159,9 +154,18 @@ func update_positions() -> void:
 		)
 		var robot_node: Node3D = _robots_root.get_child(robot_index)
 		robot_node.visible = not route["stops"].is_empty()
-		robot_node.position = RobotRulesScript.position_at(
+		var route_position: Vector3 = RobotRulesScript.position_at(
 			route, RobotRulesScript.robot_time(robot_index, now), room_sizes
 		)
+		robot_node.position = _on_floor_fur(route_position)
+
+
+## 通り道の水平位置は保ち、家具か山肌の高い方に足元を置く。
+func _on_floor_fur(point: Vector3) -> Vector3:
+	for fur: FloorFur in _floor_layers:
+		if fur.visible:
+			point.y = maxf(point.y, fur.height_at(point))
+	return point
 
 
 ## cat_id -> 猫の体の中心のワールド座標 (ブラシで狙う猫を決める)
@@ -220,77 +224,70 @@ func _on_automation_advanced(changes: Dictionary) -> void:
 		var robot_node: Node3D = get_robot_node(int(pick["robot_index"]))
 		if surface_index < 0:
 			continue
-		var left: int = int(pick["count"])
-		for hair_id: int in hair_field.find_hairs_near(
+		remove_picked_hairs(
+			_world,
 			surface_index,
+			pick["color"],
+			int(pick["count"]),
 			robot_node.position if robot_node != null else Vector3.ZERO,
-			INF,
-			hair_field.get_surface_remaining_count(surface_index),
-		):
-			if left <= 0:
-				break
-			if _world.get_hair_color_id(hair_id) == pick["color"]:
-				hair_field.remove_hair(hair_id)
-				left -= 1
+		)
 
 
-## 猫 1 匹の形 (胴・頭・耳・尾・脚と、三毛猫のぶち、頭の上の名札) を作る。足元が原点で、-Z が顔の向き
+## world の表面 surface_index から、色 color_id の毛を count 本、near_point に近い描いている毛から消す (掃除ロボットが取った毛)。
+## 描いている同じ色の毛が足りない分は埋もれた毛から消し、GameState と同じ本数を減らす。
+## 描いている毛を消すと埋もれた毛から描き足すため、埋もれた毛を先に消す
+static func remove_picked_hairs(
+	world: MansionWorld, surface_index: int, color_id: StringName, count: int, near_point: Vector3
+) -> void:
+	var hair_field: Node3D = world.get_hair_field()
+	var group: int = SurfaceHairScript.STANDARD_COLORS.find(color_id)
+	if group < 0:
+		return
+	var picked_ids: PackedInt32Array = hair_field.find_hairs_near(
+		surface_index, near_point, INF, count, true, group
+	)
+	HairFieldScript.remove_buried_hairs(
+		hair_field, surface_index, group, count - picked_ids.size(), near_point,
+	)
+	for hair_id: int in picked_ids:
+		hair_field.remove_hair(hair_id)
+
+
+## 猫 1 匹の形 (頭から尻までつながった体・耳・尻尾・目・鼻・脚と、頭の上の名札) を作る。足元が原点で、-Z が顔の向き
 func _build_cat(route: Dictionary) -> Node3D:
 	var cat: Node3D = Node3D.new()
 	cat.name = "Cat_%s" % String(route["cat_id"])
-	var body_color: Color = CAT_BODY_COLORS.get(route["color"], Color.WHITE)
+	var color: StringName = route["color"]
 	var body: Node3D = Node3D.new()
 	body.name = "Body"
 	cat.add_child(body)
-	var torso_height: float = CAT_LEG_LENGTH_M + CAT_BODY_RADIUS_M
-	var torso: CapsuleMesh = CapsuleMesh.new()
-	torso.radius = CAT_BODY_RADIUS_M
-	torso.height = CAT_BODY_LENGTH_M
-	_add_part(body, torso, Vector3(0.0, torso_height, 0.0), Vector3(-90.0, 0.0, 0.0), body_color)
-	# 頭・耳・尾・ぶち・脚の寸法は、胴 (CAT_BODY_*) に対する家猫の見た目の比率で決め、撮影の目視で猫に見えることを確かめた
-	var head: SphereMesh = SphereMesh.new()
-	head.radius = 0.085
-	head.height = 0.16
-	var head_center: Vector3 = Vector3(0.0, torso_height + 0.08, -CAT_BODY_LENGTH_M * 0.5)
-	_add_part(body, head, head_center, Vector3.ZERO, body_color)
+	var body_part: MeshInstance3D = MeshInstance3D.new()
+	body_part.name = "Shape"
+	body_part.mesh = CatShape.body_mesh(color)
+	body.add_child(body_part)
+	var eye_color: Color = CatShape.EYE_COLORS.get(color, Color.BLACK)
 	for side: float in [-1.0, 1.0]:
-		var ear: CylinderMesh = CylinderMesh.new()
-		ear.top_radius = 0.0
-		ear.bottom_radius = 0.032
-		ear.height = 0.06
+		var eye_x: float = side * CatShape.EYE_HALF_SPAN_M
 		_add_part(
-			body, ear, head_center + Vector3(side * 0.045, 0.075, 0.0), Vector3(0.0, 0.0, -side * 15.0),
-			body_color
+			body, _sphere(CatShape.EYE_RADIUS_M),
+			Vector3(
+				eye_x, CatShape.EYE_Y_M,
+				CatShape.face_surface_z(eye_x, CatShape.EYE_Y_M) + CatShape.EYE_DEPTH_M,
+			),
+			Vector3.ZERO, eye_color,
 		)
-	var tail: CapsuleMesh = CapsuleMesh.new()
-	tail.radius = 0.022
-	tail.height = 0.3
 	_add_part(
-		body, tail, Vector3(0.0, torso_height + 0.1, CAT_BODY_LENGTH_M * 0.5 + 0.05),
-		Vector3(-35.0, 0.0, 0.0), body_color
+		body, _sphere(CatShape.NOSE_RADIUS_M),
+		Vector3(
+			0.0, CatShape.NOSE_Y_M,
+			CatShape.face_surface_z(0.0, CatShape.NOSE_Y_M) + CatShape.NOSE_DEPTH_M,
+		),
+		Vector3.ZERO, CatShape.INNER_EAR_COLOR.darkened(0.15),
 	)
-	if route["color"] == SurfaceHairScript.COLOR_CALICO:
-		var patch_spots: Array[Vector3] = [
-			Vector3(0.05, torso_height + 0.06, 0.05), Vector3(-0.05, torso_height + 0.05, -0.08)
-		]
-		for patch_index: int in range(patch_spots.size()):
-			var patch: SphereMesh = SphereMesh.new()
-			patch.radius = 0.07
-			patch.height = 0.1
-			_add_part(body, patch, patch_spots[patch_index], Vector3.ZERO, CALICO_PATCH_COLORS[patch_index])
-	var legs: Node3D = Node3D.new()
+	var legs: MeshInstance3D = MeshInstance3D.new()
 	legs.name = "Legs"
+	legs.mesh = CatShape.leg_mesh(color)
 	cat.add_child(legs)
-	for leg_spot: Vector2 in [
-		Vector2(-0.05, -0.13), Vector2(0.05, -0.13), Vector2(-0.05, 0.13), Vector2(0.05, 0.13)
-	]:
-		var leg: CylinderMesh = CylinderMesh.new()
-		leg.top_radius = 0.02
-		leg.bottom_radius = 0.018
-		leg.height = CAT_LEG_LENGTH_M
-		_add_part(
-			legs, leg, Vector3(leg_spot.x, CAT_LEG_LENGTH_M * 0.5, leg_spot.y), Vector3.ZERO, body_color
-		)
 	var name_label: Label3D = Label3D.new()
 	name_label.name = "NameTag"
 	name_label.text = str(route["name"])
@@ -300,8 +297,8 @@ func _build_cat(route: Dictionary) -> Node3D:
 	name_label.outline_size = 10
 	name_label.pixel_size = 0.0022
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	# 名札は耳の先 (胴の上 0.2 m ほど) より上の 0.32 m に浮かせ、頭と重ならない高さにする
-	name_label.position = Vector3(0.0, torso_height + 0.32, 0.0)
+	# 名札は耳の先 (床から 0.43 m ほど) より上の 0.54 m に浮かせ、頭と重ならない高さにする
+	name_label.position = Vector3(0.0, 0.54, 0.0)
 	body.add_child(name_label)
 	return cat
 
@@ -310,23 +307,13 @@ func _build_cat(route: Dictionary) -> Node3D:
 func _build_robot(robot_index: int) -> Node3D:
 	var robot: Node3D = Node3D.new()
 	robot.name = "Robot%d" % robot_index
-	# 本体 8 割・上蓋 2 割の高さで、上蓋を本体より 1 割強細くして縁を見せる (家庭用の円盤型の掃除ロボットの見た目)
-	var shell: CylinderMesh = CylinderMesh.new()
-	shell.top_radius = ROBOT_RADIUS_M
-	shell.bottom_radius = ROBOT_RADIUS_M
-	shell.height = ROBOT_HEIGHT_M * 0.8
-	# 配色は見た目の試作の置き物と同じ (本体は艶を抑えた濃い灰色、上蓋は明るい灰色)。前の小さな緑の灯で動いていると分かるようにする
-	_add_part(
-		robot, shell, Vector3(0.0, ROBOT_HEIGHT_M * 0.4, 0.0), Vector3.ZERO, Color(0.15, 0.15, 0.16)
-	)
-	var lid: CylinderMesh = CylinderMesh.new()
-	lid.top_radius = ROBOT_RADIUS_M * 0.88
-	lid.bottom_radius = ROBOT_RADIUS_M * 0.88
-	lid.height = ROBOT_HEIGHT_M * 0.2
-	_add_part(
-		robot, lid, Vector3(0.0, ROBOT_HEIGHT_M * 0.9, 0.0), Vector3.ZERO, Color(0.36, 0.37, 0.38)
-	)
-	# 灯は本体の 1 割ほどの大きさで、上から見て前の向きが分かる位置に置く
+	# 形は見た目の置き物と同じ (LookPrototypeRoom.add_robot_body)。体の前 (+X) を、走る向きの局所の -Z へ回す
+	var body: Node3D = Node3D.new()
+	body.name = "Body"
+	body.rotation.y = PI * 0.5
+	robot.add_child(body)
+	LookPrototypeRoom.add_robot_body(body)
+	# 前の小さな緑の灯で動いていると分かるようにする。灯は本体の 1 割ほどの大きさで、上から見て前の向きが分かる位置に置く
 	var lamp: SphereMesh = SphereMesh.new()
 	lamp.radius = 0.02
 	lamp.height = 0.03
@@ -347,6 +334,14 @@ func _build_robot(robot_index: int) -> Node3D:
 	tag.position = Vector3(0.0, ROBOT_HEIGHT_M + 0.12, 0.0)
 	robot.add_child(tag)
 	return robot
+
+
+## 半径 radius の球のメッシュ
+static func _sphere(radius: float) -> SphereMesh:
+	var sphere: SphereMesh = SphereMesh.new()
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	return sphere
 
 
 ## 形を 1 つ足す (衝突体は付けない。歩く邪魔をしないため)。rotation_deg は度

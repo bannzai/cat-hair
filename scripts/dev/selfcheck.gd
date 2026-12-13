@@ -7,10 +7,6 @@ extends "res://scripts/dev/headless_check.gd"
 ## scripts/dev/selfcheck_requests.gd に分割して実行する。
 ## 実行方法は AGENTS.md「検証方法」を参照。
 
-## プロジェクト設定のメインシーンに入っているべきパス
-const MAIN_SCENE_PATH: String = "res://scenes/main.tscn"
-## 毛の描画の試作シーンのパス
-const HAIR_PROTOTYPE_SCENE_PATH: String = "res://scenes/hair_prototype.tscn"
 ## プロジェクト設定の名前に入っているべき値 (ゲームの題名)
 const PROJECT_NAME: String = "Oh My Fur!"
 ## プロジェクト設定のレンダラ (ADR 0002 で Forward+ に決定)
@@ -27,6 +23,8 @@ const AUDIO_MANAGER_AUTOLOAD: String = "*res://scripts/audio/audio_manager.gd"
 const GAME_STATE_AUTOLOAD: String = "*res://scripts/state/game_state.gd"
 ## 毛の描画ノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 毛の本数を面ごとに分ける計算
+const HairShareScript := preload("res://scripts/hair_share.gd")
 ## ベンチマークスクリプト (純粋関数の単体検証用)
 const HairbenchScript := preload("res://scripts/dev/hairbench.gd")
 ## 開発者向け調整値データ型 (既定の毛の本数の検証用)
@@ -43,6 +41,10 @@ const AudioSettings := preload("res://scripts/audio/audio_settings.gd")
 const MovieScript := preload("res://scripts/dev/movie.gd")
 ## 屋敷・セーブ・調整値・プレイヤー純粋判定の検証スイート
 const SelfcheckMansion := preload("res://scripts/dev/selfcheck_mansion.gd")
+## BGM と効果音の大きさの設定の検証スイート
+const SelfcheckAudioVolume := preload("res://scripts/dev/selfcheck_audio_volume.gd")
+## 猫の毛の見た目 (毛 1 本の形と素材)
+const HairLook := preload("res://scripts/hair_look.gd")
 ## 見た目の試作 (部屋・手・画面の表示) の検証スイート
 const SelfcheckLook := preload("res://scripts/dev/selfcheck_look.gd")
 ## 手で毛を取るルール・毛の照会・表面の向きの検証スイート
@@ -53,12 +55,30 @@ const SelfcheckTools := preload("res://scripts/dev/selfcheck_tools.gd")
 const SelfcheckAutomation := preload("res://scripts/dev/selfcheck_automation.gd")
 ## 大型の道具 (吸引車・粘着シート・アンドロイド・加工機・ダンプカー) と加工の検証スイート
 const SelfcheckBigTools := preload("res://scripts/dev/selfcheck_big_tools.gd")
+## 大型の道具の見た目 (運転席の計器・粘着シートの縁・アンドロイドの関節) の形の検証スイート
+const SelfcheckBigToolModels := preload("res://scripts/dev/selfcheck_big_tool_models.gd")
 ## 自動テストプレイの bot の方針の検証スイート
 const SelfcheckPlaytestBot := preload("res://scripts/dev/selfcheck_playtest_bot.gd")
 ## 人の形 (画面の手と腕・買取業者の体) の検証スイート
 const SelfcheckHuman := preload("res://scripts/dev/selfcheck_human.gd")
 ## 住人の依頼 (探し物・黒いスーツの服の毛・逃げた猫) の検証スイート
 const SelfcheckRequests := preload("res://scripts/dev/selfcheck_requests.gd")
+## 1 本ずつ描く毛の本数の上限と埋もれた毛の検証スイート
+const SelfcheckHairBudget := preload("res://scripts/dev/selfcheck_hair_budget.gd")
+## 物を置いた後に毛を降らせた配分と物の毛の面の検証 (issue #133)
+const SelfcheckHairFall := preload("res://scripts/dev/selfcheck_hair_fall.gd")
+## 床に積もる毛のむら (壁際の吹きだまり・扉の通り道) の検証 (issue #135)
+const SelfcheckFloorDrift := preload("res://scripts/dev/selfcheck_floor_drift.gd")
+## 床の毛の層を手で掘る検証 (issue #136)
+const SelfcheckFloorDig := preload("res://scripts/dev/selfcheck_floor_dig.gd")
+## 層に埋もれた低い物 (敷物・台) の上の毛を、層が薄くなった後も取れるかの検証 (issue #141)
+const SelfcheckLowObjectFur := preload("res://scripts/dev/selfcheck_low_object_fur.gd")
+## 落ちた毛の横への流れ・物の上の毛・床のむらの強さの検証
+const SelfcheckHairSpread := preload("res://scripts/dev/selfcheck_hair_spread.gd")
+## 形を自作する物 (足した形が毛を覆わないこと・上着の縁取り・ニットの縁・ハンガーのフック) の形の検証 (issue #147・#152)
+const SelfcheckObjectShapes := preload("res://scripts/dev/selfcheck_object_shapes.gd")
+## 断面を掃いてメッシュを作る SweptMesh の境界 (空・断面 1 つ・基準と平行に近い向き) の検証 (issue #152)
+const SelfcheckSweptMesh := preload("res://scripts/dev/selfcheck_swept_mesh.gd")
 
 
 ## 検証をすべて実行して終える
@@ -75,6 +95,7 @@ func _initialize() -> void:
 	_check_audio_catalog()
 	_check_audio_settings_persistence()
 	_check_audio_settings_bus_mute()
+	SelfcheckAudioVolume.run_all(self)
 	_check_audio_manager_guards()
 	_check_movie_frame_calculations()
 	SelfcheckMansion.run_all(self)
@@ -83,9 +104,18 @@ func _initialize() -> void:
 	SelfcheckTools.run_all(self)
 	SelfcheckAutomation.run_all(self)
 	SelfcheckBigTools.run_all(self)
+	SelfcheckBigToolModels.run_all(self)
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
 	SelfcheckRequests.run_all(self)
+	SelfcheckHairFall.run_all(self)
+	SelfcheckFloorDrift.run_all(self)
+	SelfcheckHairSpread.run_all(self)
+	SelfcheckObjectShapes.run_all(self)
+	SelfcheckSweptMesh.run_all(self)
+	await SelfcheckFloorDig.run_all(self)
+	await SelfcheckLowObjectFur.run_all(self)
+	await SelfcheckHairBudget.run_all(self)
 	_finish()
 
 
@@ -128,11 +158,11 @@ func _check_project_settings() -> void:
 		"fps から 1 フレームの時間を出し、fps がまだ 0 の時は 0 にする",
 	)
 	_check_scenebench_summarize()
-	# 既定の毛の本数は issue #56 で決めた 120,000 本で、残り本数の表示では桁区切りで出る
+	# 既定の毛の本数は issue #97 で決めた 99,999 本で、残り本数の表示では桁区切りで出る
 	_check(
-		MansionTuningScript.DEFAULT_HAIR_COUNT == 120000
-		and MainScript.format_hair_count(MansionTuningScript.DEFAULT_HAIR_COUNT) == "120,000",
-		"既定の毛の本数が 120,000 で、表示が「120,000」 (実際: %d)" % MansionTuningScript.DEFAULT_HAIR_COUNT,
+		MansionTuningScript.DEFAULT_HAIR_COUNT == 99999
+		and MainScript.format_hair_count(MansionTuningScript.DEFAULT_HAIR_COUNT) == "99,999",
+		"既定の毛の本数が 99,999 で、表示が「99,999」 (実際: %d)" % MansionTuningScript.DEFAULT_HAIR_COUNT,
 	)
 	var bus_layout: String = ProjectSettings.get_setting("audio/buses/default_bus_layout", "")
 	_check(
@@ -159,6 +189,7 @@ func _check_project_settings() -> void:
 		"release_mouse",
 		"pluck_hair",
 		"toggle_hair_book",
+		"zoom_view",
 	]:
 		_check(
 			InputMap.has_action(action_name),
@@ -185,13 +216,13 @@ func _check_hair_prototype_loads() -> void:
 ## 表面ごとの本数配分 (正常系・端数・境界値・非正重み混在・異常系)
 func _check_hair_allocate_counts() -> void:
 	var weights: PackedFloat32Array = PackedFloat32Array([0.82, 0.18])
-	var normal: PackedInt32Array = HairFieldScript.allocate_counts(1000, weights)
+	var normal: PackedInt32Array = HairShareScript.allocate_counts(1000, weights)
 	_check(
 		normal.size() == 2 and normal[0] == 820 and normal[1] == 180,
 		"1000 本を 0.82:0.18 で配分すると [820, 180] (実際: %s)" % [str(normal)]
 	)
 
-	var fractional_counts: PackedInt32Array = HairFieldScript.allocate_counts(7, weights)
+	var fractional_counts: PackedInt32Array = HairShareScript.allocate_counts(7, weights)
 	_check(
 		fractional_counts.size() == 2
 		and fractional_counts[0] + fractional_counts[1] == 7
@@ -200,7 +231,7 @@ func _check_hair_allocate_counts() -> void:
 		"端数のある 7 本の合計が 7 で [6, 1] (実際: %s)" % [str(fractional_counts)]
 	)
 
-	var single_hair_counts: PackedInt32Array = HairFieldScript.allocate_counts(1, weights)
+	var single_hair_counts: PackedInt32Array = HairShareScript.allocate_counts(1, weights)
 	_check(
 		single_hair_counts.size() == 2
 		and single_hair_counts[0] == 1
@@ -208,24 +239,24 @@ func _check_hair_allocate_counts() -> void:
 		"1 本の時は重みが大きい面に配分され合計 1 (実際: %s)" % [str(single_hair_counts)]
 	)
 
-	var zero: PackedInt32Array = HairFieldScript.allocate_counts(0, weights)
+	var zero: PackedInt32Array = HairShareScript.allocate_counts(0, weights)
 	_check(
 		zero.size() == 2 and zero[0] == 0 and zero[1] == 0,
 		"0 本の時は [0, 0] (実際: %s)" % [str(zero)]
 	)
 
-	var negative: PackedInt32Array = HairFieldScript.allocate_counts(-10, weights)
+	var negative: PackedInt32Array = HairShareScript.allocate_counts(-10, weights)
 	_check(
 		negative.size() == 2 and negative[0] == 0 and negative[1] == 0,
 		"負の本数の時は [0, 0] (実際: %s)" % [str(negative)]
 	)
 
 	_check(
-		HairFieldScript.allocate_counts(100, PackedFloat32Array()).is_empty(),
+		HairShareScript.allocate_counts(100, PackedFloat32Array()).is_empty(),
 		"重み配列が空なら空配列を返す"
 	)
 
-	var zero_weights: PackedInt32Array = HairFieldScript.allocate_counts(
+	var zero_weights: PackedInt32Array = HairShareScript.allocate_counts(
 		100, PackedFloat32Array([0.0, 0.0])
 	)
 	_check(
@@ -234,7 +265,7 @@ func _check_hair_allocate_counts() -> void:
 	)
 
 	# 非正の重み (0 や負) と正の重みが混在しても端数が非正の面に配られないこと
-	var mixed_weights: PackedInt32Array = HairFieldScript.allocate_counts(
+	var mixed_weights: PackedInt32Array = HairShareScript.allocate_counts(
 		5, PackedFloat32Array([0.0, -2.0, 1.0, 1.0])
 	)
 	_check(
@@ -270,15 +301,15 @@ func _check_scenebench_summarize() -> void:
 	)
 
 
-## 1 本の毛メッシュが細い曲がった形状 (複数頂点・横と高さのカーブあり) であるか
+## 1 本の毛束の板が、長さ・幅・先端の浮きを持ち、ねじれない形であるか
 func _check_hair_mesh_shape() -> void:
-	var mesh: ArrayMesh = HairFieldScript.build_hair_mesh()
+	var mesh: ArrayMesh = HairLook.build_mesh()
 	_check(mesh.get_surface_count() == 1, "毛メッシュに 1 サーフェスある")
 	var arrays: Array = mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	_check(vertices.size() == 5, "毛メッシュの頂点数が 5 (実際: %d)" % vertices.size())
-	_check(indices.size() == 9, "毛メッシュのインデックス数が 9 = 3 三角形 (実際: %d)" % indices.size())
+	_check(vertices.size() == 4, "毛束の板の頂点数が 4 (実際: %d)" % vertices.size())
+	_check(indices.size() == 6, "毛束の板のインデックス数が 6 = 2 三角形 (実際: %d)" % indices.size())
 	var max_x: float = 0.0
 	var max_y: float = 0.0
 	var max_z: float = 0.0
@@ -288,9 +319,9 @@ func _check_hair_mesh_shape() -> void:
 		max_z = maxf(max_z, vertex.z)
 	_check(
 		max_x > 0.005 and max_y > 0.003 and max_z > 0.03,
-		"毛メッシュが長さ・曲がり・浮きを持つ (x=%.4f y=%.4f z=%.4f)" % [max_x, max_y, max_z]
+		"毛束の板が長さ・幅・先端の浮きを持つ (x=%.4f y=%.4f z=%.4f)" % [max_x, max_y, max_z]
 	)
-	# 根元と中ほどの断面の幅ベクトルが同じ向きを向き、根元でリボンがねじれないこと
+	# 根元と先端の断面の幅ベクトルが同じ向きを向き、板がねじれないこと
 	_check(
 		(vertices[1] - vertices[0]).dot(vertices[3] - vertices[2]) > 0.0,
 		"毛メッシュの隣接断面の幅方向が一貫しねじれが無い"
@@ -308,6 +339,16 @@ func _check_hair_mesh_shape() -> void:
 		)
 		< 0.0,
 		"下向きピッチ 0.14 rad で compute_aabb_min_transformed_y が負の下界を返す"
+	)
+	var material: StandardMaterial3D = HairLook.build_material()
+	_check(
+		material.vertex_color_use_as_albedo and material.albedo_texture != null
+		and material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH,
+		"毛束の素材は 1 本ごとの色と毛束の絵を使い、透明な所を乱数の閾値で抜く (遠くの毛が消えないため)",
+	)
+	_check(
+		HairLook.floor_texture().resource_path == "res://assets/textures/floor_fur_wisp.png",
+		"床の毛の山の絵は floor_fur_wisp.png",
 	)
 
 
@@ -354,10 +395,18 @@ func _check_hair_field_populate_and_remove() -> void:
 
 	# 10 本配置 (floor 7 本: ID 0..6, sofa 3 本: ID 7..9)
 	_check(field.populate(10, 12345) == 10 and field.get_remaining_count() == 10, "10 本配置できる")
+	var floor_mesh: MultiMeshInstance3D = field.get_node("HairSurface_floor") as MultiMeshInstance3D
+	var material: StandardMaterial3D = floor_mesh.material_override as StandardMaterial3D
+	_check(
+		material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+		and material.vertex_color_use_as_albedo and material.albedo_texture != null
+		and material.rim_enabled and material.rim < 0.5 and material.rim_tint > 0.6,
+		"屋敷の毛束は床に半透明で重ね、縁の光を弱めて毛色を残す",
+	)
 	# 配置した毛が Identity ではなく実座標と非透明色を持ち、全頂点が表面高さ以上に収まること
-	var hair_vertices: PackedVector3Array = HairFieldScript.build_hair_mesh().surface_get_arrays(0)[
-		Mesh.ARRAY_VERTEX
-	]
+	var hair_vertices: PackedVector3Array = (
+		HairLook.build_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	)
 	var all_above_surface: bool = true
 	var all_opaque_color: bool = true
 	for hair_id: int in range(10):
@@ -699,6 +748,10 @@ func _check_audio_catalog() -> void:
 		"mansion": "res://assets/audio/bgm_mansion.ogg",
 	}
 	var expected_sfx: Dictionary = {
+		"pinch": "res://assets/audio/sfx_pinch.ogg",
+		"suction": "res://assets/audio/sfx_suction.ogg",
+		"scrub": "res://assets/audio/sfx_scrub.ogg",
+		"peel": "res://assets/audio/sfx_peel.ogg",
 		"pluck_hair": "res://assets/audio/sfx_pluck_hair.ogg",
 		"earn_money": "res://assets/audio/sfx_earn_money.ogg",
 		"buy_tool": "res://assets/audio/sfx_buy_tool.ogg",

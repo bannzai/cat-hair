@@ -161,27 +161,22 @@ func get_clear_button() -> Button:
 
 ## 見出し・買うボタン・台の行・部屋のボタン・閉じるボタンを組み立てる
 func _build() -> void:
-	var background: StyleBoxFlat = StyleBoxFlat.new()
-	# 角の丸み・余白・行間・字の大きさは道具を買う画面 (ToolShopPanel) と同じ値にそろえる。背景色だけ、道具を買う画面
-	# (茶) と区別できる青みの濃い色にし、不透明度は同じ 0.96 にする
-	background.bg_color = Color(0.1, 0.13, 0.16, 0.96)
-	background.set_corner_radius_all(8)
-	background.set_content_margin_all(20.0)
-	add_theme_stylebox_override("panel", background)
+	# 面・余白・行間・字の大きさは、ほかのメニューと同じ UiTheme の決まりにそろえる
+	add_theme_stylebox_override("panel", UiTheme.panel_style())
 	var layout: VBoxContainer = VBoxContainer.new()
 	layout.name = "Layout"
-	layout.add_theme_constant_override("separation", 6)
+	layout.add_theme_constant_override("separation", UiTheme.SPACE_S)
 	add_child(layout)
 
 	var title: Label = Label.new()
 	title.name = "Title"
 	title.text = "%sの回る順" % RobotRulesScript.ROBOT_NAME
-	title.add_theme_font_size_override("font_size", 26)
+	UiTheme.make_heading(title)
 	layout.add_child(title)
 
 	_money_label = Label.new()
 	_money_label.name = "Money"
-	_money_label.add_theme_font_size_override("font_size", 17)
+	_money_label.add_theme_font_override("font", UiTheme.strong_font())
 	layout.add_child(_money_label)
 
 	var hint: Label = Label.new()
@@ -194,7 +189,7 @@ func _build() -> void:
 		]
 	)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", 14)
+	UiTheme.make_muted(hint)
 	layout.add_child(hint)
 
 	_buy_button = Button.new()
@@ -208,7 +203,7 @@ func _build() -> void:
 
 	var rooms_caption: Label = Label.new()
 	rooms_caption.text = "選んだ台の回る順に部屋を足す (押した順に回る)"
-	rooms_caption.add_theme_font_size_override("font_size", 14)
+	UiTheme.make_muted(rooms_caption)
 	layout.add_child(rooms_caption)
 
 	_room_buttons = HFlowContainer.new()
@@ -216,6 +211,7 @@ func _build() -> void:
 	layout.add_child(_room_buttons)
 
 	var edit_row: HBoxContainer = HBoxContainer.new()
+	edit_row.add_theme_constant_override("separation", UiTheme.SPACE_S)
 	layout.add_child(edit_row)
 	_remove_last_button = Button.new()
 	_remove_last_button.name = "RemoveLastButton"

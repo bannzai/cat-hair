@@ -1,7 +1,9 @@
 name: CI
 
+# ゲームの部分のビルド・テスト・撮影は PR ごとには動かさず、動作確認の時に手で起動する (gh workflow run ci.yml --ref <ブランチ>)。
+# PR の待ち時間を減らすための owner の決定 (issue #129)。main への push では今までどおり動く
 on:
-  pull_request:
+  workflow_dispatch:
   push:
     branches: [main]
 
@@ -9,7 +11,7 @@ permissions:
   contents: read
 
 # ランナーは ubuntu-24.04 に固定する。撮影・録画の job は apt のパッケージ名と、Mesa llvmpipe が出す WARNING の文言
-# (Makefile の WINDOWED_LOG_NOISE) に依存するため、イメージを上げる時は別の PR で確かめる
+# (scripts/ci/check-godot-log.sh の --windowed) に依存するため、イメージを上げる時は別の PR で確かめる
 jobs:
   lint:
     runs-on: ubuntu-24.04
@@ -25,6 +27,7 @@ jobs:
         run: make lint
       - name: Test CI scripts
         run: |
+          bash scripts/ci/test/test-check-godot-log.sh
           bash scripts/ci/test/test-check-human-verification.sh
           bash scripts/ci/test/test-list-uncommitted-generated.sh
           bash scripts/ci/test/test-missing-uid.sh
@@ -64,7 +67,7 @@ jobs:
       - name: Export desktop builds
         run: make build-all GODOT="${{ steps.godot.outputs.godot }}"
       # Web 版は配布しないが、.github/workflows/browser-session.yml (workflow_dispatch だけで動く) が同じ書き出しを使うため、
-      # Web のプリセットと make build-web が壊れたことを PR の時点で検出する
+      # Web のプリセットと make build-web が壊れたことを、手で起動した CI と main への push の CI で検出する
       - name: Export web build
         run: make build-web GODOT="${{ steps.godot.outputs.godot }}"
       # upload-artifact はファイルの実行権限を保持しないため、Linux のバイナリと PCK は権限を保持する tar にまとめる
@@ -74,25 +77,25 @@ jobs:
       # import が生成した .uid / .import が commit されていなければ失敗させ、artifact に上げる (開発マシンでは Godot を
       # 起動しないため、.import はここで取り出して commit する。.uid は手元の make uid で作る。手順は AGENTS.md「検証方法」)。
       # 検証とエクスポートの結果を隠さないよう最後に置く
-      - name: Check untracked generated files (.uid / .import)
+      - name: Check uncommitted generated files (.uid / .import)
         id: generated
         if: always()
         run: |
-          untracked=$(bash scripts/ci/list-uncommitted-generated.sh)
-          if [ -z "$untracked" ]; then
+          uncommitted=$(bash scripts/ci/list-uncommitted-generated.sh)
+          if [ -z "$uncommitted" ]; then
             echo "未 commit の .uid / .import はありません"
             exit 0
           fi
           mkdir -p tmp/generated
-          printf '%s\n' "$untracked" | while IFS= read -r file; do
+          printf '%s\n' "$uncommitted" | while IFS= read -r file; do
             if [ -f "$file" ]; then
               cp --parents "$file" tmp/generated/
             fi
           done
-          printf '%s\n' "$untracked"
-          echo "::error::未 commit の .uid / .import が $(printf '%s\n' "$untracked" | wc -l) 件あります。.uid は手元で make uid で作り、.import は artifact cat-hair-generated から取り出して commit してください (AGENTS.md「検証方法」)"
+          printf '%s\n' "$uncommitted"
+          echo "::error::未 commit の .uid / .import が $(printf '%s\n' "$uncommitted" | wc -l) 件あります。.uid は手元で make uid で作り、.import は artifact cat-hair-generated から取り出して commit してください (AGENTS.md「検証方法」)"
           exit 1
-      - name: Upload untracked generated files
+      - name: Upload uncommitted generated files
         if: always() && steps.generated.outcome == 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -183,6 +186,10 @@ jobs:
         run: make screenshot GODOT="${{ steps.godot.outputs.godot }}"
       - name: Movie
         run: make movie GODOT="${{ steps.godot.outputs.godot }}"
+      - name: 毛を一度押して取る操作の録画
+        run: make movie-pull GODOT="${{ steps.godot.outputs.godot }}"
+      - name: 手元の道具で毛を取る操作の録画
+        run: make movie-tools GODOT="${{ steps.godot.outputs.godot }}"
       - name: Movie of the cleaning robots
         run: make movie-automation GODOT="${{ steps.godot.outputs.godot }}"
       - name: Hair benchmark
@@ -203,6 +210,10 @@ jobs:
             tmp/scenebench-*.png
             tmp/scenebench.json
             tmp/movie.mp4
+            tmp/pull-*.png
+            tmp/tools-*.png
+            tmp/movie-tools.mp4
+            tmp/movie-pull.mp4
             tmp/movie-automation.mp4
             tmp/playtest.mp4
             tmp/*.log

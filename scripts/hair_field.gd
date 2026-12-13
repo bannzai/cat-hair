@@ -6,6 +6,9 @@ extends Node3D
 ## 手で 1 本抜く時は末尾インスタンスとの swap-remove で O(1) に消す。
 ## 表面は「面の枠 (Transform3D) の局所 XZ 平面上の矩形」で、局所 +Y が面の外向きの法線になる。
 ## 枠を回すと縦の面 (スーツの前身頃) や回転した家具の天面にも毛を置ける。
+## 毛の総本数が draw_budget を超える時は、表面ごとに本数に比例した本数だけを 1 本ずつ描き、残りは
+## 「埋もれた毛」として表面ごと・色の系統ごとの本数だけを持つ。描いている毛を消すと、埋もれた毛から 1 本を
+## その表面のどこかに描き足す (本数は 1 本ずつ数え、描く本数と 1 本ずつの配列の大きさは draw_budget で頭打ちにする)。
 
 ## 毛の色の系統 (白・黒・三毛)
 enum HairColorGroup {
@@ -14,14 +17,16 @@ enum HairColorGroup {
 	CALICO,
 }
 
+const SurfaceHit := preload("res://scripts/hair_surface_hit.gd")
+## 猫の毛の見た目 (毛 1 本の形と素材)
+const HairLook := preload("res://scripts/hair_look.gd")
+## 毛の本数を面ごとに分ける計算
+const HairShare := preload("res://scripts/hair_share.gd")
+
 ## 再現性のある配置に使う既定シード (試作決定日 2026-11-26 を採用し実行ごとにぶれない配置にする)
 const DEFAULT_SEED: int = 20261126
 ## 表面との Z ファイトを防ぐ浮き量 (m。床・ソファのメッシュ面から 1.2 mm 浮かせる)
 const SURFACE_LIFT_M: float = 0.0012
-## 1 本の毛の基準長 (m。猫の一般的な抜け毛 4〜5 cm を写実寄りスケールで再現)
-const HAIR_LENGTH_M: float = 0.048
-## 1 本の毛の根元幅 (m。1280x720 でカメラから約 1 m の距離で 2〜3 px になり視認できる太さ)
-const HAIR_BASE_WIDTH_M: float = 0.0028
 ## 白系統の累積確率境界 (白 34% / 黒 33% / 三毛 33% のほぼ均等 3 分割にする)
 const COLOR_WHITE_THRESHOLD: float = 0.34
 ## 黒系統の累積確率境界 (0.34〜0.67 の 33% を黒系統に割り当てる)
@@ -38,78 +43,48 @@ const WHITE_MIN_CHANNEL: float = 0.75
 const INVALID_SLOT: int = -1
 ## 存在しない毛 ID または範囲外スロットに対する番兵色 (透明黒。実在の毛は alpha=1.0 のため区別可能)
 const INVALID_COLOR: Color = Color(0.0, 0.0, 0.0, 0.0)
-## 除外範囲 (家具の下の床等) に当たった時に配置をやり直す上限回数。
-## 部屋の床の 6 割が家具で覆われていても 64 回とも外れる確率は 0.6^64 ≈ 6e-15 で、
+## 家具が床の 6 割を覆っても配置を 64 回やり直せば全て外れる確率は約 6e-15。
 ## 上限に達した時は最後の候補にそのまま置く (配置本数を SurfaceHair の本数と必ず一致させるため)
 const EXCLUSION_RETRY_LIMIT: int = 64
 ## 表面の向きを変えない時の面の局所基底 (+Y が上向きの法線)
 const UPWARD_BASIS: Basis = Basis.IDENTITY
+## 1 本ずつ描く毛の本数の既定の上限 (屋敷全体)。決めた計測は ADR 0002 の 2026-11-29 (issue #90) の追記
+const DEFAULT_DRAW_BUDGET: int = 300000
+## 描き足しの乱数のシードを、配置の乱数のシードからずらす幅。同じシードだと描き足す毛が配置の最初の毛と同じ位置・色の
+## 列をたどるため、別の列にする。populate の同じシードで描き足しも同じになればよく、1 で足りる
+const REFILL_SEED_OFFSET: int = 1
+## 消した毛の ID を使い直すまでに、後から消す毛の本数。束を処理する時や、検証が消した直後に
+## 「その ID の毛が無い」ことを確かめる間に、同じ ID が別の毛に付かないよう、その間に消える本数より十分多くする。
+## 逆引き配列は描く本数とこの本数の合計ほどで頭打ちになる
+const ID_REUSE_DELAY: int = 10000
 
+## 1 本ずつ描く毛の本数の上限 (屋敷全体。0 以下は上限なし)。populate の前に設定する
+var draw_budget: int = DEFAULT_DRAW_BUDGET
 ## 登録済みの配置表面定義 (name / transform / rect_min / rect_max / weight / exclusions)
 var _surfaces: Array[Dictionary] = []
-## 生成済みの表面ごとのバケット (instance / multimesh / hair_ids / transforms / colors)。
-## 表面ごとの有効本数は multimesh.visible_instance_count を唯一の SSOT とする
+## 生成済みの表面ごとのバケット (instance / multimesh / hair_ids / transforms / colors / buried / draw_cap)。
+## 表面ごとの描いている本数は multimesh.visible_instance_count を唯一の SSOT とする。
+## buried は描いていない埋もれた毛の HairColorGroup ごとの本数、draw_cap は埋もれた毛を描き足して保つ描く本数
 var _buckets: Array[Dictionary] = []
+## 埋もれた毛を描き足す時の位置と色の乱数 (populate のシード + REFILL_SEED_OFFSET から決まる)
+var _refill_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 ## hair_id -> 表面インデックスの逆引き配列 (INVALID_SLOT = -1 は削除済み)
 var _id_to_surface: PackedInt32Array = PackedInt32Array()
 ## hair_id -> 表面内スロット番号の逆引き配列 (INVALID_SLOT = -1 は削除済み)
 var _id_to_slot: PackedInt32Array = PackedInt32Array()
-## 部屋全体で現在残っている毛の総本数
-var _remaining_count: int = 0
+## hair_id -> その ID を別の毛に使い直した回数 (_id_to_slot と同じ長さ)。ID と組にして、使い直した前後の毛を見分ける
+var _id_generation: PackedInt32Array = PackedInt32Array()
+## 消した毛の ID を消した順に並べた列。_free_head より前は使い直し済み。新しく描く毛は、ID_REUSE_DELAY 本より前に
+## 消した ID を使い直し、逆引き配列が取った本数に比例して伸び続けないようにする
+var _freed_ids: PackedInt32Array = PackedInt32Array()
+## _freed_ids のうち、次に使い直す ID の位置
+var _free_head: int = 0
 ## 全表面で共有する 1 本の毛メッシュ
 var _hair_mesh: ArrayMesh = null
+## 各インスタンスを床の上に置くための毛メッシュの境界。
+var _hair_aabb: AABB = AABB()
 ## 全表面で共有する毛マテリアル
 var _hair_material: StandardMaterial3D = null
-
-
-## 総本数を表面ごとの重みに応じて整数配分する (合計は必ず total_count と一致)。
-## total_count <= 0 や重みの合計が 0 以下の時はすべて 0 を返す。
-static func allocate_counts(
-	total_count: int, weights: PackedFloat32Array
-) -> PackedInt32Array:
-	var result: PackedInt32Array = PackedInt32Array()
-	var surface_count: int = weights.size()
-	if surface_count == 0:
-		return result
-	result.resize(surface_count)
-	if total_count <= 0:
-		for i: int in range(surface_count):
-			result[i] = 0
-		return result
-
-	var weight_sum: float = 0.0
-	for i: int in range(surface_count):
-		weight_sum += maxf(weights[i], 0.0)
-	if weight_sum <= 0.0:
-		for i: int in range(surface_count):
-			result[i] = 0
-		return result
-
-	var remainders: PackedFloat32Array = PackedFloat32Array()
-	remainders.resize(surface_count)
-	var assigned: int = 0
-	for i: int in range(surface_count):
-		var exact: float = float(total_count) * (maxf(weights[i], 0.0) / weight_sum)
-		var floor_val: int = int(floor(exact))
-		result[i] = floor_val
-		remainders[i] = exact - float(floor_val)
-		assigned += floor_val
-
-	var leftover: int = total_count - assigned
-	while leftover > 0:
-		var best_idx: int = -1
-		var best_rem: float = -1.0
-		for i: int in range(surface_count):
-			if weights[i] > 0.0 and remainders[i] > best_rem:
-				best_rem = remainders[i]
-				best_idx = i
-		if best_idx < 0:
-			break
-		result[best_idx] += 1
-		remainders[best_idx] = -1.0
-		leftover -= 1
-
-	return result
 
 
 ## 白・黒・三毛 (茶・こげ茶・クリーム白) の 3 系統から毛の色を 1 つ選ぶ
@@ -165,79 +140,54 @@ static func classify_hair_color(color: Color) -> int:
 	return HairColorGroup.BLACK
 
 
-## field の指定した表面に残っている毛を色の系統ごとに数え、HairColorGroup 順の 3 要素で返す
+## field の指定した表面に残っている毛 (描いている毛と埋もれた毛) を色の系統ごとに数え、HairColorGroup 順の 3 要素で返す
 static func count_surface_groups(field: Node3D, surface_index: int) -> PackedInt32Array:
-	var counts: PackedInt32Array = PackedInt32Array()
-	counts.resize(HairColorGroup.size())
-	counts.fill(0)
+	var counts: PackedInt32Array = field._buried_counts(surface_index).duplicate()
 	for slot: int in range(field.get_surface_visible_instance_count(surface_index)):
 		var hair_id: int = field.get_hair_id_at_slot(surface_index, slot)
 		counts[classify_hair_color(field.get_hair_color(hair_id))] += 1
 	return counts
 
 
-## 1 本の猫の毛のメッシュ (2 セグメント・5 頂点・3 三角形の細い曲がった先細り形状) を作る。
-## 3 セグメント・5 三角形だった形から真ん中の点を抜き、毛 1 本の三角形を 4 割減らした
-## (issue #56 の CI の計測で、毛 24 万本の部屋に入った直後の 1 フレームが 411 ms から 353 ms に減った)
-static func build_hair_mesh() -> ArrayMesh:
-	# 根元 (p0) から先端 (p2) へ弧を描く制御点 (直線ではなく曲がった抜け毛として 1 本ずつ視認でき、先端は床近くへ
-	# 戻る形状)。中ほどの p1 は、3 セグメントの時の 2 つの中間点 (長さの 35%・70% で横 4.5/8.0 mm・高さ 4.2/5.6 mm)
-	# のあいだで弧の膨らみが減らないよう、長さの 50% で両者の平均よりわずかに外側に置き、根元と先端は前と同じにした
-	var p0: Vector3 = Vector3(0.0, 0.0, 0.0)
-	var p1: Vector3 = Vector3(0.0065, 0.0052, HAIR_LENGTH_M * 0.5)
-	var p2: Vector3 = Vector3(0.0042, 0.0018, HAIR_LENGTH_M)
-
-	# 先細りの幅。中ほどの幅は、3 セグメントの時の 1/3 (0.44)・2/3 (0.30) の幅の平均に近い値にし、
-	# 長さの 50% での太さを前の形と揃えた
-	var w0: float = HAIR_BASE_WIDTH_M * 0.5
-	var w1: float = HAIR_BASE_WIDTH_M * 0.38
-
-	var right0: Vector3 = (p1 - p0).cross(Vector3.UP).normalized()
-	var right1: Vector3 = (p2 - p0).cross(Vector3.UP).normalized()
-
-	var vertices: PackedVector3Array = PackedVector3Array([
-		p0 - right0 * w0,
-		p0 + right0 * w0,
-		p1 - right1 * w1,
-		p1 + right1 * w1,
-		p2,
-	])
-
-	var normal_up: Vector3 = Vector3(0.0, 1.0, 0.0)
-	var normals: PackedVector3Array = PackedVector3Array([
-		normal_up,
-		normal_up,
-		normal_up,
-		normal_up,
-		normal_up,
-	])
-
-	var indices: PackedInt32Array = PackedInt32Array([
-		0, 1, 2,
-		1, 3, 2,
-		2, 3, 4,
-	])
-
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
-
-	var mesh: ArrayMesh = ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+## field の表面 surface_index の埋もれた毛 (描いていない毛) から、色の系統 group の毛を最大 count 本消し、
+## 消した本数を返す。描いている同じ色の毛が足りない時に、GameState と同じ本数を減らすために使う
+## (掃除ロボットが取った毛・部屋ごとにかける道具)。公開の関数の数の上限に収めるため add_hair と同じく field を受け取る
+## point を渡すロボットは回収位置の周りから、位置を省く部屋全体の道具は床全体から山の体積を引く。
+static func remove_buried_hairs(
+	field: Node3D, surface_index: int, group: int, count: int, point: Vector3 = Vector3.INF
+) -> int:
+	return field._remove_buried(surface_index, group, count, point)
 
 
-## MultiMesh のインスタンス色をそのまま描画する両面マテリアルを作る
-static func build_hair_material() -> StandardMaterial3D:
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	# 獣毛の控えめな艶 (完全マット 1.0 を避け、鏡面ギラつきを抑える 0.72)
-	material.roughness = 0.72
-	material.metallic = 0.0
-	return material
+## field の毛 hair_id (描いている毛) を、ID を使い直した後の別の毛と見分ける鍵 (ID と使い直した回数の組) を返す。
+## 消した毛の ID は ID_REUSE_DELAY 本を消した後に別の毛に付くため、長く続く集計で同じ毛かを比べる時は ID でなくこの鍵で比べる。
+## 公開の関数の数の上限に収めるため add_hair と同じく field を受け取る
+static func hair_key(field: Node3D, hair_id: int) -> Vector2i:
+	return Vector2i(hair_id, field._id_generation[hair_id])
+
+
+## field の全部の表面で 1 本ずつ描いている毛の本数の合計 (埋もれた毛を含めない。ふだんは draw_budget 以下だが、毛のある面が
+## draw_budget より多い時と、埋もれた毛の無い面に猫が毛を落とした時は超える)
+static func count_drawn_hairs(field: Node3D) -> int:
+	var drawn: int = 0
+	for surface_index: int in range(field.get_surface_count()):
+		drawn += field.get_surface_visible_instance_count(surface_index)
+	return drawn
+
+
+## field の表面 surface_index の埋もれた毛の HairColorGroup ごとの本数 (3 要素の複製。範囲外・未配置は 0)
+static func buried_group_counts(field: Node3D, surface_index: int) -> PackedInt32Array:
+	return field._buried_counts(surface_index).duplicate()
+
+
+## 系統ごとの本数 counts (合計 1 以上) から、本数に比例した確率で系統を 1 つ選ぶ
+static func pick_buried_group(counts: PackedInt32Array, rng: RandomNumberGenerator) -> int:
+	var roll: int = rng.randi_range(0, _sum(counts) - 1)
+	var group: int = 0
+	while roll >= counts[group]:
+		roll -= counts[group]
+		group += 1
+	return group
 
 
 ## ArrayMesh の頂点配列から直接ローカル AABB を計算する (headless の Dummy レンダラでも確実に動作)
@@ -282,13 +232,18 @@ func add_surface(
 
 ## 向きの付いた表面を登録する。surface_transform の原点が面の中心、局所 +Y が面の外向きの法線、
 ## size が局所 X / Z の全幅。exclusions は毛を置かない範囲 (家具の下の床等) で、
-## 各要素は {"inverse": ワールド → 範囲の局所の Transform3D, "half": 局所 X / Z の半幅 Vector2}
+## 各要素は {"inverse": ワールド → 範囲の局所の Transform3D, "half": 局所 X / Z の半幅 Vector2}。
+## floor_like は床と同じ高さの面 (敷物) か。床と床と同じ高さの面には、描く上限を本数の比より多く割り当てない
+## (HairShare.OBJECT_DRAW_BOOST。敷物は本数の多い屋敷で床の層に埋もれて見えないため。issue #140)
 func add_oriented_surface(
 	surface_name: String,
 	surface_transform: Transform3D,
 	size: Vector2,
 	weight: float,
 	exclusions: Array[Dictionary] = [],
+	floor_fur: bool = false,
+	drift_geometry: Dictionary = {},
+	floor_like: bool = false,
 ) -> void:
 	_surfaces.append({
 		"name": surface_name,
@@ -297,40 +252,65 @@ func add_oriented_surface(
 		"rect_max": size * 0.5,
 		"weight": weight,
 		"exclusions": exclusions,
+		"floor_fur": floor_fur,
+		"drift_geometry": drift_geometry,
+		"floor_like": floor_fur or floor_like,
 	})
 
 
 ## 登録済みの表面へ、表面ごと・色の系統ごとに指定した本数の毛を配置し、配置できた本数を返す。
 ## counts_by_surface[i] は表面 i の HairColorGroup ごとの本数 (要素数 3)。足りない表面は 0 本にする
 func populate_with_group_counts(
-	counts_by_surface: Array[PackedInt32Array], seed_value: int = DEFAULT_SEED
+	counts_by_surface: Array[PackedInt32Array], seed_value: int = DEFAULT_SEED,
+	initial_totals: PackedInt32Array = PackedInt32Array()
 ) -> int:
 	clear()
 	if _surfaces.is_empty():
 		return 0
-	var groups_by_surface: Array[PackedInt32Array] = []
+	var group_counts_by_surface: Array[PackedInt32Array] = []
+	var totals: PackedFloat32Array = PackedFloat32Array()
 	var total: int = 0
 	for surface_idx: int in range(_surfaces.size()):
-		var groups: PackedInt32Array = PackedInt32Array()
+		var group_counts: PackedInt32Array = _zero_group_counts()
 		if surface_idx < counts_by_surface.size():
-			var group_counts: PackedInt32Array = counts_by_surface[surface_idx]
-			for group: int in range(mini(group_counts.size(), HairColorGroup.size())):
-				for _i: int in range(maxi(0, group_counts[group])):
-					groups.append(group)
-		groups_by_surface.append(groups)
-		total += groups.size()
+			var given: PackedInt32Array = counts_by_surface[surface_idx]
+			for group: int in range(mini(given.size(), HairColorGroup.size())):
+				group_counts[group] = maxi(0, given[group])
+		var surface_total: int = _sum(group_counts)
+		group_counts_by_surface.append(group_counts)
+		totals.append(float(surface_total))
+		total += surface_total
+	var drawn_by_surface: PackedInt32Array = _drawn_counts(totals, total)
+	if initial_totals.is_empty():
+		initial_totals = PackedInt32Array(Array(totals))
+	var initial_drawn := _drawn_counts(PackedFloat32Array(Array(initial_totals)), _sum(initial_totals))
+	_prepare_floor_layers(initial_totals, initial_drawn, seed_value)
 	# 0 本の時も表面ごとの枠を作る (毛を取り切った屋敷を開き直した後も、猫が落とした毛を add_hair で足せるようにする)
-	_prepare_shared_resources(total)
+	_prepare_shared_resources(_sum(drawn_by_surface))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_value
+	_refill_rng.seed = seed_value + REFILL_SEED_OFFSET
 	var next_id: int = 0
 	for surface_idx: int in range(_surfaces.size()):
-		var groups: PackedInt32Array = groups_by_surface[surface_idx]
+		var group_counts: PackedInt32Array = group_counts_by_surface[surface_idx]
+		var drawn: int = drawn_by_surface[surface_idx]
+		# 描く本数を色の系統の本数に比例して分ける (全部描く時は系統の本数そのまま)
+		var drawn_groups: PackedInt32Array = (
+			group_counts
+			if drawn >= int(totals[surface_idx])
+			else HairShare.allocate_counts(drawn, PackedFloat32Array(Array(group_counts)))
+		)
+		var groups: PackedInt32Array = PackedInt32Array()
+		var buried: PackedInt32Array = PackedInt32Array()
+		for group: int in range(HairColorGroup.size()):
+			for _i: int in range(drawn_groups[group]):
+				groups.append(group)
+			buried.append(group_counts[group] - drawn_groups[group])
 		_buckets.append(_create_surface_bucket(
-			surface_idx, _surfaces[surface_idx], groups.size(), rng, next_id, groups
+			surface_idx, _surfaces[surface_idx], groups.size(), rng, next_id, groups, buried,
+			initial_totals[surface_idx], initial_drawn[surface_idx]
 		))
 		next_id += groups.size()
-	_remaining_count = total
 	return total
 
 
@@ -345,45 +325,69 @@ func populate(total_count: int, seed_value: int = DEFAULT_SEED) -> int:
 	for i: int in range(_surfaces.size()):
 		weights[i] = float(_surfaces[i]["weight"])
 
-	var counts: PackedInt32Array = allocate_counts(total_count, weights)
-	var actual_total: int = 0
-	for count_for_surface: int in counts:
-		actual_total += count_for_surface
+	var counts: PackedInt32Array = HairShare.allocate_counts(total_count, weights)
+	var actual_total: int = _sum(counts)
 	if actual_total <= 0:
 		return 0
+	var drawn_by_surface: PackedInt32Array = _drawn_counts(
+		PackedFloat32Array(Array(counts)), actual_total)
+	_prepare_floor_layers(counts, drawn_by_surface, seed_value)
 
-	_prepare_shared_resources(actual_total)
+	_prepare_shared_resources(_sum(drawn_by_surface))
 
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_value
+	_refill_rng.seed = seed_value + REFILL_SEED_OFFSET
 	var next_id: int = 0
+	# 描く毛の色は pick_hair_color の乱数で選び、埋もれた毛は同じ確率の比で系統に分ける
+	var group_weights: PackedFloat32Array = PackedFloat32Array([
+		COLOR_WHITE_THRESHOLD,
+		COLOR_BLACK_THRESHOLD - COLOR_WHITE_THRESHOLD,
+		1.0 - COLOR_BLACK_THRESHOLD,
+	])
 
 	for surface_idx: int in range(_surfaces.size()):
-		var count: int = counts[surface_idx]
+		var drawn: int = drawn_by_surface[surface_idx]
 		_buckets.append(_create_surface_bucket(
-			surface_idx, _surfaces[surface_idx], count, rng, next_id, PackedInt32Array()
+			surface_idx, _surfaces[surface_idx], drawn, rng, next_id, PackedInt32Array(),
+			HairShare.allocate_counts(counts[surface_idx] - drawn, group_weights), counts[surface_idx], drawn
 		))
-		next_id += count
+		next_id += drawn
 
-	_remaining_count = actual_total
 	return actual_total
 
 
-## 指定した毛 ID を 1 本だけ消す (O(1) swap-remove)。消せたら true
+## 指定した毛 ID を 1 本だけ消す (O(1) swap-remove)。消せたら true。
+## その表面に埋もれた毛があれば、1 本を表面のどこかに描き足す (残り本数は 1 減る)
 func remove_hair(hair_id: int) -> bool:
 	if hair_id < 0 or hair_id >= _id_to_slot.size():
 		return false
-	var slot: int = _id_to_slot[hair_id]
-	if slot < 0:
+	if _id_to_slot[hair_id] < 0:
 		return false
-	var bucket: Dictionary = _buckets[_id_to_surface[hair_id]]
+	var plucked: Transform3D = get_hair_transform(hair_id)
+	var surface_index: int = _erase_drawn(hair_id)
+	_draw_buried_hair(surface_index, plucked)
+	_change_floor_count(surface_index, plucked.origin, 1, true)
+	return true
+
+
+## 描いている毛 hair_id (描いていることを確かめ済み) を末尾の毛との swap-remove で描かなくし、その表面の添字を返す。
+## 埋もれた毛の本数は変えない (残り本数は描いている毛が減る分だけ 1 減る)
+func _erase_drawn(hair_id: int) -> int:
+	var slot: int = _id_to_slot[hair_id]
+	var surface_index: int = _id_to_surface[hair_id]
+	var bucket: Dictionary = _buckets[surface_index]
 	var multimesh: MultiMesh = bucket["multimesh"]
 	var hair_ids: PackedInt32Array = bucket["hair_ids"]
 	var last_slot: int = multimesh.visible_instance_count - 1
 
+	var nearby: HairNearby = bucket["nearby"]
+	var transforms: Array[Transform3D] = bucket["transforms"]
+	nearby.erase(slot, transforms[slot].origin)
 	if slot != last_slot:
+		nearby.erase(last_slot, transforms[last_slot].origin)
+		nearby.put(slot, transforms[last_slot].origin)
 		var last_id: int = hair_ids[last_slot]
-		var transforms: Array[Transform3D] = bucket["transforms"]
 		var colors: PackedColorArray = bucket["colors"]
 		var moved_transform: Transform3D = transforms[last_slot]
 		var moved_color: Color = colors[last_slot]
@@ -399,13 +403,115 @@ func remove_hair(hair_id: int) -> bool:
 	multimesh.visible_instance_count = last_slot
 	_id_to_slot[hair_id] = INVALID_SLOT
 	_id_to_surface[hair_id] = INVALID_SLOT
-	_remaining_count -= 1
-	return true
+	_freed_ids.append(hair_id)
+	return surface_index
+
+
+## 新しく描く毛の ID。ID_REUSE_DELAY 本より前に消した ID があれば使い直し、無ければ逆引き配列を 1 つ伸ばした ID
+func _next_hair_id() -> int:
+	if _freed_ids.size() - _free_head <= ID_REUSE_DELAY:
+		_id_to_slot.append(INVALID_SLOT)
+		_id_to_surface.append(INVALID_SLOT)
+		_id_generation.append(0)
+		return _id_to_slot.size() - 1
+	var hair_id: int = _freed_ids[_free_head]
+	_free_head += 1
+	_id_generation[hair_id] += 1
+	# 使い直し済みの先頭が列の半分を超えたら詰め、列が取った本数に比例して伸びないようにする
+	if _free_head * 2 > _freed_ids.size():
+		_freed_ids = _freed_ids.slice(_free_head)
+		_free_head = 0
+	return hair_id
+
+
+## 表面 surface_index に埋もれた毛があり、描いている本数が draw_cap より少なければ、埋もれた毛から 1 本
+## (系統は埋もれた毛の本数に比例した抽選) を表面のどこかに描き足す。床の毛の層が残っている所では、取った毛の真下の
+## 毛を、層の列と深さから決まる乱数で取った根元のすぐ脇に描き足す (FloorFur.reveal)。残り本数は変えない
+func _draw_buried_hair(surface_index: int, plucked: Transform3D) -> void:
+	var bucket: Dictionary = _buckets[surface_index]
+	var buried: PackedInt32Array = bucket["buried"]
+	if (
+		_sum(buried) <= 0
+		or (bucket["multimesh"] as MultiMesh).visible_instance_count >= int(bucket["draw_cap"])
+	):
+		return
+	var spec: Dictionary = _surfaces[surface_index]
+	var fur: FloorFur = spec.get("fur")
+	var rng: RandomNumberGenerator = _refill_rng
+	var xform := Transform3D(Basis.IDENTITY, Vector3.INF)
+	if fur != null and fur.height_at(plucked.origin) > 0.0:
+		rng = fur.take_strand_rng(plucked.origin)
+		var basis: Basis = random_hair_basis(rng)
+		xform = fur.reveal(spec, plucked.origin, basis, hair_lift(basis, _hair_aabb, rng), rng)
+	if not xform.origin.is_finite():
+		# 取った直後の跡に別の根元を出さない。極小の検証用の面でも上限回数で描き足す。
+		for _attempt: int in range(EXCLUSION_RETRY_LIMIT):
+			xform = _random_hair_transform(spec, _hair_aabb, rng)
+			if xform.origin.distance_to(plucked.origin) >= HairLook.HAIR_LENGTH_M:
+				break
+		# 家具の隙間で置き場が見つからなければ、今まで毛が見えていた根元を使い、表面で見える本数を保つ。
+		xform = plucked if LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]) else xform
+	var group: int = pick_buried_group(buried, rng)
+	buried[group] -= 1
+	bucket["buried"] = buried
+	_place_hair(surface_index, xform, pick_hair_color_in_group(rng, group))
+
+
+## 床の毛の層 (FloorFur) を作る面 (floor_fur の面) の spec に、屋敷全体の床の埋もれた本数の密度 (本/m2) を
+## "layer_density" として入れる。FloorFur は面ごとの密度ではなくこの値で層の厚みを決め、部屋の床と扉の開口の床の
+## 継ぎ目に段を作らない (issue #133)。initial_totals は面ごとの最初の本数、initial_drawn はそのうち描いた本数。
+## 壁と通り道の形 ("drift_geometry") を持つ床の面には、種 seed_value の吹きだまり (FloorDrift) を "drift" に入れる
+func _prepare_floor_layers(
+	initial_totals: PackedInt32Array, initial_drawn: PackedInt32Array, seed_value: int
+) -> void:
+	var buried: float = 0.0
+	var area: float = 0.0
+	for index: int in range(_surfaces.size()):
+		var spec: Dictionary = _surfaces[index]
+		if spec.get("floor_fur", false):
+			buried += maxi(0, initial_totals[index] - initial_drawn[index])
+			var size: Vector2 = (spec["rect_max"] as Vector2) - (spec["rect_min"] as Vector2)
+			area += absf(size.x * size.y)
+	for spec: Dictionary in _surfaces:
+		if spec.get("floor_fur", false):
+			spec["layer_density"] = buried / area if area > 0.0 else 0.0
+			spec["layer_seed"] = seed_value
+			if not (spec.get("drift_geometry", {}) as Dictionary).is_empty():
+				spec["drift"] = FloorDrift.new(spec, seed_value)
+
+
+## field の床の毛の層 (FloorFur) の、point (ワールド座標) の真上の高さ (m)。層の無い所・層が見えない時は 0。
+## 毛を置いた後に置く人物 (買取業者) の足元を決める
+func floor_height_at(point: Vector3) -> float:
+	var height: float = 0.0
+	for spec: Dictionary in _surfaces:
+		var fur: FloorFur = spec.get("fur")
+		if fur != null and fur.visible:
+			height = maxf(height, fur.height_at(point))
+	return height
+
+
+## 埋もれた毛を実際に取れた本数だけ、その回収位置の山から引く。
+func _remove_buried(surface_index: int, group: int, count: int, point: Vector3) -> int:
+	if (
+		surface_index < 0 or surface_index >= _buckets.size()
+		or group < 0 or group >= HairColorGroup.size()
+	):
+		return 0
+	var bucket: Dictionary = _buckets[surface_index]
+	var buried: PackedInt32Array = bucket["buried"]
+	var removed: int = clampi(count, 0, buried[group])
+	buried[group] -= removed
+	bucket["buried"] = buried
+	_change_floor_count(surface_index, point, removed)
+	return removed
 
 
 ## field の表面 surface_index の、point (ワールド座標) から面に沿って spread 以内のどこかに、色の系統 group の毛を
 ## 1 本足し、足した毛の ID を返す (猫が落とした毛)。point は面の矩形の中に収め、置けない時 (表面が無い・未配置) は
-## INVALID_SLOT。MultiMesh の枠が足りない時は枠を倍に広げて、CPU 側の配列から今の毛を置き直す。
+## INVALID_SLOT。
+## 埋もれた毛がある表面で描いている本数が draw_cap に達している時は、描いている毛を 1 本 (乱数で選ぶ) 埋もれた毛へ戻してから
+## 落とした毛を描く (描く本数を draw_budget で頭打ちに保ち、落とした毛は見せるため)。
 ## 公開の関数の数の上限 (gdlint の max-public-methods) に収めるため、count_surface_groups と同じく field を受け取る形にする
 static func add_hair(
 	field: Node3D,
@@ -425,12 +531,19 @@ func _add_hair(
 	if surface_index < 0 or surface_index >= _buckets.size() or _hair_mesh == null:
 		return INVALID_SLOT
 	var bucket: Dictionary = _buckets[surface_index]
+	var buried: PackedInt32Array = bucket["buried"]
 	var multimesh: MultiMesh = bucket["multimesh"]
-	var slot: int = multimesh.visible_instance_count
-	if slot >= multimesh.instance_count:
-		# 倍に広げて置き直す回数を本数の log に抑える。0 本の面の最初の枠は、猫が 1 か所に立ち止まる間に落とす 4 本の
-		# 数回分 (16 本) にし、立ち止まるたびに広げ直さない
-		_grow_bucket(bucket, maxi(16, multimesh.instance_count * 2))
+	# 描いている毛が 1 本も無い面 (上限の配分で描く本数が 0 になった面) は、戻す毛が無いので落とした毛をそのまま描く
+	if (
+		_sum(buried) > 0
+		and multimesh.visible_instance_count > 0
+		and multimesh.visible_instance_count >= int(bucket["draw_cap"])
+	):
+		# 描く本数を上限に保ったまま落とした毛を見せるため、描いている毛を 1 本 (乱数で選ぶ) 埋もれた毛へ戻す
+		var swapped_slot: int = rng.randi_range(0, multimesh.visible_instance_count - 1)
+		buried[classify_hair_color((bucket["colors"] as PackedColorArray)[swapped_slot])] += 1
+		bucket["buried"] = buried
+		_erase_drawn((bucket["hair_ids"] as PackedInt32Array)[swapped_slot])
 	var spec: Dictionary = _surfaces[surface_index]
 	var surface_transform: Transform3D = spec["transform"]
 	var rect_min: Vector2 = spec["rect_min"]
@@ -438,7 +551,7 @@ func _add_hair(
 	var local_point: Vector3 = surface_transform.affine_inverse() * point
 	var basis: Basis = random_hair_basis(rng)
 	var local_xform: Transform3D = Transform3D(
-		basis, Vector3(0.0, hair_lift(basis, compute_mesh_aabb(_hair_mesh), rng), 0.0)
+		basis, Vector3(0.0, hair_lift(basis, _hair_aabb, rng), 0.0)
 	)
 	var xform: Transform3D = Transform3D()
 	for _retry: int in range(EXCLUSION_RETRY_LIMIT + 1):
@@ -447,24 +560,51 @@ func _add_hair(
 		local_xform.origin.x = clampf(local_point.x + cos(angle) * distance, rect_min.x, rect_max.x)
 		local_xform.origin.z = clampf(local_point.z + sin(angle) * distance, rect_min.y, rect_max.y)
 		xform = surface_transform * local_xform
-		if not _is_excluded(xform.origin, spec["exclusions"]):
+		if not LooseHairPiles.is_excluded(xform.origin, spec["exclusions"]):
 			break
-	var color: Color = pick_hair_color_in_group(rng, group)
-	var hair_id: int = _id_to_slot.size()
-	_id_to_slot.append(slot)
-	_id_to_surface.append(surface_index)
+	# 層より低い物 (敷物・床置きのスーツ掛けの台) の上に落ちた毛は、層の上か物の上面の高い方に乗せる (issue #133)
+	var on_object: float = xform.origin.y + maxf(
+		0.0, LooseHairPiles.covered_height(xform.origin, spec.get("low_objects", []))
+	)
+	xform = FloorFur.drape(xform, spec.get("fur"))
+	xform.origin.y = maxf(xform.origin.y, on_object)
+	var hair_id: int = _place_hair(surface_index, xform, pick_hair_color_in_group(rng, group))
+	_change_floor_count(surface_index, xform.origin, -1)
+	return hair_id
+
+
+## 床から毛を取ったり猫が毛を落としたりしたとき、山の体積を床の残り本数と合わせる。dig は描いている毛を 1 本取った時
+func _change_floor_count(surface: int, point: Vector3, removed: int, dig: bool = false) -> void:
+	var fur: FloorFur = _surfaces[surface].get("fur")
+	if fur != null:
+		fur.change_count(point, removed, get_surface_remaining_count(surface), _buckets[surface], dig)
+
+
+## 表面 surface_index の描いている毛の末尾に、xform と color の毛を 1 本描き、新しい毛 ID を返す (埋もれた毛の本数は変えない)。
+## MultiMesh の枠が足りない時は枠を倍に広げて、CPU 側の配列から今の毛を置き直す
+func _place_hair(surface_index: int, xform: Transform3D, color: Color) -> int:
+	var bucket: Dictionary = _buckets[surface_index]
+	var multimesh: MultiMesh = bucket["multimesh"]
+	var slot: int = multimesh.visible_instance_count
+	if slot >= multimesh.instance_count:
+		# 倍に広げて置き直す回数を本数の log に抑える。0 本の面の最初の枠は、猫が 1 か所に立ち止まる間に落とす 4 本の
+		# 数回分 (16 本) にし、立ち止まるたびに広げ直さない
+		_grow_bucket(bucket, maxi(16, multimesh.instance_count * 2))
+	var hair_id: int = _next_hair_id()
+	_id_to_slot[hair_id] = slot
+	_id_to_surface[hair_id] = surface_index
 	var hair_ids: PackedInt32Array = bucket["hair_ids"]
 	var colors: PackedColorArray = bucket["colors"]
 	hair_ids[slot] = hair_id
 	colors[slot] = color
 	(bucket["transforms"] as Array[Transform3D])[slot] = xform
+	(bucket["nearby"] as HairNearby).put(slot, xform.origin)
 	bucket["hair_ids"] = hair_ids
 	bucket["colors"] = colors
 	multimesh = bucket["multimesh"]
 	multimesh.visible_instance_count = slot + 1
 	multimesh.set_instance_transform(slot, xform)
 	multimesh.set_instance_color(slot, color)
-	_remaining_count += 1
 	return hair_id
 
 
@@ -514,6 +654,8 @@ func _grow_bucket(bucket: Dictionary, capacity: int) -> void:
 
 ## すべての毛と生成済み MultiMeshInstance3D を解放する
 func clear() -> void:
+	for spec: Dictionary in _surfaces:
+		spec.erase("fur")
 	for bucket: Dictionary in _buckets:
 		var instance: MultiMeshInstance3D = bucket["instance"]
 		if is_instance_valid(instance):
@@ -523,12 +665,17 @@ func clear() -> void:
 	_buckets.clear()
 	_id_to_surface = PackedInt32Array()
 	_id_to_slot = PackedInt32Array()
-	_remaining_count = 0
+	_id_generation = PackedInt32Array()
+	_freed_ids = PackedInt32Array()
+	_free_head = 0
 
 
-## 現在の残り毛本数を返す
+## 現在の残り毛本数 (全表面の get_surface_remaining_count の合計) を返す
 func get_remaining_count() -> int:
-	return _remaining_count
+	var total: int = 0
+	for surface_index: int in range(_buckets.size()):
+		total += get_surface_remaining_count(surface_index)
+	return total
 
 
 ## 登録済み表面の数を返す
@@ -536,9 +683,9 @@ func get_surface_count() -> int:
 	return _surfaces.size()
 
 
-## 指定した表面の残り毛本数を返す (MultiMesh の visible_instance_count を SSOT とする)
+## 指定した表面の残り毛本数 (描いている毛と埋もれた毛の合計) を返す
 func get_surface_remaining_count(surface_index: int) -> int:
-	return get_surface_visible_instance_count(surface_index)
+	return get_surface_visible_instance_count(surface_index) + _sum(_buried_counts(surface_index))
 
 
 ## 指定した表面の MultiMesh の visible_instance_count を返す
@@ -610,90 +757,91 @@ func get_hair_color(hair_id: int) -> Color:
 	]
 
 
-## from から direction 向きの半直線が表から当たる表面のうち、max_distance 以内で最も近いものを返す。
-## 当たれば {"surface_index", "point", "distance"}、どこにも当たらなければ空の辞書
+## 光線が最初に当たる毛の表面と距離を返す。
 func intersect_surfaces(from: Vector3, direction: Vector3, max_distance: float) -> Dictionary:
-	var best: Dictionary = {}
-	var dir: Vector3 = direction.normalized()
-	for surface_idx: int in range(_surfaces.size()):
-		var spec: Dictionary = _surfaces[surface_idx]
-		var surface_transform: Transform3D = spec["transform"]
-		var normal: Vector3 = surface_transform.basis.y.normalized()
-		var facing: float = dir.dot(normal)
-		if facing >= -0.0001:
-			continue
-		var distance: float = (surface_transform.origin - from).dot(normal) / facing
-		if distance < 0.0 or distance > max_distance:
-			continue
-		if not best.is_empty() and distance >= float(best["distance"]):
-			continue
-		var point: Vector3 = from + dir * distance
-		var local: Vector3 = surface_transform.affine_inverse() * point
-		var rect_min: Vector2 = spec["rect_min"]
-		var rect_max: Vector2 = spec["rect_max"]
-		if (
-			local.x < rect_min.x or local.x > rect_max.x
-			or local.z < rect_min.y or local.z > rect_max.y
-		):
-			continue
-		best = {"surface_index": surface_idx, "point": point, "distance": distance}
-	return best
+	return SurfaceHit.nearest(_surfaces, _buckets, from, direction, max_distance)
 
 
-## 指定した表面で、根元が point から radius 以内にある毛 ID を近い順に最大 max_count 本返す
+## 根元が半径内にある毛を近い順に返す。順番が不要な時は、指定本数が見つかったところで探索を終える。
 func find_hairs_near(
-	surface_index: int, point: Vector3, radius: float, max_count: int
+	surface_index: int, point: Vector3, radius: float, max_count: int,
+	nearest_first: bool = true, group: int = -1,
 ) -> PackedInt32Array:
-	var result: PackedInt32Array = PackedInt32Array()
 	if surface_index < 0 or surface_index >= _buckets.size() or max_count <= 0:
-		return result
-	var bucket: Dictionary = _buckets[surface_index]
-	var transforms: Array[Transform3D] = bucket["transforms"]
-	var hair_ids: PackedInt32Array = bucket["hair_ids"]
-	var candidates: Array[Vector2] = []
-	var radius_sq: float = radius * radius
-	for slot: int in range((bucket["multimesh"] as MultiMesh).visible_instance_count):
-		var dist_sq: float = transforms[slot].origin.distance_squared_to(point)
-		if dist_sq <= radius_sq:
-			candidates.append(Vector2(dist_sq, float(hair_ids[slot])))
-	candidates.sort()
-	for candidate: Vector2 in candidates:
-		if result.size() >= max_count:
-			break
-		result.append(int(candidate.y))
-	return result
-
-
-## 指定した毛の見た目だけを display_transform に変える (伸びる演出用。照会用の transform は変えない)
-func set_hair_display_transform(hair_id: int, display_transform: Transform3D) -> void:
-	if not has_hair(hair_id):
-		return
-	var multimesh: MultiMesh = _buckets[_id_to_surface[hair_id]]["multimesh"]
-	multimesh.set_instance_transform(_id_to_slot[hair_id], display_transform)
+		return PackedInt32Array()
+	return (_buckets[surface_index]["nearby"] as HairNearby).find(
+		_buckets[surface_index], point, radius, max_count, nearest_first, group, classify_hair_color
+	)
 
 
 ## 共有メッシュ・マテリアルを用意し、毛 ID の逆引き配列を total 本分確保する
 func _prepare_shared_resources(total: int) -> void:
 	if _hair_mesh == null:
-		_hair_mesh = build_hair_mesh()
+		_hair_mesh = HairLook.build_mesh()
+		_hair_aabb = compute_mesh_aabb(_hair_mesh)
 	if _hair_material == null:
-		_hair_material = build_hair_material()
+		_hair_material = HairLook.build_material()
+		# 窓下では縮小した毛束を画素ごとに抜くと点だけが残る。屋敷に置く毛は床と混ぜて毛先まで線をつなぎ、
+		# 縁の光を毛色に寄せて、黒や三毛が木目の反射と同じ白に見えるのを抑える。
+		_hair_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_hair_material.rim = 0.25
+		_hair_material.rim_tint = 0.8
 	_id_to_surface.resize(total)
 	_id_to_slot.resize(total)
+	_id_generation.resize(total)
 
 
-## 表面の局所 XZ 上の点がワールド座標で除外範囲のどれかに入るか
-static func _is_excluded(world_point: Vector3, exclusions: Array) -> bool:
-	for exclusion: Dictionary in exclusions:
-		var local: Vector3 = (exclusion["inverse"] as Transform3D) * world_point
-		var half: Vector2 = exclusion["half"]
-		if absf(local.x) <= half.x and absf(local.z) <= half.y:
-			return true
-	return false
+## 表面ごとの本数 totals (合計 total) から、表面ごとに 1 本ずつ描く本数を返す (分け方は HairShare.drawn_counts)
+func _drawn_counts(totals: PackedFloat32Array, total: int) -> PackedInt32Array:
+	var floor_flags: Array[bool] = []
+	for surface: Dictionary in _surfaces:
+		floor_flags.append(surface.get("floor_like", false))
+	return HairShare.drawn_counts(draw_budget, totals, total, floor_flags)
 
 
-## 1 表面分の MultiMeshInstance3D とバケットを生成し、乱数シードに従って毛を配置する。
+## 表面 surface_index の埋もれた毛の HairColorGroup ごとの本数 (範囲外・未配置は 0 の 3 要素)
+func _buried_counts(surface_index: int) -> PackedInt32Array:
+	if surface_index < 0 or surface_index >= _buckets.size():
+		return _zero_group_counts()
+	return _buckets[surface_index]["buried"]
+
+
+## HairColorGroup ごとの本数がすべて 0 の配列
+static func _zero_group_counts() -> PackedInt32Array:
+	var zeros: PackedInt32Array = PackedInt32Array()
+	zeros.resize(HairColorGroup.size())
+	return zeros
+
+
+## 整数の列の合計
+static func _sum(values: PackedInt32Array) -> int:
+	var total: int = 0
+	for value: int in values:
+		total += value
+	return total
+
+
+## 表面 spec の矩形のどこかに置く毛 1 本の Transform3D を乱数で決める (落ちる所の決め方は FloorDrift.land。除外範囲に
+## 当たれば EXCLUSION_RETRY_LIMIT 回まで置き直す)。乱数を引く順 (向き・X・持ち上げ・Z、置き直しは X・Z) を変えると同じ種で置く毛の位置が変わるため、順を文で固定する
+static func _random_hair_transform(
+	spec: Dictionary, local_aabb: AABB, rng: RandomNumberGenerator
+) -> Transform3D:
+	var surface_transform: Transform3D = spec["transform"]
+	var rect_min: Vector2 = spec["rect_min"]
+	var rect_max: Vector2 = spec["rect_max"]
+	var basis: Basis = random_hair_basis(rng)
+	var local_xform: Transform3D = Transform3D(basis, Vector3(
+		rng.randf_range(rect_min.x, rect_max.x),
+		hair_lift(basis, local_aabb, rng),
+		rng.randf_range(rect_min.y, rect_max.y)
+	))
+	var landed: Transform3D = FloorDrift.land(local_xform, spec, rng, EXCLUSION_RETRY_LIMIT)
+	return FloorFur.drape(surface_transform * landed, spec.get("fur"))
+
+
+## 1 表面分の MultiMeshInstance3D とバケットを生成し、乱数シードに従って count 本の毛を描く。
 ## groups が空なら色の系統も乱数で選び、空でなければ slot ごとに groups[slot] の系統で色を選ぶ。
+## buried は描かない埋もれた毛の HairColorGroup ごとの本数で、描いている毛を消した時に描き足す元になる。
 ## MultiMesh.get_instance_transform/color は headless (Dummy レンダラ) で既定値を返すため、
 ## CPU 側の transforms / colors 配列にも同値を保持して swap-remove と照会を統一する。
 func _create_surface_bucket(
@@ -703,7 +851,28 @@ func _create_surface_bucket(
 	rng: RandomNumberGenerator,
 	start_id: int,
 	groups: PackedInt32Array,
+	buried: PackedInt32Array,
+	initial_count: int,
+	initial_drawn: int,
 ) -> Dictionary:
+	var fur: FloorFur = null
+	if spec.has("layer_exclusions"):
+		spec["exclusions"] = spec["layer_exclusions"]
+	if spec.get("floor_fur", false) and initial_count > initial_drawn:
+		# 物の範囲の全部 (層が覆う低い物を含む) を "layer_exclusions" に残し、作り直しても同じ層になるようにする
+		if not spec.has("layer_exclusions"):
+			spec["layer_exclusions"] = spec["exclusions"]
+		fur = FloorFur.new()
+		fur.build(spec, initial_count, initial_count - initial_drawn, count + _sum(buried))
+		spec["fur"] = fur
+		# 層に埋もれた低い物 (敷物・台) の上にも 1 本ずつの毛を置き、層を手で取れるようにする (issue #133)。
+		# 人物の足元 ("keep_clear") は層が覆っても避ける。層が物の上面より薄くなった後の毛の高さは FloorFur.drape が
+		# 物の上面に乗せる (issue #141)
+		var covered: Array = fur.low_objects()
+		spec["low_objects"] = covered
+		spec["exclusions"] = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool: return not covered.has(footprint)
+		)
 	var multimesh: MultiMesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
@@ -718,37 +887,48 @@ func _create_surface_bucket(
 	var colors: PackedColorArray = PackedColorArray()
 	colors.resize(count)
 
-	var surface_transform: Transform3D = spec["transform"]
-	var rect_min: Vector2 = spec["rect_min"]
-	var rect_max: Vector2 = spec["rect_max"]
-	var exclusions: Array = spec["exclusions"]
-	var local_aabb: AABB = compute_mesh_aabb(_hair_mesh)
-
+	# 山の面を作らない床 (描く上限に収まる本数の床) では、毛を床から LooseHairPiles.LAYER_HEIGHT_M (吹きだまりで最大 2 倍) までの層に重ねる
+	var layered: bool = spec.get("floor_fur", false) and fur == null
+	# 層より低い物 (敷物・床置きのスーツ掛けの台) の上にも毛を重ね、物を層に埋める。物の上では物の上面から層の上端までに
+	# 置く。人物の足元 ("keep_clear") と層より高い物の下は今までどおり避ける (issue #133)
+	var low_objects: Array = []
+	if layered:
+		if not spec.has("layer_exclusions"):
+			spec["layer_exclusions"] = spec["exclusions"]
+		low_objects = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool:
+				return (
+					not footprint.get("keep_clear", false)
+					and float(footprint.get("height", INF)) < LooseHairPiles.LAYER_HEIGHT_M
+				)
+		)
+		spec["exclusions"] = (spec["layer_exclusions"] as Array).filter(
+			func(footprint: Dictionary) -> bool: return not low_objects.has(footprint)
+		)
+	# 後から足す毛 (猫が落とす毛) も低い物の上面に乗せる (_add_hair)。層の面の床は上の分岐で入れる
+	if fur == null:
+		spec["low_objects"] = low_objects
+	if spec.has("layer_exclusions"):
+		FloorDrift.split_open_under(spec)
+	var nearby := HairNearby.new()
 	for slot: int in range(count):
 		var hair_id: int = start_id + slot
 		hair_ids[slot] = hair_id
 		_id_to_surface[hair_id] = surface_idx
 		_id_to_slot[hair_id] = slot
 
-		var basis: Basis = random_hair_basis(rng)
-		var local_xform: Transform3D = Transform3D(basis, Vector3(
-			rng.randf_range(rect_min.x, rect_max.x),
-			hair_lift(basis, local_aabb, rng),
-			rng.randf_range(rect_min.y, rect_max.y)
-		))
-		var xform: Transform3D = surface_transform * local_xform
-		var retries: int = 0
-		while retries < EXCLUSION_RETRY_LIMIT and _is_excluded(xform.origin, exclusions):
-			local_xform.origin.x = rng.randf_range(rect_min.x, rect_max.x)
-			local_xform.origin.z = rng.randf_range(rect_min.y, rect_max.y)
-			xform = surface_transform * local_xform
-			retries += 1
+		var xform: Transform3D = _random_hair_transform(spec, _hair_aabb, rng)
+		if layered:
+			var bottom: float = maxf(0.0, LooseHairPiles.covered_height(xform.origin, low_objects))
+			var top: float = LooseHairPiles.LAYER_HEIGHT_M * FloorDrift.loose_scale(spec, xform.origin)
+			xform.origin.y += bottom + rng.randf() * maxf(0.0, top - bottom)
 		var color: Color = (
 			pick_hair_color(rng)
 			if groups.is_empty()
 			else pick_hair_color_in_group(rng, groups[slot])
 		)
 		transforms[slot] = xform
+		nearby.put(slot, xform.origin)
 		colors[slot] = color
 		multimesh.set_instance_transform(slot, xform)
 		multimesh.set_instance_color(slot, color)
@@ -759,6 +939,8 @@ func _create_surface_bucket(
 	multimesh_instance.material_override = _hair_material
 	multimesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(multimesh_instance)
+	if fur != null:
+		multimesh_instance.add_child(fur)
 
 	return {
 		"instance": multimesh_instance,
@@ -766,4 +948,8 @@ func _create_surface_bucket(
 		"hair_ids": hair_ids,
 		"transforms": transforms,
 		"colors": colors,
+		"buried": buried,
+		"draw_cap": count,
+		"nearby": nearby,
+		"piled": layered,
 	}
