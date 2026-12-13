@@ -38,6 +38,8 @@ func begin(host: Node) -> void:
 	host.automation.set_process(false)
 	host.automation.hide()
 	host.big_tools.hide()
+	host.requests.hide()
+	host.notices.hide_request_notice()
 	host.dev_tuning_panel.set_comparing(true)
 	for item: CanvasItem in [host.look_hud, host.play_guide,
 			host.room_gauge_panel, host.tool_detail_label, host.tool_message_label]:
@@ -99,6 +101,7 @@ func finish() -> void:
 	_host.automation.playing = true
 	_host.automation.set_process(true)
 	_host.big_tools.show()
+	_host.requests.show()
 	_host.dev_tuning_panel.set_comparing(false)
 	for item: CanvasItem in _hidden:
 		item.show()

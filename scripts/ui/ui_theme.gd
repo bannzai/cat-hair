@@ -165,6 +165,23 @@ static func make_muted(label: Label) -> void:
 	label.add_theme_color_override("font_color", TEXT_MUTED_COLOR)
 
 
+## 見出しと 0〜100 のゲージの行を足し、ゲージを返す
+static func add_gauge(parent: VBoxContainer, caption: String, bar_name: String) -> ProgressBar:
+	var caption_label: Label = Label.new()
+	caption_label.text = caption
+	caption_label.add_theme_font_size_override("font_size", 14)
+	parent.add_child(caption_label)
+	var bar: ProgressBar = ProgressBar.new()
+	bar.name = bar_name
+	bar.min_value = 0.0
+	bar.max_value = 100.0
+	# 既定の刻み 1 だと 1% 未満の変化が丸められ、きれいさ・機嫌の値とゲージがずれるため刻みを無くす
+	bar.step = 0.0
+	bar.custom_minimum_size = Vector2(240.0, 16.0)
+	parent.add_child(bar)
+	return bar
+
+
 ## 押せる物の面。内側の余白は左右 16・上下 8
 static func _button_style(bg: Color, border: Color, border_width: int) -> StyleBoxFlat:
 	var style: StyleBoxFlat = StyleBoxFlat.new()

@@ -98,6 +98,8 @@ var big_tools: BigToolSite = null
 var robot_route_panel: RobotRoutePanel = null
 ## 猫と掃除ロボットを描き、屋敷で遊んでいる間に時計を進めるノード
 var automation: AutomationController = null
+## 住人の依頼の見た目 (探し物・逃げた猫の毛の跡) と一覧の画面、歩いて起きる操作 (猫を抱える・返す・届ける)
+var requests: RequestController = null
 ## 選んでいる道具の様子 (レベル・消耗品の残り) の表示 (画面右下の一番下。LookPrototypeHud が持つ)
 var tool_detail_label: Label = null
 ## 道具の知らせ (持っていない道具を選んだ・道具を使った結果) と、部屋に入った時の住人の様子
@@ -287,10 +289,11 @@ static func _is_key_press(event: InputEvent, key: Key) -> bool:
 	)
 
 
-## panel 以外の画面 (開発者調整・図鑑・道具を買う・掃除ロボットの回る順・道具のメニュー) がどれも開いていないか
+## panel 以外の画面 (開発者調整・図鑑・道具を買う・掃除ロボットの回る順・道具のメニュー・住人の依頼) がどれも開いていないか
 func _no_panel_open_except(panel: Control) -> bool:
 	for other: Control in [
-		dev_tuning_panel, hair_book_panel, tool_shop_panel, robot_route_panel, tool_menu_panel
+		dev_tuning_panel, hair_book_panel, tool_shop_panel, robot_route_panel, tool_menu_panel,
+		requests.panel,
 	]:
 		if other != panel and other.visible:
 			return false
@@ -310,6 +313,7 @@ func enter_mansion() -> void:
 	tool_shop_panel.visible = false
 	robot_route_panel.visible = false
 	tool_menu_panel.visible = false
+	requests.panel.visible = false
 	_sync_controls()
 	look_room.set_playing(true)
 	automation.playing = true
@@ -454,6 +458,7 @@ func _process(delta: float) -> void:
 		if auto_advance_time:
 			_advance_play_time(delta)
 		_refresh_room_gauge()
+		requests.interact_at(player.global_position)
 		_notify_room_change()
 		var can_talk: bool = _can_talk_to_trader()
 		var can_pluck: bool = not can_talk and hand.can_pluck()
@@ -533,6 +538,7 @@ func _set_title_mode() -> void:
 	tool_shop_panel.visible = false
 	robot_route_panel.visible = false
 	tool_menu_panel.visible = false
+	requests.panel.visible = false
 	_sync_controls()
 	look_room.set_playing(false)
 	automation.playing = false
@@ -557,6 +563,7 @@ func _rebuild_world_from_state() -> void:
 	mansion_world.rebuild(layout, _game_state.save_data.building_progress)
 	big_tools.reset_for_new_progress()
 	automation.rebuild()
+	requests.rebuild()
 	look_room.apply(layout, mansion_world)
 	player.set_spawn(layout.spawn_position, layout.spawn_yaw)
 	_refresh_hud()
@@ -641,11 +648,12 @@ func _notify_room_change() -> void:
 		return
 	var status: Dictionary = _game_state.get_room_status(room_id)
 	notices.show_room_status(
-		room.display_name, float(status["mood"]), int(status["cleaning_fee"])
+		room.display_name, float(status["mood"]), int(status["cleaning_fee"]),
+		_game_state.requests.pending_reward(room_id)
 	)
 
 
-## プレイ中で、開発者画面・図鑑・道具を買う画面・掃除ロボットの回る順の画面・道具のメニューのどれも開いていない時だけ、歩く操作・つまむ操作・道具を使う操作を受け付ける。
+## プレイ中で、開発者画面・図鑑・道具を買う画面・掃除ロボットの回る順の画面・道具のメニュー・住人の依頼の一覧のどれも開いていない時だけ、歩く操作・つまむ操作・道具を使う操作を受け付ける。
 ## つまむ操作は手を選んでいる時だけ、道具を使う操作は手以外を選んでいる時だけ受け付ける。
 ## 画面を開いている間は操作の案内の一覧を隠す
 func _sync_controls() -> void:
@@ -762,8 +770,8 @@ func _build_tool_ui() -> void:
 	room_name_label = Label.new()
 	room_name_label.name = "RoomName"
 	gauge_layout.add_child(room_name_label)
-	cleanliness_bar = _add_gauge(gauge_layout, "きれいさ", "CleanlinessBar")
-	mood_bar = _add_gauge(gauge_layout, "機嫌", "MoodBar")
+	cleanliness_bar = UiTheme.add_gauge(gauge_layout, "きれいさ", "CleanlinessBar")
+	mood_bar = UiTheme.add_gauge(gauge_layout, "機嫌", "MoodBar")
 	cleaning_fee_label = Label.new()
 	cleaning_fee_label.name = "CleaningFee"
 	cleaning_fee_label.add_theme_font_size_override("font_size", 14)
@@ -809,22 +817,11 @@ func _build_tool_ui() -> void:
 	)
 	tool_menu_panel.visibility_changed.connect(_sync_controls)
 
-
-## 見出しと 0〜100 のゲージの行を足し、ゲージを返す
-func _add_gauge(parent: VBoxContainer, caption: String, bar_name: String) -> ProgressBar:
-	var caption_label: Label = Label.new()
-	caption_label.text = caption
-	caption_label.add_theme_font_size_override("font_size", 14)
-	parent.add_child(caption_label)
-	var bar: ProgressBar = ProgressBar.new()
-	bar.name = bar_name
-	bar.min_value = 0.0
-	bar.max_value = 100.0
-	# 既定の刻み 1 だと 1% 未満の変化が丸められ、きれいさ・機嫌の値とゲージがずれるため刻みを無くす
-	bar.step = 0.0
-	bar.custom_minimum_size = Vector2(240.0, 16.0)
-	parent.add_child(bar)
-	return bar
+	requests = RequestController.create(
+		self, _game_state, mansion_world, notices, ui_root, func() -> bool:
+			return comparison == null and _is_playing and _no_panel_open_except(requests.panel)
+	)
+	requests.panel.visibility_changed.connect(_sync_controls)
 
 
 ## 毛が抜けた時に「+N 本」と、珍しい毛ならその名前を画面中央に出す

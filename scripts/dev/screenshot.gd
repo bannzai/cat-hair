@@ -26,6 +26,8 @@ const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const ScreenshotProps := preload("res://scripts/dev/screenshot_props.gd")
 ## 大型の道具の撮影
 const ScreenshotBigTools := preload("res://scripts/dev/screenshot_big_tools.gd")
+## 住人の依頼の場面の撮影
+const ScreenshotRequests := preload("res://scripts/dev/screenshot_requests.gd")
 ## 手に持つ道具ごとの、選んだ直後と使った直後の撮影
 const ScreenshotHeldTools := preload("res://scripts/dev/screenshot_held_tools.gd")
 ## 撮影で、見たい所との間に家具を挟まずに立つ所を選ぶ手順
@@ -405,6 +407,9 @@ func _capture_mansion_scenes(main: Node3D) -> String:
 	var tool_error: String = await _capture_tool_scenes(main)
 	if not tool_error.is_empty():
 		return tool_error
+	var request_error: String = await ScreenshotRequests.capture_all(self, main)
+	if not request_error.is_empty():
+		return request_error
 	main.open_dev_panel()
 	return "" if await _capture("tmp/screenshot-dev-panel.png") else "開発者向け調整画面を保存できない"
 

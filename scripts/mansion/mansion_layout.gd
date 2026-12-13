@@ -145,6 +145,8 @@ class FoundItemSpotDef:
 	var found_item_id: StringName = &""
 	## 置き場所がある部屋の id
 	var room_id: StringName = &""
+	## 持ち主の住人の部屋の id (取った探し物を返す部屋)。屋敷の部屋が 1 つだけの時は room_id と同じ
+	var owner_room_id: StringName = &""
 	## 置き場所が属する表面の id
 	var surface_id: StringName = &""
 	## 置き場所のワールド座標

@@ -88,6 +88,10 @@ func step_android() -> Dictionary:
 	if removed < 0:
 		return {}
 	ToolController.apply_room_removal(_world, plan)
+	_game_state.requests.apply_tool(
+		ToolCatalogScript.TOOL_ANDROID,
+		_game_state.requests.items_on_surfaces(plan["counts_by_surface"].keys()),
+	)
 	_android_room_id = room_id
 	refresh_models()
 	return {"room_id": room_id, "in_range": int(plan["in_range"]), "removed": removed}

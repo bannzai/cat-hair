@@ -11,6 +11,9 @@ signal state_changed
 signal automation_advanced(changes: Dictionary)
 ## 調整値から屋敷レイアウトが組み立て直された時に発火し、3D 空間を再構築する
 signal mansion_rebuilt(layout: MansionLayout)
+## 住人の依頼で出来事 (探し物が出てきた・取った・返した、スーツの毛を取り切った、猫が逃げた・届けた) が起きた時に発火する
+## (event は RequestState.EVENT_* の kind と中身の辞書)。画面に知らせを出すため
+signal request_event(event: Dictionary)
 
 ## セーブデータ全体型スクリプト
 const SaveDataScript := preload("res://scripts/data/save_data.gd")
@@ -36,6 +39,8 @@ const OwnedToolScript := preload("res://scripts/data/owned_tool.gd")
 const ProcessingRulesScript := preload("res://scripts/economy/processing_rules.gd")
 ## 猫と掃除ロボットの状態と入口のスクリプト
 const AutomationStateScript := preload("res://scripts/state/automation_state.gd")
+## 住人の依頼の状態と入口のスクリプト
+const RequestStateScript := preload("res://scripts/state/request_state.gd")
 ## 次の建物へ進む入口のスクリプト
 const NextBuildingStateScript := preload("res://scripts/state/next_building_state.gd")
 ## 次の建物へ進む決まりの計算 (今いる建物の作りと id)
@@ -64,6 +69,9 @@ var launched_with_cmdline_override: bool = false
 ## 猫と掃除ロボットの状態 (時計・猫の通り道) と、時計を進める・掃除ロボットを買う・回る順を変える・猫をブラッシングする入口
 ## (scripts/state/automation_state.gd)
 var automation: RefCounted = null
+## 住人の依頼 (探し物・黒いスーツの服の毛・逃げた猫) の状態と、道具をかけた・返す・猫を抱える・届ける入口
+## (scripts/state/request_state.gd)
+var requests: RefCounted = null
 ## 次の建物へ進む入口 (scripts/state/next_building_state.gd)
 var next_building: RefCounted = null
 ## 部屋ごとの最初の毛の本数 (room_id -> int。きれいさの分母)。屋敷を組み直した時に 1 回だけ求める。
@@ -71,9 +79,10 @@ var next_building: RefCounted = null
 var _initial_room_hairs: Dictionary = {}
 
 
-## 猫と掃除ロボットの状態を持つ
+## 猫と掃除ロボットの状態・住人の依頼の状態・次の建物へ進む入口を持つ
 func _init() -> void:
 	automation = AutomationStateScript.new(self)
+	requests = RequestStateScript.new(self)
 	next_building = NextBuildingStateScript.new(self)
 
 
@@ -213,6 +222,7 @@ func pluck_hair(
 	result["new_rare"] = HandRulesScript.register_rare_hair(
 		save_data.found_rare_hair_ids, rare_hair_id
 	)
+	requests.after_hairs_removed()
 	state_changed.emit()
 	return result
 
@@ -285,6 +295,8 @@ func apply_tool_sweep(
 			surface.hair_counts[color_id] = surface.count_for_color(color_id) - removed
 			_add_raw_stock(color_id, &"", removed)
 			removed_total += removed
+	if removed_total > 0:
+		requests.after_hairs_removed()
 	if consumed or removed_total > 0:
 		state_changed.emit()
 	return removed_total
@@ -468,7 +480,7 @@ func get_room_status(room_id: StringName) -> Dictionary:
 
 
 ## 遊んだ時間を delta_seconds 秒進め、加工機が加工する時期が来た分だけ在庫の毛を加工し、
-## 住人の機嫌を部屋のきれいさへ近づけ、払う時期が来た掃除代を所持金に足す。
+## 住人の機嫌を部屋のきれいさへ近づけ、払う時期が来た掃除代 (住人の依頼のお礼の上乗せを含む) を所持金に足す。
 ## 戻り値はこの呼び出しで入った掃除代 (円)。加工した時と掃除代が入った時だけ通知する
 func advance_time(delta_seconds: float) -> int:
 	if save_data == null or save_data.building_progress == null or current_layout == null:
@@ -477,6 +489,7 @@ func advance_time(delta_seconds: float) -> int:
 	var safe_delta: float = maxf(0.0, delta_seconds)
 	var before: float = progress.elapsed_seconds
 	progress.elapsed_seconds = before + safe_delta
+	requests.after_time_advanced(before, progress.elapsed_seconds)
 	_run_processors(ProcessingRulesScript.runs_due(before, progress.elapsed_seconds))
 	for room: MansionLayout.RoomDef in current_layout.rooms:
 		var status: Dictionary = get_room_status(room.room_id)
@@ -489,6 +502,7 @@ func advance_time(delta_seconds: float) -> int:
 	var earned: int = 0
 	for room: MansionLayout.RoomDef in current_layout.rooms:
 		earned += int(get_room_status(room.room_id)["cleaning_fee"]) * payments
+		earned += requests.take_pending_reward(room.room_id)
 	if earned > 0:
 		progress.money += earned
 		state_changed.emit()
@@ -547,6 +561,7 @@ func _recompute_initial_room_hairs() -> void:
 				int(_initial_room_hairs.get(surface_def.room_id, 0)) + count
 			)
 	automation.reset(current_layout, initial_surface_hairs)
+	requests.reset()
 
 
 ## 毛のままの在庫のうち、色と珍しい毛の種類が一致する 1 件に count 本足す (無ければ作る)

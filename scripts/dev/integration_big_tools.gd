@@ -8,6 +8,8 @@ const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 床の毛を狙う手順 (掃除機を床の毛に向ける)
 const HandAimScript := preload("res://scripts/dev/hand_aim.gd")
+## 住人の依頼 (探し物・逃げた猫) の入力統合テスト (大型の道具の後に続けて動かす)
+const IntegrationRequests := preload("res://scripts/dev/integration_requests.gd")
 ## Q で道具を持ち替える手順
 const IntegrationHeldToolsScript := preload("res://scripts/dev/integration_held_tools.gd")
 ## 道具のルールの計算
@@ -63,6 +65,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	main.mansion_world.hair_draw_budget = HairFieldScript.DEFAULT_DRAW_BUDGET
 	game_state.apply_tuning_and_rebuild(original_tuning, false)
 	await checker.process_frame
+	await IntegrationRequests.run_all(checker, main, game_state)
 
 
 ## 検証結果を integration 本体へ記録する

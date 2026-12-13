@@ -682,6 +682,10 @@ func _use_sweep_tool_on_target(
 			points.append(hair_field.get_hair_transform(hair_id).origin)
 			colors.append(hair_field.get_hair_color(hair_id))
 		hair_field.remove_hair(hair_id)
+	_game_state.requests.apply_tool(
+		tool_id,
+		_game_state.requests.items_in_reach(target["point"], float(tool_def["radius_m"])),
+	)
 	if _stroking:
 		for key: Vector2i in _stroke_remaining.keys():
 			if not hair_field.has_hair(key.x) or HairFieldScript.hair_key(hair_field, key.x) != key:
@@ -711,6 +715,9 @@ func _use_room_tool(tool_def: Dictionary, result: Dictionary) -> void:
 		result["message"] = "%s をかけられない" % tool_def["name"]
 		return
 	apply_room_removal(_world, plan)
+	_game_state.requests.apply_tool(
+		tool_id, _game_state.requests.items_on_surfaces(plan["counts_by_surface"].keys())
+	)
 	if tool_def["kind"] == ToolCatalogScript.KIND_SHEET:
 		_show_sheet_trace(room)
 	_finish_result(tool_def, result, int(plan["in_range"]), removed, room.display_name)

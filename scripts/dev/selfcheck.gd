@@ -3,7 +3,8 @@ extends "res://scripts/dev/headless_check.gd"
 ## 屋敷・セーブ・調整値の検証は scripts/dev/selfcheck_mansion.gd、手で毛を取るルールと毛の照会の検証は
 ## scripts/dev/selfcheck_hand.gd、道具・お金・機嫌と掃除代の検証は scripts/dev/selfcheck_tools.gd、猫と掃除ロボットの検証は
 ## scripts/dev/selfcheck_automation.gd、大型の道具と加工の検証は scripts/dev/selfcheck_big_tools.gd、
-## 自動テストプレイの bot の方針の検証は scripts/dev/selfcheck_playtest_bot.gd に分割して実行する。
+## 自動テストプレイの bot の方針の検証は scripts/dev/selfcheck_playtest_bot.gd、住人の依頼の検証は
+## scripts/dev/selfcheck_requests.gd に分割して実行する。
 ## 実行方法は AGENTS.md「検証方法」を参照。
 
 ## プロジェクト設定の名前に入っているべき値 (ゲームの題名)
@@ -60,6 +61,8 @@ const SelfcheckBigToolModels := preload("res://scripts/dev/selfcheck_big_tool_mo
 const SelfcheckPlaytestBot := preload("res://scripts/dev/selfcheck_playtest_bot.gd")
 ## 人の形 (画面の手と腕・買取業者の体) の検証スイート
 const SelfcheckHuman := preload("res://scripts/dev/selfcheck_human.gd")
+## 住人の依頼 (探し物・黒いスーツの服の毛・逃げた猫) の検証スイート
+const SelfcheckRequests := preload("res://scripts/dev/selfcheck_requests.gd")
 ## 次の建物へ進む決まりと入口の検証スイート
 const SelfcheckNextBuilding := preload("res://scripts/dev/selfcheck_next_building.gd")
 ## 1 本ずつ描く毛の本数の上限と埋もれた毛の検証スイート
@@ -106,6 +109,7 @@ func _initialize() -> void:
 	SelfcheckBigToolModels.run_all(self)
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
+	SelfcheckRequests.run_all(self)
 	SelfcheckNextBuilding.run_all(self)
 	SelfcheckHairFall.run_all(self)
 	SelfcheckFloorDrift.run_all(self)
