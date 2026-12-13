@@ -103,7 +103,10 @@ func _check_item_shapes() -> void:
 	_check(
 		absf(clump.position.y) < 0.001 and clump.size.x > 0.12 and clump.size.x < 0.24
 		and is_equal_approx(clump.size.y, RequestControllerScript.TRAIL_CLUMP_HEIGHT_M)
-		and RequestControllerScript._build_trail_strands().instance_count == RequestControllerScript.TRAIL_STRANDS,
+		and (
+			RequestControllerScript._build_trail_strands().instance_count
+			== RequestControllerScript.TRAIL_STRANDS
+		),
 		"毛の跡の塊は、床に接した猫の抜け毛の塊の大きさの山で、表面に毛束が並ぶ (実際: %s)" % clump,
 	)
 
