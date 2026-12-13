@@ -21,6 +21,8 @@ const DEXTERITY_RADIUS_STEP_M: float = 0.01
 const UPGRADE_DEXTERITY: StringName = &"dexterity"
 ## 手の強化の種類: 一度につまめる本数。保存データの hand_upgrade_levels のキー
 const UPGRADE_GRAB_COUNT: StringName = &"grab_count"
+## 手の強化の種類の一覧 (買える強化と、次の建物へ持ち越しで段を足す順。段が同じ時は先の物に足す)
+const UPGRADE_IDS: Array[StringName] = [UPGRADE_DEXTERITY, UPGRADE_GRAB_COUNT]
 ## 強化していない手で一度につまめる本数
 const BASE_GRAB_COUNT: int = 1
 ## 一度につまめる本数の上限 (指でつまめる束として不自然にならない本数)

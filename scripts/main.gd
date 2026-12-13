@@ -29,10 +29,8 @@ const SETTINGS_PANEL_PATH: String = "UILayer/UI/AudioSettingsPanel"
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
 ## 毛を抜いた時に画面中央に出す「+N 本」の表示を残す秒数。続けて取る時も、次の表示までに本数を読める長さ。
 const PLUCK_POPUP_SECONDS: float = 1.5
-## 画面中央の照準の線の長さと太さ (px)。線の交点が画面のちょうど中央 (狙いの光線の向き) に来る
-const CROSSHAIR_LINE_SIZE: Vector2 = Vector2(16.0, 2.0)
-## 照準の線の色
-const CROSSHAIR_COLOR: Color = Color(1.0, 1.0, 1.0, 0.85)
+## 次の建物へ進んだ知らせ (2 行の成績) を残す秒数。読み切れる長さで、屋敷の組み直しで止まった時間の分が引かれても残る長さ
+const ADVANCE_POPUP_SECONDS: float = 6.0
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 道具を買う画面を開閉するキー
@@ -52,6 +50,8 @@ const TRADER_RANGE_M: float = 2.0
 const ToolShopPanelScript := preload("res://scripts/ui/tool_shop_panel.gd")
 ## 毛を売る・掃除代の計算 (払う間隔の表示に使う)
 const EconomyRulesScript := preload("res://scripts/economy/economy_rules.gd")
+## 次の建物へ進む決まりの計算 (進んだ時の知らせの文)
+const BuildingRulesScript := preload("res://scripts/building/building_rules.gd")
 ## 見た目の方向 (写実の材質・窓の光・影) を屋敷の全部の部屋に重ねるノードのスクリプト
 const LookPrototypeRoomScript := preload("res://scripts/look/look_prototype_room.gd")
 ## 見た目の試作の画面の表示 (所持金・道具の枠・案内) のスクリプト
@@ -685,26 +685,8 @@ func _build_hand_ui() -> void:
 	hand.setup(player.get_camera(), mansion_world, _game_state, player)
 	hand.hairs_plucked.connect(_on_hairs_plucked)
 
-	crosshair = Control.new()
-	crosshair.name = "Crosshair"
-	crosshair.visible = false
-	crosshair.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair = Crosshair.new()
 	hud.add_child(crosshair)
-	var vertical_size: Vector2 = Vector2(CROSSHAIR_LINE_SIZE.y, CROSSHAIR_LINE_SIZE.x)
-	for line_size: Vector2 in [CROSSHAIR_LINE_SIZE, vertical_size]:
-		var line: ColorRect = ColorRect.new()
-		line.color = CROSSHAIR_COLOR
-		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		line.anchor_left = 0.5
-		line.anchor_right = 0.5
-		line.anchor_top = 0.5
-		line.anchor_bottom = 0.5
-		line.offset_left = -line_size.x * 0.5
-		line.offset_right = line_size.x * 0.5
-		line.offset_top = -line_size.y * 0.5
-		line.offset_bottom = line_size.y * 0.5
-		crosshair.add_child(line)
 
 	pluck_popup_label = Label.new()
 	pluck_popup_label.name = "PluckPopup"
@@ -714,6 +696,7 @@ func _build_hand_ui() -> void:
 	pluck_popup_label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.05))
 	pluck_popup_label.add_theme_constant_override("outline_size", 8)
 	pluck_popup_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pluck_popup_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pluck_popup_label.anchor_left = 0.5
 	pluck_popup_label.anchor_right = 0.5
 	pluck_popup_label.anchor_top = 0.5
@@ -806,6 +789,7 @@ func _build_tool_ui() -> void:
 	tool_shop_panel.purchase_requested.connect(_on_purchase_requested)
 	tool_shop_panel.sell_requested.connect(_on_sell_requested)
 	tool_shop_panel.haul_requested.connect(_on_haul_requested)
+	tool_shop_panel.advance_requested.connect(_on_advance_requested)
 	tool_shop_panel.close_requested.connect(close_tool_shop)
 
 	automation = AutomationControllerScript.new()
@@ -926,6 +910,22 @@ func _on_haul_requested() -> void:
 			"ダンプカーで %d 本分を運んだ +%d 円" % [int(hauled["hauled_hairs"]), int(hauled["earned"])]
 		)
 	tool_shop_panel.refresh(_game_state, is_near_trader())
+
+
+## 道具を買う画面で次の建物へ進んだ時 (住人全員がご機嫌の時だけ進む)。画面を閉じ、終えた建物の成績を知らせる。
+## 次の建物の屋敷は GameState.mansion_rebuilt を受けて組み直す
+func _on_advance_requested() -> void:
+	var record: BuildingRecord = _game_state.next_building.advance()
+	if record == null:
+		tool_shop_panel.refresh(_game_state, is_near_trader())
+		return
+	# 次の建物の住人は別の住人なので、同じ id の部屋から始まっても様子を知らせる
+	_status_room_id = &""
+	close_tool_shop()
+	_show_popup(
+		BuildingRulesScript.advance_message(record, _game_state.save_data.building_progress.building_id)
+	)
+	_pluck_popup_remaining = ADVANCE_POPUP_SECONDS
 
 
 ## GameState.mansion_rebuilt シグナル受信ハンドラ

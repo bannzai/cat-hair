@@ -2,7 +2,8 @@ class_name ToolShopPanel
 extends PanelContainer
 ## 道具を買う画面。道具ごとに値段・得意な表面・消耗品・探し物を傷めるかを出し、買う・レベルを上げる・消耗品を買い足す。
 ## 手の強化もここで買う。毛を売るのは、裏口の買取業者の近くにいる時だけ押せる。
-## 状態は持たず、開くたびと買った後に GameState を受け取って描き直す。押した操作はシグナルで main へ渡す。
+## 住人全員がご機嫌の時は、ここから次の建物へ進む。
+## 表示は GameState を受け取って描き直し、押した操作はシグナルで main へ渡す。
 
 ## 買う操作をした時 (kind は GameState.PURCHASE_*、item_id は道具の id か手の強化の id)
 signal purchase_requested(kind: StringName, item_id: StringName)
@@ -10,6 +11,8 @@ signal purchase_requested(kind: StringName, item_id: StringName)
 signal sell_requested
 ## 毛を運ぶダンプカーを呼ぶ操作をした時
 signal haul_requested
+## 次の建物へ進む操作をした時
+signal advance_requested
 ## 画面を閉じる操作をした時
 signal close_requested
 
@@ -27,6 +30,10 @@ const BigToolSiteScript := preload("res://scripts/tools/big_tool_site.gd")
 const ProcessingRulesScript := preload("res://scripts/economy/processing_rules.gd")
 ## 毛・加工品在庫データ型スクリプト (形の定数を使う)
 const HairStockScript := preload("res://scripts/data/hair_stock.gd")
+## 次の建物へ進む決まりの計算 (建物の並びと表示名)
+const BuildingRulesScript := preload("res://scripts/building/building_rules.gd")
+## 掃除代・機嫌の計算 (ご機嫌の線)
+const EconomyRulesScript := preload("res://scripts/economy/economy_rules.gd")
 ## 加工した物の形の表示名 (毛のままは含めない)
 const PRODUCT_NAMES: Dictionary = {
 	HairStockScript.FORM_BALL: "毛玉",
@@ -60,6 +67,8 @@ var _money_label: Label = null
 var _sell_button: Button = null
 ## 毛を運ぶダンプカーを呼ぶボタン (ダンプカーを持っている時だけ見せる)
 var _haul_button: Button = null
+## 次の建物へ進むボタン (住人全員がご機嫌の時だけ押せる)
+var _advance_button: Button = null
 ## 道具の行と手の強化を縦に送って見る枠 (道具の行が画面の高さに収まらないため)
 var _scroll: ScrollContainer = null
 ## 道具ごとの札の上の段の名前とレベル (tool_id -> Label)
@@ -74,6 +83,8 @@ var _refill_buttons: Dictionary = {}
 var _hand_upgrade_buttons: Dictionary = {}
 ## 最後に描き直した時点で道具を持っていたか (tool_id -> bool。ボタンが買うかレベルを上げるかを決める)
 var _owned_on_refresh: Dictionary = {}
+## 最後に描き直した時の GameState (開いている間、次の建物へ進むボタンを住人の機嫌に合わせるために読む)
+var _game_state: Node = null
 
 
 ## ツリーに入った時に画面の部品を組み立てる
@@ -82,8 +93,16 @@ func _ready() -> void:
 		_build()
 
 
+## 開いている間、次の建物へ進むボタンを今の住人の機嫌に合わせる。機嫌は時間とともに動くが、GameState.state_changed は
+## 機嫌だけが変わった時には出ないため、refresh を待つと全員がご機嫌になっても押せないまま残る
+func _process(_delta: float) -> void:
+	if visible and _game_state != null:
+		_refresh_advance_button(_game_state)
+
+
 ## GameState の所持金・在庫・持っている道具で表示を描き直す。near_trader は買取業者の近くにいるか
 func refresh(game_state: Node, near_trader: bool) -> void:
+	_game_state = game_state
 	if _money_label == null:
 		_build()
 	var money: int = game_state.get_money()
@@ -106,6 +125,7 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 	_haul_button.text = "毛を運ぶダンプカーで運び出して売る (1 回 %d 本分まで。どこからでも)" % (
 		ProcessingRulesScript.DUMP_TRUCK_CAPACITY_HAIRS
 	)
+	_refresh_advance_button(game_state)
 	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
 		var tool_id: StringName = tool_def["id"]
 		if tool_id == ToolCatalogScript.TOOL_HAND:
@@ -166,6 +186,35 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 			else "%s 段 %d (上限)" % [HAND_UPGRADE_NAMES[upgrade_id], level]
 		)
 		upgrade_button.disabled = not ToolRulesScript.can_afford(money, upgrade_price)
+
+
+## 次の建物へ進むボタンの文言と押せるかを、住人の機嫌と今いる建物で描き直す
+func _refresh_advance_button(game_state: Node) -> void:
+	var index: int = game_state.next_building.building_index()
+	if not BuildingRulesScript.has_next_building(index):
+		_advance_button.text = "最後の建物 (%s) にいる" % BuildingRulesScript.building_name(
+			BuildingRulesScript.building_id_at(index)
+		)
+		_advance_button.disabled = true
+		return
+	var next_name: String = BuildingRulesScript.building_name(
+		BuildingRulesScript.building_id_at(index + 1)
+	)
+	if game_state.next_building.can_advance():
+		_advance_button.text = (
+			"次の建物 (%s) へ進む (手の強化・図鑑・成績を持ち越し、お金と道具は置いていく)" % next_name
+		)
+		_advance_button.disabled = false
+		return
+	var moods: Array[float] = game_state.next_building.resident_moods()
+	var happy_resident_count: int = 0
+	for mood: float in moods:
+		if EconomyRulesScript.is_happy(mood):
+			happy_resident_count += 1
+	_advance_button.text = "次の建物 (%s) へ進む (住人全員がご機嫌になると進める。今 %d / %d 人)" % [
+		next_name, happy_resident_count, moods.size()
+	]
+	_advance_button.disabled = true
 
 
 ## 道具 1 つの説明 (名前・レベル・得意・不得意な表面・消耗品の残り・探し物を傷めるか) を返す。
@@ -292,6 +341,11 @@ static func describe_products(stocks: Array[HairStock]) -> String:
 	return " / " + "・".join(parts) if not parts.is_empty() else ""
 
 
+## 次の建物へ進むボタンを返す (検証用)
+func get_advance_button() -> Button:
+	return _advance_button
+
+
 ## 毛を運ぶダンプカーを呼ぶボタンを返す (検証用)
 func get_haul_button() -> Button:
 	return _haul_button
@@ -328,7 +382,7 @@ func get_sell_button() -> Button:
 	return _sell_button
 
 
-## 見出し・道具の行・手の強化・売る・閉じるボタンを組み立てる
+## 道具を買う画面の部品を組み立てる
 func _build() -> void:
 	add_theme_stylebox_override("panel", UiTheme.panel_style())
 	var layout: VBoxContainer = VBoxContainer.new()
@@ -357,6 +411,11 @@ func _build() -> void:
 	_haul_button.visible = false
 	_haul_button.pressed.connect(func() -> void: haul_requested.emit())
 	layout.add_child(_haul_button)
+
+	_advance_button = Button.new()
+	_advance_button.name = "AdvanceButton"
+	_advance_button.pressed.connect(func() -> void: advance_requested.emit())
+	layout.add_child(_advance_button)
 
 	_scroll = ScrollContainer.new()
 	_scroll.name = "Scroll"

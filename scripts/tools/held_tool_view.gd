@@ -355,6 +355,8 @@ func place_ring(surface_basis: Basis, point: Vector3, radius: float) -> void:
 	if radius <= 0.0:
 		return
 	var ring_mesh: TorusMesh = _ring.mesh
+	# TorusMesh は半径を 1 つ変えるたびに形を作り直し、内と外が同じ半径だとエラーになるため、先に内側を今と次の小さい方へ縮める
+	ring_mesh.inner_radius = minf(ring_mesh.inner_radius, radius - RING_WIDTH_M)
 	ring_mesh.outer_radius = radius
 	ring_mesh.inner_radius = radius - RING_WIDTH_M
 	var basis: Basis = surface_basis.orthonormalized()
