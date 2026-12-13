@@ -31,6 +31,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_apply_to_all_rooms()
 	suite._check_automation_props()
 	suite._check_apply_edges()
+	suite._check_window_view()
 	suite._check_textured_material()
 	suite._check_hud_samples()
 
@@ -336,6 +337,74 @@ func _check_automation_props() -> void:
 	)
 	look_room.free()
 	world.free()
+
+
+## 窓ガラスは外の景色の絵 (空・木立・芝生) を部屋の内側へ向けて光らせ、空が白く飛ばず、空と木立の明暗の差が残ることを検証する
+func _check_window_view() -> void:
+	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
+	var tuning: MansionTuning = MansionTuningScript.new()
+	tuning.room_count = 1
+	tuning.object_count = 4
+	var layout: MansionLayout = MansionBuilderScript.build_layout(tuning)
+	# 西の壁にドアが無い部屋にして、窓を必ず付ける
+	layout.rooms[0].open_west = false
+	look_room.apply(layout, null)
+	var window: Node3D = look_room.get_window_node()
+	var glass: MeshInstance3D = (
+		window.get_node_or_null("Glass") as MeshInstance3D if window != null else null
+	)
+	var glass_material: StandardMaterial3D = (
+		glass.material_override as StandardMaterial3D if glass != null else null
+	)
+	_check(
+		glass_material != null
+		and glass_material.emission_enabled
+		and glass_material.emission_texture != null
+		and glass_material.albedo_color == Color.BLACK
+		and glass.mesh is QuadMesh
+		and (glass.mesh as QuadMesh).size.is_equal_approx(LookPrototypeRoomScript.WINDOW_SIZE_M),
+		"窓ガラスは窓の大きさの板 1 枚に外の景色の絵を貼って光らせ、部屋の灯りを照り返さない",
+	)
+	# QuadMesh の表は局所の +Z。窓の局所の +Z は部屋の外のため、ガラスの表はその逆 (部屋の内側) を向く
+	if glass != null:
+		var glass_front: Vector3 = (window.basis * glass.basis).z
+		_check(
+			glass_front.dot(window.basis.z) < -0.99,
+			"窓ガラスの絵の表は部屋の内側を向く (%s)" % glass_front,
+		)
+	look_room.free()
+
+	var view: Image = LookPrototypeRoomScript.make_outdoor_image()
+	var gain: float = (
+		LookPrototypeRoomScript.WINDOW_VIEW_ENERGY * LookPrototypeRoomScript.PROTOTYPE_EXPOSURE
+	)
+	var brightest: float = 0.0
+	for y: int in range(view.get_height()):
+		for x: int in range(view.get_width()):
+			var linear: Color = view.get_pixel(x, y).srgb_to_linear()
+			brightest = maxf(brightest, maxf(linear.r, maxf(linear.g, linear.b)) * gain)
+	_check(
+		brightest < 1.0,
+		"窓の外の景色のいちばん明るい所も、光らせる強さと露出を掛けて 1 未満で、ACES の色調で白く飛ばない (%.2f)"
+		% brightest,
+	)
+	# 空は絵の上端の行、木立は地平 (上から 58%) のすぐ上の行、芝生は下端の行の明るさの平均で比べる
+	var sky: float = _row_luminance(view, 0)
+	var trees: float = _row_luminance(view, int(view.get_height() * 0.56))
+	var lawn: float = _row_luminance(view, view.get_height() - 1)
+	_check(
+		sky > trees * 3.0 and lawn > trees and sky > lawn,
+		"窓の外は空がいちばん明るく、木立がいちばん暗く、芝生はその間 (空 %.2f・木立 %.2f・芝生 %.2f)"
+		% [sky, trees, lawn],
+	)
+
+
+## 画像 image の y 行目の、線形の明るさの平均
+static func _row_luminance(image: Image, y: int) -> float:
+	var total: float = 0.0
+	for x: int in range(image.get_width()):
+		total += image.get_pixel(x, y).srgb_to_linear().get_luminance()
+	return total / float(image.get_width())
 
 
 ## 部屋の無いレイアウト・屋敷の無い時・プレイヤーの無い時・窓を付ける壁が無い時と 4 面の壁に付ける時の重ね方を検証する

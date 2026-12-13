@@ -54,6 +54,8 @@ const SelfcheckTools := preload("res://scripts/dev/selfcheck_tools.gd")
 const SelfcheckAutomation := preload("res://scripts/dev/selfcheck_automation.gd")
 ## 大型の道具 (吸引車・粘着シート・アンドロイド・加工機・ダンプカー) と加工の検証スイート
 const SelfcheckBigTools := preload("res://scripts/dev/selfcheck_big_tools.gd")
+## 大型の道具の見た目 (運転席の計器・粘着シートの縁・アンドロイドの関節) の形の検証スイート
+const SelfcheckBigToolModels := preload("res://scripts/dev/selfcheck_big_tool_models.gd")
 ## 自動テストプレイの bot の方針の検証スイート
 const SelfcheckPlaytestBot := preload("res://scripts/dev/selfcheck_playtest_bot.gd")
 ## 人の形 (画面の手と腕・買取業者の体) の検証スイート
@@ -99,6 +101,7 @@ func _initialize() -> void:
 	SelfcheckTools.run_all(self)
 	SelfcheckAutomation.run_all(self)
 	SelfcheckBigTools.run_all(self)
+	SelfcheckBigToolModels.run_all(self)
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
 	SelfcheckHairFall.run_all(self)

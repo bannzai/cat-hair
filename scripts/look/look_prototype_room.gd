@@ -69,18 +69,25 @@ const WINDOW_CENTER_HEIGHT_M: float = 1.6
 ## 窓の外の昼の光の色。曇りの日の昼の空のやや青い白
 const DAYLIGHT_COLOR: Color = Color(0.86, 0.92, 1.0)
 ## 窓から差す光の強さ。部屋の天井の灯り (MansionWorld.ROOM_LIGHT_ENERGY) より強くし、
-## 窓の側から影が落ちる向きを主にする値
-const DAYLIGHT_ENERGY: float = 7.0
+## 窓の側から影が落ちる向きを主にする値。7.0 では窓辺の白い猫と白いソファが同じ白に飛んで境が消えたため
+## (issue #180 の変更前の撮影 screenshot-held-rubber_glove-selected)、影の向きが残る範囲で下げた
+const DAYLIGHT_ENERGY: float = 5.5
 ## 窓から差す光の到達距離 (部屋の幅に対する倍率)。反対の壁まで届く倍率
 const DAYLIGHT_RANGE_RATIO: float = 1.6
 ## 窓から差す光の広がり (度)。窓 1 枚から床の半分を照らす角度
 const DAYLIGHT_SPOT_ANGLE_DEG: float = 55.0
 ## 窓から差す光を下へ傾ける角度 (rad)。昼過ぎの日差しが床に斜めに落ちる角度 (約 35 度)
 const DAYLIGHT_TILT_RAD: float = 0.6
+## 窓の外の景色の絵を光らせる強さ。ACES の色調は結果を tonemap_white (既定 1.0) の色調の値で割る
+## (Godot 4.7.2 の servers/rendering/renderer_rd/shaders/effects/tonemap.glsl の tonemap_aces) ため、
+## 1.0 以上の明るさは白になる。いちばん明るい地平の空 (線形の青 0.85) に露出 (PROTOTYPE_EXPOSURE) を掛けても 1 を下回り、空の青と木立・芝生の暗さの差が残る値
+## (変更前の 2.2 では窓の外が一様な白に飛んだ。issue #180 の変更前の撮影)
+const WINDOW_VIEW_ENERGY: float = 0.75
 ## 試作の部屋の環境光の強さ。既定 (main.tscn の WorldEnvironment) より下げ、窓と灯りの影が見える値 (CI の撮影で影が見えることを目視した)
 const PROTOTYPE_AMBIENT_ENERGY: float = 0.45
-## 試作の部屋の露出。環境光を下げた分を戻し、暗くなりすぎないための値
-const PROTOTYPE_EXPOSURE: float = 1.25
+## 試作の部屋の露出。環境光を下げた分を戻し、暗くなりすぎないための値。1.25 では日なたの白い物と床の毛の明るい色が
+## 白く飛んで木目の照り返しと混ざったため (issue #180 の変更前の撮影)、1.15 に下げた
+const PROTOTYPE_EXPOSURE: float = 1.15
 ## 試作の部屋の家具の陰の濃さ (SSAO の強さ)。家具の足元と壁の隅に陰が付く値
 const PROTOTYPE_SSAO_INTENSITY: float = 1.6
 ## 生成するテクスチャ (木目・壁紙・ノイズ) の 1 辺の画素数。木目と壁紙はノイズの画像を同じ画素の位置で読むため
@@ -151,6 +158,8 @@ var _content_root: Node3D = null
 var _robots_root: Node3D = null
 ## 材質の種類 (NODE_MATERIAL_KINDS の値) から試作の材質への対応 (テクスチャの生成は 1 回だけにする)
 var _materials: Dictionary = {}
+## 窓の外の景色の絵 (_ensure_materials で 1 回だけ作り、全部の部屋の窓で使い回す)
+var _outdoor_texture: ImageTexture = null
 
 
 ## 部屋の中にいるかに合わせて、環境を切り替える
@@ -421,21 +430,25 @@ func _add_window_and_daylight(room: MansionLayout.RoomDef, room_content: Node3D)
 
 ## 窓ガラス (外の光で光る面) と木の窓枠・桟をローカルの XY 面に組み立てる
 func _build_window(window_root: Node3D) -> void:
-	var glass: StandardMaterial3D = StandardMaterial3D.new()
-	glass.albedo_color = DAYLIGHT_COLOR
+	# ガラスは外の景色 (空・木立・芝生) の絵だけを光らせ、部屋の灯りを照り返さない (albedo を黒にする)
+	var glass: StandardMaterial3D = make_material(Color.BLACK, 1.0)
 	glass.emission_enabled = true
-	glass.emission = DAYLIGHT_COLOR
-	# 外の昼の明るさが室内より明るく見え、ACES の色調で白く飛びすぎない強さ
-	glass.emission_energy_multiplier = 2.2
+	glass.emission = Color.WHITE
+	glass.emission_texture = _outdoor_texture
+	glass.emission_energy_multiplier = WINDOW_VIEW_ENERGY
 	# 窓の部品は壁の内側の面 (z = 0) から部屋の内側 (-z) へ少し出して置く。ガラスを 5 mm、枠と桟を 1.5〜3 cm 出し、
-	# 壁の面と重なってちらつかない最小の差にする。窓の下の枠は窓台として幅を 20 cm 広く・奥行を 9 cm にした
-	_add_box(
-		window_root,
-		"Glass",
-		Vector3(0.0, 0.0, -0.005),
-		Vector3(WINDOW_SIZE_M.x, WINDOW_SIZE_M.y, 0.01),
-		glass,
-	)
+	# 壁の面と重なってちらつかない最小の差にする。窓の下の枠は窓台として幅を 20 cm 広く・奥行を 9 cm にした。
+	# ガラスは絵を 1 枚そのまま貼るため、面ごとに絵を分ける箱でなく板 (QuadMesh) にする。QuadMesh は +Z を向くため、
+	# Y 軸で 180 度回して部屋の内側 (-Z) へ向ける
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = WINDOW_SIZE_M
+	var glass_instance: MeshInstance3D = MeshInstance3D.new()
+	glass_instance.name = "Glass"
+	glass_instance.mesh = quad
+	glass_instance.material_override = glass
+	glass_instance.position = Vector3(0.0, 0.0, -0.005)
+	glass_instance.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	window_root.add_child(glass_instance)
 	var frame_material: StandardMaterial3D = _materials[&"dark_wood"]
 	# 窓枠の太さ 7 cm・桟の太さ 4 cm (洋館の木製の窓の標準)
 	var frame_width: float = 0.07
@@ -701,6 +714,9 @@ func _ensure_materials() -> void:
 	# 0.6 は鉄の色が出て、鏡のように部屋を映さない金属らしさ
 	metal.metallic = 0.6
 	_materials[&"metal"] = metal
+	var outdoor: Image = make_outdoor_image()
+	outdoor.generate_mipmaps()
+	_outdoor_texture = ImageTexture.create_from_image(outdoor)
 
 
 ## 木の床板の高さの画像 (明るいほど高い)。4 枚の板・板ごとの明るさの差・木目の縞・継ぎ目の溝を描く
@@ -736,6 +752,40 @@ static func _make_wood_height_image() -> Image:
 			if y % WOOD_PLANK_PX == 0 or x == joint_x:
 				shade *= 0.35
 			image.set_pixel(x, y, Color(shade, shade, shade))
+	return image
+
+
+## 窓の外の景色の絵 (上から空・木立・芝生)。空は上ほど濃い青から地平の白っぽい青へ、木立は上端をノイズで波打たせた
+## 暗い緑、芝生は木立より明るい緑にし、窓の外に明るい所と暗い所があると分かるようにする
+static func make_outdoor_image() -> Image:
+	# 木立の上端の波打ち。0.05 は 1 枚の中に木の頭が 6〜7 個並ぶ周波数。種は任意
+	var treeline: Image = _make_noise_image(0.05, 11)
+	var image: Image = Image.create(
+		GENERATED_TEXTURE_SIZE, GENERATED_TEXTURE_SIZE, false, TEXTURE_IMAGE_FORMAT
+	)
+	var image_size: float = float(GENERATED_TEXTURE_SIZE)
+	# 地平 (木立の根元) と芝生の始まりの高さ (絵の上からの割合)。窓の下端が床から 0.8 m・目の高さが 1.6 m のため、
+	# 地平を窓の中ほどより少し下にして、立って見た時に空が窓の半分以上を占める
+	var horizon: float = 0.58
+	var lawn_top: float = 0.74
+	for x: int in range(GENERATED_TEXTURE_SIZE):
+		# 木の頭の高さは地平から絵の高さの 12〜26% 上
+		var tree_top: float = horizon - 0.12 - 0.14 * treeline.get_pixel(x, 0).r
+		for y: int in range(GENERATED_TEXTURE_SIZE):
+			var v: float = float(y) / image_size
+			var color: Color
+			if v < tree_top:
+				# 空: 上の濃い青から地平の白っぽい青へ
+				color = Color(0.52, 0.68, 0.88).lerp(Color(0.82, 0.87, 0.93), v / horizon)
+			elif v < lawn_top:
+				# 木立: 暗い緑。葉のむらを縦横のノイズで明るさの 25% まで付ける
+				var leaf: float = 0.75 + 0.25 * treeline.get_pixel(x, y).r
+				color = Color(0.17, 0.27, 0.15) * leaf
+			else:
+				# 芝生: 木立より明るい緑。手前 (下) ほどわずかに明るい
+				color = Color(0.33, 0.47, 0.24).lerp(Color(0.40, 0.55, 0.29), (v - lawn_top) / (1.0 - lawn_top))
+			color.a = 1.0
+			image.set_pixel(x, y, color)
 	return image
 
 
