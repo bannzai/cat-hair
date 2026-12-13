@@ -60,6 +60,8 @@ const SelfcheckBigToolModels := preload("res://scripts/dev/selfcheck_big_tool_mo
 const SelfcheckPlaytestBot := preload("res://scripts/dev/selfcheck_playtest_bot.gd")
 ## 人の形 (画面の手と腕・買取業者の体) の検証スイート
 const SelfcheckHuman := preload("res://scripts/dev/selfcheck_human.gd")
+## 次の建物へ進む決まりと入口の検証スイート
+const SelfcheckNextBuilding := preload("res://scripts/dev/selfcheck_next_building.gd")
 ## 1 本ずつ描く毛の本数の上限と埋もれた毛の検証スイート
 const SelfcheckHairBudget := preload("res://scripts/dev/selfcheck_hair_budget.gd")
 ## 物を置いた後に毛を降らせた配分と物の毛の面の検証 (issue #133)
@@ -104,6 +106,7 @@ func _initialize() -> void:
 	SelfcheckBigToolModels.run_all(self)
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
+	SelfcheckNextBuilding.run_all(self)
 	SelfcheckHairFall.run_all(self)
 	SelfcheckFloorDrift.run_all(self)
 	SelfcheckHairSpread.run_all(self)

@@ -57,6 +57,8 @@ const CAT_VIEW_DISTANCE_M: float = 1.4
 const PERF_OVERLAY_WAIT_MSEC: int = 1500
 ## 開発者向け調整値データ型スクリプト (見た目の試作の撮影で毛の本数を変える)
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
+## 住人全員をご機嫌にする処理 (次の建物へ進める道具を買う画面を撮る)
+const SelfcheckNextBuildingScript := preload("res://scripts/dev/selfcheck_next_building.gd")
 
 ## screenshot 専用のセーブパス
 const TEST_SAVE_PATH: String = "user://screenshot_save_data.json"
@@ -130,6 +132,8 @@ func _capture_scenes() -> bool:
 	if ok:
 		ok = await _capture_look_prototype(main, game_state)
 	if ok:
+		ok = await _capture_next_building(main, game_state)
+	if ok:
 		game_state.apply_tuning_and_rebuild(MansionTuningScript.new(), false)
 		ok = await preload("res://scripts/dev/screenshot_floor_piles.gd").capture(self, main, _capture)
 	if ok:
@@ -174,6 +178,26 @@ func _capture_look_prototype(main: Node3D, game_state: Node) -> bool:
 		push_error("look prototype FAIL: 掃除ロボットの帯で毛が 1 本も消えていない")
 		return false
 	return await _capture("tmp/screenshot-look-automation.png")
+
+
+## 道具を買う画面の「次の建物へ進む」を押した直後の、2 つ目の建物 (部屋が増えた屋敷) の画面を撮る。
+## 撮った後は成績を消して最初の屋敷に戻す (屋敷の組み直しは呼び出し側が行う。どちらも保存はしない)。撮れたら true
+func _capture_next_building(main: Node3D, game_state: Node) -> bool:
+	var override_before: bool = game_state.launched_with_cmdline_override
+	game_state.launched_with_cmdline_override = true
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	main.open_tool_shop()
+	main.tool_shop_panel.get_advance_button().pressed.emit()
+	game_state.launched_with_cmdline_override = override_before
+	if game_state.save_data.building_records.size() != 1:
+		push_error("screenshot FAIL: 道具を買う画面から次の建物へ進めない")
+		return false
+	await physics_frame
+	set_pitch(main.player, LOOK_OVERVIEW_PITCH)
+	await process_frame
+	var ok: bool = await _capture_frozen(main, "tmp/screenshot-next-building.png")
+	game_state.save_data.building_records.clear()
+	return ok
 
 
 ## 2 部屋目以降を、部屋の端から中心を見下ろして tmp/screenshot-look-room-<番号>.png に撮る (見た目を全部の部屋に
@@ -518,7 +542,8 @@ func _capture_tools(main: Node3D) -> String:
 	return await _capture_trader_and_shop(main)
 
 
-## 裏口の買取業者 (人型と札の字) と、その近くで開いた道具を買う画面 (毛を売るボタンが押せる) を撮る。
+## 裏口の買取業者 (人型と札の字) と、その近くで開いた道具を買う画面 (毛を売るボタンが押せる) と、
+## 住人全員がご機嫌の時の道具を買う画面 (次の建物へ進むボタンが押せる) を撮る。
 ## 撮れたら空文字、失敗したら理由を返す
 func _capture_trader_and_shop(main: Node3D) -> String:
 	var trader: Vector3 = main.mansion_world.get_trader_position()
@@ -533,7 +558,17 @@ func _capture_trader_and_shop(main: Node3D) -> String:
 	main.open_tool_shop()
 	var shop_ok: bool = await _capture("tmp/screenshot-tool-shop.png")
 	main.close_tool_shop()
-	return "" if shop_ok else "道具を買う画面を保存できない"
+	if not shop_ok:
+		return "道具を買う画面を保存できない"
+	# 住人全員がご機嫌の時の、次の建物へ進むボタンが押せる道具を買う画面 (撮ったら機嫌を戻す)
+	var moods: Dictionary = main.get_game_state().save_data.building_progress.resident_moods
+	var moods_before: Dictionary = moods.duplicate()
+	SelfcheckNextBuildingScript.make_everyone_happy(main.get_game_state())
+	main.open_tool_shop()
+	var advance_ok: bool = await _capture("tmp/screenshot-tool-shop-advance.png")
+	main.close_tool_shop()
+	moods.merge(moods_before, true)
+	return "" if advance_ok else "次の建物へ進める道具を買う画面を保存できない"
 
 
 ## 掃除ロボットの回る順を決める画面 (2 台を買い、1 台目に部屋を 2 つ並べた所)、掃除ロボットが部屋を走って毛を取った跡、

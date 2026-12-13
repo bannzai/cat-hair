@@ -61,6 +61,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_buy_use_and_sell(main, game_state)
 	await suite._verify_empty_consumable(main, game_state)
 	await suite._verify_every_tool_once(main, game_state)
+	await suite._held.verify_ring_resizes(main)
 	for look_step_px: float in [
 		IntegrationHeldToolsScript.SLOW_LOOK_STEP_PX, IntegrationHeldToolsScript.FAST_LOOK_STEP_PX
 	]:

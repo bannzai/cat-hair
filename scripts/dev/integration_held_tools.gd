@@ -6,6 +6,8 @@ extends RefCounted
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 手元の道具の姿と届く範囲の輪
+const HeldToolViewScript := preload("res://scripts/tools/held_tool_view.gd")
 ## 粘着ローラーが毛を取る間隔 (ROLL_STEP_M)
 const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 毛の描画・管理 (消した毛の ID を使い直すまでの本数と、猫が落とした毛を足す add_hair)
@@ -222,6 +224,27 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 		% [ToolCatalogScript.find_tool(tool_id)["name"], usage]
 		+ " (実際: %s / %s)" % [guide.text, main.tool_detail_label.text],
 	)
+
+
+## 作ったばかりの輪を、TorusMesh の内側の既定の半径と同じ大きさ・次に置く輪の内側と同じ大きさへ変えても、輪の形を作れるか
+## (作れないとエンジンのエラーがログに残り、ログの検査で落ちる)
+func verify_ring_resizes(main: Node3D) -> void:
+	var view: RefCounted = HeldToolViewScript.new()
+	view.setup(main.player.get_camera())
+	var inner_default: float = (view.get_ring().mesh as TorusMesh).inner_radius
+	for radius: float in [
+		inner_default, inner_default - HeldToolViewScript.RING_WIDTH_M, inner_default
+	]:
+		view.place_ring(Basis.IDENTITY, Vector3.ZERO, radius)
+		var ring_mesh: TorusMesh = view.get_ring().mesh
+		_check(
+			is_equal_approx(ring_mesh.outer_radius, radius)
+			and is_equal_approx(ring_mesh.inner_radius, radius - HeldToolViewScript.RING_WIDTH_M)
+			and ring_mesh.get_surface_count() == 1,
+			"届く範囲の輪を半径 %.3f m に変えられる" % radius,
+		)
+	view.get_ring().queue_free()
+	await checker.process_frame
 
 
 ## 粘着ローラーを床の毛に押し付け、押したまま視点を動かすと、通った所の毛が減り続けて紙が減り、転がした帯に毛が残り、

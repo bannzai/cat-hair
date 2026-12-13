@@ -35,13 +35,13 @@ MOVIE_FRAMES ?= 150
 # movie-automation target が録画するフレーム数 (30 fps × 11 秒 = 330)。時計を 4 倍で進めるため、掃除ロボットが
 # 1 部屋に留まる 20 秒より長い 40 秒分を録り、毛を取る様子と残り本数の減り方が見える長さ (倍率は scripts/dev/movie.gd)
 MOVIE_AUTOMATION_FRAMES ?= 330
-# playtest target の固定 FPS とフレーム数 (15 fps × 60 秒 = 900)。CI の実測 (run 45944154277) で、毛 120,000 本の屋敷では
-# Playtest movie の step が約 7 分で、screenshot-and-movie job の timeout (30 分) に収まる
+# playtest target の固定 FPS とフレーム数 (15 fps × 40 秒 = 600)。次の建物へ進むと毛が増えて 1 フレームの描画が重くなるため、
+# 900 フレームでは Playtest movie の step が 11 分を超え、screenshot-and-movie job が timeout (30 分) で打ち切られた (run 49097192469)
 PLAYTEST_FPS ?= 15
-PLAYTEST_FRAMES ?= 900
-# playtest target で bot が 1 フレームに行う手の数 (早送り)。make simulate と同じ屋敷で約 870 フレーム × 2 手 ≒ 1,700 手を録る。
-# 6 手の時 (run 45944154277) は約 990 手目 (165 フレーム目) で掃除ロボットが映り、残りの 5 / 6 は残った毛を手で抜く場面だった。
-# 2 手なら最初の道具・掃除ロボットを置く様子が録画の前半から終わりにかけて映る
+PLAYTEST_FRAMES ?= 600
+# playtest target で bot が 1 フレームに行う手の数 (早送り)。make simulate と同じ屋敷で約 570 フレーム × 2 手 ≒ 1,140 手を録る。
+# 2 手なら、約 600 手目 (300 フレーム目。run 49097192469 の simulate.json) で掃除ロボットを置いて次の建物へ進むまでが録画の前半に、
+# 次の建物を手で取り始める様子が後半に映る
 PLAYTEST_STEPS_PER_FRAME ?= 2
 # hairbench target の計測本数の上書き (カンマ区切り。未指定時は scripts/dev/hairbench.gd の DEFAULT_COUNTS が SSOT)
 HAIRBENCH_COUNTS ?=
@@ -232,7 +232,7 @@ movie-automation: import
 	bash scripts/ci/check-movie-brightness.sh $(LOG_DIR)/movie-automation.mp4
 
 # 自動テストプレイ。bot (scripts/dev/playtest_bot.gd) が headless で屋敷をはじめから遊び、節目 (最初の道具を買う・
-# 最初の掃除ロボットを置く・住人全員がご機嫌になる) までのゲーム内の時間を tmp/simulate.json に書く。ゲーム内の時間は
+# 最初の掃除ロボットを置く・住人全員がご機嫌になる・次の建物へ進む) までのゲーム内の時間を tmp/simulate.json に書く。ゲーム内の時間は
 # 1 フレームの中で早送りするため、--quit-after の上限には届かない。JSON が無い・古いまま pass しないよう先に消す
 simulate: import
 	rm -f $(LOG_DIR)/simulate.json

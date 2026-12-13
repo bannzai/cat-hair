@@ -110,6 +110,7 @@ func _run() -> void:
 	await IntegrationTools.run_all(self, main, game_state)
 	await IntegrationAutomation.run_all(self, main, game_state)
 	await IntegrationBigTools.run_all(self, main, game_state)
+	await load("res://scripts/dev/integration_next_building.gd").run_all(self, main, game_state)
 	await _verify_manual_save_and_close_request(game_state)
 	_check(await HairComparisonCheck.close_during_comparison(
 			self, main, TEST_SAVE_PATH), "比較中の終了で通常の未保存進行を保存する")
