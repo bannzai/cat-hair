@@ -7,6 +7,8 @@ extends RefCounted
 const BuildingRulesScript := preload("res://scripts/building/building_rules.gd")
 ## 自動テストプレイの bot (次の建物へ進む 1 手と節目)
 const PlaytestBotScript := preload("res://scripts/dev/playtest_bot.gd")
+## メインシーンのスクリプト (知らせを出しておく秒の定数を使う)
+const MainScript := preload("res://scripts/main.gd")
 ## 状態管理 autoload スクリプト (買う物の種類の定数を使う)
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 手の強化の id
@@ -58,6 +60,15 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 		bot.step()["kind"] != PlaytestBotScript.ACTION_ADVANCE
 		and game_state.save_data.building_records.is_empty(),
 		"bot は掃除ロボットの節目に着くまで、住人全員がご機嫌でも次の建物へ進まない",
+	)
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	var resident_moods: Dictionary = game_state.save_data.building_progress.resident_moods
+	resident_moods[resident_moods.keys()[0]] = 0.0
+	bot._milestones[PlaytestBotScript.MILESTONE_FIRST_ROBOT] = 0.0
+	_check(
+		bot.step()["kind"] != PlaytestBotScript.ACTION_ADVANCE
+		and game_state.save_data.building_records.is_empty(),
+		"bot は掃除ロボットの節目に着いていても、ご機嫌でない住人が 1 人いれば次の建物へ進まずに遊び続ける",
 	)
 	game_state.save_data.building_progress.elapsed_seconds = PLAYED_SECONDS
 	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
@@ -125,8 +136,8 @@ func _verify_last_building_button(main: Node3D, game_state: Node) -> void:
 
 
 ## 検証結果を integration 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 道具を買う画面のボタンで進む: ご機嫌でない時は押せず、全員がご機嫌なら押せて、押すと次の建物で始まる
@@ -185,6 +196,10 @@ func _verify_advance_from_shop(
 		not button.disabled,
 		"道具を買う画面を開いたまま住人全員がご機嫌になると「次の建物へ進む」を押せる (実際: %s)" % button.text,
 	)
+	_check(
+		button.text.contains("お金・道具・在庫は置いていく"),
+		"押せる時は、売っていない在庫も置いていくことを押す前に出す (実際: %s)" % button.text,
+	)
 	button.pressed.emit()
 	await _checker.process_frame
 	await _checker.process_frame
@@ -237,7 +252,25 @@ func _verify_advance_from_shop(
 		"進んだ直後に、次の建物で今いる部屋の住人の様子を知らせる (実際: %s)"
 		% main.notices.room_status_label.text,
 	)
+	_verify_advance_popup_duration(main)
 	_verify_reload(game_state, next_tuning)
+
+
+## 進んだ知らせは、「+N 本」の知らせが消える秒を過ぎても残り、ADVANCE_POPUP_SECONDS が過ぎると消える。
+## 進んだ直後に 1 回だけ呼ぶ (画面の時計を進めるため、2 回目は知らせが残っていない)
+func _verify_advance_popup_duration(main: Node3D) -> void:
+	main._process(MainScript.PLUCK_POPUP_SECONDS)
+	_check(
+		main.get_pluck_popup_text().begins_with("ホテルへ進んだ"),
+		"進んだ知らせは、「+N 本」の知らせが消える %.1f 秒を過ぎても残る (実際: %s)"
+		% [MainScript.PLUCK_POPUP_SECONDS, main.get_pluck_popup_text()],
+	)
+	main._process(MainScript.ADVANCE_POPUP_SECONDS - MainScript.PLUCK_POPUP_SECONDS)
+	_check(
+		main.get_pluck_popup_text().is_empty(),
+		"進んだ知らせは %.1f 秒で消える (実際: %s)"
+		% [MainScript.ADVANCE_POPUP_SECONDS, main.get_pluck_popup_text()],
+	)
 
 
 ## 進んだ時に保存したセーブを別の GameState で読み戻し、同じ建物・残りの毛・お金と道具なし・手の強化で続きから遊べる

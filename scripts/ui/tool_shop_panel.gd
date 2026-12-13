@@ -202,7 +202,7 @@ func _refresh_advance_button(game_state: Node) -> void:
 	)
 	if game_state.next_building.can_advance():
 		_advance_button.text = (
-			"次の建物 (%s) へ進む (手の強化・図鑑・成績を持ち越し、お金と道具は置いていく)" % next_name
+			"次の建物 (%s) へ進む (手の強化・図鑑・成績を持ち越し、お金・道具・在庫は置いていく)" % next_name
 		)
 		_advance_button.disabled = false
 		return

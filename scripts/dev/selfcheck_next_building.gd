@@ -55,8 +55,8 @@ static func run_all(checker: SceneTree) -> void:
 
 
 ## 検証結果を selfcheck 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 建物の並び (屋敷 → ホテル → 猫島 → 街全体) と、終えた数からの今いる建物・次の建物の有無
