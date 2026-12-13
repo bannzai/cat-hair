@@ -29,6 +29,8 @@ const SETTINGS_PANEL_PATH: String = "UILayer/UI/AudioSettingsPanel"
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
 ## 毛を抜いた時に画面中央に出す「+N 本」の表示を残す秒数。続けて取る時も、次の表示までに本数を読める長さ。
 const PLUCK_POPUP_SECONDS: float = 1.5
+## 次の建物へ進んだ知らせ (2 行の成績) を残す秒数。読み切れる長さで、屋敷の組み直しで止まった時間の分が引かれても残る長さ
+const ADVANCE_POPUP_SECONDS: float = 6.0
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 道具を買う画面を開閉するキー
@@ -925,6 +927,7 @@ func _on_advance_requested() -> void:
 	_show_popup(
 		BuildingRulesScript.advance_message(record, _game_state.save_data.building_progress.building_id)
 	)
+	_pluck_popup_remaining = ADVANCE_POPUP_SECONDS
 
 
 ## GameState.mansion_rebuilt シグナル受信ハンドラ

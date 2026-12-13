@@ -132,6 +132,8 @@ func _capture_scenes() -> bool:
 	if ok:
 		ok = await _capture_look_prototype(main, game_state)
 	if ok:
+		ok = await _capture_next_building(main, game_state)
+	if ok:
 		game_state.apply_tuning_and_rebuild(MansionTuningScript.new(), false)
 		ok = await preload("res://scripts/dev/screenshot_floor_piles.gd").capture(self, main, _capture)
 	if ok:
@@ -176,6 +178,26 @@ func _capture_look_prototype(main: Node3D, game_state: Node) -> bool:
 		push_error("look prototype FAIL: 掃除ロボットの帯で毛が 1 本も消えていない")
 		return false
 	return await _capture("tmp/screenshot-look-automation.png")
+
+
+## 道具を買う画面の「次の建物へ進む」を押した直後の、2 つ目の建物 (部屋が増えた屋敷) の画面を撮る。
+## 撮った後は成績を消して最初の屋敷に戻す (屋敷の組み直しは呼び出し側が行う。どちらも保存はしない)。撮れたら true
+func _capture_next_building(main: Node3D, game_state: Node) -> bool:
+	var override_before: bool = game_state.launched_with_cmdline_override
+	game_state.launched_with_cmdline_override = true
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	main.open_tool_shop()
+	main.tool_shop_panel.get_advance_button().pressed.emit()
+	game_state.launched_with_cmdline_override = override_before
+	if game_state.save_data.building_records.size() != 1:
+		push_error("screenshot FAIL: 道具を買う画面から次の建物へ進めない")
+		return false
+	await physics_frame
+	set_pitch(main.player, LOOK_OVERVIEW_PITCH)
+	await process_frame
+	var ok: bool = await _capture_frozen(main, "tmp/screenshot-next-building.png")
+	game_state.save_data.building_records.clear()
+	return ok
 
 
 ## 2 部屋目以降を、部屋の端から中心を見下ろして tmp/screenshot-look-room-<番号>.png に撮る (見た目を全部の部屋に
