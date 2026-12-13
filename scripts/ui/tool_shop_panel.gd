@@ -234,6 +234,27 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 		parts.append("点けると毛が見つけやすくなる")
 	elif tool_def["kind"] == ToolCatalogScript.KIND_CAT:
 		parts.append("猫をブラッシングして落ちる前の毛を取る")
+	_append_consumable(parts, tool_def, owned)
+	if bool(tool_def["damages_found_items"]):
+		parts.append("探し物を傷める")
+	return DESCRIPTION_SEPARATOR.join(parts)
+
+
+## 手元の表示には持ち替えと補充に必要な情報だけを残す。
+static func held_summary(tool_id: StringName, owned: OwnedTool) -> String:
+	var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
+	var parts := PackedStringArray([str(tool_def["name"])])
+	if owned != null and ToolRulesScript.removes_hair(tool_id):
+		parts.append("Lv %d" % owned.level)
+	_append_consumable(parts, tool_def, owned)
+	return "   ".join(parts)
+
+
+## 購入前の初期量と購入後の残量を同じ単位で表す。
+static func _append_consumable(
+	parts: PackedStringArray, tool_def: Dictionary, owned: OwnedTool
+) -> void:
+	var tool_id: StringName = tool_def["id"]
 	if ToolRulesScript.uses_consumable(tool_id):
 		var unit: String = ToolRulesScript.consumable_unit(tool_id)
 		parts.append(
@@ -245,9 +266,6 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 				else "買うと %d %s" % [int(tool_def["initial_consumables"]), unit],
 			]
 		)
-	if bool(tool_def["damages_found_items"]):
-		parts.append("探し物を傷める")
-	return DESCRIPTION_SEPARATOR.join(parts)
 
 
 ## 道具の説明 description (describe_tool の形) を、札の上の段 (名前と、レベル・台数・未購入の印) と下の段 (残り) に

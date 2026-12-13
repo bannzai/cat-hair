@@ -195,6 +195,24 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 	if tool_id == ToolCatalogScript.TOOL_HAND:
 		_check(model == null, "手を選んでいる時は手元に道具の姿を出さない")
 		return
+	if model != null:
+		var hand: Node3D = model.get_node_or_null("Hand")
+		var colors: Array[Color] = []
+		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if part is ToolController.HeldToolViewScript.CaughtHair:
+				continue
+			if hand != null and hand.is_ancestor_of(part):
+				continue
+			var material: StandardMaterial3D = part.get_active_material(0) as StandardMaterial3D
+			if material != null and part.is_visible_in_tree() and not colors.has(material.albedo_color):
+				colors.append(material.albedo_color)
+		_check(
+			hand != null and hand.is_visible_in_tree()
+			and hand.find_child("Thumb", true, false) != null
+			and hand.find_child("Cuff", true, false) != null and colors.size() >= 2,
+			"%s に親指と袖口があり、道具自体に複数の色が見える" % tool_id,
+		)
+		_check(main.tool_detail_label.get_line_count() == 1, "%s の右下の表示が一行に収まる" % tool_id)
 	_check(
 		model != null and model.is_visible_in_tree()
 		and model.get_parent() == main.player.get_camera()

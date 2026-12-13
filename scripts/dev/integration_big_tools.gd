@@ -121,8 +121,8 @@ func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 	await _checker.process_frame
 	var detail: Label = main.tool_detail_label
 	_check(
-		detail.text.ends_with(")") and detail.get_line_count() <= detail.max_lines_visible,
-		"様子のいちばん長い吸引車でも、右下の様子の行は末尾 (T / R の案内) まで切れずに出る (行数: %d / 上限 %d)"
+		detail.text.contains(ToolCatalogScript.find_tool(truck)["name"]) and detail.get_line_count() == 1,
+		"吸引車の名前が右下の一行に収まる (行数: %d / 上限 %d)"
 		% [detail.get_line_count(), detail.max_lines_visible],
 	)
 	var room_before: int = int(game_state.get_room_status(room.room_id)["hair_count"])
