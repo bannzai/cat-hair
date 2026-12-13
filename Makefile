@@ -23,20 +23,11 @@ ENGINE_LOG = --log-file "$(CURDIR)/$(LOG_DIR)/$@.godot.log"
 SCRIPT_FRAME_LIMIT ?= 12000
 SCRIPT_FLAGS = --quit-after $(SCRIPT_FRAME_LIMIT)
 
-# Godot がログに出すエラー・警告の行頭 (core/io/logger.h の error_type_string: ERROR / WARNING / SCRIPT ERROR /
-# SHADER ERROR。push_error は ERROR、GDScript の実行時エラーは SCRIPT ERROR)。stdout が端末でない時は色コードが
-# 付かない (drivers/unix/os_unix.cpp の UnixTerminalLogger)。行頭で絞るため、print の文に error /
-# warning の語があっても落ちない。続く「   at: ...」の行は対象外 (本体の行で検出できる)
-LOG_ERROR_PATTERN := ^(SCRIPT |SHADER )?(ERROR|WARNING):
-
 # 描画付きで起動する target (screenshot / movie / hairbench) の共通オプション。headless では描画されないため付けない。
 # レンダラは Forward+ (ADR 0002)。CI の Linux では Xvfb + Mesa lavapipe (Vulkan) 上で実行する
 RENDERING_DRIVER ?= vulkan
 RENDERING_METHOD ?= forward_plus
 WINDOWED_FLAGS := --audio-driver Dummy --rendering-driver $(RENDERING_DRIVER) --rendering-method $(RENDERING_METHOD) --resolution 1280x720 --windowed --position 0,0
-# 描画付き起動でだけ出る、描画に影響しない OS / ドライバ由来の行。ログの WARNING / ERROR 検査から除外する
-# (llvmpipe は V-Sync を設定できない WARNING を毎回 1 件出す。macOS は入力メソッドの mach port のエラーを稀に出す)
-WINDOWED_LOG_NOISE := -e 'Could not set V-Sync mode' -e 'IMKCFRunLoopWakeUpReliable'
 # movie target が録画する固定 FPS とフレーム数 (30 fps × 5 秒 = 150。movie.gd へ渡す単一の正)。
 # 操作なしの起動〜メインシーン表示の確認には数秒あれば足り、CI の録画時間と artifact のサイズを抑えるため
 MOVIE_FPS ?= 30
@@ -54,10 +45,12 @@ PLAYTEST_FRAMES ?= 900
 PLAYTEST_STEPS_PER_FRAME ?= 2
 # hairbench target の計測本数の上書き (カンマ区切り。未指定時は scripts/dev/hairbench.gd の DEFAULT_COUNTS が SSOT)
 HAIRBENCH_COUNTS ?=
-# scenebench target の計測本数の上書き (カンマ区切り。未指定時は scripts/dev/scenebench.gd の DEFAULT_COUNTS が SSOT)
-SCENEBENCH_COUNTS ?=
+# scenebench target の計測する描く本数の上限の上書き (カンマ区切り。未指定時は scripts/dev/scenebench.gd の DEFAULT_DRAW_BUDGETS が SSOT)
+SCENEBENCH_DRAW_BUDGETS ?=
+# scenebench target の屋敷の毛の本数の上書き (未指定時は scripts/data/mansion_tuning.gd の DEFAULT_HAIR_COUNT)
+SCENEBENCH_HAIR_COUNT ?=
 
-.PHONY: import check selfcheck integration failure-path lint check-generated uid uidcheck test verify screenshot movie movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web build-all clean
+.PHONY: import check selfcheck integration failure-path lint check-generated uid uidcheck test verify screenshot movie movie-pull movie-tools movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web build-all clean
 
 # ログ・撮影の出力先。.gdignore を置き、撮影した PNG を Godot に import させない
 $(LOG_DIR)/.gdignore:
@@ -74,7 +67,7 @@ import: $(LOG_DIR)/.gdignore
 	"$(GODOT)" --headless $(ENGINE_LOG) --path . --import > $(LOG_DIR)/import.log 2>&1; \
 	echo "exit=$$?" >> $(LOG_DIR)/import.log; \
 	tail -n 1 $(LOG_DIR)/import.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/import.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/import.log
 
 # 起動検証。メインシーンとスクリプトがロードでき、_ready が走ることを boot 出力で確認する
 check: import
@@ -82,7 +75,7 @@ check: import
 	echo "exit=$$?" >> $(LOG_DIR)/check.log; \
 	grep -q '^cat-hair boot$$' $(LOG_DIR)/check.log
 	tail -n 1 $(LOG_DIR)/check.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/check.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/check.log
 
 # 純粋なロジックとプロジェクト設定の検証 (headless。検証の一覧は scripts/dev/selfcheck.gd)
 selfcheck: import
@@ -90,7 +83,7 @@ selfcheck: import
 	echo "exit=$$?" >> $(LOG_DIR)/selfcheck.log; \
 	grep -q '^selfcheck OK$$' $(LOG_DIR)/selfcheck.log
 	tail -n 1 $(LOG_DIR)/selfcheck.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/selfcheck.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/selfcheck.log
 
 # メインシーンを tree に置いて動かす入力統合テスト (headless。検証の一覧は scripts/dev/integration.gd)。
 # 後半では実プロセスの OS コマンドライン引数 (-- --verify-cmdline ...) による調整値上書き起動も検証する
@@ -99,12 +92,12 @@ integration: import
 	echo "exit=$$?" >> $(LOG_DIR)/integration.log; \
 	grep -q '^integration OK$$' $(LOG_DIR)/integration.log
 	tail -n 1 $(LOG_DIR)/integration.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/integration.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/integration.log
 	"$(GODOT)" --headless --log-file "$(CURDIR)/$(LOG_DIR)/integration-cmdline.godot.log" --path . $(SCRIPT_FLAGS) --script res://scripts/dev/integration.gd -- --verify-cmdline --room-count=2 --hair-count=321 --object-count=4 --found-item-count=1 --room-size=5.0 > $(LOG_DIR)/integration-cmdline.log 2>&1; \
 	echo "exit=$$?" >> $(LOG_DIR)/integration-cmdline.log; \
 	grep -q '^integration OK$$' $(LOG_DIR)/integration-cmdline.log
 	tail -n 1 $(LOG_DIR)/integration-cmdline.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/integration-cmdline.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/integration-cmdline.log
 
 # 全部の .gd.uid を Godot が識別子として読め、Godot の書く表記と一致し、スクリプトに結び付いていることの検証
 # (scripts/dev/uid_check.gd)。make uid が作った .uid を Godot が使えるかを CI で確かめる。Godot を起動するため
@@ -115,7 +108,7 @@ uidcheck: import
 	cat $(LOG_DIR)/uidcheck.log
 	grep -q '^uid_check OK$$' $(LOG_DIR)/uidcheck.log
 	tail -n 1 $(LOG_DIR)/uidcheck.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/uidcheck.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/uidcheck.log
 
 # 検証の土台 (scripts/dev/headless_check.gd)・hairbench.gd・bot_play.gd (引数が足りない・最初の道具に届かない・
 # simulate.json を書けない) の失敗の経路の検証。わざと失敗する条件で動かし、
@@ -146,7 +139,7 @@ failure-path: import
 	echo "exit=$$?" >> $(LOG_DIR)/hairbench-failure-path.log; \
 	rm -f $(LOG_DIR)/hairbench-fail.json $(LOG_DIR)/hairbench-fail-*.png; \
 	tail -n 1 $(LOG_DIR)/hairbench-failure-path.log | grep -q '^exit=1$$'
-	grep -q '^hairbench count=10 rendered=false' $(LOG_DIR)/hairbench-failure-path.log
+	grep -q '^hairbench count=10 drawn=10 rendered=false' $(LOG_DIR)/hairbench-failure-path.log
 	! grep -q '^hairbench OK$$' $(LOG_DIR)/hairbench-failure-path.log
 	HAIRBENCH_COUNTS="10" HAIRBENCH_JSON="$(LOG_DIR)/nonexistent-hairbench-dir/out.json" HAIRBENCH_PNG_PREFIX="hairbench-fail" "$(GODOT)" --headless $(ENGINE_LOG) --path . $(SCRIPT_FLAGS) --script res://scripts/dev/hairbench.gd > $(LOG_DIR)/hairbench-json-failure-path.log 2>&1; \
 	echo "exit=$$?" >> $(LOG_DIR)/hairbench-json-failure-path.log; \
@@ -195,7 +188,7 @@ screenshot: import
 	echo "exit=$$?" >> $(LOG_DIR)/screenshot.log; \
 	grep -q '^screenshot OK$$' $(LOG_DIR)/screenshot.log
 	tail -n 1 $(LOG_DIR)/screenshot.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/screenshot.log | grep -v $(WINDOWED_LOG_NOISE) | grep -q .
+	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/screenshot.log
 	ls $(LOG_DIR)/screenshot-*.png
 
 # 操作を伴わない起動〜メインシーン表示を Movie Maker モードで録画して mp4 にする (起動直後の描画崩れ・真っ黒を
@@ -207,10 +200,23 @@ movie: import
 	echo "exit=$$?" >> $(LOG_DIR)/movie.log; \
 	grep -q '^movie OK$$' $(LOG_DIR)/movie.log
 	tail -n 1 $(LOG_DIR)/movie.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/movie.log | grep -v $(WINDOWED_LOG_NOISE) | grep -q .
+	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/movie.log
 	ffmpeg -loglevel error -y -i $(LOG_DIR)/movie.avi -c:v libx264 -pix_fmt yuv420p $(LOG_DIR)/movie.mp4
 	rm -f $(LOG_DIR)/movie.avi
 	bash scripts/ci/check-movie-brightness.sh $(LOG_DIR)/movie.mp4
+
+# 床・上着・ソファの毛をクリックする前後、または手元の道具を使う前・途中・直後を録画し、対応するフレームを動画から切り出す。
+movie-pull movie-tools: import
+	rm -f $(LOG_DIR)/$@.avi $(LOG_DIR)/$@.mp4 $(LOG_DIR)/$(patsubst movie-%,%,$@)-*.png
+	"$(GODOT)" $(ENGINE_LOG) --path . $(WINDOWED_FLAGS) --write-movie $(LOG_DIR)/$@.avi --fixed-fps $(MOVIE_FPS) --quit-after $$((30 * $(MOVIE_FPS))) --script res://scripts/dev/pull_movie.gd $(if $(filter movie-tools,$@),-- --tools --room-count=1 --hair-count=15000) > $(LOG_DIR)/$@.log 2>&1
+	grep -q '^$(patsubst movie-%,%,$@) movie OK$$' $(LOG_DIR)/$@.log
+	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/$@.log
+	ffmpeg -loglevel error -y -i $(LOG_DIR)/$@.avi -c:v libx264 -pix_fmt yuv420p $(LOG_DIR)/$@.mp4
+	rm -f $(LOG_DIR)/$@.avi
+	bash scripts/ci/check-movie-brightness.sh $(LOG_DIR)/$@.mp4
+	awk '/^PULL_FRAME / {print $$2, $$3}' $(LOG_DIR)/$@.log | while read -r stage frame; do \
+		ffmpeg -nostdin -loglevel error -y -i $(LOG_DIR)/$@.mp4 -vf "select=eq(n\,$$frame)" -frames:v 1 $(LOG_DIR)/$(patsubst movie-%,%,$@)-$$stage.png && test -s $(LOG_DIR)/$(patsubst movie-%,%,$@)-$$stage.png || exit 1; \
+	done
 
 # 屋敷に入って掃除ロボットを置き、猫と掃除ロボットの時計を速めて、掃除ロボットが毛を取って残り本数が減る様子を
 # tmp/movie-automation.mp4 に録画する (検査は movie target と同じ)
@@ -220,7 +226,7 @@ movie-automation: import
 	echo "exit=$$?" >> $(LOG_DIR)/movie-automation.log; \
 	grep -q '^movie OK$$' $(LOG_DIR)/movie-automation.log
 	tail -n 1 $(LOG_DIR)/movie-automation.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/movie-automation.log | grep -v $(WINDOWED_LOG_NOISE) | grep -q .
+	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/movie-automation.log
 	ffmpeg -loglevel error -y -i $(LOG_DIR)/movie-automation.avi -c:v libx264 -pix_fmt yuv420p $(LOG_DIR)/movie-automation.mp4
 	rm -f $(LOG_DIR)/movie-automation.avi
 	bash scripts/ci/check-movie-brightness.sh $(LOG_DIR)/movie-automation.mp4
@@ -234,7 +240,7 @@ simulate: import
 	echo "exit=$$?" >> $(LOG_DIR)/simulate.log; \
 	grep -q '^simulate OK$$' $(LOG_DIR)/simulate.log
 	tail -n 1 $(LOG_DIR)/simulate.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/simulate.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/simulate.log
 	test -f $(LOG_DIR)/simulate.json
 
 # 自動テストプレイの録画。描画付きで、bot が早送りで遊ぶ様子 (毛を取る・道具を買う・掃除ロボットを置く) を
@@ -245,12 +251,12 @@ playtest: import
 	echo "exit=$$?" >> $(LOG_DIR)/playtest.log; \
 	grep -q '^playtest OK$$' $(LOG_DIR)/playtest.log
 	tail -n 1 $(LOG_DIR)/playtest.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/playtest.log | grep -v $(WINDOWED_LOG_NOISE) | grep -q .
+	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/playtest.log
 	ffmpeg -loglevel error -y -i $(LOG_DIR)/playtest.avi -c:v libx264 -pix_fmt yuv420p $(LOG_DIR)/playtest.mp4
 	rm -f $(LOG_DIR)/playtest.avi
 	bash scripts/ci/check-movie-brightness.sh $(LOG_DIR)/playtest.mp4
 
-# 毛の描画の試作ベンチマーク。1,000 / 10,000 / 100,000 / 1,000,000 本の描画可否と 1 フレームの描画時間を
+# 毛の描画の試作ベンチマーク。本数ごと (既定は scripts/dev/hairbench.gd の DEFAULT_COUNTS) の描画可否と 1 フレームの描画時間を
 # tmp/hairbench.json に出力し、本数ごとの画面を tmp/hairbench-<本数>.png に撮る
 hairbench: import
 	rm -f $(LOG_DIR)/hairbench-*.png $(LOG_DIR)/hairbench.json
@@ -258,20 +264,21 @@ hairbench: import
 	echo "exit=$$?" >> $(LOG_DIR)/hairbench.log; \
 	grep -q '^hairbench OK$$' $(LOG_DIR)/hairbench.log
 	tail -n 1 $(LOG_DIR)/hairbench.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/hairbench.log | grep -v $(WINDOWED_LOG_NOISE) | grep -q .
+	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/hairbench.log
 	test -f $(LOG_DIR)/hairbench.json
 	ls $(LOG_DIR)/hairbench-*.png
 
-# 屋敷の 1 フレームの時間のベンチマーク。メインシーンで毛の本数を変えながら、部屋に入った直後と掃除ロボットが
-# 動いている間の 1 フレームの時間・処理の時間・描画の CPU / GPU の時間・描いた三角形の数を tmp/scenebench.json に出し、
-# 本数ごとの画面を tmp/scenebench-<本数>.png に撮る (本数の既定は scripts/dev/scenebench.gd の DEFAULT_COUNTS)
+# 屋敷の 1 フレームの時間のベンチマーク。メインシーンで既定の毛の本数のまま 1 本ずつ描く本数の上限を変えながら、
+# 部屋に入った直後と掃除ロボットが動いている間の 1 フレームの時間・処理の時間・描画の CPU / GPU の時間・描いた三角形の数を
+# tmp/scenebench.json に出し、上限ごとの画面を tmp/scenebench-<上限>.png に撮る
+# (上限の既定は scripts/dev/scenebench.gd の DEFAULT_DRAW_BUDGETS)
 scenebench: import
 	rm -f $(LOG_DIR)/scenebench-*.png $(LOG_DIR)/scenebench.json
-	SCENEBENCH_COUNTS="$(SCENEBENCH_COUNTS)" "$(GODOT)" $(ENGINE_LOG) --path . $(WINDOWED_FLAGS) $(SCRIPT_FLAGS) --script res://scripts/dev/scenebench.gd > $(LOG_DIR)/scenebench.log 2>&1; \
+	SCENEBENCH_DRAW_BUDGETS="$(SCENEBENCH_DRAW_BUDGETS)" SCENEBENCH_HAIR_COUNT="$(SCENEBENCH_HAIR_COUNT)" "$(GODOT)" $(ENGINE_LOG) --path . $(WINDOWED_FLAGS) $(SCRIPT_FLAGS) --script res://scripts/dev/scenebench.gd > $(LOG_DIR)/scenebench.log 2>&1; \
 	echo "exit=$$?" >> $(LOG_DIR)/scenebench.log; \
 	grep -q '^scenebench OK$$' $(LOG_DIR)/scenebench.log
 	tail -n 1 $(LOG_DIR)/scenebench.log | grep -q '^exit=0$$'
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/scenebench.log | grep -v $(WINDOWED_LOG_NOISE) | grep -q .
+	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/scenebench.log
 	test -f $(LOG_DIR)/scenebench.json
 	ls $(LOG_DIR)/scenebench-*.png
 
@@ -286,20 +293,20 @@ run: import
 build-macos: import build/.gdignore
 	@mkdir -p build/macos
 	"$(GODOT)" --headless $(ENGINE_LOG) --path . --export-release "macOS" build/macos/cat-hair.zip
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/$@.godot.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/$@.godot.log
 	test -f build/macos/cat-hair.zip
 
 build-windows: import build/.gdignore
 	@mkdir -p build/windows
 	"$(GODOT)" --headless $(ENGINE_LOG) --path . --export-release "Windows Desktop" build/windows/cat-hair.exe
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/$@.godot.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/$@.godot.log
 	test -f build/windows/cat-hair.exe
 	test -f build/windows/cat-hair.pck
 
 build-linux: import build/.gdignore
 	@mkdir -p build/linux
 	"$(GODOT)" --headless $(ENGINE_LOG) --path . --export-release "Linux" build/linux/cat-hair.x86_64
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/$@.godot.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/$@.godot.log
 	test -f build/linux/cat-hair.x86_64
 	test -f build/linux/cat-hair.pck
 
@@ -308,7 +315,7 @@ build-linux: import build/.gdignore
 build-web: import build/.gdignore
 	@mkdir -p build/web
 	"$(GODOT)" --headless $(ENGINE_LOG) --path . --export-release "Web" build/web/index.html
-	! grep -E '$(LOG_ERROR_PATTERN)' $(LOG_DIR)/$@.godot.log
+	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/$@.godot.log
 	test -f build/web/index.html
 	test -f build/web/index.wasm
 	test -f build/web/index.pck
@@ -319,8 +326,9 @@ build-all: build-macos build-windows build-linux
 # ディレクトリごとや *.log をまとめては消さない)。ログは target ごとの <target>.log と、ENGINE_LOG の <target>.godot.log
 clean:
 	rm -rf build
-	rm -f $(foreach target,import check selfcheck integration integration-cmdline uidcheck failure-path bot-play-failure-path simulate-failure-path simulate-json-failure-path hairbench-failure-path hairbench-json-failure-path screenshot movie movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web,$(LOG_DIR)/$(target).log $(LOG_DIR)/$(target).godot.log)
-	rm -f $(LOG_DIR)/screenshot-*.png $(LOG_DIR)/hairbench-*.png $(LOG_DIR)/hairbench.json $(LOG_DIR)/scenebench-*.png $(LOG_DIR)/scenebench.json $(LOG_DIR)/movie.avi $(LOG_DIR)/movie.mp4 $(LOG_DIR)/movie-automation.avi $(LOG_DIR)/movie-automation.mp4
+	rm -f $(foreach target,import check selfcheck integration integration-cmdline uidcheck failure-path bot-play-failure-path simulate-failure-path simulate-json-failure-path hairbench-failure-path hairbench-json-failure-path screenshot movie movie-pull movie-tools movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web,$(LOG_DIR)/$(target).log $(LOG_DIR)/$(target).godot.log)
+	rm -f $(LOG_DIR)/screenshot-*.png $(LOG_DIR)/hairbench-*.png $(LOG_DIR)/hairbench.json $(LOG_DIR)/scenebench-*.png $(LOG_DIR)/scenebench.json $(LOG_DIR)/movie.avi $(LOG_DIR)/movie.mp4 $(LOG_DIR)/movie-tools.mp4 $(LOG_DIR)/movie-tools.avi $(LOG_DIR)/tools-*.png $(LOG_DIR)/movie-automation.avi $(LOG_DIR)/movie-automation.mp4
+	rm -f $(LOG_DIR)/movie-pull.avi $(LOG_DIR)/movie-pull.mp4 $(LOG_DIR)/pull-*.png
 	rm -f $(LOG_DIR)/simulate.json $(LOG_DIR)/simulate-fail.json $(LOG_DIR)/playtest.avi $(LOG_DIR)/playtest.mp4
 
 # 引数なしの make で run を実行する (人が手で動作確認するための入口。検査・テストは CI が行う)

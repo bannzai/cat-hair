@@ -8,6 +8,8 @@ extends RefCounted
 
 ## 次の 1 手を選ぶ方針
 const PolicyScript := preload("res://scripts/dev/playtest_bot_policy.gd")
+## 毛の描画・管理 (描いている毛の本数の合計を使う)
+const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 手に持って使う道具のルールの計算
@@ -237,7 +239,7 @@ func _execute(action: Dictionary) -> float:
 			if cat != null:
 				_face(_game_state.current_layout, cat.global_position, STAND_DISTANCE_M)
 			_main.tools.brush_cat(action["cat_id"])
-	return PolicyScript.action_seconds(action, 0.0)
+	return PolicyScript.action_seconds(action)
 
 
 ## 道具 tool_id で部屋 room_id の毛を 1 回取り、かかった秒を返す (前と別の部屋なら歩く秒を足す)
@@ -261,22 +263,44 @@ func _clean(tool_id: StringName, room_id: StringName) -> float:
 		_main.player.look_at_point(room.center)
 		_main.tools.select_tool(tool_id)
 		_record_tool_result(_main.tools.use_selected_tool())
-		return seconds + PolicyScript.action_seconds(action, 0.0)
+		return seconds + PolicyScript.action_seconds(action)
 	var target: Dictionary = _hair_target(room_id, tool_id)
 	if target.is_empty():
-		return seconds + PolicyScript.action_seconds({"kind": PolicyScript.ACTION_WAIT}, 0.0)
+		return seconds + PolicyScript.action_seconds({"kind": PolicyScript.ACTION_WAIT})
 	_face(_game_state.current_layout, target["point"], STAND_DISTANCE_M)
 	if tool_id == ToolCatalogScript.TOOL_HAND:
 		_main.tools.select_tool(ToolCatalogScript.TOOL_HAND)
-		var hand: HandController = _main.hand
-		if not hand.begin_pull_at(target):
-			return seconds + PolicyScript.action_seconds(action, 0.0)
-		var pull: float = hand.get_pull_duration()
-		hand.advance_pull(pull)
-		return seconds + PolicyScript.action_seconds(action, pull)
+		_main.hand.pluck_at(target)
+		return seconds + PolicyScript.action_seconds(action)
 	_main.tools.select_tool(tool_id)
 	_record_tool_result(_main.tools.use_selected_tool_at(target))
-	return seconds + PolicyScript.action_seconds(action, 0.0)
+	if ToolRulesScript.sweeps_along_path(tool_id):
+		_record_stroke(target)
+	return seconds + PolicyScript.action_seconds(action)
+
+
+## 押し付けた粘着ローラー・スポンジを、狙った点 target から表面の横へ動かし、
+## 転がした所で取れた本数を数える (押した所の 1 回は use_selected_tool_at の結果で数え済み)
+func _record_stroke(target: Dictionary) -> void:
+	var surface: MansionLayout.SurfaceDef = _main.mansion_world.get_surface_def(
+		target["surface_index"]
+	)
+	var last: Array[Dictionary] = []
+	var on_used: Callable = func(result: Dictionary) -> void: last.append(result)
+	_main.tools.tool_used.connect(on_used)
+	_main.tools.stroke_toward(
+		{
+			"surface_index": target["surface_index"],
+			"point": (
+				(target["point"] as Vector3)
+				+ surface.basis.x.normalized() * PolicyScript.ROLL_STROKE_M
+			),
+		},
+		INF,
+	)
+	_main.tools.tool_used.disconnect(on_used)
+	for result: Dictionary in last:
+		_record_tool_result(result)
 
 
 ## 道具を使った結果 result (ToolController.use_selected_tool_at の戻り値) を、取った本数と、
@@ -311,27 +335,30 @@ func _hair_target(room_id: StringName, tool_id: StringName) -> Dictionary:
 			best_index = surface_index
 	if best_index < 0:
 		return {}
-	return {"surface_index": best_index, "point": _densest_point(best_index, _reach_radius(tool_id))}
+	return {"surface_index": best_index,
+		"point": _densest_point(best_index, _reach_radius(tool_id, best_index))}
 
 
 ## 道具 tool_id が 1 回で毛に届く半径 (m。手はつまむ半径)
-static func _reach_radius(tool_id: StringName) -> float:
+func _reach_radius(tool_id: StringName, surface_index: int) -> float:
 	if tool_id == ToolCatalogScript.TOOL_HAND:
-		return HandController.GRAB_RADIUS_M
+		return HandRulesScript.grab_radius(
+			_main.mansion_world.get_surface_def(surface_index).surface_type,
+			_game_state.get_hand_upgrade_level(HandRulesScript.UPGRADE_DEXTERITY))
 	return float(ToolCatalogScript.find_tool(tool_id)["radius_m"])
 
 
-## 表面 surface_index の毛を一辺 radius × 2 の升目に分け、いちばん多く入った升目の毛のうち、根元の平均にいちばん近い毛の根元を返す
+## 表面 surface_index の描いている毛を一辺 radius × 2 の升目に分け、いちばん多く入った升目の毛のうち、根元の平均にいちばん近い毛の根元を返す
 ## (道具の範囲に入る本数が多い所の近似。毛が無ければ表面の 0 番目の毛の点)
 func _densest_point(surface_index: int, radius: float) -> Vector3:
 	var hair_field: Node3D = _main.mansion_world.get_hair_field()
 	# 升目の一辺の下限 1 cm。半径 0 の道具で 0 で割らないための値で、
-	# いちばん小さい手のつまむ範囲 (直径 16 cm) より十分小さい
+	# 布を手でつまむ範囲より十分小さい
 	var cell_size: float = maxf(0.01, radius * 2.0)
 	var points_by_cell: Dictionary = {}
 	var best_cell: Vector3i = Vector3i.ZERO
 	var best_count: int = 0
-	for slot: int in range(hair_field.get_surface_remaining_count(surface_index)):
+	for slot: int in range(hair_field.get_surface_visible_instance_count(surface_index)):
 		var point: Vector3 = hair_field.get_hair_transform(
 			hair_field.get_hair_id_at_slot(surface_index, slot)
 		).origin
@@ -441,7 +468,7 @@ func _sample() -> Dictionary:
 			_game_state.save_data.building_progress.hair_stocks
 		),
 		"remaining_hairs": _game_state.get_total_remaining_hairs(),
-		"drawn_hairs": _main.mansion_world.get_hair_field().get_remaining_count(),
+		"drawn_hairs": HairFieldScript.count_drawn_hairs(_main.mansion_world.get_hair_field()),
 		"moods": moods,
 		"robots": _game_state.automation.get_robots().size(),
 		"hand_levels": _game_state.save_data.hand_upgrade_levels.duplicate(),

@@ -49,6 +49,8 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_tool_catalog()
 	suite._check_miss_ratio()
+	suite._check_tweezers_yield()
+	suite._check_usage_and_rolling()
 	suite._check_prices_and_consumables()
 	suite._check_hair_prices()
 	suite._check_cleanliness_mood_and_fee()
@@ -59,8 +61,8 @@ static func run_all(checker: SceneTree) -> void:
 
 
 ## 検証結果を selfcheck 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 道具が手を含めて 13 (手に持つ 8 つと大型の 5 つ) あり、id が重ならず、消耗品と探し物を傷める道具が想定どおりか
@@ -191,6 +193,116 @@ func _check_miss_ratio() -> void:
 		ToolRulesScript.is_missed(0.29, 0.3) and not ToolRulesScript.is_missed(0.3, 0.3)
 		and not ToolRulesScript.is_missed(0.5, 0.3),
 		"乱数が取りこぼしの割合より小さい時だけ、その毛が残る (同じ値は取れる)",
+	)
+
+
+## 買った直後のピンセット (レベル 1) を毛が十分にある床・カーペット・ニットに 1 回かけた時に取れる本数の見込み
+## (1 回で触れる本数 × (1 − 取りこぼし)) が、強化前の手 (1 回 1 本) の 5 倍以上で、ガムテープの見込みを超えないか
+## (issue #120)。期待値はテスト対象の計算で出し直さず、カタログの値 (ピンセット 7 本・15%、ガムテープ 25 本・45%、
+## 得意 ×0.5・不得意 ×1.6) から手で計算した値で固定する
+func _check_tweezers_yield() -> void:
+	var expected: Dictionary = {
+		# 床はピンセットの不得意 (7 × (1 − 0.24) = 5.32)・ガムテープはどちらでもない (25 × 0.55 = 13.75)
+		MansionLayoutScript.SURFACE_FLOOR: [5.32, 13.75],
+		# カーペットとニットはピンセットの得意 (7 × (1 − 0.075) = 6.475)・ガムテープの不得意 (25 × 0.28 = 7.0)
+		MansionLayoutScript.SURFACE_CARPET: [6.475, 7.0],
+		MansionLayoutScript.SURFACE_KNIT: [6.475, 7.0],
+	}
+	var tweezers: StringName = ToolCatalogScript.TOOL_TWEEZERS
+	var tape: StringName = ToolCatalogScript.TOOL_PACKING_TAPE
+	var hand_per_use: float = 1.0
+	for surface_type: StringName in expected:
+		var tweezers_yield: float = _expected_yield(tweezers, surface_type)
+		var tape_yield: float = _expected_yield(tape, surface_type)
+		_check(
+			is_equal_approx(tweezers_yield, expected[surface_type][0])
+			and is_equal_approx(tape_yield, expected[surface_type][1]),
+			"%s でピンセットの見込みは %s 本・ガムテープは %s 本 (実際: %f / %f)"
+			% [surface_type, expected[surface_type][0], expected[surface_type][1],
+				tweezers_yield, tape_yield],
+		)
+		_check(
+			tweezers_yield >= 5.0 * hand_per_use and tweezers_yield <= tape_yield,
+			"%s でピンセットの見込み %f 本は手 (1 本) の 5 倍以上で、ガムテープ %f 本を超えない"
+			% [surface_type, tweezers_yield, tape_yield],
+		)
+	var text: String = ToolShopPanelScript.describe_tool(tweezers, null)
+	_check(
+		text.contains("触れた毛の 15% を取り逃す (得意な表面 ") and text.contains("・不得意な表面 24%)")
+		and text.contains("1 回に触れるのは 7 本まで")
+		and text.contains("得意: ") and text.contains("不得意: 床") and not text.contains("取りこぼし"),
+		(
+			"道具を買う画面のピンセットの説明は、得意でも不得意でもない表面で触れた毛を取り逃す割合 15%%と、"
+			+ "得意・不得意な表面の割合 (不得意は 1.6 倍の 24%%)・1 回に触れる上限・得意・不得意を出し、"
+			+ "知らせの「取りこぼし」(残った本数) と同じ語を使わない (issue #171。実際: %s)"
+		) % text,
+	)
+	var roller_text: String = ToolShopPanelScript.describe_tool(
+		ToolCatalogScript.TOOL_LINT_ROLLER, null
+	)
+	_check(
+		roller_text.contains("触れた毛の 35% を取り逃す (得意な表面 ")
+		and roller_text.contains("・不得意な表面 56%)")
+		and roller_text.contains("押した所と転がす 1 歩ごとに触れるのは 60 本まで")
+		and not roller_text.contains("1 回に触れるのは"),
+		"道具を買う画面の粘着ローラーの説明は、触れる上限 60 本が押した所と転がす 1 歩ごとの数だと書く (実際: %s)"
+		% roller_text,
+	)
+	# 札の 2 段 (issue #148): 上の段は名前と買っていない印、下の段は残りの説明を区切りのまま並べる
+	var lines: PackedStringArray = ToolShopPanelScript.card_lines(text)
+	_check(
+		lines.size() == 2 and lines[0] == "ピンセット  未購入"
+		and lines[1].begins_with("触れた毛の 15% を取り逃す") and lines[1].contains(" / 不得意: 床")
+		and not lines[1].contains("ピンセット"),
+		"道具を買う画面の札は、上の段に名前と未購入、下の段に取り逃す割合・得意・不得意を分ける (実際: %s)" % [lines],
+	)
+	var hand_lines: PackedStringArray = ToolShopPanelScript.card_lines("手")
+	_check(
+		hand_lines == PackedStringArray(["手", ""]),
+		"説明が名前だけの道具の札は、上の段が名前だけで下の段が空 (実際: %s)" % [hand_lines],
+	)
+
+
+## 毛が十分にある tool_id の道具をレベル 1 で surface_type に 1 回かけた時に取れる本数の見込み
+func _expected_yield(tool_id: StringName, surface_type: StringName) -> float:
+	var max_hairs: int = int(ToolCatalogScript.find_tool(tool_id)["max_hairs"])
+	return max_hairs * (1.0 - ToolRulesScript.miss_ratio(tool_id, 1, surface_type))
+
+
+## 手に持つ道具の使い方の 1 行・転がす道具・知らせの文 (issue #171)
+func _check_usage_and_rolling() -> void:
+	var missing_usage: Array[StringName] = []
+	for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
+		if tool_id != ToolCatalogScript.TOOL_HAND and ToolCatalogScript.usage(tool_id).is_empty():
+			missing_usage.append(tool_id)
+	_check(
+		missing_usage.is_empty() and ToolCatalogScript.usage(ToolCatalogScript.TOOL_HAND).is_empty()
+		and ToolCatalogScript.usage(&"no_such_tool").is_empty()
+		and ToolCatalogScript.usage(ToolCatalogScript.TOOL_LINT_ROLLER).contains("押したまま視点を動かす")
+		and ToolCatalogScript.usage(ToolCatalogScript.TOOL_SUCTION_TRUCK).contains("部屋")
+		and ToolCatalogScript.usage(ToolCatalogScript.TOOL_ADHESIVE_SHEET).contains("シート"),
+		"手以外の選べる道具にはどれも使い方の 1 行があり (無い道具: %s)、粘着ローラーは押したまま視点を動かすと書く"
+		% str(missing_usage),
+	)
+	var rolling: Array[StringName] = []
+	for tool_id: StringName in ToolCatalogScript.all_tool_ids():
+		if ToolRulesScript.rolls(tool_id):
+			rolling.append(tool_id)
+	_check(
+		rolling == [ToolCatalogScript.TOOL_LINT_ROLLER] and not ToolRulesScript.rolls(&"no_such_tool"),
+		"転がして使う道具は粘着ローラーだけ (実際: %s)" % str(rolling),
+	)
+	_check(
+		ToolRulesScript.ROLL_STEP_M > 0.0 and ToolRulesScript.ROLL_SPEED_M_S > 0.0
+		and ToolRulesScript.ROLL_STEPS_PER_SHEET >= 1,
+		"転がす 1 歩の長さ・速さ・紙 1 枚で転がす歩数が正",
+	)
+	var message: String = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 404, 47, 357)
+	_check(
+		message == "粘着ローラー: +47 本 / 取りこぼし 357 本 (転がした所の 404 本のうち 88% が残った)"
+		and ToolRulesScript.sweep_message("ピンセット", "範囲", 0, 0, 0).ends_with("(範囲の 0 本のうち 0% が残った)"),
+		"知らせは取れた本数・取りこぼした本数・かけた所の本数と残った割合を出し、範囲が 0 本でも割らない (実際: %s)"
+		% message,
 	)
 
 
@@ -351,6 +463,10 @@ func _check_game_state_purchase() -> void:
 		and state.get_money() == 10000 - 750,
 		"レベル上げを買うとレベル 2 になり 750 円減る",
 	)
+	_check(
+		ToolShopPanelScript.held_summary(roller, owned).contains("Lv 2"),
+		"レベルを上げた直後の手元には新しいレベルが出る",
+	)
 	for _step: int in range(10):
 		state.purchase(GameStateScript.PURCHASE_LEVEL_UP, roller)
 	_check(
@@ -437,6 +553,11 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 	var notified: Array[int] = [0]
 	state.state_changed.connect(func() -> void: notified[0] += 1)
 	_check(
+		ToolShopPanelScript.held_summary(roller, owned).split(" ", false)
+		== PackedStringArray(["粘着ローラー", "Lv", "1", "紙:", "20", "枚"]),
+		"買った直後の手元には道具名、レベル、紙 20 枚が出る",
+	)
+	_check(
 		state.apply_tool_sweep(roller, {&"no_such_surface": {color_id: 1}}) == -1
 		and owned.consumable_count == 20 and notified[0] == 0,
 		"無い面にはかけられず、紙も減らず、知らせない",
@@ -446,6 +567,10 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 		and owned.consumable_count == 19 and notified[0] == 1,
 		"範囲に毛が無くても粘着ローラーをかけると紙を 1 枚使い、1 回知らせる",
 	)
+	_check(
+		ToolShopPanelScript.held_summary(roller, owned).ends_with("紙: 19 枚"),
+		"粘着ローラーを 1 回かけると手元の紙も 19 枚に減る",
+	)
 	owned.consumable_count = 20
 	var removed: int = state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 2}})
 	_check(
@@ -454,9 +579,15 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 		and state.get_found_rare_hair_ids().is_empty() and notified[0] == 2,
 		"粘着ローラーで 2 本取ると面が 2 減り、在庫に 2 本入り、紙を 1 枚使い、図鑑は変わらない",
 	)
+	_check(
+		state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 1}}, false) == 1
+		and surface.count_for_color(color_id) == before_color - 3 and owned.consumable_count == 19
+		and notified[0] == 3,
+		"転がし続けて今の紙を使い続ける時 (new_consumable が false) は、紙を減らさずに毛を取って知らせる",
+	)
 	var huge: int = state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 1000000}})
 	_check(
-		huge == before_color - 2 and surface.count_for_color(color_id) == 0,
+		huge == before_color - 3 and surface.count_for_color(color_id) == 0,
 		"面に残っている本数より多くは取れない (実際: %d 本)" % huge,
 	)
 	owned.consumable_count = 0
@@ -465,6 +596,10 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 		state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 1}}) == -1
 		and owned.consumable_count == 0 and state.get_raw_hair_stock_count() == stock_before,
 		"紙が 0 枚の粘着ローラーはかけられず、紙・在庫が変わらない",
+	)
+	_check(
+		ToolShopPanelScript.held_summary(roller, owned).ends_with("紙: 0 枚"),
+		"紙を使い切っても手元に 0 枚と出る",
 	)
 	state.pluck_hair(
 		state.save_data.building_progress.surface_hairs[1].surface_id,
@@ -605,6 +740,16 @@ func _check_game_state_advance_time() -> void:
 
 ## 道具を買う画面が、お金・持ち物に合わせてボタンを押せる / 押せないにし、説明に得意な表面・消耗品・探し物を傷めるかを出すか
 func _check_tool_shop_panel() -> void:
+	_check(
+		ToolShopPanelScript.held_summary(ToolCatalogScript.TOOL_HAND, null) == "手",
+		"手には名前だけが出る",
+	)
+	var light := OwnedTool.new()
+	light.tool_id = ToolCatalogScript.TOOL_GLOW_LIGHT
+	_check(
+		ToolShopPanelScript.held_summary(light.tool_id, light) == "毛を光らせるライト",
+		"レベルを上げられないライトは購入後も名前だけが出る",
+	)
 	var state: Node = GameStateScript.new()
 	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300"]))
 	var panel: PanelContainer = ToolShopPanelScript.new()
@@ -638,6 +783,12 @@ func _check_tool_shop_panel() -> void:
 		and panel.get_tool_button(ToolCatalogScript.TOOL_BRUSH).disabled,
 		"レベルの無い道具 (ブラシ) は買った後「持っている」と出て押せない (実際: %s)"
 		% panel.get_tool_button(ToolCatalogScript.TOOL_BRUSH).text,
+	)
+	_check(
+		ToolShopPanelScript.describe_tool(ToolCatalogScript.TOOL_RUBBER_GLOVE, null).contains(
+			"押した所とこする 1 歩ごとに触れるのは 40 本まで"
+		),
+		"スポンジの上限はこする 1 歩ごとの本数として購入画面に出す",
 	)
 	var roller_text: String = ToolShopPanelScript.describe_tool(roller, state.find_owned_tool(roller))
 	var vacuum_text: String = ToolShopPanelScript.describe_tool(ToolCatalogScript.TOOL_VACUUM, null)

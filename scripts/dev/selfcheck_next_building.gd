@@ -51,6 +51,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_last_building_and_new_game()
 	suite._check_advance_without_progress()
 	suite._check_advance_with_cmdline_override()
+	suite._check_migrated_hotel_save()
 
 
 ## 検証結果を selfcheck 本体へ記録する
@@ -396,6 +397,28 @@ func _check_advance_with_cmdline_override() -> void:
 		"引数で上書きして起動した時は、次の建物へ進んでも保存せず、既定のセーブの進行を壊さない",
 	)
 	saved.free()
+	state.free()
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+
+
+## 2 つ目の建物のセーブの面の一覧が今の作りと合わない時も、その建物の作りの本数を基準に合わせ、残りの毛を減らさない。
+## 最初の屋敷の本数を基準にすると、残っている面の毛が屋敷の本数まで切り詰められる
+func _check_migrated_hotel_save() -> void:
+	var state: Node = _new_state()
+	make_everyone_happy(state)
+	state.next_building.advance()
+	var hotel_hair_count: int = state.get_total_remaining_hairs()
+	state.save_data.building_progress.surface_hairs.pop_back()
+	state.save_current_state()
+	var reloaded: Node = GameStateScript.new()
+	reloaded.initialize_from_storage(TEST_SAVE_PATH)
+	_check(
+		reloaded.save_data.building_progress.building_id == BuildingRulesScript.BUILDING_HOTEL
+		and reloaded.get_total_remaining_hairs() == hotel_hair_count,
+		"面が足りないホテルのセーブを読み込むと、ホテルの本数を基準に面を足す (残り %d 本、期待 %d 本)"
+		% [reloaded.get_total_remaining_hairs(), hotel_hair_count],
+	)
+	reloaded.free()
 	state.free()
 	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
 

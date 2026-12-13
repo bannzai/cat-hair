@@ -11,6 +11,8 @@ const CatRulesScript := preload("res://scripts/automation/cat_rules.gd")
 const RobotRulesScript := preload("res://scripts/automation/robot_rules.gd")
 ## 手に持って使う道具の定義 (ブラシの id)
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## Q で道具を持ち替える手順
+const IntegrationHeldToolsScript := preload("res://scripts/dev/integration_held_tools.gd")
 ## 屋敷の毛の描画 (面ごと・色ごとの本数を数える)
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 屋敷の作りの型 (表面の種類の定数)
@@ -19,8 +21,8 @@ const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 ## 状態管理 autoload スクリプト (買う物の種類の定数を使う)
 const GameStateScript := preload("res://scripts/state/game_state.gd")
-## 猫を狙う時に、猫から立つ位置までの水平距離 (m。手の届く距離より十分短い)
-const STAND_DISTANCE_M: float = 1.0
+## 撮影と同じ位置から猫を狙う
+const HandAim := preload("res://scripts/dev/hand_aim.gd")
 
 ## 検証結果を記録する integration の SceneTree 参照
 var _checker: SceneTree = null
@@ -41,8 +43,8 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 
 
 ## 検証結果を integration 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 屋敷に猫が 3 匹いて、時計を進めると通り道の位置へ動き、プレイ中は時計がフレームごとに進むか
@@ -461,7 +463,9 @@ func _verify_pick_nearest(main: Node3D, game_state: Node, room: MansionLayout.Ro
 			surfaces[index].room_id == room.room_id
 			and surfaces[index].surface_type == MansionLayoutScript.SURFACE_FLOOR
 		):
+			# 部屋の床 (部屋の最初の床の面)。後に続く扉の開口の床の面は選ばない
 			floor_index = index
+			break
 	var nearest_id: int = -1
 	var nearest_color: StringName = &""
 	for hair_id: int in hair_field.find_hairs_near(
@@ -502,11 +506,9 @@ func _verify_brush_cat(main: Node3D, game_state: Node) -> void:
 	game_state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_BRUSH)
 	main.tools.allow_uncaptured_use = true
 	main.hand.allow_uncaptured_pluck = true
-	await _checker._press_physical_key(
-		ToolController.SELECT_KEYS[ToolCatalogScript.all_tool_ids().find(ToolCatalogScript.TOOL_BRUSH)]
-	)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_BRUSH)
 	var cat_id: StringName = game_state.automation.get_cat_routes()[1]["cat_id"]
-	var aimed: bool = await _aim_at_cat(main, cat_id)
+	var aimed: bool = await HandAim.aim_at_cat(_checker, main, cat_id)
 	# 猫とプレイヤーの間に壁を立てると、狙いの先に猫がいてもブラシは届かない
 	var wall: StaticBody3D = StaticBody3D.new()
 	var wall_shape: CollisionShape3D = CollisionShape3D.new()
@@ -552,29 +554,17 @@ func _verify_brush_cat(main: Node3D, game_state: Node) -> void:
 	Input.action_release(HandController.ACTION_PLUCK)
 
 
-## 猫 cat_id の周りの 4 方向を順に試し、STAND_DISTANCE_M 離れた所に立って猫の体の中心を見る。画面中央の狙いがその猫に
-## 当たったら true
-func _aim_at_cat(main: Node3D, cat_id: StringName) -> bool:
-	var player: FirstPersonPlayer = main.player
-	for quarter: int in range(4):
-		var center: Vector3 = main.automation.cat_centers()[cat_id]
-		var away: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, PI * 0.5 * float(quarter))
-		player.set_spawn(Vector3(center.x, 0.0, center.z) + away * STAND_DISTANCE_M, 0.0)
-		await _checker.physics_frame
-		await _checker.physics_frame
-		player.look_at_point(center)
-		await _checker.physics_frame
-		if main.tools.aimed_cat_id() == cat_id:
-			return true
-	return false
-
-
 ## surface_id の面の毛を、保存データと屋敷の毛の見た目の両方から取り除く
 static func _clear_surface(hair_field: Node3D, game_state: Node, surface_id: StringName) -> void:
 	var surfaces: Array[MansionLayout.SurfaceDef] = game_state.current_layout.surfaces
 	for index: int in range(surfaces.size()):
 		if surfaces[index].surface_id != surface_id:
 			continue
+		# 埋もれた毛を先に消し、描いている毛を消した時に描き足さないようにする
+		for group: int in range(HairFieldScript.HairColorGroup.size()):
+			HairFieldScript.remove_buried_hairs(
+				hair_field, index, group, hair_field.get_surface_remaining_count(index)
+			)
 		for hair_id: int in hair_field.find_hairs_near(
 			index, surfaces[index].center, INF, hair_field.get_surface_remaining_count(index)
 		):

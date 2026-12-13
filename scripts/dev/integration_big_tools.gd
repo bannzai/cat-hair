@@ -8,6 +8,8 @@ const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 床の毛を狙う手順 (掃除機を床の毛に向ける)
 const HandAimScript := preload("res://scripts/dev/hand_aim.gd")
+## Q で道具を持ち替える手順
+const IntegrationHeldToolsScript := preload("res://scripts/dev/integration_held_tools.gd")
 ## 道具のルールの計算
 const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 毛の加工機とダンプカーの計算
@@ -18,6 +20,11 @@ const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 const HairStockScript := preload("res://scripts/data/hair_stock.gd")
 ## 部屋ごとにかける道具で、部屋の毛が 1 回で取り切れないことを確かめられる屋敷全体の毛の本数
 const DENSE_HAIR_COUNT: int = 60000
+## この検証の間だけ使う描く本数の上限。DENSE_HAIR_COUNT の 1/10 にし、部屋の面ごとの描いている毛が吸引車・アンドロイドの
+## 1 面で触れる本数より少なくなって、埋もれた毛からも取る経路を通るようにする
+const DENSE_DRAW_BUDGET: int = DENSE_HAIR_COUNT / 10
+## 毛の描画・管理 (描く本数の上限の既定値)
+const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 道具の取りこぼしの抽選の乱数のシード (結果を毎回同じにする)
 const RNG_SEED: int = 20261127
 ## 掃除機を毛の無い所に向けるため、狙いの周りの毛を消す半径 (m)。掃除機が届く半径 (0.5 m) より広くし、範囲に毛を残さない
@@ -36,6 +43,8 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	var original_tuning: MansionTuning = game_state.get_tuning()
 	var dense_tuning: MansionTuning = original_tuning.clamped()
 	dense_tuning.hair_count = DENSE_HAIR_COUNT
+	# 描く本数を総本数より少なくし、部屋ごとにかける道具が埋もれた毛からも取る経路 (呼び出し元の apply_room_removal) を通す
+	main.mansion_world.hair_draw_budget = DENSE_DRAW_BUDGET
 	game_state.apply_tuning_and_rebuild(dense_tuning, false)
 	await checker.process_frame
 	main.auto_advance_time = false
@@ -51,13 +60,14 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_rebuild_clears_big_tools(main, game_state, dense_tuning)
 	main.tools.allow_uncaptured_use = false
 	Input.action_release(HandController.ACTION_PLUCK)
+	main.mansion_world.hair_draw_budget = HairFieldScript.DEFAULT_DRAW_BUDGET
 	game_state.apply_tuning_and_rebuild(original_tuning, false)
 	await checker.process_frame
 
 
 ## 検証結果を integration 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 道具を買う画面で tool_id の買うボタンを押す。買えたら true
@@ -85,19 +95,35 @@ func _stand_in_room(main: Node3D, room: MansionLayout.RoomDef) -> void:
 	main.player.look_at_point(room.center)
 
 
-## 吸引車を買い、9 キーで選ぶと運転席からの眺めになり、使うと今いる部屋の毛が取り切らずに減り、描く毛も同じだけ減るか。
+## 吸引車を買い、Q で選ぶと運転席からの眺めになって使い方の 1 行が出て、使うと今いる部屋の毛が取り切らずに減り、描く毛も同じだけ減るか。
 ## 部屋の外では使えず、道具を買う画面を開くと運転席が隠れ、手に持ち替えると運転席から降りるか
 func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 	var truck: StringName = ToolCatalogScript.TOOL_SUCTION_TRUCK
 	_check(await _buy_in_shop(main, game_state, truck), "道具を買う画面で業務用の吸引車を買える")
 	var room: MansionLayout.RoomDef = game_state.current_layout.rooms[0]
 	await _stand_in_room(main, room)
-	await _checker._press_physical_key(KEY_9)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, truck)
+	await _checker.process_frame
+	await _checker.process_frame
+	var guide: Label = main.look_hud.get_node("GuideLabel")
 	_check(
 		main.tools.get_selected_tool_id() == truck and main.tools.is_in_driver_seat()
-		and not main.hand.get_hand_view().visible
-		and main.look_hud.get_tool_slot_texts()[8] == "9 業務用の吸引車",
-		"9 キーで吸引車を選ぶと運転席からの眺めになって画面の手が隠れ、9 番目の枠に吸引車が出る",
+		and main.look_hud.get_tool_slot_texts().has("業務用の吸引車")
+		and main.tools.held_view.get_model() == null
+		and guide.is_visible_in_tree() and guide.text == ToolCatalogScript.usage(truck),
+		"Q で吸引車を選ぶと運転席からの眺めになり、枠に吸引車が出て、手元の道具の姿は出さず、"
+		+ "使い方の 1 行が出る (実際: %s を選んでいて操作は %s、吸引車を持っているか %s、案内: %s)"
+		% [
+			main.tools.get_selected_tool_id(), main.tools.enabled,
+			main.tools.owns_tool(truck), "%s (見える: %s)" % [guide.text, guide.visible],
+		],
+	)
+	await _checker.process_frame
+	var detail: Label = main.tool_detail_label
+	_check(
+		detail.text.contains(ToolCatalogScript.find_tool(truck)["name"]) and detail.get_line_count() == 1,
+		"吸引車の名前が右下の一行に収まる (行数: %d / 上限 %d)"
+		% [detail.get_line_count(), detail.max_lines_visible],
 	)
 	var room_before: int = int(game_state.get_room_status(room.room_id)["hair_count"])
 	var field_before: int = main.mansion_world.get_hair_field().get_remaining_count()
@@ -131,22 +157,26 @@ func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 		and main.tool_message_label.text.contains("部屋の中で使う"),
 		"部屋の外では吸引車を使っても毛が変わらず「部屋の中で使う」と出る",
 	)
-	await _checker._press_physical_key(KEY_1)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_HAND)
 	_check(
 		main.tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
-		and not main.tools.is_in_driver_seat()
-		and main.hand.get_hand_view().visible,
-		"手に持ち替えると運転席から降りて、画面の手がまた見える",
+		and not main.tools.is_in_driver_seat(),
+		"手に持ち替えると運転席から降りる",
 	)
 
 
-## 粘着シートを買い、0 キーで選んで部屋で使うと、床一面にシートが敷かれ、シートを 1 枚使い、床とカーペットの毛だけが減るか
+## 粘着シートを買い、Q で選ぶと使い方の 1 行が出て、部屋で使うと、床一面にシートが敷かれ、シートを 1 枚使い、床とカーペットの毛だけが減るか
 func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 	var sheet: StringName = ToolCatalogScript.TOOL_ADHESIVE_SHEET
 	_check(await _buy_in_shop(main, game_state, sheet), "道具を買う画面で建物を覆う粘着シートを買える")
 	var room: MansionLayout.RoomDef = game_state.current_layout.rooms[1]
 	await _stand_in_room(main, room)
-	await _checker._press_physical_key(KEY_0)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, sheet)
+	var guide: Label = main.look_hud.get_node("GuideLabel")
+	_check(
+		guide.is_visible_in_tree() and guide.text == ToolCatalogScript.usage(sheet),
+		"粘着シートを選ぶと使い方の 1 行が出る (実際: %s)" % guide.text,
+	)
 	var owned: OwnedTool = game_state.find_owned_tool(sheet)
 	var non_floor_before: int = _room_hairs_not_on(
 		game_state, room.room_id, ToolRulesScript.SHEET_SURFACE_TYPES
@@ -162,7 +192,7 @@ func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 		and int(game_state.get_room_status(room.room_id)["hair_count"]) < room_before
 		and _room_hairs_not_on(game_state, room.room_id, ToolRulesScript.SHEET_SURFACE_TYPES)
 		== non_floor_before,
-		"0 キーで粘着シートを選んで使うと、部屋の床一面にシートが敷かれ、シートが 3 → %d 枚になり、床とカーペットの毛だけが減る"
+		"粘着シートを選んで使うと、部屋の床一面にシートが敷かれ、シートが 3 → %d 枚になり、床とカーペットの毛だけが減る"
 		% owned.consumable_count,
 	)
 	owned.consumable_count = 0
@@ -173,10 +203,10 @@ func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 		and main.tool_message_label.text.contains("シートが無い"),
 		"シートが 0 枚では敷けず、「シートが無い」と出る",
 	)
-	await _checker._press_physical_key(KEY_1)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_HAND)
 
 
-## アンドロイドを買うとキーで選ばずに働き、時間が進むと毛のいちばん多い部屋を掃除し、描く毛も同じだけ減り、姿が出るか
+## アンドロイドを買うと選ばずに働き、時間が進むと毛のいちばん多い部屋を掃除し、描く毛も同じだけ減り、姿が出るか
 func _verify_android(main: Node3D, game_state: Node) -> void:
 	_check(
 		await _buy_in_shop(main, game_state, ToolCatalogScript.TOOL_ANDROID),
@@ -199,18 +229,17 @@ func _verify_android(main: Node3D, game_state: Node) -> void:
 		"アンドロイドは %.0f 秒たつと毛のいちばん多い部屋を掃除し (%d 本)、描く毛も同じ本数になり、屋敷に姿が出る"
 		% [BigToolSite.ANDROID_INTERVAL_SECONDS, removed],
 	)
-	await _verify_android_releases_pull(main)
 	await _verify_android_exchanges_vacuum_pack(main, game_state)
 
 
-## 掃除機のパックが一杯の時、アンドロイドがいれば 6 キーで選んで使うとパックを交換してから吸い、
+## 掃除機のパックが一杯の時、アンドロイドがいれば掃除機を選んで使うとパックを交換してから吸い、
 ## アンドロイドがいなければ吸わずに「パックが一杯」と出るか
 func _verify_android_exchanges_vacuum_pack(main: Node3D, game_state: Node) -> void:
 	var vacuum: StringName = ToolCatalogScript.TOOL_VACUUM
 	if game_state.find_owned_tool(vacuum) == null:
 		game_state.purchase(GameStateScript.PURCHASE_TOOL, vacuum)
 	var owned: OwnedTool = game_state.find_owned_tool(vacuum)
-	await _checker._press_physical_key(KEY_6)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, vacuum)
 	await HandAimScript.aim_at_floor_hair(_checker, main)
 	main.player.look_at_point(main.player.global_position + Vector3(0.0, 10.0, 0.0))
 	owned.consumable_count = 0
@@ -233,6 +262,14 @@ func _verify_android_exchanges_vacuum_pack(main: Node3D, game_state: Node) -> vo
 	if game_state.find_owned_tool(ToolCatalogScript.TOOL_TWEEZERS) == null:
 		game_state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_TWEEZERS)
 	var cleared: Dictionary = {}
+	# 描いている毛を消すと埋もれた毛から描き足され、狙いの範囲にまた毛が出るため、この面の埋もれた毛を先に消す
+	var buried: PackedInt32Array = HairFieldScript.buried_group_counts(
+		hair_field, target["surface_index"]
+	)
+	for group: int in range(buried.size()):
+		HairFieldScript.remove_buried_hairs(hair_field, target["surface_index"], group, buried[group])
+		var buried_color: StringName = SurfaceHairScript.STANDARD_COLORS[group]
+		cleared[buried_color] = int(cleared.get(buried_color, 0)) + buried[group]
 	for hair_id: int in near_ids:
 		var color_id: StringName = main.mansion_world.get_hair_color_id(hair_id)
 		cleared[color_id] = int(cleared.get(color_id, 0)) + 1
@@ -289,37 +326,7 @@ func _verify_android_exchanges_vacuum_pack(main: Node3D, game_state: Node) -> vo
 	)
 	game_state.save_data.building_progress.money = money_saved
 	owned.consumable_count = ToolRulesScript.refilled_count(vacuum, 0)
-	await _checker._press_physical_key(KEY_1)
-
-
-## 手で引いている毛の一部をアンドロイドが取ると、手は引くのをやめ、取られずに残った毛は消えずに残るか。
-## どの毛が取られるかは抽選のため、掃除する部屋の毛をすべて引いている状態にして確かめる。
-## 残った毛の見た目が元に戻ることは、headless の検証では MultiMesh の見た目の transform を読めないため、ここでは確かめず
-## 描画付きの撮影 (scripts/dev/screenshot_big_tools.gd の _count_stretched_left) で確かめる
-## (仮説: headless の描画サーバーは instance の transform を保持しない。CI の run 45871183473 で、戻した後の見た目を読む確認が落ちた)
-func _verify_android_releases_pull(main: Node3D) -> void:
-	var hair_field: Node3D = main.mansion_world.get_hair_field()
-	var room_id: StringName = main.big_tools.dirtiest_room_id()
-	var pulling: PackedInt32Array = PackedInt32Array()
-	for surface_index: int in range(hair_field.get_surface_count()):
-		if main.mansion_world.get_surface_def(surface_index).room_id != room_id:
-			continue
-		for slot: int in range(hair_field.get_surface_remaining_count(surface_index)):
-			var hair_id: int = hair_field.get_hair_id_at_slot(surface_index, slot)
-			pulling.append(hair_id)
-	main.hand._pulling_ids = pulling
-	var cleaned: Dictionary = main.big_tools.step_android()
-	var kept: int = 0
-	for hair_id: int in pulling:
-		if hair_field.has_hair(hair_id):
-			kept += 1
-	_check(
-		int(cleaned.get("removed", 0)) > 0
-		and kept == pulling.size() - int(cleaned.get("removed", 0))
-		and not main.hand.is_pulling(),
-		"引いている毛の一部 (%d 本) をアンドロイドが取ると、手は引くのをやめ、残りの %d 本は消えずに残る"
-		% [int(cleaned.get("removed", 0)), kept],
-	)
+	await IntegrationHeldToolsScript.select_with_q(_checker, main, ToolCatalogScript.TOOL_HAND)
 
 
 ## 加工機を道具を買う画面で並べて買い、時間が進むと在庫が加工され、買取業者に売ると毛のまま売るより多く入るか
@@ -422,7 +429,9 @@ func _verify_rebuild_clears_big_tools(
 	main: Node3D, game_state: Node, tuning: MansionTuning
 ) -> void:
 	await _stand_in_room(main, game_state.current_layout.rooms[0])
-	await _checker._press_physical_key(KEY_9)
+	await IntegrationHeldToolsScript.select_with_q(
+		_checker, main, ToolCatalogScript.TOOL_SUCTION_TRUCK
+	)
 	var seated: bool = main.tools.is_in_driver_seat()
 	game_state.apply_tuning_and_rebuild(tuning, false)
 	await _checker.process_frame

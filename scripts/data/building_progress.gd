@@ -41,6 +41,14 @@ func total_remaining_hairs() -> int:
 	return total
 
 
+## 所持金に amount 円を足し、足したかを返す (開発者調整画面の所持金を足す操作が使う)。0 円以下は足さずに false
+func add_money(amount: int) -> bool:
+	if amount <= 0:
+		return false
+	money += amount
+	return true
+
+
 ## 指定した面 id の SurfaceHair を返す。見つからなければ null
 func find_surface_hair(surface_id: StringName) -> SurfaceHair:
 	for surface: SurfaceHair in surface_hairs:

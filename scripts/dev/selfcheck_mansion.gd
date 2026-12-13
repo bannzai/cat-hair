@@ -35,6 +35,8 @@ const SaveStorageScript := preload("res://scripts/state/save_storage.gd")
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 次の建物へ進む決まり (成績が 1 つある保存データの今いる建物の作り)
 const BuildingRulesScript := preload("res://scripts/building/building_rules.gd")
+## 屋敷の作りが変わった保存データの読み込みの検証
+const SelfcheckSaveMigration := preload("res://scripts/dev/selfcheck_save_migration.gd")
 
 ## selfcheck が使う一時セーブファイルパス
 const TEST_SAVE_PATH: String = "user://selfcheck_save_data.json"
@@ -63,8 +65,8 @@ static func run_all(checker: SceneTree) -> void:
 
 
 ## 検証結果を親の selfcheck へ委譲して記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 既定の調整値で屋敷を組み立てた時、すべての要素数が調整値と一致し表面種別が揃うか
@@ -78,9 +80,19 @@ func _check_mansion_builder_default() -> void:
 	_check(layout.found_item_spots.size() == tuning.found_item_count, "探し物の置き場所数が一致する")
 	_check(progress.found_items.size() == tuning.found_item_count, "初期進捗の探し物数が一致する")
 	_check(progress.total_remaining_hairs() == tuning.hair_count, "毛の総本数が調整値と一致する")
+	# 物ごとの主な面 (座面・天面・前身頃) と、部屋ごとの床の面がそろう。ほかの面 (四方の面と扉の開口の床) は
+	# selfcheck_hair_fall.gd が確かめる
+	var primary_faces: int = 0
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if layout.find_surface(MansionBuilderScript.object_surface_id(obj.object_id)) != null:
+			primary_faces += 1
+	var room_floors: int = 0
+	for room: MansionLayout.RoomDef in layout.rooms:
+		if layout.find_surface(StringName("%s_floor" % room.room_id)) != null:
+			room_floors += 1
 	_check(
-		layout.surfaces.size() == tuning.room_count + tuning.object_count,
-		"表面数が部屋数 + 物の数と一致する",
+		primary_faces == tuning.object_count and room_floors == tuning.room_count,
+		"物ごとの主な面と部屋ごとの床の面がある (主な面 %d・床 %d)" % [primary_faces, room_floors],
 	)
 	var found_types: Dictionary = {}
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
@@ -136,10 +148,9 @@ func _check_mansion_builder_default() -> void:
 			var sb_surface: MansionLayout.SurfaceDef = layout.find_surface(
 				StringName("%s_surface" % String(obj.object_id))
 			)
-			var expected_y: float = obj.size.y + MansionBuilderScript.SIDEBOARD_TOP_TRIM_HEIGHT_M
 			_check(
-				sb_surface != null and is_equal_approx(sb_surface.center.y, expected_y),
-				"サイドボード表面高さが TopTrim 上面に一致する",
+				sb_surface != null and is_equal_approx(sb_surface.center.y, obj.size.y),
+				"サイドボード表面高さが天板の上面 (モデルを合わせる箱の上端) に一致する",
 			)
 			sideboard_checked = true
 			break
@@ -182,6 +193,8 @@ func _check_mansion_builder_changes_and_large_scale() -> void:
 		max_layout.objects.size() == MansionTuningScript.MAX_OBJECT_COUNT,
 		"物の上限 200 個を組み立てられる",
 	)
+
+	preload("res://scripts/dev/selfcheck_entrance_furniture.gd").run(_checker, max_layout)
 
 	# 最小部屋幅 (4.0m) に 12 個配置し、家具外縁が壁内に収まり 9 個目以降が 1 周目と重ならないことを検証
 	var dense_tuning: MansionTuning = MansionTuningScript.new()
@@ -592,8 +605,8 @@ func _check_save_missing_corrupted_and_clamping() -> void:
 
 	var valid_dict: Dictionary = _create_rich_save_fixture().to_dict()
 
-	# 有効辞書で schema_version を 0 / 1.5 / 2 / 文字列 / 欠損に変更 (未対応・不正スキーマ判定を通す)
-	for bad_version: Variant in [0, 1.5, 2, "1"]:
+	# 未対応版、整数でない版、版の欠損を拒む。
+	for bad_version: Variant in [0, 1.5, SaveDataScript.SCHEMA_VERSION + 1, "1"]:
 		var bad_ver_dict: Dictionary = valid_dict.duplicate(true)
 		bad_ver_dict["schema_version"] = bad_version
 		_check(SaveDataScript.from_dict(bad_ver_dict) == null, "不正 schema_version で null")
@@ -817,46 +830,35 @@ func _check_game_state_override_reconcile_and_notifications() -> void:
 	)
 	state_consistent.free()
 
-	# 5. _reconcile_progress_with_layout: 面の件数過多 / 面 ID 不一致 / 探し物不一致 / 住人不一致
+	# 5. _reconcile_progress_with_layout: 面・探し物・住人の重複と不一致を、進行を保って直す
 	var extra_surface_save: SaveData = _create_rich_save_fixture()
 	var dup_surface: SurfaceHair = SurfaceHairScript.new()
 	dup_surface.surface_id = extra_surface_save.building_progress.surface_hairs[0].surface_id
 	extra_surface_save.building_progress.surface_hairs.append(dup_surface)
-	_assert_reconcile_resets("面 ID 重複あり", extra_surface_save)
+	_migrates("面 ID 重複あり", extra_surface_save)
 	var wrong_surface_id_save: SaveData = _create_rich_save_fixture()
 	wrong_surface_id_save.building_progress.surface_hairs[0].surface_id = &"unknown_surface"
-	_assert_reconcile_resets("面 ID 不一致", wrong_surface_id_save)
+	_migrates("面 ID 不一致", wrong_surface_id_save)
 	var extra_item_save: SaveData = _create_rich_save_fixture()
 	var dup_item: FoundItemProgress = FoundItemProgressScript.new()
 	dup_item.found_item_id = extra_item_save.building_progress.found_items[0].found_item_id
 	extra_item_save.building_progress.found_items.append(dup_item)
-	_assert_reconcile_resets("探し物 ID 重複あり", extra_item_save)
+	_migrates("探し物 ID 重複あり", extra_item_save)
 	var wrong_item_id_save: SaveData = _create_rich_save_fixture()
 	wrong_item_id_save.building_progress.found_items[0].found_item_id = &"unknown_item"
-	_assert_reconcile_resets("探し物 ID 不一致", wrong_item_id_save)
+	_migrates("探し物 ID 不一致", wrong_item_id_save)
 	var extra_resident_save: SaveData = _create_rich_save_fixture()
 	extra_resident_save.building_progress.resident_moods[&"resident_extra"] = 0.5
-	_assert_reconcile_resets("住人件数過多", extra_resident_save)
+	_migrates("住人件数過多", extra_resident_save)
 	var wrong_resident_save: SaveData = _create_rich_save_fixture()
 	wrong_resident_save.building_progress.resident_moods.erase(&"resident_hall")
 	wrong_resident_save.building_progress.resident_moods[&"resident_unknown"] = 0.5
-	_assert_reconcile_resets("住人キー不一致", wrong_resident_save)
+	_migrates("住人キー不一致", wrong_resident_save)
 
 
-## 不整合な保存データを読み込んだ時に進行が作り直され loaded_from_save=false になることを検証する
-func _assert_reconcile_resets(case_label: String, broken_save: SaveData) -> void:
-	broken_save.building_progress.money = 888
-	_check(
-		SaveStorageScript.save_to_path(broken_save, TEST_SAVE_PATH) == OK,
-		"不整合フィクスチャ (%s) の保存が成功する" % case_label,
-	)
-	var state_reconciled: Node = GameStateScript.new()
-	state_reconciled.initialize_from_storage(TEST_SAVE_PATH)
-	_check(
-		not state_reconciled.loaded_from_save and state_reconciled.get_money() == 0,
-		"レイアウト不整合 (%s) で進行を作り直し loaded_from_save=false にする" % case_label,
-	)
-	state_reconciled.free()
+## 不整合な保存データ broken_save を読み込むと、進行を保ったまま今の屋敷に合わせるか
+func _migrates(case_label: String, broken_save: SaveData) -> void:
+	SelfcheckSaveMigration.assert_reconcile_migrates(_checker, case_label, broken_save, TEST_SAVE_PATH)
 
 
 ## GameState / SaveStorage / MansionBuilder の null・エラー・未保存分岐を検証する

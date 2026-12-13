@@ -71,11 +71,10 @@ func get_hair_field() -> Node3D:
 ## 床とソファ座面の配置領域を、部屋の寸法定数から算出して HairField に登録する
 func _configure_hair_surfaces() -> void:
 	var floor_half_x: float = ROOM_SIZE_M * 0.5 - FLOOR_HAIR_MARGIN_M
-	var floor_back_z: float = -ROOM_SIZE_M * 0.5 + FLOOR_HAIR_MARGIN_M + WALL_THICKNESS_M
 	# 床: カメラから手前〜奥壁の手前まで視界に入る領域
 	hair_field.add_surface(
 		"floor",
-		Vector3(-floor_half_x, 0.0, floor_back_z),
+		Vector3(-floor_half_x, 0.0, -ROOM_SIZE_M * 0.5 + FLOOR_HAIR_MARGIN_M + WALL_THICKNESS_M),
 		Vector3(floor_half_x, 0.0, FLOOR_HAIR_FRONT_Z_M),
 		FLOOR_WEIGHT
 	)
@@ -121,7 +120,8 @@ func _build_room_geometry() -> void:
 		Vector3(half_room, wall_y, 0.0), wall_material
 	)
 
-	# 奥の壁の巾木 (奥壁の内側面に接するよう配置。こげ茶の木部 roughness 0.60)
+	# 奥の壁の巾木 (奥壁の内側面に接するよう配置。こげ茶の木部 roughness 0.60)。
+	# Z の +0.01 は、厚みのうち 1 cm を壁に埋めて裏面を壁の内側面と重ねないため (面が重なると描画がちらつく)
 	_add_box(
 		room, "Baseboard", Vector3(ROOM_SIZE_M, BASEBOARD_HEIGHT_M, BASEBOARD_DEPTH_M),
 		Vector3(0.0, BASEBOARD_HEIGHT_M * 0.5, -half_room + WALL_THICKNESS_M * 0.5 + 0.01),
@@ -129,18 +129,21 @@ func _build_room_geometry() -> void:
 	)
 
 	# ソファ本体 (座面・背もたれ・両肘掛けを SOFA_SEAT_* 定数基準で配置)
-	var seat_center_y: float = SOFA_SEAT_Y_M - SOFA_SEAT_HEIGHT_M * 0.5
 	_add_box(
 		room, "SofaSeat", Vector3(SOFA_SEAT_WIDTH_M, SOFA_SEAT_HEIGHT_M, SOFA_SEAT_DEPTH_M),
-		Vector3(0.0, seat_center_y, SOFA_SEAT_Z_M), sofa_material
+		Vector3(0.0, SOFA_SEAT_Y_M - SOFA_SEAT_HEIGHT_M * 0.5, SOFA_SEAT_Z_M), sofa_material
 	)
-	# 背もたれ (高さ 58 cm・厚み 20 cm、座面奥端に接して配置)
+	# 背もたれ (高さ 58 cm・厚み 20 cm、座面の奥端に 4 cm 重ねて配置)。
+	# Y の +0.22 は下端を座面の上面より 7 cm 下 (クッションの中) に入れ、上端を床から 95 cm にするため。
+	# Z の -0.06 は前面を座面の奥端より 4 cm 前に出し、座面との継ぎ目に隙間を見せないため
 	_add_box(
 		room, "SofaBack", Vector3(SOFA_SEAT_WIDTH_M, 0.58, 0.20),
 		Vector3(0.0, SOFA_SEAT_Y_M + 0.22, SOFA_SEAT_Z_M - SOFA_SEAT_DEPTH_M * 0.5 - 0.06),
 		sofa_material
 	)
-	# 両肘掛け (幅 20 cm・高さ 42 cm・奥行 90 cm、座面の左右外側に配置)
+	# 両肘掛け (幅 20 cm・高さ 42 cm・奥行 90 cm、座面の左右外側に配置)。
+	# Y の 0.41 は下端を座面の底 (床から 20 cm) に揃え、上端を座面より 18 cm 高くするため。
+	# Z の -0.06 は座面の中心から 6 cm 奥へずらし、前端を座面の前端より 1 cm 前に、後端を背もたれの背面より 3 cm 手前で止めるため
 	var arm_x: float = SOFA_SEAT_WIDTH_M * 0.5 + 0.10
 	_add_box(
 		room, "SofaArmLeft", Vector3(0.20, 0.42, 0.90),
@@ -151,7 +154,10 @@ func _build_room_geometry() -> void:
 		Vector3(arm_x, 0.41, SOFA_SEAT_Z_M - 0.06), sofa_material
 	)
 
-	# ソファの脚 4 本 (高さ 20 cm で座面底面 y=0.20 を床 y=0.0 で支える)
+	# ソファの脚 4 本 (高さ 20 cm で座面底面 y=0.20 を床 y=0.0 で支える)。
+	# X の +0.07 は幅 8 cm の脚を肘掛けの真下 (座面の端から 3〜11 cm 外) に置くため。
+	# 前脚の Z の -0.08 は前面を座面の前端から 4 cm 内に引き、正面から脚が目立ちすぎないようにするため。
+	# 後脚の Z の -0.04 は脚を背もたれの厚みの範囲 (座面の奥端から 0〜8 cm 奥) に入れ、肘掛けの後ろ寄りの真下に置くため
 	var leg_x: float = SOFA_SEAT_WIDTH_M * 0.5 + 0.07
 	var leg_front_z: float = SOFA_SEAT_Z_M + SOFA_SEAT_DEPTH_M * 0.5 - 0.08
 	var leg_back_z: float = SOFA_SEAT_Z_M - SOFA_SEAT_DEPTH_M * 0.5 - 0.04

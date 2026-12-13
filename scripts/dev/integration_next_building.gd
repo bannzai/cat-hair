@@ -165,6 +165,10 @@ func _verify_advance_from_shop(
 		button.disabled and button.text.contains(expected_count),
 		"1 人だけご機嫌の時は押せず、「%s」と出す (実際: %s)" % [expected_count, button.text],
 	)
+	_check(
+		main.tools.select_tool(ToolCatalogScript.TOOL_PACKING_TAPE),
+		"検証の前提: 買った道具を手に持てる",
+	)
 	progress.elapsed_seconds = PLAYED_SECONDS
 	progress.found_items[0].is_returned = true
 
@@ -205,7 +209,18 @@ func _verify_advance_from_shop(
 		and _levels_kept(game_state.save_data.hand_upgrade_levels, levels_before),
 		"お金と道具は置いていき、買った手の強化に返した探し物 1 つ分の 1 段を足して持ち越す",
 	)
-	main.close_tool_shop()
+	_check(
+		main.tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND,
+		"道具を手に持ったまま進んでも、次の建物では手に戻る (実際: %s)" % main.tools.get_selected_tool_id(),
+	)
+	var room: MansionLayout.RoomDef = main.get_current_room()
+	_check(
+		room != null
+		and main.notices.room_status_label.visible
+		and main.notices.room_status_label.text.contains(room.display_name),
+		"進んだ直後に、次の建物で今いる部屋の住人の様子を知らせる (実際: %s)"
+		% main.notices.room_status_label.text,
+	)
 	_verify_reload(game_state, next_tuning)
 
 

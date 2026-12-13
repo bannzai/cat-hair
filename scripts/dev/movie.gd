@@ -9,7 +9,7 @@ extends SceneTree
 ## AudioManager の準備・後始末を借りる検証の土台
 const HeadlessCheck := preload("res://scripts/dev/headless_check.gd")
 ## 録画するメインシーン
-const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const MAIN_SCENE: PackedScene = preload(HeadlessCheck.MAIN_SCENE_PATH)
 ## 音声管理ノード (AUDIO_RELEASE_TIME_SEC の単一の正と型解決用)
 const AudioManagerScript := preload("res://scripts/audio/audio_manager.gd")
 ## 音声解放待ちの切り上げフレーム数へ足す余裕 (AUDIO_RELEASE_TIME_SEC ちょうどの端数ズレ吸収用)

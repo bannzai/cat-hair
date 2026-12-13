@@ -7,9 +7,8 @@ extends Resource
 const MIN_HAIR_COUNT: int = 0
 ## PROJECT.md の「数百万本」を余裕をもって試せる上限 (1,000 万本)
 const MAX_HAIR_COUNT: int = 10000000
-## 既定 4 部屋で、部屋に入った直後に床・カーペット・家具の上が毛で埋まって見える本数。見た目の試作 (#19) の撮影と
-## 同じ本数で、issue #56 で 12,000・60,000・120,000・240,000 本を撮って比べ、60,000 本では床の地が目立った
-const DEFAULT_HAIR_COUNT: int = 120000
+## すべての毛を個別に置き、取った分だけ床の塊が小さくなる初期本数 (issue #97)。
+const DEFAULT_HAIR_COUNT: int = 99999
 
 ## 探し物を置かない境界テストを許す最小値
 const MIN_FOUND_ITEM_COUNT: int = 0

@@ -117,6 +117,16 @@ static func make_record(progress: BuildingProgress) -> BuildingRecord:
 	return record
 
 
+## 次の建物 next_building_id へ進んだ時の知らせの文 (進んだ先と、終えた建物の成績 record)
+static func advance_message(record: BuildingRecord, next_building_id: StringName) -> String:
+	return "%sへ進んだ\n%sの成績: かかった時間 %d 分 / 返した探し物 %d 個" % [
+		building_name(next_building_id),
+		building_name(record.building_id),
+		floori(record.clear_seconds / 60.0),
+		record.returned_found_item_count,
+	]
+
+
 ## 次の建物へ持ち越す手の強化の段 (強化の id -> 段) を返す。levels は今の段 (買った段) で、そのまま残す。
 ## そこへ住人に返した探し物の数 returned_count × HAND_LEVELS_PER_RETURNED_ITEM 段を、1 段ずつ段のいちばん低い
 ## 強化に足す (上限 ToolRules.MAX_HAND_UPGRADE_LEVEL の段には足さず、全部が上限なら足しきれない分は捨てる)。levels は変えない

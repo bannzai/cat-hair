@@ -1,14 +1,14 @@
 extends Node
 ## BGM と効果音の再生と設定管理を一元化する autoload ノード。
 ## どの場面・出来事でどの音を鳴らすかは AudioCatalog を正とし、
-## オン・オフの永続化とバス消音は AudioSettings に委譲する。
+## オン・オフと大きさの永続化とバスへの適用は AudioSettings に委譲する。
 
 ## 設定が変更された時に通知する
 signal settings_changed(bgm_enabled: bool, sfx_enabled: bool)
 
 ## 場面名・出来事名のカタログ
 const AudioCatalog := preload("res://scripts/audio/audio_catalog.gd")
-## オン・オフ設定の保存・適用クラス
+## オン・オフと大きさの設定の保存・適用クラス
 const AudioSettings := preload("res://scripts/audio/audio_settings.gd")
 ## project.godot の [autoload] に登録するノード名 (実行時取得の単一の正)
 const NODE_NAME: String = "AudioManager"
@@ -28,7 +28,7 @@ const AUDIO_RELEASE_TIME_SEC: float = 0.25
 ## 設定ファイルの保存先 (既定は端末ローカル。テストで _ready() 前に差し替えられる)
 var settings_path: String = AudioSettings.DEFAULT_PATH
 
-## 現在のオン・オフ設定
+## 現在のオン・オフと大きさの設定
 var _settings: RefCounted = AudioSettings.new()
 ## BGM 再生用プレイヤー
 var _bgm_player: AudioStreamPlayer = null
@@ -102,7 +102,7 @@ func _notification(what: int) -> void:
 func reload_settings(path: String = AudioSettings.DEFAULT_PATH) -> Error:
 	settings_path = path
 	var err: Error = _settings.load_from_path(settings_path)
-	AudioSettings.apply_to_audio_server(_settings.bgm_enabled, _settings.sfx_enabled)
+	_apply_settings()
 	settings_changed.emit(_settings.bgm_enabled, _settings.sfx_enabled)
 	return err
 
@@ -193,32 +193,66 @@ func load_stream(path: String) -> AudioStream:
 	return stream
 
 
-## BGM がオンか
-func is_bgm_enabled() -> bool:
-	return _settings.bgm_enabled
+## バス bus_name (AudioCatalog.BUS_BGM か BUS_SFX) の音がオンか。ほかのバス名は false
+func is_bus_enabled(bus_name: String) -> bool:
+	match bus_name:
+		AudioCatalog.BUS_BGM:
+			return _settings.bgm_enabled
+		AudioCatalog.BUS_SFX:
+			return _settings.sfx_enabled
+	return false
 
 
-## 効果音がオンか
-func is_sfx_enabled() -> bool:
-	return _settings.sfx_enabled
+## バス bus_name (AudioCatalog.BUS_BGM か BUS_SFX) の大きさ (AudioSettings.MIN_VOLUME〜MAX_VOLUME)。
+## ほかのバス名は AudioSettings.DEFAULT_VOLUME
+func get_bus_volume(bus_name: String) -> float:
+	match bus_name:
+		AudioCatalog.BUS_BGM:
+			return _settings.bgm_volume
+		AudioCatalog.BUS_SFX:
+			return _settings.sfx_volume
+	return AudioSettings.DEFAULT_VOLUME
 
 
-## BGM のオン・オフを切り替え、バスへ適用して端末へ保存する
-func set_bgm_enabled(enabled: bool) -> Error:
-	_settings.bgm_enabled = enabled
-	AudioSettings.apply_to_audio_server(_settings.bgm_enabled, _settings.sfx_enabled)
+## バス bus_name (AudioCatalog.BUS_BGM か BUS_SFX) のオン・オフを切り替え、バスへ適用して端末へ保存する。
+## ほかのバス名は何も変えず ERR_INVALID_PARAMETER を返す
+func set_bus_enabled(bus_name: String, enabled: bool) -> Error:
+	match bus_name:
+		AudioCatalog.BUS_BGM:
+			_settings.bgm_enabled = enabled
+		AudioCatalog.BUS_SFX:
+			_settings.sfx_enabled = enabled
+		_:
+			return ERR_INVALID_PARAMETER
+	return _apply_and_save()
+
+
+## バス bus_name (AudioCatalog.BUS_BGM か BUS_SFX) の大きさを変え (範囲外は範囲の端にする)、
+## バスへ適用して端末へ保存する。ほかのバス名は何も変えず ERR_INVALID_PARAMETER を返す
+func set_bus_volume(bus_name: String, volume: float) -> Error:
+	match bus_name:
+		AudioCatalog.BUS_BGM:
+			_settings.bgm_volume = AudioSettings.parse_volume(volume)
+		AudioCatalog.BUS_SFX:
+			_settings.sfx_volume = AudioSettings.parse_volume(volume)
+		_:
+			return ERR_INVALID_PARAMETER
+	return _apply_and_save()
+
+
+## 今の設定をバスへ適用し、端末へ保存して変更を通知する。保存に失敗してもバスへの適用は済ませる
+func _apply_and_save() -> Error:
+	_apply_settings()
 	var err: Error = _settings.save_to_path(settings_path)
 	settings_changed.emit(_settings.bgm_enabled, _settings.sfx_enabled)
 	return err
 
 
-## 効果音のオン・オフを切り替え、バスへ適用して端末へ保存する
-func set_sfx_enabled(enabled: bool) -> Error:
-	_settings.sfx_enabled = enabled
-	AudioSettings.apply_to_audio_server(_settings.bgm_enabled, _settings.sfx_enabled)
-	var err: Error = _settings.save_to_path(settings_path)
-	settings_changed.emit(_settings.bgm_enabled, _settings.sfx_enabled)
-	return err
+## 今のオン・オフと大きさを AudioServer のバスへ適用する
+func _apply_settings() -> void:
+	AudioSettings.apply_to_audio_server(
+		_settings.bgm_enabled, _settings.sfx_enabled, _settings.bgm_volume, _settings.sfx_volume
+	)
 
 
 ## 現在選択中の BGM 場面名を返す (停止中は空文字)

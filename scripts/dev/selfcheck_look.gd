@@ -15,6 +15,8 @@ const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd"
 const FirstPersonPlayerScript := preload("res://scripts/player/first_person_player.gd")
 ## 3D 屋敷構築ノードスクリプト
 const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
+## 手に持って使う道具の定義 (道具の id と並び)
+const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null
@@ -26,9 +28,10 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_room_predicates()
 	suite._check_prototype_environment()
-	suite._check_apply_to_first_room_only()
+	suite._check_apply_to_all_rooms()
 	suite._check_automation_props()
 	suite._check_apply_edges()
+	suite._check_window_view()
 	suite._check_textured_material()
 	suite._check_hud_samples()
 
@@ -76,7 +79,8 @@ func _check_prototype_environment() -> void:
 			prototype.ambient_light_energy, LookPrototypeRoomScript.PROTOTYPE_AMBIENT_ENERGY
 		)
 		and prototype.ssao_enabled
-		and prototype.tonemap_mode == Environment.TONE_MAPPER_ACES,
+		and prototype.tonemap_mode == Environment.TONE_MAPPER_ACES
+		and prototype.tonemap_white > prototype.tonemap_exposure,
 		"試作の環境は既定の環境の写しで、環境光を下げ、家具の陰と ACES の色調を持つ",
 	)
 	_check(
@@ -85,8 +89,8 @@ func _check_prototype_environment() -> void:
 	)
 
 
-## 最初の部屋だけに材質・影を重ね、作り直しても重ねた物が 1 組のままで、屋敷の毛を増やさないことを検証する
-func _check_apply_to_first_room_only() -> void:
+## 全部の部屋に材質・影・窓を重ね、作り直しても重ねた物が 1 組のままで、屋敷の毛を増やさないことを検証する
+func _check_apply_to_all_rooms() -> void:
 	var tuning: MansionTuning = MansionTuningScript.new()
 	tuning.room_count = 2
 	tuning.object_count = 6
@@ -96,51 +100,116 @@ func _check_apply_to_first_room_only() -> void:
 	world.rebuild(layout, MansionBuilderScript.build_initial_progress(layout, tuning))
 	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
 	var world_hairs_before: int = world.get_hair_field().get_remaining_count()
+	# 既製のモデル (Model) の下に、材質の表にある名前 (Base) のメッシュを置き、モデルの中を飛ばしているかを確かめる
+	var probe_in_model: MeshInstance3D = MeshInstance3D.new()
+	probe_in_model.name = "Base"
+	probe_in_model.mesh = BoxMesh.new()
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		var probe_parent: Node = world.get_node_or_null(
+			"ObjectsRoot/%s/Model" % String(obj.object_id)
+		)
+		if probe_parent != null:
+			probe_parent.add_child(probe_in_model)
+			break
 	look_room.apply(layout, world)
 	look_room.apply(layout, world)
+	_check(
+		probe_in_model.get_parent() != null,
+		"材質の検証のため、既製のモデルの下にメッシュを置けた",
+	)
+	_check(
+		probe_in_model.material_override == null,
+		"既製のモデル (Model) の下は、材質の表にある名前のメッシュでも試作の材質を上書きしない",
+	)
+	if probe_in_model.get_parent() == null:
+		probe_in_model.free()
+	# 写真の布の素材: 色と凹凸の写真を貼り、3 方向から投影し、写真の実寸 (カーペット 0.6 m・ニットとスーツ 0.27 m) で繰り返す
+	var photo_ok: bool = true
+	for pair: Array in [[&"carpet", 0.6], [&"knit", 0.27], [&"suit", 0.27]]:
+		var fabric: StandardMaterial3D = look_room.get_material_for_kind(pair[0]) as StandardMaterial3D
+		if (
+			fabric == null
+			or fabric.albedo_texture == null
+			or fabric.normal_texture == null
+			or not fabric.normal_enabled
+			or not fabric.uv1_triplanar
+			or not fabric.uv1_world_triplanar
+			or not fabric.uv1_scale.is_equal_approx(Vector3.ONE / float(pair[1]))
+		):
+			photo_ok = false
+	_check(photo_ok, "カーペット・ニット・スーツは、写真の布の素材を写真の実寸で 3 方向から貼る")
 
 	var first_room_id: StringName = layout.rooms[0].room_id
-	_check(
-		look_room.get_target_room_id() == first_room_id
-		and (
-			_floor_mesh(world, first_room_id).material_override
-			== look_room.get_material_for_kind(&"floor")
-		)
-		and (
-			_floor_mesh(world, layout.rooms[1].room_id).material_override
+	var floors_ok: bool = true
+	for room: MansionLayout.RoomDef in layout.rooms:
+		if (
+			_floor_mesh(world, room.room_id).material_override
 			!= look_room.get_material_for_kind(&"floor")
-		),
-		"試作の床の材質は最初の部屋の床だけに付き、2 部屋目の床は元の材質のまま",
+		):
+			floors_ok = false
+	_check(
+		look_room.get_robot_room_id() == first_room_id and floors_ok,
+		"試作の床の材質は全部の部屋の床に付く",
 	)
-	# 置いた物: 最初の部屋の物のメッシュには試作の材質が付き、2 部屋目の物のメッシュには付かない
+	# 置いた物: 基本の形で描く物 (カーペット・ニット・スーツ) のメッシュには試作の材質が付き、既製のモデル (Model) の中の
+	# メッシュはモデルの材質のまま
 	var prototype_materials: Array = []
 	for kind: StringName in LookPrototypeRoomScript.NODE_MATERIAL_KINDS.values():
 		prototype_materials.append(look_room.get_material_for_kind(kind))
-	var first_room_object_overridden: int = 0
-	var other_room_object_overridden: int = 0
+	var overridden_rooms: Dictionary = {}
+	var model_meshes: int = 0
+	var model_overridden: int = 0
 	for obj: MansionLayout.ObjectDef in layout.objects:
-		for mesh: MeshInstance3D in _meshes_under(
-			world.get_node("ObjectsRoot/%s" % String(obj.object_id))
-		):
+		var object_node: Node = world.get_node("ObjectsRoot/%s" % String(obj.object_id))
+		for mesh: MeshInstance3D in _meshes_under(object_node):
 			if prototype_materials.has(mesh.material_override):
-				if obj.room_id == first_room_id:
-					first_room_object_overridden += 1
-				else:
-					other_room_object_overridden += 1
+				overridden_rooms[obj.room_id] = true
+		var model: Node = object_node.get_node_or_null("Model")
+		if model != null:
+			for mesh: MeshInstance3D in _meshes_under(model):
+				model_meshes += 1
+				if mesh.material_override != null:
+					model_overridden += 1
+	# 試作の材質を付ける部品 (カーペット・ニット・スーツ) を持つ物がある部屋は、どの部屋も上書きされている
+	var expected_rooms: Dictionary = {}
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if [
+			MansionLayoutScript.OBJECT_CARPET,
+			MansionLayoutScript.OBJECT_KNIT_CHAIR,
+			MansionLayoutScript.OBJECT_SUIT_RACK,
+		].has(obj.object_kind):
+			expected_rooms[obj.room_id] = true
 	_check(
-		first_room_object_overridden > 0 and other_room_object_overridden == 0,
-		"試作の材質は最初の部屋に置いた物だけに付く (最初の部屋 %d / ほかの部屋 %d)"
-		% [first_room_object_overridden, other_room_object_overridden],
+		expected_rooms.size() >= 2
+		and overridden_rooms.keys().size() == expected_rooms.size()
+		and overridden_rooms.has_all(expected_rooms.keys())
+		and model_meshes > 0 and model_overridden == 0,
+		(
+			"試作の材質は、基本の形の物を置いた全部の部屋 (%d / %d 部屋) に付き、既製のモデルのメッシュ %d 個は"
+			+ "材質を上書きしない (上書き %d)"
+		) % [overridden_rooms.size(), expected_rooms.size(), model_meshes, model_overridden],
 	)
+	_check_added_parts()
 	_check(
 		look_room.get_material_for_kind(&"unknown_kind") == null,
 		"NODE_MATERIAL_KINDS に無い種類の材質は null を返す",
 	)
 	_check(
 		(world.get_node("LightsRoot/RoomLight_0") as OmniLight3D).shadow_enabled
-		and not (world.get_node("LightsRoot/RoomLight_1") as OmniLight3D).shadow_enabled,
-		"影は最初の部屋の灯りだけに付く",
+		and (world.get_node("LightsRoot/RoomLight_1") as OmniLight3D).shadow_enabled,
+		"影は全部の部屋の灯りに付く",
 	)
+	var windows_ok: bool = true
+	for room: MansionLayout.RoomDef in layout.rooms:
+		if (
+			not LookPrototypeRoomScript.window_wall_side(room).is_empty()
+			and (
+				look_room.get_window_node(room.room_id) == null
+				or look_room.get_daylight(room.room_id) == null
+			)
+		):
+			windows_ok = false
+	_check(windows_ok, "ドアの無い壁がある部屋には、どの部屋にも窓と窓の光が付く")
 
 	# 毛は屋敷 (MansionWorld) が描く物だけで、試作は毛を足しも消しもしない (手で毛を取る操作 #9 が数える毛と同じにするため)
 	_check(
@@ -156,7 +225,7 @@ func _check_apply_to_first_room_only() -> void:
 
 	look_room.apply(null, world)
 	_check(
-		look_room.get_target_room_id() == &"" and look_room.get_child_count() == 0,
+		look_room.get_robot_room_id() == &"" and look_room.get_child_count() == 0,
 		"レイアウトが無い時は何も重ねない",
 	)
 	look_room.free()
@@ -176,6 +245,12 @@ func _check_automation_props() -> void:
 	world.rebuild(layout, MansionBuilderScript.build_initial_progress(layout, tuning))
 	look_room.apply(layout, world)
 	var hair_field: Node3D = world.get_hair_field()
+	# 塊の位置に依存せず、走行区間の左右の境界を挟む根元を用意する。
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19
+	for x: float in [-2.75, -2.45, 1.2]:
+		preload("res://scripts/hair_field.gd").add_hair(
+			hair_field, 0, Vector3(x, 0, 0), 0.0, 0, rng)
 	# 消す前の全部の毛の ID と根元 (消すと同じ表面の毛の位置が入れ替わるため、ID で控える)
 	var origins: Dictionary = {}
 	for surface_index: int in range(hair_field.get_surface_count()):
@@ -265,6 +340,77 @@ func _check_automation_props() -> void:
 	world.free()
 
 
+## 窓ガラスは外の景色の絵 (空・木立・芝生) を部屋の内側へ向けて光らせ、空が白く飛ばず、空と木立の明暗の差が残ることを検証する
+func _check_window_view() -> void:
+	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
+	var tuning: MansionTuning = MansionTuningScript.new()
+	tuning.room_count = 1
+	tuning.object_count = 4
+	var layout: MansionLayout = MansionBuilderScript.build_layout(tuning)
+	# 西の壁にドアが無い部屋にして、窓を必ず付ける
+	layout.rooms[0].open_west = false
+	look_room.apply(layout, null)
+	var window: Node3D = look_room.get_window_node()
+	var glass: MeshInstance3D = (
+		window.get_node_or_null("Glass") as MeshInstance3D if window != null else null
+	)
+	var glass_material: StandardMaterial3D = (
+		glass.material_override as StandardMaterial3D if glass != null else null
+	)
+	_check(
+		glass_material != null
+		and glass_material.emission_enabled
+		and glass_material.emission_texture != null
+		and glass_material.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY
+		and glass_material.albedo_color == Color.BLACK
+		and glass.mesh is QuadMesh
+		and (glass.mesh as QuadMesh).size.is_equal_approx(LookPrototypeRoomScript.WINDOW_SIZE_M),
+		"窓ガラスは窓の大きさの板 1 枚に外の景色の絵を貼って光らせ、部屋の灯りを照り返さない",
+	)
+	# QuadMesh の表は局所の +Z。窓の局所の +Z は部屋の外のため、ガラスの表はその逆 (部屋の内側) を向く
+	if glass != null:
+		var glass_front: Vector3 = (window.basis * glass.basis).z
+		_check(
+			glass_front.dot(window.basis.z) < -0.99,
+			"窓ガラスの絵の表は部屋の内側を向く (%s)" % glass_front,
+		)
+	look_room.free()
+
+	if glass_material == null or glass_material.emission_texture == null:
+		return
+	var view: Image = LookPrototypeRoomScript.make_outdoor_image()
+	var gain: float = (
+		glass_material.emission_energy_multiplier * LookPrototypeRoomScript.PROTOTYPE_EXPOSURE
+	)
+	var brightest: float = 0.0
+	for y: int in range(view.get_height()):
+		for x: int in range(view.get_width()):
+			var linear: Color = view.get_pixel(x, y).srgb_to_linear()
+			brightest = maxf(brightest, maxf(linear.r, maxf(linear.g, linear.b)) * gain)
+	_check(
+		brightest > 0.0 and brightest < 1.0,
+		"窓の外の景色のいちばん明るい所も、光らせる強さと露出を掛けて 1 未満で、ACES の色調で白く飛ばない (%.2f)"
+		% brightest,
+	)
+	# 空は絵の上端の行、木立は地平 (上から 58%) のすぐ上の行、芝生は下端の行の明るさの平均で比べる
+	var sky: float = _row_luminance(view, 0)
+	var trees: float = _row_luminance(view, int(view.get_height() * 0.56))
+	var lawn: float = _row_luminance(view, view.get_height() - 1)
+	_check(
+		sky > trees * 3.0 and lawn > trees and sky > lawn,
+		"窓の外は空がいちばん明るく、木立がいちばん暗く、芝生はその間 (空 %.2f・木立 %.2f・芝生 %.2f)"
+		% [sky, trees, lawn],
+	)
+
+
+## 画像 image の y 行目の、線形の明るさの平均
+static func _row_luminance(image: Image, y: int) -> float:
+	var total: float = 0.0
+	for x: int in range(image.get_width()):
+		total += image.get_pixel(x, y).srgb_to_linear().get_luminance()
+	return total / float(image.get_width())
+
+
 ## 部屋の無いレイアウト・屋敷の無い時・プレイヤーの無い時・窓を付ける壁が無い時と 4 面の壁に付ける時の重ね方を検証する
 func _check_apply_edges() -> void:
 	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
@@ -337,7 +483,7 @@ func _check_apply_edges() -> void:
 
 	look_room.apply(layout, null)
 	_check(
-		look_room.get_target_room_id() == room.room_id and look_room.get_window_node() != null,
+		look_room.get_robot_room_id() == room.room_id and look_room.get_window_node() != null,
 		"屋敷 (MansionWorld) が無い時も、部屋の窓と光は重ねる",
 	)
 	_check(
@@ -355,7 +501,7 @@ func _check_apply_edges() -> void:
 
 	look_room.apply(MansionLayoutScript.new(), null)
 	_check(
-		look_room.get_target_room_id() == &"" and look_room.get_child_count() == 0,
+		look_room.get_robot_room_id() == &"" and look_room.get_child_count() == 0,
 		"部屋の無いレイアウトには何も重ねない",
 	)
 	look_room.free()
@@ -384,46 +530,91 @@ func _check_textured_material() -> void:
 	)
 
 
-## 画面の表示の見本の値 (所持金・道具の枠・案内) を検証する
+## 画面の表示 (所持金・道具の枠・案内) と、見た目の決まり (書体の太さ)・道具の絵を検証する
 func _check_hud_samples() -> void:
 	var look_hud: LookPrototypeHud = LookPrototypeHudScript.new()
 	look_hud.set_money_digits("1,280")
 	_check(
-		look_hud.get_money_text() == "所持金 1,280 円"
-		and look_hud.get_tool_slot_count() == LookPrototypeHudScript.SAMPLE_TOOL_NAMES.size()
-		and look_hud.get_guide_text() == LookPrototypeHudScript.SAMPLE_GUIDE_TEXT,
-		"画面の表示は所持金・道具の枠 %d 個・案内を出す" % look_hud.get_tool_slot_count(),
+		look_hud.get_money_text() == "所持金 1,280 円" and look_hud.get_tool_slot_count() == 0
+		and not (look_hud.get_node("GuideLabel") as Label).visible,
+		"画面に所持金が出て、道具を渡す前は道具の枠が無く、毛を狙う前は操作案内を隠す",
 	)
-	# 道具の枠は「手・ピンセット・ガムテープ・粘着ローラー」の順で、手を持っている印 (2 px の明るい線) は手の枠だけに付く
-	var names: Array = []
+	# 手と粘着ローラーを持ち、粘着ローラーを手に持っている。持っていないピンセットの枠は薄く出る
+	var hand: StringName = ToolCatalogScript.TOOL_HAND
+	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
+	var tweezers: StringName = ToolCatalogScript.TOOL_TWEEZERS
+	look_hud.set_tools([hand, tweezers, roller], [hand, roller], roller)
 	var marked: Array = []
-	for slot: Node in look_hud.get_node("ToolSlots").get_children():
-		names.append((slot.get_node("ToolName") as Label).text)
+	var dimmed: Array = []
+	var has_icon: Array = []
+	for slot: Node in look_hud.get_tool_slot_row().get_children():
 		var style: StyleBoxFlat = (slot as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
-		marked.append(
-			style.border_width_left == 2
-			and style.border_color == LookPrototypeHudScript.SELECTED_SLOT_BORDER_COLOR
-		)
+		marked.append(style.border_width_left == 2 and style.border_color == UiTheme.ACCENT_COLOR)
+		dimmed.append((slot.get_node("Layout") as Control).modulate.a < 1.0)
+		has_icon.append((slot.get_node("Layout/ToolIcon") as TextureRect).texture != null)
 	_check(
-		names == ["手", "ピンセット", "ガムテープ", "粘着ローラー"]
-		and marked == [true, false, false, false],
-		"道具の枠の名前 %s と、手を持っている印 %s" % [names, marked],
+		look_hud.get_tool_slot_texts() == ["手", "ピンセット", "粘着ローラー"]
+		and look_hud.get_selected_tool_slot_index() == 2
+		and marked == [false, false, true] and dimmed == [false, true, false]
+		and has_icon == [true, true, true],
+		"道具の枠は渡した道具を名前と絵で並べ (持ち替えは Q と道具のメニューで、番号のキーは無い)、手に持っている枠だけに強い色の 2 px の線、"
+		+ "持っていない枠だけを薄くする (文字: %s / 線: %s / 薄い: %s / 絵: %s)"
+		% [look_hud.get_tool_slot_texts(), marked, dimmed, has_icon],
 	)
-	# 本物の道具の並びを渡すと枠を作り直し、渡した位置の枠だけが手に持っている枠になる
-	var real_texts: Array[String] = ["1 手", "2 —", "3 —", "4 —", "5 粘着ローラー", "6 —", "7 —", "8 —"]
-	look_hud.set_tools(real_texts, 4)
+	var guide: Label = look_hud.get_node("GuideLabel")
+	var usage: String = ToolCatalogScript.usage(roller)
+	look_hud.set_interaction_guide(false, false, usage)
+	var usage_shown: bool = guide.visible and guide.text == usage
+	look_hud.set_interaction_guide(true, true, usage)
+	var talk_first: bool = guide.visible and guide.text == LookPrototypeHud.TALK_GUIDE_TEXT
+	look_hud.set_interaction_guide(true, false, "")
+	var pluck_shown: bool = guide.visible and guide.text == LookPrototypeHud.PLUCK_GUIDE_TEXT
+	look_hud.set_interaction_guide(false, false, "")
 	_check(
-		look_hud.get_tool_slot_texts() == real_texts
-		and look_hud.get_selected_tool_slot_index() == 4,
-		"set_tools で道具の枠が 8 つに作り直され、5 番目だけが手に持っている枠になる (実際: %s / %d)"
-		% [look_hud.get_tool_slot_texts(), look_hud.get_selected_tool_slot_index()],
+		usage_shown and talk_first and pluck_shown and not guide.visible,
+		"案内は、道具を持っている間は使い方の 1 行、買取業者に話しかけられる時はその案内を先に、手で毛を狙う時は"
+		+ "つまむ案内を出し、どれも無い時は隠す",
 	)
-	look_hud.set_tools(real_texts, -1)
+	look_hud.set_tools([hand], [hand], roller)
 	_check(
-		look_hud.get_selected_tool_slot_index() == -1 and look_hud.get_tool_slot_count() == 8,
-		"set_tools で選んでいる位置が範囲外なら、手に持っている枠は無い",
+		look_hud.get_selected_tool_slot_index() == -1 and look_hud.get_tool_slot_count() == 1,
+		"手に持っている道具が並びに無ければ、手に持っている枠は無い",
+	)
+	look_hud.set_selected_tool(roller, "粘着ローラー Lv1")
+	_check(
+		look_hud.get_tool_detail_label().text == "粘着ローラー Lv1"
+		and look_hud.get_selected_tool_icon().texture == ToolIcons.icon(roller),
+		"手に持っている道具の行に、その道具の絵と様子が出る",
 	)
 	look_hud.free()
+	_check_tool_icons_and_fonts()
+
+
+## どの道具にも別々の絵があり、UI の書体は同梱フォントの太さ (wght) を本文 500・見出し 700 に固定しているか
+func _check_tool_icons_and_fonts() -> void:
+	var missing: Array[StringName] = []
+	var seen: Dictionary = {}
+	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
+		var texture: Texture2D = ToolIcons.icon(tool_def["id"])
+		if texture == null or texture.get_width() != ToolIcons.RASTER_SIZE_PX:
+			missing.append(tool_def["id"])
+		seen[ToolIcons.SHAPES.get(tool_def["id"], "")] = true
+	_check(
+		missing.is_empty() and seen.size() == ToolCatalogScript.TOOLS.size(),
+		"道具 %d 種のどれにも %d px 四方の別々の絵がある (絵が無い: %s)"
+		% [ToolCatalogScript.TOOLS.size(), ToolIcons.RASTER_SIZE_PX, missing],
+	)
+	var wght: int = TextServerManager.get_primary_interface().name_to_tag("wght")
+	var theme: Theme = UiTheme.build_theme()
+	var body: FontVariation = theme.default_font as FontVariation
+	var strong: FontVariation = theme.get_font("font", "Button") as FontVariation
+	_check(
+		body != null and strong != null
+		and int(body.variation_opentype.get(wght, 0)) == 500
+		and int(strong.variation_opentype.get(wght, 0)) == 700,
+		"UI の既定の書体は太さ 500、押せる物の書体は太さ 700 (同梱フォントの既定の 100 の Thin では細く薄い) (実際: %s / %s)"
+		% [body.variation_opentype if body else null, strong.variation_opentype if strong else null],
+	)
 
 
 ## MansionWorld が作った部屋の床のメッシュ (衝突体の子) を返す
@@ -432,6 +623,60 @@ func _floor_mesh(world: MansionWorld, room_id: StringName) -> MeshInstance3D:
 		if child is MeshInstance3D:
 			return child
 	return null
+
+
+## 見た目を重ねた後、この PR で足した部品 (スーツのラックのハンガーの横棒・左右の袖、椅子に掛けたニットの垂れた端) が
+## あり、狙った材質が付き、袖がスーツの前身頃 (毛の面) の左右の外にあるか。物の種類は部屋と並びの番号で決まるため、
+## 6 種類が 1 つずつ並ぶ 1 部屋・物 6 個の屋敷で確かめる
+func _check_added_parts() -> void:
+	var tuning: MansionTuning = MansionTuningScript.new()
+	tuning.room_count = 1
+	tuning.object_count = MansionBuilderScript.OBJECT_PRESETS.size()
+	# 毛は部品の有無と材質に関わらないため、少ない本数にする
+	tuning.hair_count = 1000
+	var layout: MansionLayout = MansionBuilderScript.build_layout(tuning)
+	var world: MansionWorld = MansionWorldScript.new()
+	world.rebuild(layout, MansionBuilderScript.build_initial_progress(layout, tuning))
+	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
+	look_room.apply(layout, world)
+	var suit_ok: bool = false
+	var knit_ok: bool = false
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		var object_node: Node = world.get_node("ObjectsRoot/%s" % String(obj.object_id))
+		if obj.object_kind == MansionLayoutScript.OBJECT_SUIT_RACK:
+			var hanger: MeshInstance3D = object_node.get_node_or_null("Hanger") as MeshInstance3D
+			var sleeves: Array[MeshInstance3D] = []
+			for sleeve_name: String in ["SleeveLeft", "SleeveRight"]:
+				var sleeve: MeshInstance3D = object_node.get_node_or_null(sleeve_name) as MeshInstance3D
+				if sleeve != null:
+					sleeves.append(sleeve)
+			if hanger == null or sleeves.size() != 2:
+				continue
+			# 前身頃 (毛の面) の幅は MansionBuilder の面の決め方と同じ比率から求める
+			var jacket_half_width: float = (
+				MansionBuilderScript.SUIT_JACKET_SIZE_RATIO.x * obj.size.x * 0.5
+			)
+			suit_ok = hanger.material_override == look_room.get_material_for_kind(&"metal")
+			for sleeve: MeshInstance3D in sleeves:
+				if (
+					sleeve.material_override != look_room.get_material_for_kind(&"suit")
+					or absf(sleeve.position.x) - (sleeve.mesh as BoxMesh).size.x * 0.5
+					< jacket_half_width - 0.001
+				):
+					suit_ok = false
+		elif obj.object_kind == MansionLayoutScript.OBJECT_KNIT_CHAIR:
+			var drape: MeshInstance3D = object_node.get_node_or_null("KnitDrape") as MeshInstance3D
+			knit_ok = (
+				drape != null and drape.material_override == look_room.get_material_for_kind(&"knit")
+			)
+	_check(
+		suit_ok,
+		"スーツのラックにハンガーの横棒 (金属) と左右の袖 (スーツの生地) があり、袖は前身頃の左右の外にある",
+	)
+	_check(knit_ok, "椅子に掛けたニットに、座面の前に垂れた端 (ニットの素材) がある")
+	look_room.free()
+	world.free()
+
 
 
 ## node の下の MeshInstance3D をすべて返す
@@ -445,5 +690,5 @@ func _meshes_under(node: Node) -> Array[MeshInstance3D]:
 
 
 ## selfcheck の判定に結果を渡す
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)

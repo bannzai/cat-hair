@@ -7,9 +7,9 @@ extends "res://scripts/dev/headless_check.gd"
 ## 実行方法は AGENTS.md「検証方法」を参照。
 
 ## 動かして確かめるメインシーン
-const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const MAIN_SCENE: PackedScene = preload(MAIN_SCENE_PATH)
 ## 毛の描画の試作シーン
-const HAIR_PROTOTYPE_SCENE: PackedScene = preload("res://scenes/hair_prototype.tscn")
+const HAIR_PROTOTYPE_SCENE: PackedScene = preload(HAIR_PROTOTYPE_SCENE_PATH)
 ## メインシーンのノードパス定数参照用
 const MainScript := preload("res://scripts/main.gd")
 ## 音声カタログ
@@ -26,6 +26,8 @@ const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
 const FirstPersonPlayerScript := preload("res://scripts/player/first_person_player.gd")
 ## 見た目の試作 (部屋・手) の入力統合テスト
 const IntegrationLook := preload("res://scripts/dev/integration_look.gd")
+## 既定の毛の本数で始めた屋敷の入力統合テスト
+const IntegrationDefaultCount := preload("res://scripts/dev/integration_default_count.gd")
 ## 手で毛を取る操作の入力統合テスト
 const IntegrationHand := preload("res://scripts/dev/integration_hand.gd")
 ## 手に持って使う道具とお金の入力統合テスト
@@ -34,9 +36,10 @@ const IntegrationTools := preload("res://scripts/dev/integration_tools.gd")
 const IntegrationAutomation := preload("res://scripts/dev/integration_automation.gd")
 ## 大型の道具の入力統合テスト
 const IntegrationBigTools := preload("res://scripts/dev/integration_big_tools.gd")
-## 次の建物へ進む入力統合テスト
-const IntegrationNextBuilding := preload("res://scripts/dev/integration_next_building.gd")
+## 屋敷に入った後の BGM の入力統合テスト
+const IntegrationMansionBGM := preload("res://scripts/dev/integration_mansion_bgm.gd")
 
+const HairComparisonCheck := preload("res://scripts/dev/hair_comparison_check.gd")
 ## integration テスト専用のセーブパス
 const TEST_SAVE_PATH: String = "user://integration_save_data.json"
 ## 実プロセス OS 引数検証モードを指定するフラグ引数
@@ -77,6 +80,7 @@ func _run() -> void:
 	_check_stream_load_errors(audio_manager)
 	_check_sfx_pool_round_robin(audio_manager)
 	_check_settings_screen_toggles(audio_manager, audio_main, settings_path)
+	load("res://scripts/dev/integration_audio_volume.gd").verify(self, audio_main)
 	await _check_reload_persisted_settings(audio_manager, settings_path)
 	_check_focus_pause_resume(audio_manager)
 
@@ -95,14 +99,21 @@ func _run() -> void:
 
 	await _verify_title_and_blocked_inputs(main)
 	await _verify_enter_movement_and_look(main)
+	IntegrationMansionBGM.verify_mansion_bgm(self, audio_manager)
 	await IntegrationLook.verify_look_prototype_room(self, main, game_state)
+	await IntegrationDefaultCount.run_all(self, main, game_state)
 	await _verify_dev_panel_keys_and_rebuild(main, game_state)
+	var comparison_error: String = await HairComparisonCheck.run(
+		self, main, TEST_SAVE_PATH)
+	_check(comparison_error.is_empty(), "4 方式の毛の回収・保存・復元 " + comparison_error)
 	await IntegrationHand.run_all(self, main, game_state)
 	await IntegrationTools.run_all(self, main, game_state)
 	await IntegrationAutomation.run_all(self, main, game_state)
 	await IntegrationBigTools.run_all(self, main, game_state)
-	await IntegrationNextBuilding.run_all(self, main, game_state)
+	await load("res://scripts/dev/integration_next_building.gd").run_all(self, main, game_state)
 	await _verify_manual_save_and_close_request(game_state)
+	_check(await HairComparisonCheck.close_during_comparison(
+			self, main, TEST_SAVE_PATH), "比較中の終了で通常の未保存進行を保存する")
 
 	root.remove_child(main)
 	main.free()
@@ -352,7 +363,7 @@ func _check_settings_screen_toggles(
 	_check_button_sfx_played(audio_manager, count_before_bgm, "BGM トグル切替")
 	_check(AudioServer.is_bus_mute(bgm_bus_index), "設定画面で BGM を切ると BGM バスが消音になる")
 	_check(not AudioServer.is_bus_mute(sfx_bus_index), "BGM を切っても SFX バスは消音にならない")
-	_check(not audio_manager.is_bgm_enabled(), "AudioManager の BGM 設定がオフになる")
+	_check(not audio_manager.is_bus_enabled(AudioCatalog.BUS_BGM), "AudioManager の BGM 設定がオフになる")
 	var saved_after_bgm: RefCounted = AudioSettings.new()
 	_check(
 		saved_after_bgm.load_from_path(settings_path) == OK
@@ -410,8 +421,8 @@ func _check_settings_screen_toggles(
 	close_button.pressed.emit()
 	_check(not panel.visible, "閉じるボタンで設定画面が閉じる")
 	_check_button_sfx_played(audio_manager, count_before_close, "閉じるボタン押下")
-	audio_manager.set_bgm_enabled(false)
-	audio_manager.set_sfx_enabled(true)
+	audio_manager.set_bus_enabled(AudioCatalog.BUS_BGM, false)
+	audio_manager.set_bus_enabled(AudioCatalog.BUS_SFX, true)
 	settings_button.pressed.emit()
 	_check(
 		(not bgm_toggle.button_pressed) and sfx_toggle.button_pressed,
@@ -437,8 +448,8 @@ func _check_reload_persisted_settings(
 	boot_manager.settings_path = settings_path
 	root.add_child(boot_manager)
 	_check(
-		not boot_manager.is_bgm_enabled()
-		and not boot_manager.is_sfx_enabled()
+		not boot_manager.is_bus_enabled(AudioCatalog.BUS_BGM)
+		and not boot_manager.is_bus_enabled(AudioCatalog.BUS_SFX)
 		and AudioServer.is_bus_mute(bgm_bus_index)
 		and AudioServer.is_bus_mute(sfx_bus_index),
 		"起動時 (_ready) のみで保存済み設定 (false, false) と BGM・SFX バス消音が復元される"
@@ -788,15 +799,7 @@ func _verify_dev_panel_keys_and_rebuild(main: Node3D, game_state: Node) -> void:
 		"作り直し前の物ノード数が既定値と一致する",
 	)
 
-	# F3 キーで fps と 1 フレームの時間の表示が出て、もう一度押すと隠れる (歩く操作は止めない)
-	await _press_physical_key(KEY_F3)
-	_check(
-		main.perf_overlay.visible and main.perf_overlay.text.contains("fps")
-		and player.controls_enabled,
-		"F3 キー入力で fps と 1 フレームの時間の表示が出て、歩く操作は続けられる",
-	)
-	await _press_physical_key(KEY_F3)
-	_check(not main.perf_overlay.visible, "F3 キーの再入力で fps と 1 フレームの時間の表示が隠れる")
+	await IntegrationTools.verify_debug_hud(self, main)
 
 	# F1 キーで開く → F1 キーで閉じるトグル分岐を検証
 	await _press_physical_key(KEY_F1)

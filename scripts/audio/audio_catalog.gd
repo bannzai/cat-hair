@@ -21,6 +21,18 @@ const SFX_BUY_TOOL: String = "buy_tool"
 ## 効果音の出来事名: ボタン操作
 const SFX_BUTTON: String = "button"
 
+## テープがはがれる音
+const SFX_PEEL: String = "peel"
+
+## スポンジでこする音
+const SFX_SCRUB: String = "scrub"
+
+## 掃除機が吸い込む音
+const SFX_SUCTION: String = "suction"
+
+## ピンセットが閉じる音
+const SFX_PINCH: String = "pinch"
+
 ## BGM の場面名から音声リソースパスへの対応表
 const BGM_PATHS: Dictionary = {
 	BGM_TITLE: "res://assets/audio/bgm_title.ogg",
@@ -29,6 +41,10 @@ const BGM_PATHS: Dictionary = {
 
 ## 効果音の出来事名から音声リソースパスへの対応表
 const SFX_PATHS: Dictionary = {
+	SFX_PINCH: "res://assets/audio/sfx_pinch.ogg",
+	SFX_SUCTION: "res://assets/audio/sfx_suction.ogg",
+	SFX_SCRUB: "res://assets/audio/sfx_scrub.ogg",
+	SFX_PEEL: "res://assets/audio/sfx_peel.ogg",
 	SFX_PLUCK_HAIR: "res://assets/audio/sfx_pluck_hair.ogg",
 	SFX_EARN_MONEY: "res://assets/audio/sfx_earn_money.ogg",
 	SFX_BUY_TOOL: "res://assets/audio/sfx_buy_tool.ogg",

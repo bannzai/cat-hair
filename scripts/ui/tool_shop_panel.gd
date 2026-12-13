@@ -42,6 +42,10 @@ const PRODUCT_NAMES: Dictionary = {
 }
 ## 屋敷レイアウト型スクリプト (表面の種類の定数を使う)
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
+## 道具の札の左に出す道具の絵の 1 辺 (px)。札の 2 段 (名前と説明) の高さに収まる大きさ
+const TOOL_ICON_SIZE_PX: float = 40.0
+## 道具の説明の項目どうしの区切り (describe_tool が並べ、card_lines が札の 2 段に分ける)
+const DESCRIPTION_SEPARATOR: String = " / "
 ## 表面の種類の表示名
 const SURFACE_NAMES: Dictionary = {
 	MansionLayoutScript.SURFACE_FLOOR: "床",
@@ -53,7 +57,7 @@ const SURFACE_NAMES: Dictionary = {
 }
 ## 手の強化の表示名 (並び順が画面の並び)
 const HAND_UPGRADE_NAMES: Dictionary = {
-	HandRulesScript.UPGRADE_DEXTERITY: "手の強化: 指先の器用さ (引く時間が短くなる)",
+	HandRulesScript.UPGRADE_DEXTERITY: "手の強化: 指先の器用さ (狙える範囲が広がる)",
 	HandRulesScript.UPGRADE_GRAB_COUNT: "手の強化: 一度につまめる本数",
 }
 
@@ -67,8 +71,10 @@ var _haul_button: Button = null
 var _advance_button: Button = null
 ## 道具の行と手の強化を縦に送って見る枠 (道具の行が画面の高さに収まらないため)
 var _scroll: ScrollContainer = null
-## 道具ごとの説明の行 (tool_id -> Label)
+## 道具ごとの札の上の段の名前とレベル (tool_id -> Label)
 var _tool_labels: Dictionary = {}
+## 道具ごとの札の下の段の説明。できること・得意・不得意・消耗品 (tool_id -> Label)
+var _tool_detail_labels: Dictionary = {}
 ## 道具ごとの買う / レベルを上げるボタン (tool_id -> Button)
 var _tool_buttons: Dictionary = {}
 ## 消耗品を使う道具の買い足すボタン (tool_id -> Button)
@@ -120,7 +126,9 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 		# 並べて持てる道具 (加工機) は、上限まではもう 1 台買う操作にする
 		_owned_on_refresh[tool_id] = owned != null and not can_add
 		var button: Button = _tool_buttons[tool_id]
-		(_tool_labels[tool_id] as Label).text = describe_tool(tool_id, owned, owned_count)
+		var lines: PackedStringArray = card_lines(describe_tool(tool_id, owned, owned_count))
+		(_tool_labels[tool_id] as Label).text = lines[0]
+		(_tool_detail_labels[tool_id] as Label).text = lines[1]
 		if owned == null or can_add:
 			button.text = (
 				"買う (%d 円)" % int(tool_def["price"])
@@ -230,11 +238,33 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 		ToolCatalogScript.KIND_TRANSPORT:
 			parts.append("在庫を売り先へ運び出す")
 	if ToolRulesScript.removes_hair(tool_id):
-		parts.append(
-			"取りこぼし %d%%" % roundi(
-				100.0 * ToolRulesScript.miss_ratio(tool_id, owned.level if owned != null else 1, &"")
-			)
+		# 「取りこぼし」はかけた所に残った毛 (DIRECTION.md「用語」) の呼び方で、知らせが本数で出す。ここは 1 本ごとの
+		# 取り逃す割合なので別の言葉で書き、知らせと同じ語で別の数を出さない (issue #171)
+		# 割合は表面で変わるため、得意でも不得意でもない表面の割合を出し、得意・不得意な表面の割合を添える
+		var level: int = owned.level if owned != null else 1
+		var miss_text: String = "触れた毛の %d%% を取り逃す" % roundi(
+			100.0 * ToolRulesScript.miss_ratio(tool_id, level, &"")
 		)
+		var by_rating: PackedStringArray = PackedStringArray()
+		for rating: Array in [["good", "得意な表面"], ["bad", "不得意な表面"]]:
+			if not (tool_def[rating[0]] as Array).is_empty():
+				by_rating.append("%s %d%%" % [
+					rating[1],
+					roundi(
+						100.0 * ToolRulesScript.miss_ratio(tool_id, level, tool_def[rating[0]][0])
+					),
+				])
+		if not by_rating.is_empty():
+			miss_text += " (%s)" % "・".join(by_rating)
+		parts.append(miss_text)
+		if tool_def["kind"] == ToolCatalogScript.KIND_SWEEP:
+			var limit_text: String = "1 回に触れるのは %d 本まで"
+			match tool_id:
+				ToolCatalogScript.TOOL_LINT_ROLLER:
+					limit_text = "押した所と転がす 1 歩ごとに触れるのは %d 本まで"
+				ToolCatalogScript.TOOL_RUBBER_GLOVE:
+					limit_text = "押した所とこする 1 歩ごとに触れるのは %d 本まで"
+			parts.append(limit_text % int(tool_def["max_hairs"]))
 		if not (tool_def["good"] as Array).is_empty():
 			parts.append("得意: %s" % _surface_list(tool_def["good"]))
 		if not (tool_def["bad"] as Array).is_empty():
@@ -243,6 +273,27 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 		parts.append("点けると毛が見つけやすくなる")
 	elif tool_def["kind"] == ToolCatalogScript.KIND_CAT:
 		parts.append("猫をブラッシングして落ちる前の毛を取る")
+	_append_consumable(parts, tool_def, owned)
+	if bool(tool_def["damages_found_items"]):
+		parts.append("探し物を傷める")
+	return DESCRIPTION_SEPARATOR.join(parts)
+
+
+## 手元の表示には持ち替えと補充に必要な情報だけを残す。
+static func held_summary(tool_id: StringName, owned: OwnedTool) -> String:
+	var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
+	var parts := PackedStringArray([str(tool_def["name"])])
+	if owned != null and ToolRulesScript.removes_hair(tool_id):
+		parts.append("Lv %d" % owned.level)
+	_append_consumable(parts, tool_def, owned)
+	return "   ".join(parts)
+
+
+## 購入前の初期量と購入後の残量を同じ単位で表す。
+static func _append_consumable(
+	parts: PackedStringArray, tool_def: Dictionary, owned: OwnedTool
+) -> void:
+	var tool_id: StringName = tool_def["id"]
 	if ToolRulesScript.uses_consumable(tool_id):
 		var unit: String = ToolRulesScript.consumable_unit(tool_id)
 		parts.append(
@@ -254,9 +305,17 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 				else "買うと %d %s" % [int(tool_def["initial_consumables"]), unit],
 			]
 		)
-	if bool(tool_def["damages_found_items"]):
-		parts.append("探し物を傷める")
-	return " / ".join(parts)
+
+
+## 道具の説明 description (describe_tool の形) を、札の上の段 (名前と、レベル・台数・未購入の印) と下の段 (残り) に
+## 分けた 2 行。下の段は説明の区切りのまま並べる
+static func card_lines(description: String) -> PackedStringArray:
+	var parts: PackedStringArray = description.split(DESCRIPTION_SEPARATOR)
+	var heading_count: int = mini(2, parts.size())
+	return PackedStringArray([
+		"  ".join(parts.slice(0, heading_count)),
+		DESCRIPTION_SEPARATOR.join(parts.slice(heading_count)),
+	])
 
 
 ## 在庫の加工した物の個数を「 / 毛玉 N 個・フェルト N 枚…」の形で返す (加工した物が無ければ空)
@@ -315,25 +374,21 @@ func get_sell_button() -> Button:
 
 ## 道具を買う画面の部品を組み立てる
 func _build() -> void:
-	var background: StyleBoxFlat = StyleBoxFlat.new()
-	background.bg_color = Color(0.16, 0.12, 0.09, 0.96)
-	background.set_corner_radius_all(8)
-	background.set_content_margin_all(20.0)
-	add_theme_stylebox_override("panel", background)
+	add_theme_stylebox_override("panel", UiTheme.panel_style())
 	var layout: VBoxContainer = VBoxContainer.new()
 	layout.name = "Layout"
-	layout.add_theme_constant_override("separation", 6)
+	layout.add_theme_constant_override("separation", UiTheme.SPACE_S)
 	add_child(layout)
 
 	var title: Label = Label.new()
 	title.name = "Title"
 	title.text = "道具を買う"
-	title.add_theme_font_size_override("font_size", 26)
+	UiTheme.make_heading(title)
 	layout.add_child(title)
 
 	_money_label = Label.new()
 	_money_label.name = "Money"
-	_money_label.add_theme_font_size_override("font_size", 17)
+	_money_label.add_theme_font_override("font", UiTheme.strong_font())
 	layout.add_child(_money_label)
 
 	_sell_button = Button.new()
@@ -360,31 +415,52 @@ func _build() -> void:
 	var rows: VBoxContainer = VBoxContainer.new()
 	rows.name = "Rows"
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rows.add_theme_constant_override("separation", 6)
+	rows.add_theme_constant_override("separation", UiTheme.SPACE_S)
 	_scroll.add_child(rows)
 
 	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
 		var tool_id: StringName = tool_def["id"]
 		if tool_id == ToolCatalogScript.TOOL_HAND:
 			continue
+		# 道具 1 つを 1 枚の札にし、上の段に名前とレベル、下の段に説明を分けて、道具ごとの情報を区切って読ませる
+		var card: PanelContainer = PanelContainer.new()
+		card.name = "Card_%s" % String(tool_id)
+		card.add_theme_stylebox_override("panel", UiTheme.card_style())
+		rows.add_child(card)
 		var row: HBoxContainer = HBoxContainer.new()
 		row.name = "Row_%s" % String(tool_id)
-		rows.add_child(row)
+		row.add_theme_constant_override("separation", UiTheme.SPACE_M)
+		card.add_child(row)
+		var icon: TextureRect = ToolIcons.make_icon_rect(tool_id, TOOL_ICON_SIZE_PX)
+		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(icon)
+		var text_column: VBoxContainer = VBoxContainer.new()
+		text_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text_column.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		text_column.add_theme_constant_override("separation", 0)
+		row.add_child(text_column)
 		var label: Label = Label.new()
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_font_size_override("font_size", 14)
-		row.add_child(label)
+		label.name = "Name"
+		label.add_theme_font_override("font", UiTheme.strong_font())
+		text_column.add_child(label)
 		_tool_labels[tool_id] = label
+		var detail: Label = Label.new()
+		detail.name = "Detail"
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UiTheme.make_muted(detail)
+		text_column.add_child(detail)
+		_tool_detail_labels[tool_id] = detail
 		var button: Button = Button.new()
 		button.name = "ToolButton"
 		button.custom_minimum_size = Vector2(190.0, 0.0)
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		button.pressed.connect(_on_tool_button_pressed.bind(tool_id))
 		row.add_child(button)
 		_tool_buttons[tool_id] = button
 		if ToolRulesScript.uses_consumable(tool_id):
 			var refill: Button = Button.new()
 			refill.name = "RefillButton"
+			refill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			refill.pressed.connect(
 				func() -> void: purchase_requested.emit(GameStateScript.PURCHASE_CONSUMABLE, tool_id)
 			)

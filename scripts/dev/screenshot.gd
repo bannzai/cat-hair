@@ -6,8 +6,10 @@ extends SceneTree
 
 ## AudioManager / GameState 準備・後始末を借りる検証の土台
 const HeadlessCheck := preload("res://scripts/dev/headless_check.gd")
+## 床・布・買取業者に対する入力と撮影。
+const ScreenshotInteractions := preload("res://scripts/dev/screenshot_interactions.gd")
 ## 撮影するメインシーン
-const MAIN_SCENE: PackedScene = preload("res://scenes/main.tscn")
+const MAIN_SCENE: PackedScene = preload(HeadlessCheck.MAIN_SCENE_PATH)
 ## メインシーンのノードパス定数参照用
 const MainScript := preload("res://scripts/main.gd")
 ## 音声管理ノード (AUDIO_RELEASE_TIME_SEC の単一の正と型解決用)
@@ -20,20 +22,24 @@ const HandAim := preload("res://scripts/dev/hand_aim.gd")
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 猫・人物・形を自作した物の寄りの撮影
+const ScreenshotProps := preload("res://scripts/dev/screenshot_props.gd")
 ## 大型の道具の撮影
 const ScreenshotBigTools := preload("res://scripts/dev/screenshot_big_tools.gd")
+## 手に持つ道具ごとの、選んだ直後と使った直後の撮影
+const ScreenshotHeldTools := preload("res://scripts/dev/screenshot_held_tools.gd")
 ## 撮影で、見たい所との間に家具を挟まずに立つ所を選ぶ手順
 const ViewPointScript := preload("res://scripts/dev/view_point.gd")
 ## 掃除ロボットの部屋の探し方 (猫がいる部屋を引く)
 const RobotRulesScript := preload("res://scripts/automation/robot_rules.gd")
+## 撮影する猫の胴体の高さ
+const CatRulesScript := preload("res://scripts/automation/cat_rules.gd")
 ## 猫が今立ち止まっている所の添字
 const RouteClockScript := preload("res://scripts/automation/route_clock.gd")
 ## 道具をかけた跡を撮る時の取りこぼしの抽選の乱数のシード (撮る絵を毎回同じにする)
 const TOOL_TRACE_RNG_SEED: int = 20261126
 ## 道具をかけた跡を撮る所に要る、粘着ローラーの半径の中の毛の本数 (取りこぼした毛が跡の中に見える本数)
 const TOOL_TRACE_MIN_HAIRS: int = 6
-## 引いている途中を撮る時の進み具合 (毛が伸びて手が閉じかけた所)
-const PULL_SNAPSHOT_PROGRESS: float = 0.7
 ## 掃除ロボットが毛を取った跡を撮る前に時計を進める刻みの秒数 (掃除ロボットの位置に合わせて毛が消えるよう、
 ## 部屋の中の輪を 1 周する 9 秒より十分細かくする)
 const ROBOT_TRACE_STEP_SECONDS: float = 0.25
@@ -56,12 +62,11 @@ const SelfcheckNextBuildingScript := preload("res://scripts/dev/selfcheck_next_b
 
 ## screenshot 専用のセーブパス
 const TEST_SAVE_PATH: String = "user://screenshot_save_data.json"
-## 見た目の試作を撮る時の屋敷全体の毛の本数。既定の 4 部屋で 1 部屋 3 万本前後になり、量の多さが一目で分かる。
-## 屋敷は全部の毛を 1 本ずつ描くため (#9)、CI の lavapipe で 10 万本が 187 ms/frame (ADR 0002 の実測) を大きく
-## 超えない本数にした
-const LOOK_HAIR_COUNT: int = 120000
 ## 部屋に入った直後と自動化の絵で見下ろす角度 (rad)。床と家具の上の毛が画面の下半分を占める角度
 const LOOK_OVERVIEW_PITCH: float = -0.45
+## 2 部屋目以降を撮る時に、部屋の中心から立つ位置までの水平距離 (部屋の幅に対する比率)。部屋の端の近くに立ち、
+## 部屋の家具の大半が画面に入る距離
+const ROOM_VIEW_DISTANCE_RATIO: float = 0.4
 
 
 ## tree の準備が終わってから _run() を始める (シーンの追加は _initialize() の後でないとできない)
@@ -114,7 +119,7 @@ func _capture_scenes() -> bool:
 		_cleanup(main, game_state, created_state)
 		return false
 
-	# 屋敷の中の一人称プレイ画面・床の毛を引いている途中・抜いた直後・図鑑・開発者向け調整画面
+	# 屋敷の中の一人称プレイ画面・毛を取る前後・図鑑・開発者向け調整画面
 	var mansion_error: String = await _capture_mansion_scenes(main)
 	if not mansion_error.is_empty():
 		push_error("screenshot FAIL: " + mansion_error)
@@ -126,19 +131,26 @@ func _capture_scenes() -> bool:
 	var ok: bool = await _verify_windowed_mouse_capture(main)
 	if ok:
 		ok = await _capture_look_prototype(main, game_state)
+	if ok:
+		game_state.apply_tuning_and_rebuild(MansionTuningScript.new(), false)
+		ok = await preload("res://scripts/dev/screenshot_floor_piles.gd").capture(self, main, _capture)
+	if ok:
+		var error: String = await preload("res://scripts/dev/hair_comparison_check.gd").run(
+			self, main, TEST_SAVE_PATH, _capture)
+		ok = error.is_empty()
+		if not ok:
+			push_error("screenshot FAIL: " + error)
 	_cleanup(main, game_state, created_state)
 	return ok
 
 
-## 見た目の試作の部屋を、部屋に入った直後・毛をつまんで引いている途中・自動化が進んだ後の 3 つの状態で撮る。
-## 毛の本数を LOOK_HAIR_COUNT にして屋敷を作り直す (保存はしない)。撮れたら true
+## 見た目の試作の部屋を、部屋に入った直後・床の毛を取った直後・自動化が進んだ後の 3 つの状態で撮る。
+## 毛の本数を新しく始めた屋敷と同じ既定の本数 (MansionTuning の既定値) にして屋敷を作り直す (保存はしない)。撮れたら true
 func _capture_look_prototype(main: Node3D, game_state: Node) -> bool:
 	# マウスの検証が開いた開発者画面を閉じ、屋敷を歩いている時の画面にする
 	main.close_dev_panel()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	var tuning: MansionTuning = MansionTuningScript.new()
-	tuning.hair_count = LOOK_HAIR_COUNT
-	game_state.apply_tuning_and_rebuild(tuning, false)
+	game_state.apply_tuning_and_rebuild(MansionTuningScript.new(), false)
 	var layout: MansionLayout = game_state.current_layout
 	var player: FirstPersonPlayer = main.get_node("Player")
 	var look_room: LookPrototypeRoom = main.look_room
@@ -146,23 +158,15 @@ func _capture_look_prototype(main: Node3D, game_state: Node) -> bool:
 	player.set_spawn(layout.spawn_position, layout.spawn_yaw)
 	await physics_frame
 	set_pitch(player, LOOK_OVERVIEW_PITCH)
-	if not await _capture("tmp/screenshot-look-enter.png"):
+	if not await _capture("tmp/screenshot-look-enter.png") or not await _capture_other_rooms(main):
 		return false
 
-	# 手で毛を取る操作 (#9) の本物の引きで、試作の部屋の床の毛を引いている途中を撮る
-	var hand: HandController = main.hand
-	if await HandAim.aim_at_floor_hair(self, main) < 0 or not hand.begin_pull():
-		push_error("look prototype FAIL: 試作の部屋の床の毛をつまめない")
+	if await HandAim.aim_at_floor_hair(self, main) < 0 or not look_room.is_prototype_active():
+		push_error("look prototype FAIL: 試作の部屋の床の毛を狙えない")
 		return false
-	hand.advance_pull(hand.get_pull_duration() * PULL_SNAPSHOT_PROGRESS)
-	await process_frame
-	if not look_room.is_prototype_active():
-		push_error("look prototype FAIL: つまんだ毛が試作の部屋の外にある")
-		hand.cancel_pull()
+	if main.hand.pluck_at(main.hand.aim_target()) != 1:
 		return false
-	var pinch_ok: bool = await _capture_frozen(main, "tmp/screenshot-look-pinch.png")
-	hand.cancel_pull()
-	if not pinch_ok:
+	if not await _capture_frozen(main, "tmp/screenshot-look-picked.png"):
 		return false
 
 	player.set_spawn(layout.spawn_position, layout.spawn_yaw)
@@ -172,6 +176,31 @@ func _capture_look_prototype(main: Node3D, game_state: Node) -> bool:
 		push_error("look prototype FAIL: 掃除ロボットの帯で毛が 1 本も消えていない")
 		return false
 	return await _capture("tmp/screenshot-look-automation.png")
+
+
+## 2 部屋目以降を、部屋の端から中心を見下ろして tmp/screenshot-look-room-<番号>.png に撮る (見た目を全部の部屋に
+## 重ねたことを確かめる)。部屋の中で見た目の環境が切り替わらない時と、保存できない時は false
+func _capture_other_rooms(main: Node3D) -> bool:
+	var layout: MansionLayout = main.get_game_state().current_layout
+	var player: FirstPersonPlayer = main.get_node("Player")
+	for room_index: int in range(1, layout.rooms.size()):
+		var room: MansionLayout.RoomDef = layout.rooms[room_index]
+		player.set_spawn(
+			ViewPointScript.clear_spot(
+				layout, room, room.center, room.size.x * ROOM_VIEW_DISTANCE_RATIO, Vector3.BACK
+			),
+			0.0,
+		)
+		await physics_frame
+		player.look_at_point(room.center)
+		set_pitch(player, LOOK_OVERVIEW_PITCH)
+		await process_frame
+		if not main.look_room.is_prototype_active():
+			push_error("look FAIL: %d 部屋目の中で見た目の環境が切り替わらない" % (room_index + 1))
+			return false
+		if not await _capture("tmp/screenshot-look-room-%d.png" % (room_index + 1)):
+			return false
+	return true
 
 
 ## プレイヤーの見下ろす角度を pitch (rad) にする
@@ -255,17 +284,95 @@ func _capture_guide_toggle(main: Node3D) -> String:
 	return ""
 
 
-## 屋敷に入った一人称プレイ画面 (部屋・家具・布・毛・画面の手・照準・残り本数と在庫・遊び始めの操作の案内の HUD)、
-## 操作の案内の開閉、毛を引く場面、図鑑、開発者向け調整画面を順に撮る。撮れたら空文字、失敗したら理由を返す
+## まだ持っていない道具 (ゴム手袋とスポンジ) を選ぼうとした時の知らせを撮り、知らせを消して戻す。
+## 続けて、開発者向けの表示 (F3) の道具の枠を 2 つの見せ方 (持っている道具だけ / 持っていない枠も薄く並べる) で撮り比べ、
+## 道具の絵の一覧を撮る。撮れたら空文字、失敗したら理由を返す
+func _capture_tool_not_owned(main: Node3D) -> String:
+	if main.tools.select_tool(ToolCatalogScript.TOOL_RUBBER_GLOVE):
+		return "まだ買っていないゴム手袋とスポンジを選べてしまう"
+	var ok: bool = await _capture("tmp/screenshot-tool-not-owned.png")
+	# 知らせを出したまま、開発者向けの表示と操作の一覧を開いた画面でも、知らせが重ならないことを撮る
+	main.set_debug_hud_visible(true)
+	main.play_guide.set_controls_guide_open(true)
+	var owned_ok: bool = await _capture("tmp/screenshot-tool-slots-owned.png")
+	main.tool_message_label.text = ""
+	var owned_ids: Array[StringName] = [ToolCatalogScript.TOOL_HAND]
+	main.look_hud.set_tools(
+		ToolCatalogScript.selectable_tool_ids(), owned_ids, ToolCatalogScript.TOOL_HAND
+	)
+	var all_ok: bool = await _capture("tmp/screenshot-tool-slots-all.png")
+	main.set_debug_hud_visible(false)
+	main.play_guide.set_controls_guide_open(false)
+	main._refresh_hud()
+	var icons_ok: bool = await _capture_tool_icon_sheet(main)
+	if not (ok and owned_ok and all_ok and icons_ok):
+		return "持っていない道具を選んだ時の画面か道具の枠・絵の一覧を保存できない"
+	return ""
+
+
+## 道具 13 種の絵と名前を 1 枚に並べて撮る (道具を買う画面はスクロールで全部が写らないため)。撮れたら true
+func _capture_tool_icon_sheet(main: Node3D) -> bool:
+	var sheet: PanelContainer = PanelContainer.new()
+	sheet.add_theme_stylebox_override("panel", UiTheme.panel_style())
+	sheet.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	sheet.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	sheet.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", UiTheme.SPACE_XL)
+	grid.add_theme_constant_override("v_separation", UiTheme.SPACE_L)
+	sheet.add_child(grid)
+	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
+		var cell: VBoxContainer = VBoxContainer.new()
+		cell.custom_minimum_size = Vector2(150.0, 0.0)
+		var icon_rect: TextureRect = ToolIcons.make_icon_rect(tool_def["id"], 64.0)
+		cell.add_child(icon_rect)
+		var label: Label = Label.new()
+		label.text = str(tool_def["name"])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL)
+		cell.add_child(label)
+		grid.add_child(cell)
+	main.ui_root.add_child(sheet)
+	var ok: bool = await _capture("tmp/screenshot-tool-icons.png")
+	sheet.queue_free()
+	await process_frame
+	return ok
+
+
+## 歩行中の目線と真下まで見た時の床を撮る
+func _capture_player_views(main: Node3D) -> bool:
+	Input.action_press("move_forward")
+	await physics_frame
+	await physics_frame
+	var walking_ok: bool = await _capture("tmp/screenshot-walking.png")
+	Input.action_release("move_forward")
+	set_pitch(main.player, -FirstPersonPlayer.MAX_PITCH_RADIANS)
+	var down_ok: bool = await _capture("tmp/screenshot-looking-down.png")
+	set_pitch(main.player, FirstPersonPlayer.INITIAL_PITCH_RADIANS)
+	return walking_ok and down_ok
+
+
+## 屋敷に入った一人称プレイ画面 (部屋・家具・布・毛・照準・残り本数と在庫・遊び始めの操作の案内の HUD)、
+## 操作の案内の開閉、毛を取る場面、図鑑、開発者向け調整画面を順に撮る。撮れたら空文字、失敗したら理由を返す
 func _capture_mansion_scenes(main: Node3D) -> String:
 	main.enter_mansion()
 	if not await _capture("tmp/screenshot-mansion.png"):
 		return "屋敷の画面を保存できない"
-	var capture_error: String = await _capture_perf_overlay(main)
+	var capture_error: String = ""
+	if not await _capture_player_views(main):
+		capture_error = "歩行中または真下を見た画面を保存できない"
+	if capture_error.is_empty():
+		capture_error = await _capture_perf_overlay(main)
 	if capture_error.is_empty():
 		capture_error = await _capture_guide_toggle(main)
 	if capture_error.is_empty():
-		capture_error = await _capture_pluck(main)
+		capture_error = await _capture_tool_not_owned(main)
+	if capture_error.is_empty():
+		capture_error = await _capture_distant_hair(main)
+	if capture_error.is_empty():
+		if not await ScreenshotInteractions.capture(self, main, _capture_frozen):
+			capture_error = "毛を取る操作と買取業者の操作を保存できない"
 	if not capture_error.is_empty():
 		return capture_error
 	main.open_hair_book()
@@ -297,7 +404,7 @@ func _capture_perf_overlay(main: Node3D) -> String:
 		await process_frame
 	var ok: bool = await _capture("tmp/screenshot-perf-overlay.png")
 	print("screenshot perf overlay: %s" % main.perf_overlay.text)
-	main.perf_overlay.set_overlay_visible(false)
+	main.set_debug_hud_visible(false)
 	return "" if ok else "fps と 1 フレームの時間の表示を保存できない"
 
 
@@ -306,41 +413,86 @@ func _capture_tool_scenes(main: Node3D) -> String:
 	var tool_error: String = await _capture_tools(main)
 	if not tool_error.is_empty():
 		return tool_error
+	var held_error: String = await ScreenshotHeldTools.capture_all(self, main)
+	if not held_error.is_empty():
+		return held_error
 	var automation_error: String = await _capture_automation(main)
 	if not automation_error.is_empty():
 		return automation_error
+	var props_error: String = await ScreenshotProps.capture(main, _capture_frozen)
+	if not props_error.is_empty():
+		return props_error
 	return await ScreenshotBigTools.capture_all(self, main)
 
 
-## 床の毛を狙って引いている途中 (伸びた毛と閉じかけた手) と、抜いた直後 (「+1 本」) を撮る。
-## 引いている途中と「+1 本」が撮る間に進んだり消えたりしないよう、撮る間はメインシーンの処理を止める。
-## 撮れたら空文字、失敗したら理由を返す
-func _capture_pluck(main: Node3D) -> String:
+## 通常プレイと同じくマウスを捕捉して、同じ床の毛を届く位置と届かない位置から撮る。
+func _capture_distant_hair(main: Node3D) -> String:
+	var player: FirstPersonPlayer = main.player
+	var position_before: Vector3 = player.global_position
+	var yaw_before: float = player.rotation.y
+	var pitch_before: float = player.get_pitch()
+	var velocity_before: Vector3 = player.velocity
+	var mouse_before: Input.MouseMode = Input.get_mouse_mode()
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	await process_frame
+	var result: String = await _capture_hair_reach(main)
+	Input.set_mouse_mode(mouse_before)
+	player.set_spawn(position_before, yaw_before)
+	set_pitch(player, pitch_before)
+	player.velocity = velocity_before
+	return result
+
+
+## 撮影した各フレームで、実際のつまみ判定・照準・操作案内を照合する。
+func _capture_hair_reach(main: Node3D) -> String:
+	var id: int = await HandAim.aim_at_first_room_hair(self, main, MansionLayout.SURFACE_FLOOR)
+	if id < 0:
+		return "近くと遠くから狙う床の毛が見つからない"
+	var guide: Label = main.look_hud.get_node("GuideLabel")
 	var hand: HandController = main.hand
-	if await HandAim.aim_at_floor_hair(self, main) < 0:
-		return "床の毛を狙える位置が見つからない"
-	if not hand.begin_pull():
-		return "狙った床の毛をつまめない"
-	hand.advance_pull(hand.get_pull_duration() * PULL_SNAPSHOT_PROGRESS)
-	if not await _capture_frozen(main, "tmp/screenshot-pluck.png"):
-		return "引いている途中を保存できない"
-	if hand.advance_pull(hand.get_pull_duration()) < 1:
-		return "引き終えても毛が抜けない"
-	if not await _capture_frozen(main, "tmp/screenshot-plucked.png"):
-		return "抜いた直後を保存できない"
-	# 途中で離して抜けなかった時の理由の表示 (照準の下)。押す入力の代わりに、離した時と同じ知らせを出す
-	hand.pull_failed.emit(HandController.REASON_RELEASED)
-	var failed_ok: bool = await _capture_frozen(main, "tmp/screenshot-pluck-failed.png")
-	main.tool_message_label.text = ""
-	return "" if failed_ok else "抜けなかった理由の表示を保存できない"
+	if not await _capture("tmp/screenshot-reachable-hair.png"):
+		return "届く毛を狙った画面を保存できない"
+	if not (
+		hand.can_pluck() and main.crosshair.is_visible_in_tree() and guide.is_visible_in_tree()
+	):
+		return "届く毛を狙った画面に照準と操作案内が出ていない"
+	var target: Vector3 = main.mansion_world.get_hair_field().get_hair_transform(id).origin
+	var player: FirstPersonPlayer = main.player
+	for side: int in range(8):
+		var offset: Vector3 = Vector3.BACK.rotated(Vector3.UP, TAU * side / 8.0)
+		player.set_spawn(target + offset * (HandController.REACH_M + 0.1), 0.0)
+		await physics_frame
+		await physics_frame
+		player.look_at_point(target)
+		if hand.is_view_blocked(target) or not hand.aim_target().is_empty():
+			continue
+		return await _capture_out_of_reach(main, guide)
+	return "遠くの床の毛が見通せる撮影位置が見つからない"
 
 
-## 粘着ローラーを床の毛にかけた直後 (跡の円盤・取りこぼした毛・取りこぼしの割合・道具の並び・部屋のゲージ) と、
+## 手の届かない毛を押す前と押した後に撮り、どちらのフレームにも操作案内が出ていないことを確かめる。
+func _capture_out_of_reach(main: Node3D, guide: Label) -> String:
+	var hand: HandController = main.hand
+	if not await _capture("tmp/screenshot-distant-hair.png"):
+		return "届かない毛を狙った画面を保存できない"
+	if hand.can_pluck() or main.crosshair.is_visible_in_tree() or guide.is_visible_in_tree():
+		return "届かない毛を狙った画面に照準または操作案内が出ている"
+	await ScreenshotInteractions.tap(self, false)
+	if not await _capture("tmp/screenshot-distant-click.png"):
+		return "届かない毛を押した直後の画面を保存できない"
+	if hand.can_pluck() or not main.tool_message_label.text.is_empty():
+		return "届かない毛をつまんだか、届かない位置で押した後にメッセージが残った"
+	if main.crosshair.is_visible_in_tree() or guide.is_visible_in_tree():
+		return "届かない位置で押した後に照準または操作案内が出ている"
+	return ""
+
+
+## 粘着ローラーを床の毛にかけた直後 (跡の円盤・取りこぼした毛・取りこぼしの割合) と、
 ## 道具を買う画面を撮る。撮れたら空文字、失敗したら理由を返す
 func _capture_tools(main: Node3D) -> String:
 	var game_state: Node = main.get_game_state()
 	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
-	# 手に持つ 8 つの道具を全部持った時の右下の道具の枠の並びも同じ 1 枚で確かめる (大型の道具は後で撮る)。
+	# 手に持つ道具をそろえ、その中から粘着ローラーを選んで使う。
 	# 所持金は 7 つの道具の値段の合計に足りる額で、HUD に 5 桁の所持金が出る見え方も撮れる額にする
 	game_state.save_data.building_progress.money = 100000
 	for tool_def: Dictionary in ToolCatalogScript.hand_held_tools():
@@ -452,10 +604,26 @@ func _capture_automation(main: Node3D) -> String:
 	)
 	await physics_frame
 	main.player.look_at_point(cat.global_position)
-	return (
-		"" if await _capture_frozen(main, "tmp/screenshot-cat-room.png")
-		else "猫がいる部屋を保存できない"
-	)
+	if not await _capture_frozen(main, "tmp/screenshot-cat-room.png"):
+		return "猫がいる部屋を保存できない"
+	# 猫の目の高さに撮影用カメラを置き、足元の陰に隠れる尻尾の付け根も記録する。
+	var camera: Camera3D = Camera3D.new()
+	main.add_child(camera)
+	camera.make_current()
+	main.player.hide()
+	var center: Vector3 = cat.global_position + Vector3.UP * CatRulesScript.BODY_CENTER_HEIGHT_M
+	var views: Dictionary = {"side": Vector3.RIGHT, "front": Vector3.FORWARD, "back": Vector3.BACK}
+	var captured: bool = true
+	for view: String in views:
+		camera.global_position = center + cat.global_basis * views[view] * 0.85 + Vector3.UP * 0.22
+		camera.look_at(center)
+		if not await _capture_frozen(main, "tmp/screenshot-cat-%s.png" % view):
+			captured = false
+			break
+	camera.free()
+	main.player.show()
+	main.player.get_camera().make_current()
+	return "" if captured else "猫の向きを変えて撮影できない"
 
 
 ## メインシーンの処理を止めたまま現在の画面を path に保存する。保存できたら true

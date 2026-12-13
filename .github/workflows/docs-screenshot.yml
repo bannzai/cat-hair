@@ -1,12 +1,10 @@
 name: docs-screenshot
 
 # 紹介ページと法務ドキュメント (docs/) を、GitHub Pages と同じ Jekyll で組み立てて検査し、見た目を撮影する。
-# 開発マシンのブラウザを使わずに確かめるためのもの (AGENTS.md「検証方法」)。docs/ を変えた PR でだけ動く
+# 開発マシンのブラウザを使わずに確かめるためのもの (AGENTS.md「検証方法」)。PR ごとには動かさず、docs/ を変えた時に手で起動する
+# (gh workflow run docs-screenshot.yml --ref <ブランチ>。PR の待ち時間を減らすための owner の決定、issue #129)
 on:
-  pull_request:
-    paths:
-      - "docs/**"
-      - ".github/workflows/docs-screenshot.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read

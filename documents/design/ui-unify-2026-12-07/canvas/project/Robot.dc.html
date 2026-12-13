@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>掃除ロボットの画面</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&amp;display=swap">
+<style>
+body{margin:0;font-family:'Noto Sans JP',sans-serif}
+button{font:700 17px 'Noto Sans JP',sans-serif;color:#f2ede3;background:#332e29;border:1px solid rgba(255,255,255,0.12);border-radius:4px;padding:8px 16px;text-align:left}
+button:disabled{color:#857f78;background:#24211e;border-color:transparent}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; background: repeating-linear-gradient(90deg, #b9c2a6 0 22px, #cdd5ba 22px 44px); font-family: 'Noto Sans JP', sans-serif; color: #f2ede3">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
+<div style="position: absolute; left: 171px; top: 82px; width: 938px; box-sizing: border-box; padding: 24px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.12); background: rgba(26,23,20,0.96); display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 28px; font-weight: 700">掃除ロボットの回る順</h1>
+<div style="font-size: 17px; font-weight: 700">所持金: 88200 円 / 掃除ロボット: 2 台 (上限 4 台)</div>
+<div style="font-size: 15px; color: #c2baad">掃除ロボットは回る順の部屋に 20 秒ずつ留まり、床とカーペットの毛を 1 秒に 1 本取って在庫に入れる</div>
+<button style="text-align: center">掃除ロボットを買う (1500 円。今いる部屋から回る)</button>
+<button style="border: 2px solid #edad4d">1 台目: 玄関ホール → 居間 → (最初に戻る)</button>
+<button>2 台目: 玄関ホール → (最初に戻る)</button>
+<div style="font-size: 15px; color: #c2baad">選んだ台の回る順に部屋を足す (押した順に回る)</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button disabled>+ 玄関ホール</button><button disabled>+ 居間</button><button>+ 書斎</button><button>+ 食堂</button>
+</div>
+<div style="display: flex; gap: 8px"><button>最後の部屋を外す</button><button>順を空にして止める</button></div>
+<button style="text-align: center">閉じる (R)</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
