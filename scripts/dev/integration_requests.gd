@@ -23,8 +23,8 @@ const FEW_HAIR_COUNT: int = 6000
 ## 粘着ローラーの 1 回で毛が取れることを確かめる時の毛の本数。FEW_HAIR_COUNT では面の毛がまばらで、ローラーの範囲に 1 本も
 ## 入らない所があるため、10 倍にして範囲に何本も入るようにする
 const DENSE_HAIR_COUNT: int = FEW_HAIR_COUNT * 10
-## 床の毛を層の面にする時の、描く毛の本数の上限。DENSE_HAIR_COUNT の 1/10 にし、残りが埋もれた毛になって層ができるようにする
-const LAYER_DRAW_BUDGET: int = DENSE_HAIR_COUNT / 10
+## 床の毛を層の面にする時の、描く毛の本数の上限。DENSE_HAIR_COUNT の 1/10 (FEW_HAIR_COUNT) にし、残りが埋もれた毛になって層ができるようにする
+const LAYER_DRAW_BUDGET: int = FEW_HAIR_COUNT
 ## 取りこぼしのある道具を、1 本以上取れるまでかける回数の上限 (粘着ローラーは取りこぼすより取れることが多く、
 ## この回数続けて 1 本も取れないのは、狙う所に毛が無い時だけ)
 const SAME_USE_MAX_ATTEMPTS: int = 10

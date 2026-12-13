@@ -295,11 +295,12 @@ func _check_found_item_flow_in_game_state() -> void:
 	_set_surface_count(surface, initial)
 	state.requests.after_hairs_removed()
 	_check(item.condition == FoundItemProgress.Condition.FOUND, "猫がまた毛を落として面の毛が増えても、出てきた探し物は埋もれ直さない")
+	var owned_by_other_room: bool = true
+	for each: MansionLayout.FoundItemSpotDef in state.current_layout.found_item_spots:
+		if each.owner_room_id == each.room_id or String(each.owner_room_id).is_empty():
+			owned_by_other_room = false
 	_check(
-		state.current_layout.found_item_spots.all(
-			func(each: MansionLayout.FoundItemSpotDef) -> bool:
-				return each.owner_room_id != each.room_id and not each.owner_room_id.is_empty()
-		),
+		owned_by_other_room,
 		"探し物の持ち主は、埋まっている部屋と別の部屋の住人 (取ったその場で返し終わらない)",
 	)
 	_check(
@@ -482,12 +483,13 @@ func _check_runaway_cat() -> void:
 		"逃げ出す前の猫は抱えられない",
 	)
 	state.advance_time(RequestRulesScript.RUNAWAY_START_SECONDS)
+	var escape_count: int = 0
+	for event: Dictionary in events:
+		if event["kind"] == RequestStateScript.EVENT_CAT_ESCAPED:
+			escape_count += 1
 	_check(
 		state.requests.runaway_status() == &"escaped" and state.requests.is_cat_away(cat_id)
-		and events.filter(
-			func(event: Dictionary) -> bool:
-				return event["kind"] == RequestStateScript.EVENT_CAT_ESCAPED
-		).size() == 1,
+		and escape_count == 1,
 		"遊んだ時間が %.0f 秒になると猫が逃げ、知らせる" % RequestRulesScript.RUNAWAY_START_SECONDS,
 	)
 	# 面の毛の上限で落とせない状態を除くため、全部の面を空にしてから時計を進める
