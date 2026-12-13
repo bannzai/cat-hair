@@ -54,6 +54,8 @@ const SelfcheckTools := preload("res://scripts/dev/selfcheck_tools.gd")
 const SelfcheckAutomation := preload("res://scripts/dev/selfcheck_automation.gd")
 ## 大型の道具 (吸引車・粘着シート・アンドロイド・加工機・ダンプカー) と加工の検証スイート
 const SelfcheckBigTools := preload("res://scripts/dev/selfcheck_big_tools.gd")
+## 大型の道具の見た目 (運転席の計器・粘着シートの縁・アンドロイドの関節) の形の検証スイート
+const SelfcheckBigToolModels := preload("res://scripts/dev/selfcheck_big_tool_models.gd")
 ## 自動テストプレイの bot の方針の検証スイート
 const SelfcheckPlaytestBot := preload("res://scripts/dev/selfcheck_playtest_bot.gd")
 ## 人の形 (画面の手と腕・買取業者の体) の検証スイート
@@ -99,6 +101,7 @@ func _initialize() -> void:
 	SelfcheckTools.run_all(self)
 	SelfcheckAutomation.run_all(self)
 	SelfcheckBigTools.run_all(self)
+	SelfcheckBigToolModels.run_all(self)
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
 	SelfcheckHairFall.run_all(self)
@@ -388,6 +391,14 @@ func _check_hair_field_populate_and_remove() -> void:
 
 	# 10 本配置 (floor 7 本: ID 0..6, sofa 3 本: ID 7..9)
 	_check(field.populate(10, 12345) == 10 and field.get_remaining_count() == 10, "10 本配置できる")
+	var floor_mesh: MultiMeshInstance3D = field.get_node("HairSurface_floor") as MultiMeshInstance3D
+	var material: StandardMaterial3D = floor_mesh.material_override as StandardMaterial3D
+	_check(
+		material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+		and material.vertex_color_use_as_albedo and material.albedo_texture != null
+		and material.rim_enabled and material.rim < 0.5 and material.rim_tint > 0.6,
+		"屋敷の毛束は床に半透明で重ね、縁の光を弱めて毛色を残す",
+	)
 	# 配置した毛が Identity ではなく実座標と非透明色を持ち、全頂点が表面高さ以上に収まること
 	var hair_vertices: PackedVector3Array = (
 		HairLook.build_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
