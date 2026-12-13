@@ -125,8 +125,8 @@ func _verify_last_building_button(main: Node3D, game_state: Node) -> void:
 
 
 ## 検証結果を integration 本体へ記録する
-func _check(cond: bool, label: String) -> void:
-	_checker._check(cond, label)
+func _check(condition: bool, label: String) -> void:
+	_checker._check(condition, label)
 
 
 ## 道具を買う画面のボタンで進む: ご機嫌でない時は押せず、全員がご機嫌なら押せて、押すと次の建物で始まる
