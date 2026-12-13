@@ -433,6 +433,9 @@ func _build_window(window_root: Node3D) -> void:
 	# ガラスは外の景色 (空・木立・芝生) の絵だけを光らせ、部屋の灯りを照り返さない (albedo を黒にする)
 	var glass: StandardMaterial3D = make_material(Color.BLACK, 1.0)
 	glass.emission_enabled = true
+	# 既定の足し算 (EMISSION_OP_ADD) は emission の色に絵を足して白く飛ばすため、掛け算にして絵の色だけを光らせる
+	# (Godot 4.7.2 の scene/resources/material.cpp: ADD は (emission + 絵)・MULTIPLY は (emission * 絵))
+	glass.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	glass.emission = Color.WHITE
 	glass.emission_texture = _outdoor_texture
 	glass.emission_energy_multiplier = WINDOW_VIEW_ENERGY

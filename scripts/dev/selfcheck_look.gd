@@ -360,6 +360,7 @@ func _check_window_view() -> void:
 		glass_material != null
 		and glass_material.emission_enabled
 		and glass_material.emission_texture != null
+		and glass_material.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY
 		and glass_material.albedo_color == Color.BLACK
 		and glass.mesh is QuadMesh
 		and (glass.mesh as QuadMesh).size.is_equal_approx(LookPrototypeRoomScript.WINDOW_SIZE_M),
