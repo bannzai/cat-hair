@@ -33,9 +33,9 @@ const TRAIL_STRAND_HALF_WIDTH_M: float = 0.0008
 const TRAIL_CLUMP_RADIUS_M: float = 0.08
 ## 毛の跡の塊の高さ (m)。平たい円盤に見えず、床の毛から盛り上がって見える高さ
 const TRAIL_CLUMP_HEIGHT_M: float = 0.045
-## 毛の跡の塊の芯の、1 周の区切りの数と、中心から縁までの区切りの数。半径 8 cm の塊の輪郭が、見下ろす距離で角張って見えない数
+## 毛の跡の塊の芯の、1 周の区切りの数と、中心から縁までの区切りの数。塊の輪郭が、見下ろす距離で角張って見えない数
 const TRAIL_CORE_SEGMENTS: Vector2i = Vector2i(20, 6)
-## 毛の跡の毛の色 (逃げる猫の白い毛。床の白い毛より明るくして跡をたどれるようにする)
+## 毛の跡の毛の色 (逃げる猫の白い毛の、わずかに黄みのある白。1 に近づけると明かりの下で白く飛び、毛の 1 本ずつが見えなくなる)
 const TRAIL_COLOR: Color = Color(0.95, 0.94, 0.91)
 ## 毛の跡の塊の形を決める乱数の種。撮影で毎回同じ形にするための固定値 (値に意味は無く、作った日付)
 const TRAIL_SEED: int = 20261213
@@ -291,7 +291,7 @@ static func _add_trail_strand(tool: SurfaceTool, rng: RandomNumberGenerator) -> 
 	var angle: float = rng.randf() * TAU
 	# 平方根を取ると円の中に一様に散る
 	var from_center: float = sqrt(rng.randf()) * 0.9
-	# 回る角度 (rad) と、中心からの割合の変わり方。半径 8 cm の所で 3〜10 cm (猫の毛の長さ) になる範囲で、向きをそろえない
+	# 回る角度 (rad) と、中心からの割合の変わり方。塊の縁の近くで猫の毛の長さ (数 cm) になる範囲で、向きをそろえない
 	var swirl: float = rng.randf_range(0.4, 1.5) * (1.0 if rng.randf() < 0.5 else -1.0)
 	var drift: float = rng.randf_range(-0.35, 0.45)
 	var lift: float = rng.randf_range(0.002, 0.009)

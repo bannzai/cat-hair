@@ -64,14 +64,14 @@ const REVEAL_REMAINING_RATIO: float = 0.5
 ## 毛を取る道具の範囲に探し物が入るとみなす余白 (m)。道具の半径にこの分を足した距離の中にあれば当たる。探し物の大きさの半分ほど
 const ITEM_REACH_MARGIN_M: float = 0.1
 ## 道具が当たった点の下に、探し物が埋まっていても届くとみなす深さ (m)。敷物などの低い物は床の毛の層に埋もれ、その上を狙うと
-## 床の面に当たるため、面の id ではなく深さで届くかを決める。床の毛が最も厚く積もる部屋の隅 (約 45 cm) を覆う深さ
+## 床の面に当たるため、面の id ではなく深さで届くかを決める。床の毛が最も厚く積もる部屋の隅の層を覆う深さ
 const ITEM_REACH_DEPTH_M: float = 0.5
 ## 黒いスーツの住人が出かけるまでの、建物で遊んだ時間 (秒)。この時間までにスーツの毛を取り切ると上乗せがある。
 ## 粘着ローラーを買ってスーツにかけ、最後の毛を手で抜く時間を見込んだ
 const SUIT_DEADLINE_SECONDS: float = 1800.0
 ## スーツの毛を取り切った時の上乗せ (円)。最後の 1 本を手で抜く手間に見合い、探し物 1 件のお礼 (REWARD_CLEAN) より少ない額
 const SUIT_BONUS: int = 150
-## 猫が逃げ出す、建物で遊んだ時間 (秒)。手で取る段階 (10〜15 分) の途中で、屋敷を歩き回る理由になる時刻
+## 猫が逃げ出す、建物で遊んだ時間 (秒)。手で取る段階 (DIRECTION.md「判定基準」の最初の道具までの時間) の途中で、屋敷を歩き回る理由になる時刻
 const RUNAWAY_START_SECONDS: float = 300.0
 ## 逃げる猫 (猫の表の最初の 1 匹)。持ち主は猫が最初にいる部屋の住人
 const RUNAWAY_CAT_INDEX: int = 0
@@ -203,7 +203,7 @@ static func runaway_status(returned: bool, carried: bool, elapsed_seconds: float
 
 
 ## 持ち主の部屋から、ドアでつながった部屋をたどって最も遠い部屋までの部屋の並び (持ち主の部屋から隠れる部屋まで) を返す。
-## 同じ遠さなら表の前の部屋。部屋が無ければ空
+## 同じ遠さの部屋が並ぶ時は、部屋の表で後の部屋に隠れる。部屋が無ければ空
 static func runaway_path(layout: MansionLayout) -> Array[MansionLayout.RoomDef]:
 	var path: Array[MansionLayout.RoomDef] = []
 	var owner_room: MansionLayout.RoomDef = runaway_owner_room(layout)

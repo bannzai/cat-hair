@@ -35,6 +35,8 @@ const GameStateScript := preload("res://scripts/state/game_state.gd")
 const SaveStorageScript := preload("res://scripts/state/save_storage.gd")
 ## selfcheck が使う一時セーブファイルパス (GameState の初期化だけに使い、保存はしない)
 const TEST_SAVE_PATH: String = "user://selfcheck_requests_save_data.json"
+## 次の建物へ進む検証 (住人全員をご機嫌にする手順)
+const SelfcheckNextBuildingScript := preload("res://scripts/dev/selfcheck_next_building.gd")
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null
@@ -60,6 +62,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_runaway_timing_and_reset()
 	suite._check_texts()
 	suite._check_suit_without_initial_hairs()
+	suite._check_next_building_starts_fresh()
 
 
 ## 検証結果を selfcheck 本体へ記録する
@@ -647,7 +650,7 @@ func _check_reach_boundaries() -> void:
 	)
 
 
-## 間取りを固定した屋敷で、逃げた猫がドアをたどって最も遠い部屋に隠れ、毛の跡が 0.8 m おきに続くか。
+## 間取りを固定した屋敷で、逃げた猫がドアをたどって最も遠い部屋に隠れ、毛の跡が TRAIL_SPACING_M おきに続くか。
 ## 間取り: 持ち主の部屋 A (0,0) - ドア - B (1,0) - ドア - C (2,0)。A の南の D (0,1) は隣り合うがドアが無い
 func _check_runaway_path_on_fixed_layout() -> void:
 	var layout: MansionLayout = _fixed_layout([
@@ -664,7 +667,6 @@ func _check_runaway_path_on_fixed_layout() -> void:
 		% str(ids),
 	)
 	# 持ち主の部屋を南端・北端・東端に置き、南向き・北向き・西向きのドアをたどることを確かめる。
-	# 東端の間取りには、持ち主の部屋と斜めに接する部屋 (どの向きのドアも開いている) を置き、隣り合う条件の片方だけでは入らないことを見る
 	var south_ids: Array[StringName] = _path_ids(_fixed_layout([
 		[&"room_n", 0, 0, false, false, false, true], [&"room_s", 0, 1, false, false, true, false],
 		[&"room_far", 0, 2, false, false, false, false],
@@ -675,8 +677,23 @@ func _check_runaway_path_on_fixed_layout() -> void:
 	]))
 	var west_ids: Array[StringName] = _path_ids(_fixed_layout([
 		[&"room_e", 2, 0, true, false, false, true], [&"room_m", 1, 0, true, true, false, false],
-		[&"room_w", 0, 0, false, true, false, false], [&"room_x", 1, 1, true, true, true, true],
+		[&"room_w", 0, 0, false, true, false, false],
 	]))
+	# 持ち主の部屋の斜めの 4 部屋だけを置き、隣り合う条件 (列と行) の片方だけでは入らないことを見る
+	var diagonal_ids: Array[StringName] = _path_ids(_fixed_layout([
+		[&"room_mid", 1, 1, true, true, true, true], [&"room_nw", 0, 0, true, true, true, true],
+		[&"room_ne", 2, 0, true, true, true, true], [&"room_sw", 0, 2, true, true, true, true],
+		[&"room_se", 2, 2, true, true, true, true],
+	]))
+	var tie_ids: Array[StringName] = _path_ids(_fixed_layout([
+		[&"room_mid", 1, 0, true, true, false, false], [&"room_e", 2, 0, true, false, false, false],
+		[&"room_w", 0, 0, false, true, false, false],
+	]))
+	_check(
+		diagonal_ids == [&"room_mid"] and tie_ids == [&"room_mid", &"room_w"],
+		"斜めに接する部屋には入らず、同じ遠さの部屋が並ぶ時は部屋の表で後の部屋に隠れる (実際: %s・%s)"
+		% [str(diagonal_ids), str(tie_ids)],
+	)
 	var empty: MansionLayout = MansionLayout.new()
 	_check(
 		south_ids == [&"room_n", &"room_s"] and north_ids == [&"room_s", &"room_n"]
@@ -687,7 +704,7 @@ func _check_runaway_path_on_fixed_layout() -> void:
 		and RequestRulesScript.runaway_path(empty).is_empty()
 		and RequestRulesScript.runaway_hiding_point(empty) == Vector3.ZERO
 		and RequestRulesScript.trail_points(empty).is_empty(),
-		"南・北・西のドアもたどってドアの無い部屋と斜めの部屋には入らず、部屋が 1 つなら持ち主の部屋に隠れ、部屋が無ければ経路も跡も無い (実際: %s・%s・%s)"
+		"南・北・西のドアもたどってドアの無い部屋には入らず、部屋が 1 つなら持ち主の部屋に隠れ、部屋が無ければ経路も跡も無い (実際: %s・%s・%s)"
 		% [str(south_ids), str(north_ids), str(west_ids)],
 	)
 	var trail: Array[Vector3] = RequestRulesScript.trail_points(layout)
@@ -843,6 +860,44 @@ func _check_suit_without_initial_hairs() -> void:
 			func(request: Dictionary) -> bool: return request["object_id"] == suit["object_id"]
 		),
 		"最初から毛の無いスーツは、残り 0 本で出かける前でも上乗せせず、依頼の一覧にも出さない",
+	)
+	state.free()
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+
+
+## 次の建物へ進むと、前の建物の依頼 (上乗せ待ちのお礼・取り切ったスーツ・返した探し物・抱えた猫) を持ち込まず、最初から始まるか
+func _check_next_building_starts_fresh() -> void:
+	var state: Node = GameStateScript.new()
+	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=6000"]))
+	for face_id: StringName in RequestRulesScript.suits(state.current_layout)[0]["surface_ids"]:
+		_set_surface_count(state.save_data.building_progress.find_surface_hair(face_id), 0)
+	state.requests.after_hairs_removed()
+	state.advance_time(RequestRulesScript.RUNAWAY_START_SECONDS)
+	state.requests.carry_runaway_cat()
+	var before: BuildingProgress = state.save_data.building_progress
+	before.found_items[0].condition = FoundItemProgress.Condition.CLEAN
+	before.found_items[0].is_returned = true
+	# 時計を進めた間に掃除代と一緒に払われるため、上乗せ待ちのお礼は進む直前に置く
+	before.pending_rewards[&"resident_before"] = RequestRulesScript.REWARD_CLEAN
+	SelfcheckNextBuildingScript.make_everyone_happy(state)
+	var prepared: bool = (
+		not before.cleared_suit_object_ids.is_empty()
+		and state.requests.runaway_status() == &"carried"
+		and state.next_building.advance() != null
+	)
+	var progress: BuildingProgress = state.save_data.building_progress
+	var started_items: int = 0
+	for item: FoundItemProgress in progress.found_items:
+		if item.is_returned or item.condition != FoundItemProgress.Condition.HIDDEN:
+			started_items += 1
+	_check(
+		prepared and progress != before and progress.pending_rewards.is_empty()
+		and progress.cleared_suit_object_ids.is_empty() and not progress.runaway_cat_returned
+		and started_items == 0 and state.requests.runaway_status() == &"home",
+		"次の建物では、依頼が最初から始まる (実際: 準備 %s・お礼 %s・スーツ %s・進んだ探し物 %d 個・猫 %s)" % [
+			prepared, str(progress.pending_rewards), str(progress.cleared_suit_object_ids),
+			started_items, state.requests.runaway_status(),
+		],
 	)
 	state.free()
 	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)

@@ -98,7 +98,7 @@ func show_request_notice(text: String) -> void:
 	_request_remaining = REQUEST_NOTICE_SECONDS
 
 
-## 住人の依頼の知らせを消す (描き方を比べる屋敷へ移る時)
+## 住人の依頼の知らせを消す (描き方を比べる屋敷へ移る時と、屋敷を組み直した時)
 func hide_request_notice() -> void:
 	request_label.visible = false
 	_request_remaining = 0.0
