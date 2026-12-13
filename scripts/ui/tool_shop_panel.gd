@@ -83,6 +83,8 @@ var _refill_buttons: Dictionary = {}
 var _hand_upgrade_buttons: Dictionary = {}
 ## 最後に描き直した時点で道具を持っていたか (tool_id -> bool。ボタンが買うかレベルを上げるかを決める)
 var _owned_on_refresh: Dictionary = {}
+## 最後に描き直した時の GameState (開いている間、次の建物へ進むボタンを住人の機嫌に合わせるために読む)
+var _game_state: Node = null
 
 
 ## ツリーに入った時に画面の部品を組み立てる
@@ -91,8 +93,16 @@ func _ready() -> void:
 		_build()
 
 
+## 開いている間、次の建物へ進むボタンを今の住人の機嫌に合わせる。機嫌は時間とともに動くが、GameState.state_changed は
+## 機嫌だけが変わった時には出ないため、refresh を待つと全員がご機嫌になっても押せないまま残る
+func _process(_delta: float) -> void:
+	if visible and _game_state != null:
+		_refresh_advance_button(_game_state)
+
+
 ## GameState の所持金・在庫・持っている道具で表示を描き直す。near_trader は買取業者の近くにいるか
 func refresh(game_state: Node, near_trader: bool) -> void:
+	_game_state = game_state
 	if _money_label == null:
 		_build()
 	var money: int = game_state.get_money()

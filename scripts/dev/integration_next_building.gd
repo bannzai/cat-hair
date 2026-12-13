@@ -61,7 +61,7 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 	)
 	game_state.save_data.building_progress.elapsed_seconds = PLAYED_SECONDS
 	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
-	# 次の建物へ進む前に他の 3 つの節目に着いていても、bot の遊びは終わらない (simulate が進むまでの分を測れる)
+	# 次の建物へ進む前に他の節目に着いていても、bot の遊びは終わらない (simulate が進むまでの分を測れる)
 	for milestone: String in [
 		PlaytestBotScript.MILESTONE_FIRST_TOOL,
 		PlaytestBotScript.MILESTONE_FIRST_ROBOT,
@@ -70,11 +70,11 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 		bot._milestones[milestone] = 0.0
 	_check(
 		not bot.all_milestones_reached(),
-		"次の建物へ進む前は、他の 3 つの節目に着いていても bot の節目はそろわない",
+		"次の建物へ進む前は、他の節目に着いていても bot の節目はそろわない",
 	)
 	bot._last_room_id = game_state.current_layout.rooms[0].room_id
 	var action: Dictionary = bot.step()
-	_check(bot.all_milestones_reached(), "次の建物へ進むと、bot の 4 つの節目がそろう")
+	_check(bot.all_milestones_reached(), "次の建物へ進むと、bot の節目がそろう")
 	_check(
 		bot._last_room_id == &"",
 		"次の建物へ進むと、bot は最後に掃除した部屋を忘れる (次の建物の最初の掃除に移動の秒を足さない)",
@@ -179,10 +179,12 @@ func _verify_advance_from_shop(
 	progress.found_items[0].is_returned = true
 
 	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
-	main.close_tool_shop()
-	main.open_tool_shop()
 	await _checker.process_frame
-	_check(not button.disabled, "住人全員がご機嫌なら「次の建物へ進む」を押せる")
+	await _checker.process_frame
+	_check(
+		not button.disabled,
+		"道具を買う画面を開いたまま住人全員がご機嫌になると「次の建物へ進む」を押せる (実際: %s)" % button.text,
+	)
 	button.pressed.emit()
 	await _checker.process_frame
 	await _checker.process_frame
