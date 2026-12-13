@@ -22,7 +22,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install gdtoolkit
-        run: pip install "gdtoolkit==4.*"
+        # 版を上げると既定の検査が増え、変えていないファイルで落ちる (4.8.0 は max-public-methods・max-returns で main のコードが落ちた)。
+        # 上げる時は落ちる所の直しか gdlintrc の設定と同じ PR で行う
+        run: pip install "gdtoolkit==4.5.0"
       - name: gdlint
         run: make lint
       - name: Test CI scripts
