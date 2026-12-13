@@ -49,10 +49,16 @@ func _reset(game_state: Node, original_tuning: MansionTuning, original_levels: D
 	await _checker.process_frame
 
 
-## 自動テストプレイの bot は、住人全員がご機嫌なら方針を使わずに次の建物へ進み、進む直前の秒で節目を付けて成績を集計に入れる
+## 自動テストプレイの bot は、掃除ロボットを置いた後に住人全員がご機嫌なら方針を使わずに次の建物へ進み、進む直前の秒で節目を付けて成績を集計に入れる
 func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 	var bot: RefCounted = PlaytestBotScript.new()
 	bot.setup(main, BOT_SEED)
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	_check(
+		bot.step()["kind"] != PlaytestBotScript.ACTION_ADVANCE
+		and game_state.save_data.building_records.is_empty(),
+		"bot は掃除ロボットの節目に着くまで、住人全員がご機嫌でも次の建物へ進まない",
+	)
 	game_state.save_data.building_progress.elapsed_seconds = PLAYED_SECONDS
 	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
 	# 次の建物へ進む前に他の 3 つの節目に着いていても、bot の遊びは終わらない (simulate が進むまでの分を測れる)
