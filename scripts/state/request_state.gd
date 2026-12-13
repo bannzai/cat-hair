@@ -13,7 +13,7 @@ const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd"
 
 ## 出来事の種類: 探し物が毛の上に出てきた ({"kind", "found_item_id"})
 const EVENT_REVEALED: StringName = &"revealed"
-## 出来事の種類: 道具で探し物を取った ({"kind", "found_item_id", "condition"})
+## 出来事の種類: 道具で探し物を取った ({"kind", "found_item_id", "condition", "owner_room_name": 返す相手の部屋の名前})
 const EVENT_TAKEN: StringName = &"taken"
 ## 出来事の種類: 探し物を返し、お礼が次の掃除代に上乗せされた ({"kind", "found_item_id", "reward"})
 const EVENT_RETURNED: StringName = &"returned"
