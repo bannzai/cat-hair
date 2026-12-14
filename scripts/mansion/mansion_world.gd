@@ -362,7 +362,7 @@ func _build_room_node(room: MansionLayout.RoomDef, room_idx: int) -> void:
 	_rooms_root.add_child(room_node)
 
 	if _layout.building_id in [&"cat_island", &"city"]:
-		Scenery.outdoors(self, room_node, room, _layout.building_id == &"cat_island", room_idx == 0)
+		Scenery.outdoors(self, room_node, _layout, room_idx)
 		return
 	var room_width: float = room.size.x
 	var room_height: float = room.size.y

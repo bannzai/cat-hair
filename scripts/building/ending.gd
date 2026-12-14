@@ -1,7 +1,8 @@
 extends Control
 ## ビルの屋上で眠る毛糸の三毛猫。画面の比率が違っても一枚の構図を保つ。
 
-var _shown_for: BuildingProgress
+## 調整画面で街を作り直しても、読み込んだセーブが同じ間は一度だけ見せる。
+var _shown_save_id: int = 0
 var _main: Node3D
 
 
@@ -13,10 +14,10 @@ func _ready() -> void:
 
 ## 今の街で最初に全員がご機嫌になった時だけ、時計と道具を止めて絵を見せる
 func present(main: Node3D) -> bool:
-	var progress: BuildingProgress = main.get_game_state().save_data.building_progress
-	if progress == _shown_for:
+	var save_id: int = main.get_game_state().save_data.get_instance_id()
+	if save_id == _shown_save_id:
 		return false
-	_shown_for = progress
+	_shown_save_id = save_id
 	_main = main
 	main._set_title_mode()
 	main.title_overlay.visible = false

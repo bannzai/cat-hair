@@ -5,8 +5,9 @@ const Models := preload("res://scripts/tools/big_tool_models.gd")
 
 
 ## 屋外の地面、低い柵と遠景を、作り直した区画の親に加える
-static func outdoors(world: Node3D, parent: Node3D, room: MansionLayout.RoomDef,
-		island: bool, first: bool) -> void:
+static func outdoors(world: Node3D, parent: Node3D, layout: MansionLayout, room_idx: int) -> void:
+	var room: MansionLayout.RoomDef = layout.rooms[room_idx]
+	var island: bool = layout.building_id == &"cat_island"
 	var span: float = room.size.x
 	var floor_color := Color("99633f") if island else Color("404453")
 	world._add_static_box(parent, "Deck" if island else "Road", Vector3(0, -0.05, 0),
@@ -39,12 +40,16 @@ static func outdoors(world: Node3D, parent: Node3D, room: MansionLayout.RoomDef,
 				Vector3(width, 0.06, thickness), stripe)
 			if island:
 				_post(edge, Vector3(x - sign_x * width * 0.4, 0.45, 0), 0.09, 0.95, trim)
-	if first:
-		_horizon(parent, island)
+	if room_idx == 0:
+		var bounds := AABB()
+		for section: MansionLayout.RoomDef in layout.rooms:
+			var center: Vector3 = section.center - room.center
+			bounds = bounds.merge(AABB(center - section.size * 0.5, section.size))
+		_horizon(parent, island, bounds)
 
 
 ## 波の光と赤白の灯台、または街路を取り囲む窓の灯り
-static func _horizon(parent: Node3D, island: bool) -> void:
+static func _horizon(parent: Node3D, island: bool, bounds: AABB) -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -32, 0)
 	sun.light_color = Color("ffebce") if island else Color("ffbd8e")
@@ -65,8 +70,10 @@ static func _horizon(parent: Node3D, island: bool) -> void:
 				Vector3(rng.randf_range(-55, 55), -0.52, rng.randf_range(-65, 40)),
 				Vector3(rng.randf_range(0.4, 3.1), 0.04, 0.11), foam)
 		var red := Models._material(Color("b3392a"), 0.5)
-		var tower := Vector3(-8, 0, -26)
-		_post(parent, tower, 4.6, 1.9, dark)
+		# 通常の構図を保ち、広い桟橋では灯台の土台を北端より沖に置く。
+		var base_radius: float = 4.6
+		var tower := Vector3(-8, 0, minf(-26, bounds.position.z - base_radius - 1.0))
+		_post(parent, tower, base_radius, 1.9, dark)
 		for i: int in range(6):
 			_post(parent, tower + Vector3.UP * (1.5 + i * 1.2), 1.6 - i * 0.13, 1.2,
 				red if i % 2 else light)
@@ -75,10 +82,12 @@ static func _horizon(parent: Node3D, island: bool) -> void:
 		_post(parent, tower + Vector3.UP * 9.6, 1.1, 0.27, red)
 		return
 	Models._add_box(parent, "Pavement", Vector3(0, -0.15, 0), Vector3(200, 0.1, 200), dark)
+	# 街の外接円からビルの角と窓まで余裕があるように、道路の端から最低 10 m 離す。
+	var radius: float = maxf(48, Vector2(bounds.size.x, bounds.size.z).length() * 0.5 + 10)
 	for i: int in range(28):
 		var tower := Node3D.new()
 		tower.rotation.y = TAU * i / 28
-		tower.position = Vector3(8, 0, -8) + tower.basis * Vector3(0, 0, -48)
+		tower.position = bounds.get_center() + tower.basis * Vector3(0, 0, -radius)
 		parent.add_child(tower)
 		var levels: int = rng.randi_range(4, 14)
 		var facade := Models._material(Color("40516b").lightened(rng.randf() * 0.35), 0.74)

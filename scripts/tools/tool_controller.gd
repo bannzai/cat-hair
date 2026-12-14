@@ -124,8 +124,10 @@ var _last_message: String = ""
 var _tape_target: Dictionary = {}
 ## 次の吸引までの残り秒。負なら掃除機を止めている
 var _vacuum_wait: float = -1.0
-## 清掃車で最後に吸い込んだ位置。押し始めるまでは無効
-var _swept_at := Vector3.INF
+## 清掃車の前のフレームの位置。押し始めるまでは無効
+var _drive_position := Vector3.INF
+## 清掃車の走行距離のうち、次の吸引まで持ち越す端数 (m)
+var _driven_m: float = 0.0
 ## 押している間、直前のフレームで吸い口が表面に向いていたか
 var _vacuum_on_surface: bool = false
 ## 前のフレームでつまむ操作が押されていたか (押した瞬間だけ使うため)
@@ -186,7 +188,7 @@ func _process(delta: float) -> void:
 		_continue_use(delta)
 	if not (held and enabled and captured) and (
 		_was_pressed or not _tape_target.is_empty() or _stroking
-		or _vacuum_wait >= 0.0 or _swept_at.is_finite()
+		or _vacuum_wait >= 0.0 or _drive_position.is_finite()
 	):
 		if not held and enabled and captured and not _tape_target.is_empty():
 			if _hand.can_touch(_tape_target["point"]):
@@ -205,11 +207,13 @@ func _begin_contact(target: Dictionary) -> void:
 
 ## 押したままの視点の移動と吸引の経過時間を道具に反映する
 func _continue_use(delta: float) -> void:
-	if _swept_at.is_finite():
+	if _drive_position.is_finite():
 		# 停車中に吸い続けず、道路を 1 m 進むごとに今いる区画の道路を掃く。
-		if _camera.global_position.distance_squared_to(_swept_at) >= 1.0:
+		_driven_m += (_camera.global_position - _drive_position).slide(Vector3.UP).length()
+		_drive_position = _camera.global_position
+		while _driven_m >= 1.0:
+			_driven_m -= 1.0
 			_use_at({}, Vector3.INF)
-			_swept_at = _camera.global_position
 	elif _stroking:
 		stroke_toward(_hand.aim_target(), ToolRulesScript.stroke_speed(_selected_tool_id) * delta)
 	elif _vacuum_wait >= 0.0:
@@ -236,7 +240,8 @@ func _continue_use(delta: float) -> void:
 
 ## 入力を離した・操作できなくなった時に接触を終える。途中の貼り付けは採取せずに解除できる
 func _cancel_use() -> void:
-	_swept_at = Vector3.INF
+	_drive_position = Vector3.INF
+	_driven_m = 0.0
 	_tape_target = {}
 	_stroking = false
 	_vacuum_wait = -1.0
@@ -392,7 +397,8 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	var result: Dictionary = _use_at(target, Vector3.INF)
 	_stroking = _stroking and bool(result["used"])
 	if _selected_tool_id == ToolCatalogScript.TOOL_SWEEPER and _camera != null:
-		_swept_at = _camera.global_position
+		_drive_position = _camera.global_position
+		_driven_m = 0.0
 	elif _selected_tool_id == ToolCatalogScript.TOOL_VACUUM:
 		_vacuum_on_surface = result["used"]
 		if result["used"]:

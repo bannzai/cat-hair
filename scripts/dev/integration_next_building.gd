@@ -119,8 +119,14 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 		"2 回目に進んでも次の建物の節目は 1 回目の秒のままで、通しの秒は 2 つの建物の遊んだ時間の和 (実際: %.1f 秒)"
 		% bot.elapsed_seconds(),
 	)
+	var wide: MansionTuning = game_state.get_tuning().clamped()
+	wide.room_size_m = MansionTuning.MAX_ROOM_SIZE_M
+	wide.room_count = MansionTuning.MAX_ROOM_COUNT
+	game_state.apply_tuning_and_rebuild(wide, false)
+	_verify_horizon(main, game_state.current_layout, "Post*")
 	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
 	bot.step()
+	_verify_horizon(main, game_state.current_layout, "Tower")
 	_check(not bot.all_milestones_reached(), "街に着いただけでは終わらない")
 	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
 	bot.step()
@@ -130,6 +136,26 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 	_check(main.ending.visible and not main.player.controls_enabled, "一枚絵の間は歩けない")
 	await _checker._press_physical_key(KEY_ESCAPE)
 	_check(not main.ending.visible and main.player.controls_enabled, "絵を閉じると街で続けられる")
+	game_state.apply_tuning_and_rebuild(wide, false)
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(not main.ending.visible, "同じセーブで街を作り直しても結末は繰り返さない")
+	if main.ending.visible:
+		await _checker._press_physical_key(KEY_ESCAPE)
+
+
+## 最大の区画でも灯台の土台とビルが遊べる範囲に入らないか
+func _verify_horizon(main: Node3D, layout: MansionLayout, pattern: String) -> void:
+	var first: Node = main.mansion_world.get_node("RoomsRoot/" + str(layout.rooms[0].room_id))
+	# 灯台は区画の直下、柵の支柱はその下の柵にある。
+	var parts: Array[Node] = first.find_children(pattern, "MeshInstance3D", pattern == "Tower", false)
+	_check(not parts.is_empty(), "%s に遠景がある" % layout.building_id)
+	for part: MeshInstance3D in parts:
+		var bounds: AABB = part.global_transform * part.get_aabb()
+		for room: MansionLayout.RoomDef in layout.rooms:
+			var area := AABB(room.center - room.size * 0.5, room.size)
+			_check(not bounds.intersects(area), "%s が %s の外にある" % [part.name, room.room_id])
 
 
 ## 各建物を順に進み、購入の制限と、実際に在庫に入った毛を確かめる
@@ -225,6 +251,17 @@ func _verify_sweeper_drive(main: Node3D, state: Node) -> void:
 	await _checker.process_frame
 	_check(state.get_total_remaining_hairs() == parked, "停車中は吸い続けない")
 	var start: Vector3 = main.player.global_position
+	var sweeps: Array[Dictionary] = []
+	var collect := func(result: Dictionary) -> void: sweeps.append(result)
+	main.tools.tool_used.connect(collect)
+	# 同じフレーム内に移動させ、衝突による位置の補正を挟まず走行距離だけを変える。
+	for distance: float in [0.75, 0.0, 0.5, 2.5]:
+		main.player.global_position = start + Vector3.RIGHT * distance
+		main.tools._continue_use(0.0)
+		_check(sweeps.size() == {0.75: 0, 0.0: 1, 0.5: 2, 2.5: 4}[distance],
+			"清掃車は折り返しと端数を含めて 1 m ごとに吸う (位置 %s)" % distance)
+	main.tools.tool_used.disconnect(collect)
+	parked = state.get_total_remaining_hairs()
 	main.player.set_spawn(state.current_layout.rooms[1].center, 0.0)
 	await _checker.process_frame
 	await _checker.process_frame
