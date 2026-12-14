@@ -216,17 +216,8 @@ func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 			SelfcheckNextBuildingScript.make_everyone_happy(state)
 			if state.next_building.advance() == null:
 				return false
-		await physics_frame
-		set_pitch(main.player, -0.15)
-		await process_frame
-		if not await _capture_frozen(main, "tmp/screenshot-%s.png" % id):
-			return false
 		if not await _capture_local_objects(main, state.current_layout):
 			return false
-		main.requests.toggle_panel()
-		if not await _capture("tmp/screenshot-%s-requests.png" % id):
-			return false
-		main.requests.toggle_panel()
 		state.save_data.building_progress.money = SelfcheckNextBuildingScript.PLENTY_OF_MONEY
 		main.open_tool_shop()
 		await process_frame
@@ -262,6 +253,17 @@ func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 ## 入口で見える三つの物を、毛と輪郭を一緒に見られる斜め前から撮る。
 func _capture_local_objects(main: Node3D, layout: MansionLayout) -> bool:
 	var player: FirstPersonPlayer = main.player
+	await physics_frame
+	set_pitch(player, -0.15)
+	await process_frame
+	if not await _capture_frozen(main, "tmp/screenshot-%s.png" % layout.building_id):
+		return false
+	main.requests.toggle_panel()
+	var ok: bool = main.requests.panel.visible and await _capture_frozen(
+		main, "tmp/screenshot-%s-requests.png" % layout.building_id)
+	main.requests.toggle_panel()
+	if not ok:
+		return false
 	for obj: MansionLayout.ObjectDef in layout.objects:
 		if obj.room_id != layout.rooms[0].room_id:
 			continue

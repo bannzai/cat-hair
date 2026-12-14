@@ -96,7 +96,12 @@ func _seat(hotel: bool, pier: bool) -> void:
 	if hotel:
 		_block(0, 0.55, -0.25, 1.54, 0.5, 0.1, TEAL, 0.035)
 		_block(0, 0.311, 0.054, 1.26, 0.13, 0.514, CLOTH, 0.025)
-		_block(-0.48, 0.437, -0.01, 0.25, 0.128, 0.42, Color.WHITE, 0.055)
+		# 枕を頭側の台に載せ、シーツの毛が付く範囲を空ける。
+		SweptMesh.sweep(_tool, [Vector3(-0.774, 0.462, 0), Vector3(-0.728, 0.475, 0),
+			Vector3(-0.662, 0.476, 0), Vector3(-0.589, 0.431, 0), Vector3(-0.55, 0.398, 0)],
+			[Vector2.ZERO, Vector2(0.20, 0.05), Vector2(0.248, 0.068),
+				Vector2(0.211, 0.046), Vector2.ZERO],
+			func(_p: Vector3) -> Color: return Color.WHITE, Vector3.BACK)
 		for i: int in range(-3, 4):
 			_block(i * 0.195, 0.55, -0.198, 0.009, 0.43, 0.005, GOLD)
 		_block(0.35, 0.377, 0.05, 0.26, 0.005, 0.523, TEAL)
@@ -225,6 +230,7 @@ func _uniform(hotel: bool, pier: bool, lift: float) -> void:
 		_block(0, 0.306, 0, 0.72, 0.42, 0.258, Color("833e24"), 0.042)
 		for s: int in [-1, 1]:
 			_block(s * 0.224, 0.306, 0, 0.044, 0.427, 0.262, GOLD)
+			_rod(Vector3(s * 0.28, 0.07, -0.04), Vector3(s * 0.28, 0.07, 0.04), 0.035, INK)
 		_tube([Vector3(-0.098, 0.51, 0), Vector3(-0.084, 0.585, 0),
 			Vector3(0.084, 0.585, 0), Vector3(0.098, 0.51, 0)], 0.018, INK)
 	else:
@@ -253,6 +259,7 @@ func _folding_seat(hotel: bool, pier: bool) -> void:
 			_rod(Vector3(x, 0, end * 0.27), Vector3(x, 0.67, -end * 0.19), 0.024, frame)
 		_rod(Vector3(x, 0.46, -0.177), Vector3(s * 0.24, 1, -0.27), 0.026, frame)
 		_block(x, 0.657, 0, 0.068, 0.033, 0.426, frame)
+		_block(s * 0.307, 0.392, 0.03, 0.031, 0.137, 0.35, frame)
 		_block(s * 0.20, 0.77, -0.19, 0.025, 0.38, 0.007, CLOTH)
 
 

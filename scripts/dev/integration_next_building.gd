@@ -239,6 +239,14 @@ func _verify_local_objects(main: Node3D, state: Node) -> void:
 		&"cat_island": ["PierBench", "FishCrate", "LifeVest"],
 		&"city": ["BusStop", "MarketCart", "SafetyVest"],
 	}[layout.building_id]
+	var garment: String = {&"hotel": "制服", &"cat_island": "救命胴衣", &"city": "反射ベスト"}[
+		layout.building_id]
+	main.requests.panel.refresh(state)
+	var rows: String = "\n".join(main.requests.panel.get_row_texts())
+	var roller: String = ToolShopPanel.describe_tool(
+		ToolCatalogScript.TOOL_LINT_ROLLER, null, 0, layout.building_id)
+	_check(rows.contains(garment + "の毛") and not rows.contains("黒いスーツ")
+		and roller.contains(garment), "%s の依頼と得意な道具に同じ服の名前が出る" % garment)
 	var objects: Node = main.mansion_world.get_node("ObjectsRoot")
 	for root: Node in objects.get_children():
 		for old: String in ["Model", "CarpetBody", "SuitJacket", "KnitThrow"]:
