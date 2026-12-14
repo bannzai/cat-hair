@@ -13,6 +13,7 @@ const MainScript := preload("res://scripts/main.gd")
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 手の強化の id
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
+const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 道具の定義 (置いていく道具の id)
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 住人全員をご機嫌にする処理と、道具を買えるよう持たせる所持金
@@ -168,6 +169,9 @@ func _verify_local_tools(main: Node3D, state: Node) -> void:
 		[&"linen_machine", &"wagon"], [&"boat", &"net"], [&"sweeper", &"convoy", &"sky_roller"]
 	]
 	for group: Array in groups:
+		state.save_data.building_progress.money = SelfcheckNextBuildingScript.PLENTY_OF_MONEY
+		await _verify_local_objects(main, state)
+		state.apply_tuning_and_rebuild(tuning, false)
 		main.tools.set_rng_seed(17)
 		_check(not main.ending.visible, "未達の建物では絵を出さない")
 		await _checker._press_physical_key(KEY_T)
@@ -225,6 +229,46 @@ func _verify_local_tools(main: Node3D, state: Node) -> void:
 			SelfcheckNextBuildingScript.make_everyone_happy(state)
 			_check(state.next_building.advance() != null, "全員ご機嫌で次の建物へ進む")
 			await _checker.process_frame
+
+
+## 入口の三つの物は、従来のセーブの面を狙って手でもピンセットでも取れる。
+func _verify_local_objects(main: Node3D, state: Node) -> void:
+	var layout: MansionLayout = state.current_layout
+	var expected: Array = {
+		&"hotel": ["Daybed", "LinenCart", "Suitcase"],
+		&"cat_island": ["PierBench", "FishCrate", "LifeVest"],
+		&"city": ["BusStop", "MarketCart", "PostBox"],
+	}[layout.building_id]
+	var objects: Node = main.mansion_world.get_node("ObjectsRoot")
+	for root: Node in objects.get_children():
+		for old: String in ["Model", "CarpetBody", "SuitJacket", "KnitThrow"]:
+			_check(not root.has_node(old), "%s の %s に屋敷の %s がない" % [
+				layout.building_id, root.name, old])
+	var tweezers: StringName = ToolCatalogScript.TOOL_TWEEZERS
+	_check(state.purchase(GameStateScript.PURCHASE_TOOL, tweezers), "ピンセットを買える")
+	for i: int in range(expected.size()):
+		var kind: String = ["sofa", "table", "suit_rack"][i]
+		var id: String = "obj_%d_%s" % [(i + 1) * layout.rooms.size(), kind]
+		var mesh := objects.get_node_or_null("%s/%s" % [id, expected[i]]) as MeshInstance3D
+		_check(mesh != null and mesh.mesh != null and mesh.is_visible_in_tree(),
+			"%s に %s が見える" % [layout.building_id, expected[i]])
+		var face: StringName = StringName(id + "_surface")
+		var index: int = layout.surfaces.find(layout.find_surface(face))
+		var hairs: SurfaceHair = state.save_data.building_progress.find_surface_hair(face)
+		_check(index >= 0 and hairs != null, "%s に保存済みの面がある" % expected[i])
+		if index < 0 or hairs == null:
+			continue
+		for tool: StringName in [ToolCatalogScript.TOOL_HAND, tweezers]:
+			_check(main.tools.select_tool(tool), "%s を持てる" % tool)
+			var aimed: int = await HandAim.aim_at_surface_hair(_checker, main, [index])
+			var before: int = hairs.total_count()
+			if aimed >= 0:
+				if tool == tweezers:
+					main.tools.set_rng_seed(BOT_SEED)
+					main.tools.use_selected_tool()
+				else:
+					main.hand.pluck_aimed()
+			_check(hairs.total_count() < before, "%s の毛を %s で取れる" % [expected[i], tool])
 
 
 ## 洗濯機とワゴンの外側の端も客室の壁より内側にあるか
