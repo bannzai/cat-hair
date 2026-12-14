@@ -106,7 +106,10 @@ static func _suit_text(suit: Dictionary, layout: MansionLayout) -> String:
 				int(suit["remaining"]), floori(seconds_left / 60.0), seconds_left % 60,
 				RequestRulesScript.SUIT_BONUS,
 			]
-	return "・黒いスーツの服の毛 (%sの住人): %s" % [_room_name(layout, suit["room_id"]), state_text]
+	var subject: String = layout.garment_name()
+	if layout.building_id == &"mansion":
+		subject += "の服"
+	return "・%sの毛 (%sの住人): %s" % [subject, _room_name(layout, suit["room_id"]), state_text]
 
 
 ## 逃げた猫の依頼の行の文言 (status は RequestRules.runaway_status)

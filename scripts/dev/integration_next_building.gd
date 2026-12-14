@@ -237,7 +237,7 @@ func _verify_local_objects(main: Node3D, state: Node) -> void:
 	var expected: Array = {
 		&"hotel": ["Daybed", "LinenCart", "Suitcase"],
 		&"cat_island": ["PierBench", "FishCrate", "LifeVest"],
-		&"city": ["BusStop", "MarketCart", "PostBox"],
+		&"city": ["BusStop", "MarketCart", "SafetyVest"],
 	}[layout.building_id]
 	var objects: Node = main.mansion_world.get_node("ObjectsRoot")
 	for root: Node in objects.get_children():
@@ -269,6 +269,13 @@ func _verify_local_objects(main: Node3D, state: Node) -> void:
 				else:
 					main.hand.pluck_aimed()
 			_check(hairs.total_count() < before, "%s の毛を %s で取れる" % [expected[i], tool])
+	_check(state.save_current_state() == OK, "掃除途中の建物を保存できる")
+	var reloaded: Node = GameStateScript.new()
+	reloaded.initialize_from_storage(state.save_path)
+	_check(reloaded.loaded_from_save and reloaded.current_layout.building_id == layout.building_id
+		and reloaded.get_total_remaining_hairs() == state.get_total_remaining_hairs()
+		and reloaded.find_owned_tool(tweezers) != null, "%s の掃除を再開できる" % layout.building_id)
+	reloaded.free()
 
 
 ## 洗濯機とワゴンの外側の端も客室の壁より内側にあるか

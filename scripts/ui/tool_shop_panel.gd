@@ -143,7 +143,8 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 		# 並べて持てる道具 (加工機) は、上限まではもう 1 台買う操作にする
 		_owned_on_refresh[tool_id] = owned != null and not can_add
 		var button: Button = _tool_buttons[tool_id]
-		var lines: PackedStringArray = card_lines(describe_tool(tool_id, owned, owned_count))
+		var lines: PackedStringArray = card_lines(
+			describe_tool(tool_id, owned, owned_count, game_state.current_layout.building_id))
 		(_tool_labels[tool_id] as Label).text = lines[0]
 		(_tool_detail_labels[tool_id] as Label).text = lines[1]
 		if owned == null or can_add:
@@ -226,7 +227,9 @@ func _refresh_advance_button(game_state: Node) -> void:
 
 ## 道具 1 つの説明 (名前・レベル・得意・不得意な表面・消耗品の残り・探し物を傷めるか) を返す。
 ## owned_count は並べて持てる道具 (加工機) の持っている台数
-static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: int = 1) -> String:
+static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: int = 1,
+		building: StringName = &"mansion") -> String:
+	var names: Dictionary = MansionLayoutScript.LOCAL_NAMES.get(building, {})
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
 	var parts: PackedStringArray = PackedStringArray([str(tool_def["name"])])
 	if owned != null and ToolCatalogScript.max_owned(tool_id) > 1:
@@ -240,7 +243,7 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 		ToolCatalogScript.KIND_ROOM:
 			parts.append(tool_def.get("effect", "運転席から今いる部屋をまるごと吸う"))
 		ToolCatalogScript.KIND_SHEET:
-			parts.append("今いる部屋の床一面に敷き、床とカーペットの毛を捕まえる")
+			parts.append("今いる部屋の床一面に敷き、%sの毛を捕まえる" % MansionLayout.walkable_names(building))
 		ToolCatalogScript.KIND_AUTO:
 			parts.append(
 				"毛のいちばん多い部屋を %d 秒ごとに自動で掃除する" % int(
@@ -282,10 +285,12 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 				ToolCatalogScript.TOOL_RUBBER_GLOVE:
 					limit_text = "押した所とこする 1 歩ごとに触れるのは %d 本まで"
 			parts.append(limit_text % int(tool_def["max_hairs"]))
-		if not (tool_def["good"] as Array).is_empty():
-			parts.append("得意: %s" % _surface_list(tool_def["good"]))
-		if not (tool_def["bad"] as Array).is_empty():
-			parts.append("不得意: %s" % _surface_list(tool_def["bad"]))
+		var good: String = _surface_list(tool_def["good"], names)
+		var bad: String = _surface_list(tool_def["bad"], names)
+		if not good.is_empty():
+			parts.append("得意: %s" % good)
+		if not bad.is_empty():
+			parts.append("不得意: %s" % bad)
 	elif tool_def["kind"] == ToolCatalogScript.KIND_LIGHT:
 		parts.append("点けると毛が見つけやすくなる")
 	elif tool_def["kind"] == ToolCatalogScript.KIND_CAT:
@@ -513,8 +518,12 @@ func _on_tool_button_pressed(tool_id: StringName) -> void:
 
 
 ## 表面の種類の一覧を表示名の並びにする
-static func _surface_list(surface_types: Array) -> String:
+static func _surface_list(surface_types: Array, local: Dictionary) -> String:
 	var names: PackedStringArray = PackedStringArray()
 	for surface_type: Variant in surface_types:
-		names.append(str(SURFACE_NAMES.get(surface_type, String(surface_type))))
+		if surface_type == MansionLayout.SURFACE_FLOOR and (
+			local.has(MansionLayout.SURFACE_PIER) or local.has(MansionLayout.SURFACE_ROAD)
+		):
+			continue
+		names.append(local.get(surface_type, SURFACE_NAMES.get(surface_type, String(surface_type))))
 	return "・".join(names)

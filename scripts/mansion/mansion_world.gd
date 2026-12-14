@@ -7,6 +7,7 @@ enum TraderLook { HAT, CAT_HOOD, CAT_MASK, PEDDLER }
 
 ## 屋敷レイアウト型スクリプト
 const Scenery := preload("res://scripts/building/scenery.gd")
+const LocalObjects := preload("res://scripts/building/local_objects.gd")
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 ## 屋敷ビルダーロジックスクリプト
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
@@ -167,8 +168,9 @@ func rebuild(layout: MansionLayout, progress: BuildingProgress) -> void:
 	for room_idx: int in range(layout.rooms.size()):
 		_build_room_node(layout.rooms[room_idx], room_idx)
 
+	var models: Dictionary = {}
 	for obj: MansionLayout.ObjectDef in layout.objects:
-		_build_object_node(obj)
+		_build_object_node(obj, models)
 
 	# 人物 (買取業者) は毛を置いた後に、毛の層の上に立たせる (issue #133)。毛は買取業者の足元を layout から決まる位置で避ける
 	_build_hairs(layout, progress)
@@ -550,10 +552,8 @@ func _build_wall(
 	)
 
 
-## 家具・布 1 つ分の 3D ノードを生成する。ソファ・テーブル・サイドボード・椅子は既製のモデル (FurnitureModels) を物の箱に
-## 合わせて置き、衝突体だけを毛の面の高さにそろえた直方体で足す。モデルの無いカーペット・スーツのラック・椅子に掛けた
-## ニットは、基本の形に写実の素材 (LookPrototypeRoom が貼る) で描く
-func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
+## 保存済みの物と面の組を保ち、建物別のモデルも同じ衝突体に合わせる。
+func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> void:
 	var object_root: Node3D = Node3D.new()
 	object_root.name = String(obj.object_id)
 	object_root.position = obj.position
@@ -563,12 +563,15 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 	var object_width: float = obj.size.x
 	var object_height: float = obj.size.y
 	var object_depth: float = obj.size.z
-	if obj.surface_type == MansionLayout.SURFACE_LINEN:
-		Scenery.cloth(object_root, obj.size)
-	if FurnitureModels.has_model(obj.object_kind):
+	var local: bool = _layout.building_id in [&"hotel", &"cat_island", &"city"]
+	if local:
+		object_root.add_child(LocalObjects.new().model(_layout.building_id, obj, models))
+	elif FurnitureModels.has_model(obj.object_kind):
 		object_root.add_child(FurnitureModels.instantiate_fitted(obj.object_kind, obj.size))
 
 	if obj.object_kind == MansionLayoutScript.OBJECT_CARPET:
+		if local:
+			return
 		_add_static_box(
 			object_root,
 			"CarpetTrim",
@@ -612,6 +615,17 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			),
 		)
 	elif obj.object_kind == MansionLayoutScript.OBJECT_SUIT_RACK:
+		if local:
+			_add_collision_box(object_root, "Body", MansionBuilderScript.SUIT_JACKET_CENTER_RATIO
+				* obj.size, MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size)
+			if not obj.wall_mounted:
+				var height: float = MansionBuilderScript.SUIT_RACK_BASE_HEIGHT_M
+				_add_collision_box(object_root, "Base", Vector3.UP * height * 0.5,
+					Vector3(object_width, height,
+						object_depth * MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO))
+				_add_collision_box(object_root, "Pole", Vector3.UP * object_height * 0.5,
+					Vector3(SUIT_RACK_POLE_WIDTH_M, object_height, SUIT_RACK_POLE_WIDTH_M))
+			return
 		if obj.wall_mounted:
 			# 玄関の北壁から上着の中心まで届く長さ。家具の縮尺と壁際の余白の両方を含む。
 			var entrance: MansionLayout.RoomDef = _layout.rooms[0]
@@ -710,9 +724,9 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 			MansionBuilderScript.CHAIR_BACK_CENTER_RATIO * obj.size,
 			MansionBuilderScript.CHAIR_BACK_SIZE_RATIO * obj.size,
 		)
-		_add_static_box(
-			object_root, "KnitThrow", throw_center, throw_size, _material_knit, false
-		)
+		if local:
+			return
+		_add_static_box(object_root, "KnitThrow", throw_center, throw_size, _material_knit, false)
 		# 座面の前の縁から下へ垂らした掛け布の端
 		var drape_length: float = object_height * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO
 		_add_static_box(

@@ -364,7 +364,7 @@ func _build_item(spot: MansionLayout.FoundItemSpotDef) -> Node3D:
 ## 依頼の出来事を受け取り、見え方を描き直して知らせの文言を出す
 func _on_request_event(event: Dictionary) -> void:
 	refresh()
-	var text: String = notice_text(event)
+	var text: String = notice_text(event, _game_state.current_layout)
 	if text.is_empty():
 		return
 	_notices.show_request_notice(text)
@@ -372,7 +372,7 @@ func _on_request_event(event: Dictionary) -> void:
 
 
 ## 依頼の出来事 event (RequestState の request_event の辞書) の知らせの文言。出さない出来事は空
-static func notice_text(event: Dictionary) -> String:
+static func notice_text(event: Dictionary, layout: MansionLayout = null) -> String:
 	match event.get("kind"):
 		RequestStateScript.EVENT_REVEALED:
 			var kind: Dictionary = RequestRulesScript.kind_for_item_id(event["found_item_id"])
@@ -390,7 +390,8 @@ static func notice_text(event: Dictionary) -> String:
 				RequestRulesScript.kind_for_item_id(event["found_item_id"])["name"], int(event["reward"])
 			]
 		RequestStateScript.EVENT_SUIT_CLEARED:
-			return "黒いスーツの毛を取り切った: 次の掃除代に +%d 円" % int(event["reward"])
+			return "%sの毛を取り切った: 次の掃除代に +%d 円" % [
+				layout.garment_name() if layout != null else "黒いスーツ", int(event["reward"])]
 		RequestStateScript.EVENT_CAT_ESCAPED:
 			return "%sが逃げた: 毛の跡をたどって探す" % _runaway_cat_name()
 		RequestStateScript.EVENT_CAT_CARRIED:

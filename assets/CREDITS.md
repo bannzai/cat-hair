@@ -62,6 +62,8 @@
 
 ## 3D モデル
 
+ホテル・猫島・街全体に置く物は、既存の毛の面に合わせて `scripts/building/local_objects.gd` で断面と板から組み立てた自作モデル。外部のモデルや画像は使っていない。
+
 屋敷に置く物の種別とモデルの対応は `scripts/mansion/furniture_models.gd` を正とする。Poly Haven の素材の利用条件は https://polyhaven.com/license (CC0 1.0)。
 
 - ファイル: `models/Sofa_01/` (`Sofa_01_1k.gltf`・`Sofa_01.bin`・`textures/`)

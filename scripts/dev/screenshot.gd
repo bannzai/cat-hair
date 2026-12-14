@@ -221,6 +221,12 @@ func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 		await process_frame
 		if not await _capture_frozen(main, "tmp/screenshot-%s.png" % id):
 			return false
+		if not await _capture_local_objects(main, state.current_layout):
+			return false
+		main.requests.toggle_panel()
+		if not await _capture("tmp/screenshot-%s-requests.png" % id):
+			return false
+		main.requests.toggle_panel()
 		state.save_data.building_progress.money = SelfcheckNextBuildingScript.PLENTY_OF_MONEY
 		main.open_tool_shop()
 		await process_frame
@@ -251,6 +257,30 @@ func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 	Input.parse_input_event(close)
 	await process_frame
 	return not main.ending.visible
+
+
+## 入口で見える三つの物を、毛と輪郭を一緒に見られる斜め前から撮る。
+func _capture_local_objects(main: Node3D, layout: MansionLayout) -> bool:
+	var player: FirstPersonPlayer = main.player
+	for obj: MansionLayout.ObjectDef in layout.objects:
+		if obj.room_id != layout.rooms[0].room_id:
+			continue
+		var offset: Vector3
+		match obj.object_kind:
+			MansionLayout.OBJECT_SOFA: offset = Vector3(0.65, 0, 1.45)
+			MansionLayout.OBJECT_TABLE: offset = Vector3(-0.48, 0, 1.35)
+			MansionLayout.OBJECT_SUIT_RACK: offset = Vector3(-0.4, 0, 1.15)
+			_: continue
+		player.set_spawn(obj.position * Vector3(1, 0, 1)
+			+ offset.rotated(Vector3.UP, obj.rotation_y), 0.0)
+		await physics_frame
+		player.look_at_point(obj.position + Vector3.UP * obj.size.y * 0.66)
+		var path: String = "tmp/screenshot-%s-%s.png" % [layout.building_id, obj.object_kind]
+		if not await _capture_frozen(main, path):
+			return false
+	player.set_spawn(layout.spawn_position, layout.spawn_yaw)
+	set_pitch(player, -0.15)
+	return true
 
 
 ## 専用の道具の手元や運転席、ホテルでは買取業者のそばの機械とワゴンを撮る

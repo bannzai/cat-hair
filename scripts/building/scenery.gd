@@ -112,7 +112,7 @@ static func _post(parent: Node3D, pos: Vector3, radius: float, height: float,
 	Models._add_mesh(parent, "Post%d" % parent.get_child_count(), mesh, pos, mat)
 
 
-## 客室の真鍮の縁、深緑の腰壁と部屋番号、白いクロス
+## 客室の真鍮の縁、深緑の腰壁と部屋番号
 static func hotel(room: Node3D, number: int) -> void:
 	var gold := Models._material(Color("cc9952"), 0.31)
 	var green := Models._material(Color("123d42"), 0.69)
@@ -136,13 +136,3 @@ static func hotel(room: Node3D, number: int) -> void:
 	plate.outline_modulate = Color("193539")
 	plate.position = Vector3(0, 2.63, MansionWorld.WALL_THICKNESS_M * 0.5 + 0.02)
 	room.get_node("WallNorth").add_child(plate)
-
-
-## テーブルの表面に沿わせ、縁から布を垂らす
-static func cloth(parent: Node3D, size: Vector3) -> void:
-	var linen := Models._material(Color("fff5da"), 0.96)
-	Models._add_box(parent, "Linen", Vector3.UP * (size.y - 0.002),
-		Vector3(size.x + 0.01, 0.005, size.z + 0.01), linen)
-	for side: int in [-1, 1]:
-		Models._add_box(parent, "Hem%d" % side, Vector3(0, size.y - 0.11, side * size.z / 2),
-			Vector3(size.x, 0.22, 0.01), linen)
