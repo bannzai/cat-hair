@@ -6,6 +6,7 @@ extends Node3D
 enum TraderLook { HAT, CAT_HOOD, CAT_MASK, PEDDLER }
 
 ## 屋敷レイアウト型スクリプト
+const Scenery := preload("res://scripts/building/scenery.gd")
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 ## 屋敷ビルダーロジックスクリプト
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
@@ -162,10 +163,10 @@ func rebuild(layout: MansionLayout, progress: BuildingProgress) -> void:
 	_lights_root.name = "LightsRoot"
 	add_child(_lights_root)
 
+	_layout = layout
 	for room_idx: int in range(layout.rooms.size()):
 		_build_room_node(layout.rooms[room_idx], room_idx)
 
-	_layout = layout
 	for obj: MansionLayout.ObjectDef in layout.objects:
 		_build_object_node(obj)
 
@@ -360,6 +361,9 @@ func _build_room_node(room: MansionLayout.RoomDef, room_idx: int) -> void:
 	room_node.position = room.center
 	_rooms_root.add_child(room_node)
 
+	if _layout.building_id in [&"cat_island", &"city"]:
+		Scenery.outdoors(self, room_node, room, _layout.building_id == &"cat_island", room_idx == 0)
+		return
 	var room_width: float = room.size.x
 	var room_height: float = room.size.y
 	var room_depth: float = room.size.z
@@ -437,6 +441,8 @@ func _build_room_node(room: MansionLayout.RoomDef, room_idx: int) -> void:
 		false,
 		room.open_east,
 	)
+	if _layout.building_id == &"hotel":
+		Scenery.hotel(room_node, 101 + room_idx)
 
 
 ## 長さ wall_span の壁に開ける扉の開口の幅 (m)。両脇の壁の幅を残せる範囲で DOOR_WIDTH_M にする。
@@ -557,6 +563,8 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 	var object_width: float = obj.size.x
 	var object_height: float = obj.size.y
 	var object_depth: float = obj.size.z
+	if obj.surface_type == MansionLayout.SURFACE_LINEN:
+		Scenery.cloth(object_root, obj.size)
 	if FurnitureModels.has_model(obj.object_kind):
 		object_root.add_child(FurnitureModels.instantiate_fitted(obj.object_kind, obj.size))
 

@@ -96,15 +96,16 @@ func _audio_settings_path() -> String:
 ## bot を測る節目にすべて着くか打ち切りの秒まで遊ばせ、集計を JSON に書く。
 ## 打ち切りの秒は環境変数 SIMULATE_MAX_SECONDS、書き出し先は SIMULATE_JSON で上書きできる
 ## (make failure-path がわざと失敗させるため。未指定の時は make simulate の既定 MAX_GAME_SECONDS・SIMULATE_JSON_PATH)。
-## 書けて、最初の道具を買う節目に届いていたら true
+## 書けて、エンディングまでのすべての節目に届いていたら true
 func _simulate(bot: RefCounted) -> bool:
 	var raw_max: String = OS.get_environment("SIMULATE_MAX_SECONDS")
 	var max_seconds: float = raw_max.to_float() if raw_max.is_valid_float() else MAX_GAME_SECONDS
 	var json_path: String = HairbenchScript.env_or_default(
 		OS.get_environment("SIMULATE_JSON"), SIMULATE_JSON_PATH
 	)
-	while not bot.all_milestones_reached() and bot.elapsed_seconds() < max_seconds:
-		bot.step()
+	while bot.elapsed_seconds() < max_seconds:
+		if bot.step()["kind"] == &"ending":
+			break
 	var report: Dictionary = bot.report()
 	report["max_game_seconds"] = max_seconds
 	report["seed"] = BOT_SEED

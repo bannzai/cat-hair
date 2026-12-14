@@ -32,12 +32,13 @@ const CATS: Array[Dictionary] = [
 		"offset": Vector2(0.4, 1.1),
 	},
 ]
-## 通り道の 1 部屋に立ち止まる秒数。プレイヤーが部屋に入ってから猫に気付き、近づいてブラシをかけられる長さ。値は仮で、自動テストプレイ (issue #13) で調整する。
+## 屋敷の猫と一緒に暮らす各地の猫
 const LOCAL_CATS: Dictionary = {
 	&"hotel": {"id": &"butter", "name": "バター", "color": SurfaceHairScript.COLOR_WHITE},
 	&"cat_island": {"id": &"nori", "name": "のり", "color": SurfaceHairScript.COLOR_BLACK},
 	&"city": {"id": &"signal", "name": "シグナル", "color": SurfaceHairScript.COLOR_CALICO},
 }
+## 通り道の 1 部屋に立ち止まる秒数。プレイヤーが部屋に入ってから猫に気付き、近づいてブラシをかけられる長さ。値は仮で、自動テストプレイ (issue #13) で調整する。
 const WALK_STOP_SECONDS: float = 8.0
 ## 昼寝の場所で寝ている秒数。通り道の 1 部屋より長く、寝ている面に毛が溜まって見える長さ
 const NAP_SECONDS: float = 24.0

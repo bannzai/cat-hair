@@ -4,8 +4,6 @@ extends RefCounted
 
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
-## 屋敷レイアウト型スクリプト (表面の種類の定数を使う)
-const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 
 ## 道具のレベルの上限。取りこぼしが 1 の 0.75 倍を 4 回重ねて約 3 分の 1 になる所で止め、下限 (5%) に届く前に上げる余地を残す
 const MAX_TOOL_LEVEL: int = 5

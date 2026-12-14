@@ -198,6 +198,14 @@ func apply(layout: MansionLayout, world: MansionWorld) -> void:
 
 	_ensure_materials()
 	_override_room_materials(layout, world)
+	_prototype_environment = build_prototype_environment(_base_environment)
+	if layout.building_id in [&"cat_island", &"city"]:
+		_prototype_environment.background_mode = Environment.BG_COLOR
+		_prototype_environment.background_color = (
+			Color("93d2ef") if layout.building_id == &"cat_island" else Color("eaa486")
+		)
+		_refresh_active()
+		return
 	for room_index: int in range(layout.rooms.size()):
 		var room_content: Node3D = Node3D.new()
 		room_content.name = String(layout.rooms[room_index].room_id)

@@ -121,11 +121,12 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 		if near_trader
 		else "毛と加工品を売る (裏口の買取業者の近くで売れる)"
 	)
-	_haul_button.visible = game_state.haul_capacity() > 0
+	var capacity: int = ProcessingRulesScript.haul_capacity(owned_tools)
+	_haul_button.visible = capacity > 0
 	_haul_button.disabled = stock_value <= 0
 	_haul_button.text = "%sで運び出して売る (1 回 %d 本分まで。どこからでも)" % [
 		"ダンプカーの車列" if game_state.find_owned_tool(ToolCatalogScript.TOOL_CONVOY) != null
-		else "毛を運ぶダンプカー", game_state.haul_capacity()
+		else "毛を運ぶダンプカー", capacity
 	]
 	_refresh_advance_button(game_state)
 	for tool_def: Dictionary in ToolCatalogScript.TOOLS:

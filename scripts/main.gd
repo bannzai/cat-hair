@@ -125,6 +125,8 @@ var auto_advance_automation: bool = true:
 		auto_advance_automation = value
 		if automation != null:
 			automation.auto_advance = value
+## 街の掃除を終えた時の一枚絵
+var ending := preload("res://scripts/building/ending.gd").new()
 ## 住人の様子を最後に知らせた部屋の id (部屋の外は空)。部屋が変わった時だけ知らせる
 var _status_room_id: StringName = &""
 ## 参照中の GameState ノード (autoload または検証時のフォールバック)
@@ -203,6 +205,7 @@ func _ready() -> void:
 
 	_game_state = _resolve_game_state()
 	_build_hand_ui()
+	ui_root.add_child(ending)
 	set_debug_hud_visible(false)
 	if not _game_state.state_changed.is_connected(_refresh_hud):
 		_game_state.state_changed.connect(_refresh_hud)
@@ -459,6 +462,8 @@ func _process(delta: float) -> void:
 			_advance_play_time(delta)
 		_refresh_room_gauge()
 		requests.interact_at(player.global_position)
+		if _game_state.next_building.reached_ending() and ending.present(self):
+			return
 		_notify_room_change()
 		var can_talk: bool = _can_talk_to_trader()
 		var can_pluck: bool = not can_talk and hand.can_pluck()

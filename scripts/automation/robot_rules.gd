@@ -3,8 +3,6 @@ extends RefCounted
 ## 掃除ロボットは買った 1 台ずつ (OwnedTool) が回る部屋の順 (OwnedTool.robot_room_ids) を持ち、その順に 1 部屋ずつ
 ## 決まった秒数留まって、部屋の床とカーペットの毛を一定の間隔で 1 本ずつ取る。取った毛は在庫 (毛のまま) に入る。
 
-## 屋敷の作りの型 (表面の種類の定数)
-const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 ## 面ごとの毛の型 (毛の色の並び)
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 ## 決まった所を順に回る動きの時刻の計算

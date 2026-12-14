@@ -315,25 +315,17 @@ func sell_hair_stocks() -> int:
 	return _sell_plan(plan)
 
 
-## 車列を持つ時は単車に代わって 3 台で運ぶ
-func haul_capacity() -> int:
-	if find_owned_tool(ToolCatalogScript.TOOL_CONVOY) != null:
-		return 3 * ProcessingRulesScript.DUMP_TRUCK_CAPACITY_HAIRS
-	if find_owned_tool(ToolCatalogScript.TOOL_DUMP_TRUCK) != null:
-		return ProcessingRulesScript.DUMP_TRUCK_CAPACITY_HAIRS
-	return 0
-
-
 ## 毛を運ぶダンプカーで、在庫を積める量 (ProcessingRules.DUMP_TRUCK_CAPACITY_HAIRS) まで運び出して売る。
 ## 買取業者の近くにいなくても売れる。戻り値は {"hauled_hairs": 毛の本数に直した積み荷の量, "earned": 入ったお金}。
 ## ダンプカーを持っていない時と積む物が無い時は何も変えずに両方 0
 func haul_with_dump_truck() -> Dictionary:
 	var result: Dictionary = {"hauled_hairs": 0, "earned": 0}
-	if haul_capacity() == 0:
+	var capacity: int = ProcessingRulesScript.haul_capacity(save_data.building_progress.owned_tools)
+	if capacity == 0:
 		return result
 	var stocks: Array[HairStock] = save_data.building_progress.hair_stocks
 	var plan: Dictionary = ProcessingRulesScript.haul_plan(
-		stocks, haul_capacity()
+		stocks, capacity
 	)
 	result["hauled_hairs"] = ProcessingRulesScript.plan_hairs(stocks, plan)
 	result["earned"] = _sell_plan(plan)
