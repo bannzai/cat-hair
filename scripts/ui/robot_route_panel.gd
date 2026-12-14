@@ -16,6 +16,7 @@ const RobotRulesScript := preload("res://scripts/automation/robot_rules.gd")
 
 ## 所持金と台数の見出し
 var _money_label: Label = null
+var _hint: Label
 ## 掃除ロボットを買うボタン
 var _buy_button: Button = null
 ## 台ごとの行の親
@@ -44,6 +45,10 @@ func _ready() -> void:
 func refresh(game_state: Node) -> void:
 	if _money_label == null:
 		_build()
+	_hint.text = "%sは回る順の部屋に %d 秒ずつ留まり、%sの毛を %d 秒に 1 本取って在庫に入れる" % [
+		RobotRulesScript.ROBOT_NAME, roundi(RobotRulesScript.ROOM_SECONDS),
+		MansionLayout.walkable_names(game_state.current_layout.building_id),
+		roundi(RobotRulesScript.PICK_INTERVAL_SECONDS)]
 	var robots: Array[OwnedTool] = game_state.automation.get_robots()
 	var money: int = game_state.get_money()
 	_money_label.text = "所持金: %d 円 / %s: %d 台 (上限 %d 台)" % [
@@ -179,18 +184,11 @@ func _build() -> void:
 	_money_label.add_theme_font_override("font", UiTheme.strong_font())
 	layout.add_child(_money_label)
 
-	var hint: Label = Label.new()
-	hint.name = "Hint"
-	hint.text = (
-		"%sは回る順の部屋に %d 秒ずつ留まり、床とカーペットの毛を %d 秒に 1 本取って在庫に入れる"
-		% [
-			RobotRulesScript.ROBOT_NAME, roundi(RobotRulesScript.ROOM_SECONDS),
-			roundi(RobotRulesScript.PICK_INTERVAL_SECONDS)
-		]
-	)
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UiTheme.make_muted(hint)
-	layout.add_child(hint)
+	_hint = Label.new()
+	_hint.name = "Hint"
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiTheme.make_muted(_hint)
+	layout.add_child(_hint)
 
 	_buy_button = Button.new()
 	_buy_button.name = "BuyButton"

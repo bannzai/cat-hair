@@ -5,7 +5,7 @@ extends RefCounted
 
 ## 床の表面種別
 const SURFACE_FLOOR: StringName = &"floor"
-## ホテルのテーブルクロス、猫島の桟橋、街の道路
+## ホテルのリネンカートの布、猫島の桟橋、街の道路
 const SURFACE_LINEN: StringName = &"linen"
 const SURFACE_PIER: StringName = &"pier"
 const SURFACE_ROAD: StringName = &"road"
@@ -23,6 +23,16 @@ const SURFACE_KNIT: StringName = &"knit"
 const SURFACE_SUIT: StringName = &"suit"
 ## 木製家具の表面種別
 const SURFACE_FURNITURE: StringName = &"furniture"
+
+## セーブに残る表面種別に対応する、建物ごとの呼び名。
+const LOCAL_NAMES: Dictionary = {
+	&"hotel": {SURFACE_CARPET: "タイル", SURFACE_SOFA: "寝台", SURFACE_KNIT: "化粧椅子",
+		SURFACE_SUIT: "制服", SURFACE_FURNITURE: "荷物台"},
+	&"cat_island": {SURFACE_PIER: "桟橋", SURFACE_CARPET: "漁網", SURFACE_SOFA: "ベンチ",
+		SURFACE_KNIT: "釣り椅子", SURFACE_SUIT: "救命胴衣", SURFACE_FURNITURE: "魚箱・干し台"},
+	&"city": {SURFACE_ROAD: "道路", SURFACE_CARPET: "排水口", SURFACE_SOFA: "バス停",
+		SURFACE_KNIT: "カフェ椅子", SURFACE_SUIT: "反射ベスト", SURFACE_FURNITURE: "屋台・工事柵"},
+}
 
 ## カーペットの物種別
 const OBJECT_CARPET: StringName = &"carpet"
@@ -60,6 +70,18 @@ var found_item_spots: Array[FoundItemSpotDef] = []
 var spawn_position: Vector3 = Vector3.ZERO
 ## 一人称プレイヤーの初期水平向き (ラジアン)
 var spawn_yaw: float = 0.0
+
+
+## 住人が出かける前に毛を取り切る服。
+func garment_name() -> String:
+	return LOCAL_NAMES.get(building_id, {}).get(SURFACE_SUIT, "黒いスーツ")
+
+
+## 掃除ロボットと粘着シートで掃除できる面。
+static func walkable_names(building: StringName) -> String:
+	var names: Dictionary = LOCAL_NAMES.get(building, {})
+	var ground: String = names.get(SURFACE_PIER, names.get(SURFACE_ROAD, "床"))
+	return "%sと%s" % [ground, names.get(SURFACE_CARPET, "カーペット")]
 
 
 ## 屋敷全体の床面積 (m^2) を返す

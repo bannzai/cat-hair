@@ -365,8 +365,8 @@ const TOOLS: Array[Dictionary] = [
 	{
 		"id": TOOL_BOAT, "name": "回収船", "building": &"cat_island",
 		"kind": KIND_ROOM, "price": 15400,
-		"effect": "桟橋と敷物から毛をすくう",
-		"usage": "左クリック / E: 桟橋と敷物から毛をすくう",
+		"effect": "桟橋と漁網から毛をすくう",
+		"usage": "左クリック / E: 桟橋と漁網から毛をすくう",
 		"radius_m": 0.0, "max_hairs": 1600, "base_miss_ratio": 0.32,
 		"good": [MansionLayoutScript.SURFACE_PIER], "bad": [],
 		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,
