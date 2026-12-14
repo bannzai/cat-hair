@@ -170,7 +170,11 @@ func refresh_models() -> void:
 	if machine or wagon:
 		var laundry := BigToolModelsScript.build_laundry(machine, wagon)
 		_models_root.add_child(laundry)
-		laundry.global_position = trader + Vector3(-1.1, 0, -0.42)
+		# 買取業者は南西の隅に立つ。西壁沿いに北へ並べ、ドラムを客室側へ向ける。
+		var room: MansionLayout.RoomDef = _game_state.current_layout.rooms[0]
+		laundry.rotation.y = -PI * 0.5
+		laundry.scale = Vector3.ONE * minf(1.0, room.size.x / 6.0)
+		laundry.global_position = trader + Vector3(-0.16, 0, -1.16)
 	for index: int in range(processors):
 		var processor: Node3D = BigToolModelsScript.build_processor()
 		processor.name = "HairProcessor%d" % index

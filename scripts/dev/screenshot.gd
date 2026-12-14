@@ -209,6 +209,8 @@ func _capture_next_building(main: Node3D, game_state: Node) -> bool:
 ## 実際に次の建物へ進んで、入り口と専用の道具と結末を撮る
 func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 	main.play_guide.set_controls_guide_open(false)
+	# 到着の知らせは直前の撮影に残し、別の場所の景色には重ねない。
+	main._process(MainScript.ADVANCE_POPUP_SECONDS)
 	for id: StringName in [&"hotel", &"cat_island", &"city"]:
 		if id != &"hotel":
 			SelfcheckNextBuildingScript.make_everyone_happy(state)
@@ -269,9 +271,11 @@ func _capture_local_tools(main: Node3D, id: StringName) -> bool:
 		if not main.tools.select_tool(tool["id"]):
 			return false
 		if id == &"hotel":
-			var trader: Vector3 = main.mansion_world.get_trader_position()
-			main.player.set_spawn(trader + Vector3(-1.2, 0, -3.0), 0.0)
-			main.player.look_at_point(trader + Vector3(-1.2, 0.75, 0))
+			var laundry: Node3D = main.big_tools.get_models_root().get_node("Laundry")
+			var center: Vector3 = laundry.global_position + Vector3(0, 0, -0.55)
+			main.player.set_spawn(center + Vector3.RIGHT * 2.5, 0.0)
+			await physics_frame
+			main.player.look_at_point(center + Vector3.UP * 0.77)
 		if not await _capture("tmp/screenshot-%s-%s.png" % [id, tool["id"]]):
 			return false
 	return true

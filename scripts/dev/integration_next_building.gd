@@ -182,6 +182,7 @@ func _verify_local_tools(main: Node3D, state: Node) -> void:
 			if id == &"sweeper":
 				await _verify_sweeper_drive(main, state)
 			if id == &"linen_machine":
+				_verify_laundry_inside(main, state.current_layout.rooms[0])
 				_check(_other_room_hairs(state) < remote, "ワゴンで別の客室の布からも取れる")
 		if group.has(&"convoy"):
 			var stock: HairStock = state.save_data.building_progress.hair_stocks[0]
@@ -195,6 +196,18 @@ func _verify_local_tools(main: Node3D, state: Node) -> void:
 			SelfcheckNextBuildingScript.make_everyone_happy(state)
 			_check(state.next_building.advance() != null, "全員ご機嫌で次の建物へ進む")
 			await _checker.process_frame
+
+
+## 洗濯機とワゴンの外側の端も客室の壁より内側にあるか
+func _verify_laundry_inside(main: Node3D, room: MansionLayout.RoomDef) -> void:
+	var laundry: Node3D = main.big_tools.get_models_root().get_node("Laundry")
+	for path: String in ["Washer", "Wagon/Basket"]:
+		var part := laundry.get_node(path) as MeshInstance3D
+		var bounds: AABB = part.global_transform * part.get_aabb()
+		var limit: Vector3 = room.size * 0.5 - Vector3.ONE * MansionWorld.WALL_THICKNESS_M
+		_check(bounds.position.x >= room.center.x - limit.x and bounds.end.x <= room.center.x + limit.x
+			and bounds.position.z >= room.center.z - limit.z and bounds.end.z <= room.center.z + limit.z,
+			"%s がホテルの壁の内側に収まる" % path)
 
 
 ## 清掃車を押したまま停車し、別の道路へ走ってから離す
