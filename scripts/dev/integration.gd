@@ -39,6 +39,7 @@ const IntegrationBigTools := preload("res://scripts/dev/integration_big_tools.gd
 ## 屋敷に入った後の BGM の入力統合テスト
 const IntegrationMansionBGM := preload("res://scripts/dev/integration_mansion_bgm.gd")
 
+const IntroCheck := preload("res://scripts/dev/integration_intro.gd")
 const HairComparisonCheck := preload("res://scripts/dev/hair_comparison_check.gd")
 ## integration テスト専用のセーブパス
 const TEST_SAVE_PATH: String = "user://integration_save_data.json"
@@ -249,13 +250,13 @@ func _check_audio_playback_entry(audio_manager: AudioManagerScript, main: Node3D
 		"未登録 BGM の指定後も再生中の BGM が維持される"
 	)
 
-	# はじめるボタンで効果音 button が実際に鳴ることを確認する
 	var start_button: Button = main.get_node_or_null(MainScript.START_BUTTON_PATH)
 	_check(start_button != null, "はじめるボタン (%s) がある" % MainScript.START_BUTTON_PATH)
 	if start_button != null:
 		var count_before_start: int = audio_manager.get_sfx_play_count()
 		start_button.pressed.emit()
 		_check_button_sfx_played(audio_manager, count_before_start, "はじめるボタン押下")
+		IntroCheck.verify_timeout(self, main)
 
 	for event_name: String in AudioCatalog.all_sfx_names():
 		_check(audio_manager.play_sfx(event_name), "効果音 '%s' を出来事名で鳴らせる" % event_name)
@@ -695,11 +696,8 @@ func _verify_title_and_blocked_inputs(main: Node3D) -> void:
 
 ## 屋敷へ入った後の HUD 表示・床接地・壁衝突・ドア通過・4 方向移動・視点入力とクランプを検証する
 func _verify_enter_movement_and_look(main: Node3D) -> void:
-	main.get_node("UILayer/UI/TitleOverlay/Layout/StartButton").pressed.emit()
-	await process_frame
-
+	await IntroCheck.verify_start(self, main)
 	var hair_label: Label = main.get_node("UILayer/UI/HUD/RemainingHairPanel/RemainingHairLabel")
-	_check(main.get_node("UILayer/UI/HUD").visible, "はじめる押下で HUD が表示される")
 	_check(
 		hair_label.text.contains(MainScript.format_hair_count(MansionTuningScript.DEFAULT_HAIR_COUNT)),
 		"残り毛本数の表示に既定の本数が出ている (実際: %s)" % hair_label.text,
@@ -909,21 +907,7 @@ func _verify_resume_and_new_game_from_saved_state(game_state: Node) -> void:
 	root.add_child(resumed_main)
 	await process_frame
 
-	var start_button: Button = resumed_main.get_node("UILayer/UI/TitleOverlay/Layout/StartButton")
-	var new_game_button: Button = resumed_main.get_node(
-		"UILayer/UI/TitleOverlay/Layout/NewGameButton"
-	)
-	_check(
-		start_button.text == "続きから" and new_game_button.visible,
-		"保存データあり起動時は『続きから』と『はじめから』が表示される",
-	)
-
-	new_game_button.pressed.emit()
-	await process_frame
-	_check(
-		resumed_main.get_node("UILayer/UI/HUD").visible and game_state.get_money() == 0,
-		"『はじめから』押下で初期化して屋敷へ入る",
-	)
+	IntroCheck.verify_saved_game(self, resumed_main, game_state)
 	var saved_after_reset: SaveData = SaveStorageScript.load_from_path(TEST_SAVE_PATH)
 	_check(
 		saved_after_reset != null

@@ -121,6 +121,10 @@ func _capture_scenes() -> bool:
 		_cleanup(main, game_state, created_state)
 		return false
 
+	if not await _capture_intro(main):
+		_cleanup(main, game_state, created_state)
+		return false
+
 	# 屋敷の中の一人称プレイ画面・毛を取る前後・図鑑・開発者向け調整画面
 	var mansion_error: String = await _capture_mansion_scenes(main)
 	if not mansion_error.is_empty():
@@ -488,10 +492,22 @@ func _capture_player_views(main: Node3D) -> bool:
 	return walking_ok and down_ok
 
 
+## タイトルの設定を閉じて住人の依頼を撮り、Enter で屋敷の操作へ進む
+func _capture_intro(main: Node3D) -> bool:
+	main.settings_panel.close()
+	main.start_button.pressed.emit()
+	if not main.intro.visible or not await _capture_frozen(main, "tmp/screenshot-intro.png"):
+		return false
+	var skip := InputEventKey.new()
+	skip.physical_keycode = KEY_ENTER
+	skip.pressed = true
+	root.push_input(skip)
+	return main.player.controls_enabled
+
+
 ## 屋敷に入った一人称プレイ画面 (部屋・家具・布・毛・照準・残り本数と在庫・遊び始めの操作の案内の HUD)、
 ## 操作の案内の開閉、毛を取る場面、図鑑、開発者向け調整画面を順に撮る。撮れたら空文字、失敗したら理由を返す
 func _capture_mansion_scenes(main: Node3D) -> String:
-	main.enter_mansion()
 	if not await _capture("tmp/screenshot-mansion.png"):
 		return "屋敷の画面を保存できない"
 	var capture_error: String = ""
