@@ -227,19 +227,21 @@ func _uniform(hotel: bool, pier: bool, lift: float) -> void:
 		for i: int in range(4):
 			_rod(Vector3(0.032, 0.81 + i * 0.108, z),
 				Vector3(0.032, 0.81 + i * 0.108, z + 0.01), 0.013, GOLD)
-		_block(0, 0.306, 0, 0.72, 0.42, 0.258, Color("833e24"), 0.042)
+		# 壁掛けの分だけ上がるのは服だけで、旅行かばんとロープは床の台に載せる。
+		_block(0, 0.306 - lift, 0, 0.72, 0.42, 0.258, Color("833e24"), 0.042)
 		for s: int in [-1, 1]:
-			_block(s * 0.224, 0.306, 0, 0.044, 0.427, 0.262, GOLD)
-			_rod(Vector3(s * 0.28, 0.07, -0.04), Vector3(s * 0.28, 0.07, 0.04), 0.035, INK)
-		_tube([Vector3(-0.098, 0.51, 0), Vector3(-0.084, 0.585, 0),
-			Vector3(0.084, 0.585, 0), Vector3(0.098, 0.51, 0)], 0.018, INK)
+			_block(s * 0.224, 0.306 - lift, 0, 0.044, 0.427, 0.262, GOLD)
+			_rod(Vector3(s * 0.28, 0.075 - lift, -0.04),
+				Vector3(s * 0.28, 0.075 - lift, 0.04), 0.035, INK)
+		_tube([Vector3(-0.098, 0.51 - lift, 0), Vector3(-0.084, 0.585 - lift, 0),
+			Vector3(0.084, 0.585 - lift, 0), Vector3(0.098, 0.51 - lift, 0)], 0.018, INK)
 	else:
 		for h: float in [0.82, 0.96]:
 			_block(0, h, 0, 0.544, 0.05, body.z + 0.008, INK if pier else CLOTH)
 			_block(0, h, z + 0.006, 0.076, 0.064, 0.01, STEEL)
 		if pier:
 			for i: int in range(5):
-				_ring(Vector3(0, 0.09 + i * 0.043, 0), 0.108, 0.023, CLOTH)
+				_ring(Vector3(0, 0.063 - lift + i * 0.043, 0), 0.108, 0.023, CLOTH)
 		else:
 			for i: int in range(7):
 				_block((i - 3) * 0.105, 0.375, 0, 0.105, 0.16, 0.055, RED if i % 2 else CLOTH)
