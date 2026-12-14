@@ -253,6 +253,16 @@ func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 
 ## 専用の道具の手元や運転席、ホテルでは買取業者のそばの機械とワゴンを撮る
 func _capture_local_tools(main: Node3D, id: StringName) -> bool:
+	if id == &"city":
+		var state: Node = main.get_game_state()
+		for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
+			if ToolCatalogScript.available(ToolCatalogScript.find_tool(tool_id), id):
+				if not main.tools.owns_tool(tool_id):
+					state.purchase(GameStateScript.PURCHASE_TOOL, tool_id)
+		main.tool_menu_panel.open()
+		if not await _capture("tmp/screenshot-city-menu.png"):
+			return false
+		main.tool_menu_panel.close()
 	for tool: Dictionary in ToolCatalogScript.TOOLS:
 		if tool.get("building", &"") != id or tool["kind"] == ToolCatalogScript.KIND_TRANSPORT:
 			continue
