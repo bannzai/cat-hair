@@ -205,7 +205,7 @@ func _pick_robot_hairs(
 		for surface_def: MansionLayout.SurfaceDef in layout.surfaces:
 			if (
 				surface_def.room_id == StringName(room_key)
-				and surface_def.surface_type in RobotRulesScript.CLEAN_SURFACE_TYPES
+				and surface_def.surface_type in MansionLayout.WALKABLE
 			):
 				var surface: SurfaceHair = _progress().find_surface_hair(surface_def.surface_id)
 				if surface != null:

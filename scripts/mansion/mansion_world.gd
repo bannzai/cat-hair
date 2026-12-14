@@ -6,6 +6,7 @@ extends Node3D
 enum TraderLook { HAT, CAT_HOOD, CAT_MASK, PEDDLER }
 
 ## 屋敷レイアウト型スクリプト
+const Scenery := preload("res://scripts/building/scenery.gd")
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 ## 屋敷ビルダーロジックスクリプト
 const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
@@ -25,10 +26,6 @@ const TRADER_SCENES: Dictionary[TraderLook, PackedScene] = {
 	TraderLook.PEDDLER: preload("res://assets/models/buyer_peddler.glb"),
 }
 
-## 上に物が重なり得る、床の高さの表面の種類 (物の真下に毛を置かない)
-const FLOOR_LIKE_SURFACE_TYPES: Array[StringName] = [
-	MansionLayoutScript.SURFACE_FLOOR, MansionLayoutScript.SURFACE_CARPET
-]
 ## 室内補助ライト (OmniLight3D) を置く部屋数の上限。
 ## 出典 (Godot 4 公式ドキュメント「OpenGL 3 / GL Compatibility レンダラーの制限」):
 ## GL Compatibility では 1 メッシュあたり同時適用できる Omni/Spot ライト数の既定上限が 8
@@ -166,10 +163,10 @@ func rebuild(layout: MansionLayout, progress: BuildingProgress) -> void:
 	_lights_root.name = "LightsRoot"
 	add_child(_lights_root)
 
+	_layout = layout
 	for room_idx: int in range(layout.rooms.size()):
 		_build_room_node(layout.rooms[room_idx], room_idx)
 
-	_layout = layout
 	for obj: MansionLayout.ObjectDef in layout.objects:
 		_build_object_node(obj)
 
@@ -364,6 +361,9 @@ func _build_room_node(room: MansionLayout.RoomDef, room_idx: int) -> void:
 	room_node.position = room.center
 	_rooms_root.add_child(room_node)
 
+	if _layout.building_id in [&"cat_island", &"city"]:
+		Scenery.outdoors(self, room_node, _layout, room_idx)
+		return
 	var room_width: float = room.size.x
 	var room_height: float = room.size.y
 	var room_depth: float = room.size.z
@@ -441,6 +441,8 @@ func _build_room_node(room: MansionLayout.RoomDef, room_idx: int) -> void:
 		false,
 		room.open_east,
 	)
+	if _layout.building_id == &"hotel":
+		Scenery.hotel(room_node, 101 + room_idx)
 
 
 ## 長さ wall_span の壁に開ける扉の開口の幅 (m)。両脇の壁の幅を残せる範囲で DOOR_WIDTH_M にする。
@@ -561,6 +563,8 @@ func _build_object_node(obj: MansionLayout.ObjectDef) -> void:
 	var object_width: float = obj.size.x
 	var object_height: float = obj.size.y
 	var object_depth: float = obj.size.z
+	if obj.surface_type == MansionLayout.SURFACE_LINEN:
+		Scenery.cloth(object_root, obj.size)
 	if FurnitureModels.has_model(obj.object_kind):
 		object_root.add_child(FurnitureModels.instantiate_fitted(obj.object_kind, obj.size))
 
@@ -814,9 +818,9 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 			surface.extents,
 			surface.hair_weight,
 			surface_exclusions(layout, surface),
-			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR,
+			surface.surface_type in MansionLayoutScript.GROUND,
 			floor_drift_geometry(layout, surface),
-			surface.surface_type in FLOOR_LIKE_SURFACE_TYPES,
+			surface.surface_type in MansionLayout.WALKABLE,
 		)
 		var group_counts: PackedInt32Array = PackedInt32Array()
 		var surface_hair: SurfaceHair = (
@@ -841,7 +845,7 @@ static func surface_exclusions(
 	layout: MansionLayout, surface: MansionLayout.SurfaceDef
 ) -> Array[Dictionary]:
 	var exclusions: Array[Dictionary] = []
-	if surface.surface_type in FLOOR_LIKE_SURFACE_TYPES:
+	if surface.surface_type in MansionLayout.WALKABLE:
 		exclusions = _object_footprints_in_room(layout, surface)
 		if surface.room_id == layout.rooms[0].room_id:
 			# 個々の毛は足元に置かない。毛の層 (FloorFur) は足元も覆い、買取業者はその上に立つ
@@ -861,7 +865,7 @@ static func surface_exclusions(
 static func floor_drift_geometry(
 	layout: MansionLayout, surface: MansionLayout.SurfaceDef
 ) -> Dictionary:
-	if surface.surface_type != MansionLayoutScript.SURFACE_FLOOR:
+	if surface.surface_type not in MansionLayoutScript.GROUND:
 		return {}
 	var center := Vector2(surface.center.x, surface.center.z)
 	var depth: float = MansionBuilderScript.DOOR_CORRIDOR_DEPTH_M

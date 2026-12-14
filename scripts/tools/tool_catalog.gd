@@ -40,6 +40,15 @@ const TOOL_HAIR_PROCESSOR: StringName = &"hair_processor"
 ## 道具の id: 毛を運ぶダンプカー
 const TOOL_DUMP_TRUCK: StringName = &"dump_truck"
 
+## 建物専用の道具
+const TOOL_LINEN_MACHINE: StringName = &"linen_machine"
+const TOOL_WAGON: StringName = &"wagon"
+const TOOL_BOAT: StringName = &"boat"
+const TOOL_NET: StringName = &"net"
+const TOOL_SWEEPER: StringName = &"sweeper"
+const TOOL_CONVOY: StringName = &"convoy"
+const TOOL_SKY_ROLLER: StringName = &"sky_roller"
+
 ## 道具の使い方: 狙った点の近くの毛をつまんで抜く (手。HandController が扱う)
 const KIND_HAND: StringName = &"hand"
 ## 道具の使い方: 狙った点の周りの毛をまとめて取る
@@ -333,7 +342,81 @@ const TOOLS: Array[Dictionary] = [
 		"refill_count": 0,
 		"damages_found_items": false,
 	},
+	# 専用の道具は手持ちの次、巨大な粘着ローラーはアンドロイドの手前で買える値段にした。
+	{
+		"id": TOOL_LINEN_MACHINE, "name": "リネン用の大型機械", "building": &"hotel",
+		"kind": KIND_ROOM, "price": 8200,
+		"effect": "客室のリネンと布製品を洗う",
+		"usage": "左クリック / E: 客室のリネンと布製品を洗う",
+		"radius_m": 0.0, "max_hairs": 950, "base_miss_ratio": 0.32,
+		"good": [MansionLayoutScript.SURFACE_LINEN], "bad": [],
+		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,
+		"damages_found_items": false,
+	},
+	{
+		"id": TOOL_WAGON, "name": "リネンワゴン", "building": &"hotel",
+		"kind": KIND_TRANSPORT, "price": 4300,
+		"effect": "大型機械に全客室のリネンを運ぶ",
+		"radius_m": 0.0, "max_hairs": 0, "base_miss_ratio": 0.0,
+		"good": [], "bad": [],
+		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,
+		"damages_found_items": false,
+	},
+	{
+		"id": TOOL_BOAT, "name": "回収船", "building": &"cat_island",
+		"kind": KIND_ROOM, "price": 15400,
+		"effect": "桟橋と敷物から毛をすくう",
+		"usage": "左クリック / E: 桟橋と敷物から毛をすくう",
+		"radius_m": 0.0, "max_hairs": 1600, "base_miss_ratio": 0.32,
+		"good": [MansionLayoutScript.SURFACE_PIER], "bad": [],
+		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,
+		"damages_found_items": false,
+	},
+	{
+		"id": TOOL_NET, "name": "網", "building": &"cat_island",
+		"kind": KIND_SWEEP, "price": 3200,
+		"effect": "狙った所の毛を広くすくう",
+		"usage": "左クリック / E: 狙った所の毛を広くすくう",
+		"radius_m": 0.44, "max_hairs": 105, "base_miss_ratio": 0.32,
+		"good": [MansionLayoutScript.SURFACE_PIER], "bad": [],
+		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,
+		"damages_found_items": false,
+	},
+	{
+		"id": TOOL_SWEEPER, "name": "道路清掃車", "building": &"city",
+		"kind": KIND_ROOM, "price": 18000,
+		"effect": "道路を走って毛を吸う",
+		"usage": "左クリック / E を押したまま走って道路の毛を吸う",
+		"radius_m": 0.0, "max_hairs": 2100, "base_miss_ratio": 0.32,
+		"good": [MansionLayoutScript.SURFACE_ROAD], "bad": [],
+		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,
+		"damages_found_items": false,
+	},
+	{
+		"id": TOOL_CONVOY, "name": "ダンプカーの車列", "building": &"city",
+		"kind": KIND_TRANSPORT, "price": 31000,
+		"effect": "ダンプカー3台分の在庫を運び出す",
+		"radius_m": 0.0, "max_hairs": 0, "base_miss_ratio": 0.0,
+		"good": [], "bad": [],
+		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,
+		"damages_found_items": false,
+	},
+	{
+		"id": TOOL_SKY_ROLLER, "name": "ヘリで吊る巨大な粘着ローラー", "building": &"city",
+		"kind": KIND_ROOM, "price": 89000,
+		"effect": "空から区画全体の毛を巻き取る",
+		"usage": "左クリック / E: 空から区画全体の毛を巻き取る",
+		"radius_m": 0.0, "max_hairs": 3900, "base_miss_ratio": 0.32,
+		"good": [MansionLayoutScript.SURFACE_ROAD], "bad": [],
+		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,
+		"damages_found_items": false,
+	},
 ]
+
+
+## 専用の道具を今いる建物で買えるか。共通の道具はどこでも買える
+static func available(tool_def: Dictionary, building_id: StringName) -> bool:
+	return not tool_def.is_empty() and tool_def.get("building", building_id) == building_id
 
 
 ## 道具の id から定義を返す (表に無い id は空の辞書)

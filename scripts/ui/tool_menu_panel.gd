@@ -10,11 +10,9 @@ const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const HandControllerScript := preload("res://scripts/hand/hand_controller.gd")
 ## メニューを開く・閉じるキー (左手の指が WASD から届き、ほかの操作に使っていないキー)
 const TOGGLE_KEY: Key = KEY_TAB
-## 画面の幅 (px)。使い方の 1 行 (いちばん長い粘着ローラーの行) が折り返さずに収まる幅
-const PANEL_WIDTH: float = 620.0
-## 行の頭の絵の大きさ (px)。行の高さは絵で決まるため、道具を買う画面と同じ 40 px にすると、選べる道具 10 個を
-## すべて持った時に 10 行と見出し・案内・閉じるボタンが高さ 720 px の画面からはみ出し得る。本文の文字の行の高さと
-## 同じくらいの 24 px にする (収まることは入力統合テストの verify_tool_menu_fits_with_every_tool が確かめる)
+## 専用の道具を含む最長の行は CI で 778 px。左右に余裕を持たせて中央に置く
+const PANEL_WIDTH: float = 800.0
+## 行の絵は本文の高さに合わせる
 const ROW_ICON_SIZE_PX: int = 24
 ## 決める行の目印 (行の頭に付ける)
 const HIGHLIGHT_MARK: String = "▶ "
@@ -106,6 +104,13 @@ func open() -> void:
 		button.add_theme_constant_override("icon_max_width", ROW_ICON_SIZE_PX)
 		button.pressed.connect(choose.bind(index))
 		_list.add_child(button)
+		# 15 行の高さは標準の余白で 861 px。行が多い時だけ上下を 6 px ずつ詰める。
+		if _tool_ids.size() > 10:
+			for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+				var style := button.get_theme_stylebox(state).duplicate() as StyleBox
+				style.content_margin_top = 2
+				style.content_margin_bottom = 2
+				button.add_theme_stylebox_override(state, style)
 		_buttons.append(button)
 	_highlight = maxi(0, _tool_ids.find(_tools.get_selected_tool_id()))
 	_refresh_rows()
@@ -183,7 +188,7 @@ func _build() -> void:
 
 	_list = VBoxContainer.new()
 	_list.name = "ToolList"
-	# 10 行を画面に収めるため、行の間は余白の段のいちばん小さい値にする
+	# 連続した行の間は余白の段のいちばん小さい値にする
 	_list.add_theme_constant_override("separation", UiTheme.SPACE_XS)
 	layout.add_child(_list)
 

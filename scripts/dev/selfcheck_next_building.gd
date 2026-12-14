@@ -43,6 +43,7 @@ static func run_all(checker: SceneTree) -> void:
 	var suite: RefCounted = load("res://scripts/dev/selfcheck_next_building.gd").new()
 	suite._checker = checker
 	suite._check_building_order()
+	suite._check_local_content()
 	suite._check_building_tuning()
 	suite._check_advance_condition()
 	suite._check_record()
@@ -57,6 +58,36 @@ static func run_all(checker: SceneTree) -> void:
 ## 検証結果を selfcheck 本体へ記録する
 func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
+
+
+## 共通の屋敷に専用の道具を混ぜず、どの建物にもその場所の毛の面と猫がいる
+func _check_local_content() -> void:
+	var expected: Dictionary = {
+		&"mansion": [&"floor", &"mike", 0],
+		&"hotel": [&"linen", &"butter", 2],
+		&"cat_island": [&"pier", &"nori", 2],
+		&"city": [&"road", &"signal", 3],
+	}
+	for id: StringName in expected:
+		var layout := MansionBuilderScript.build_layout(MansionTuningScript.new(), id)
+		var faces: Array[StringName] = []
+		for surface: MansionLayout.SurfaceDef in layout.surfaces:
+			if surface.hair_weight > 0:
+				faces.append(surface.surface_type)
+		var cats: Array[StringName] = []
+		for route: Dictionary in preload("res://scripts/automation/cat_rules.gd").build_routes(layout):
+			cats.append(route["cat_id"])
+		var count: int = 0
+		for tool: Dictionary in ToolCatalogScript.TOOLS:
+			if tool.has("building") and ToolCatalogScript.available(tool, id):
+				count += 1
+		_check(faces.has(expected[id][0]) and cats.has(expected[id][1])
+			and count == expected[id][2], "%s の表面・猫・専用道具" % id)
+	_check(ToolRulesScript.covers_surface(&"sweeper", &"road")
+		and not ToolRulesScript.covers_surface(&"sweeper", &"sofa")
+		and not ToolRulesScript.covers_surface(&"boat", &"suit")
+		and not ToolRulesScript.covers_surface(&"linen_machine", &"floor"),
+		"清掃車は道路だけ、船はスーツを、大型機械は床を掃除しない")
 
 
 ## 建物の並び (屋敷 → ホテル → 猫島 → 街全体) と、終えた数からの今いる建物・次の建物の有無

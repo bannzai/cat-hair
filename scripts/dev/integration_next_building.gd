@@ -1,6 +1,6 @@
 extends RefCounted
 ## 次の建物へ進む入力統合テスト (scripts/dev/integration.gd から呼ぶ)。道具を買う画面の「次の建物へ進む」ボタンが、
-## 住人全員がご機嫌の時だけ押せ、押すと次の建物 (部屋が増えた屋敷) に組み直されて手の強化を持ち越すことと、
+## 住人全員がご機嫌の時だけ押せ、押すとホテル に組み直されて手の強化を持ち越すことと、
 ## 自動テストプレイの bot が次の建物へ進んで節目を付けることを確かめる。
 
 ## 次の建物へ進む決まりの計算
@@ -38,7 +38,8 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_bot_advances(main, game_state)
 	await suite._reset(game_state, original_tuning, original_levels)
 	await suite._verify_advance_from_shop(main, game_state, original_tuning)
-	await suite._verify_last_building_button(main, game_state)
+	await suite._verify_local_tools(main, game_state)
+	await suite._verify_last_building_button(main)
 	await suite._reset(game_state, original_tuning, original_levels)
 	main.auto_advance_time = original_auto_advance
 
@@ -85,7 +86,7 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 	)
 	bot._last_room_id = game_state.current_layout.rooms[0].room_id
 	var action: Dictionary = bot.step()
-	_check(bot.all_milestones_reached(), "次の建物へ進むと、bot の節目がそろう")
+	_check(not bot.all_milestones_reached(), "ホテルに着いても bot は遊び続ける")
 	_check(
 		bot._last_room_id == &"",
 		"次の建物へ進むと、bot は最後に掃除した部屋を忘れる (次の建物の最初の掃除に移動の秒を足さない)",
@@ -118,13 +119,171 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 		"2 回目に進んでも次の建物の節目は 1 回目の秒のままで、通しの秒は 2 つの建物の遊んだ時間の和 (実際: %.1f 秒)"
 		% bot.elapsed_seconds(),
 	)
+	var wide: MansionTuning = game_state.get_tuning().clamped()
+	wide.room_size_m = MansionTuning.MAX_ROOM_SIZE_M
+	wide.room_count = MansionTuning.MAX_ROOM_COUNT
+	game_state.apply_tuning_and_rebuild(wide, false)
+	_verify_horizon(main, game_state.current_layout, "Post*")
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	bot.step()
+	_verify_horizon(main, game_state.current_layout, "Tower")
+	_check(not bot.all_milestones_reached(), "街に着いただけでは終わらない")
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	bot.step()
+	_check(bot.all_milestones_reached(), "街全体で全員ご機嫌になると bot の節目がそろう")
 	await _checker.process_frame
+	await _checker.process_frame
+	_check(main.ending.visible and not main.player.controls_enabled, "一枚絵の間は歩けない")
+	await _checker._press_physical_key(KEY_ESCAPE)
+	_check(not main.ending.visible and main.player.controls_enabled, "絵を閉じると街で続けられる")
+	game_state.apply_tuning_and_rebuild(wide, false)
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(not main.ending.visible, "同じセーブで街を作り直しても結末は繰り返さない")
+	if main.ending.visible:
+		await _checker._press_physical_key(KEY_ESCAPE)
+
+
+## 最大の区画でも灯台の土台とビルが遊べる範囲に入らないか
+func _verify_horizon(main: Node3D, layout: MansionLayout, pattern: String) -> void:
+	var first: Node = main.mansion_world.get_node("RoomsRoot/" + str(layout.rooms[0].room_id))
+	# 灯台は区画の直下、柵の支柱はその下の柵にある。
+	var parts: Array[Node] = first.find_children(pattern, "MeshInstance3D", pattern == "Tower", false)
+	_check(not parts.is_empty(), "%s に遠景がある" % layout.building_id)
+	for part: MeshInstance3D in parts:
+		var bounds: AABB = part.global_transform * part.get_aabb()
+		for room: MansionLayout.RoomDef in layout.rooms:
+			var area := AABB(room.center - room.size * 0.5, room.size)
+			_check(not bounds.intersects(area), "%s が %s の外にある" % [part.name, room.room_id])
+
+
+## 各建物を順に進み、購入の制限と、実際に在庫に入った毛を確かめる
+func _verify_local_tools(main: Node3D, state: Node) -> void:
+	var tuning: MansionTuning = state.get_tuning().clamped()
+	tuning.hair_count = 24000
+	tuning.object_count = tuning.room_count * 4
+	state.apply_tuning_and_rebuild(tuning, false)
+	var groups: Array = [
+		[&"linen_machine", &"wagon"], [&"boat", &"net"], [&"sweeper", &"convoy", &"sky_roller"]
+	]
+	for group: Array in groups:
+		main.tools.set_rng_seed(17)
+		_check(not main.ending.visible, "未達の建物では絵を出さない")
+		await _checker._press_physical_key(KEY_T)
+		for ids: Array in groups:
+			for id: StringName in ids:
+				var button: Button = main.tool_shop_panel.get_tool_button(id)
+				_check(button.is_visible_in_tree() == (ids == group), "%s の販売場所" % id)
+				_check(not state.purchase(GameStateScript.PURCHASE_TOOL, id), "所持金 0 円で買えない")
+		state.save_data.building_progress.money = SelfcheckNextBuildingScript.PLENTY_OF_MONEY
+		main.tool_shop_panel.refresh(state, false)
+		for ids: Array in groups:
+			for id: StringName in ids:
+				if ids == group:
+					main.tool_shop_panel.get_tool_button(id).pressed.emit()
+					_check(state.find_owned_tool(id) != null, "%s を購入" % id)
+				else:
+					_check(not state.purchase(GameStateScript.PURCHASE_TOOL, id), "他の建物の道具は買えない")
+		main.close_tool_shop()
+		for id: StringName in group:
+			if id in [&"wagon", &"convoy"]:
+				continue
+			await _checker._press_physical_key(KEY_Q)
+			_check(main.tools.get_selected_tool_id() == id, "Q で %s に持ち替える" % id)
+			var before: int = state.get_total_remaining_hairs()
+			var stock: int = state.get_raw_hair_stock_count()
+			var remote: int = _other_room_hairs(state)
+			var result: Dictionary
+			if id == &"net":
+				main.tools.use_selected_tool_at({})
+				_check(not main.tools.held_view.is_jabbing(), "狙いが外れた時は網を動かさない")
+				var bot: RefCounted = PlaytestBotScript.new()
+				bot.setup(main, BOT_SEED)
+				var room: MansionLayout.RoomDef = state.current_layout.rooms[1]
+				result = main.tools.use_selected_tool_at(bot._hair_target(room.room_id, id))
+				_check(main.tools.held_view.is_jabbing(), "毛をすくう時に網を突き出す")
+			else:
+				result = main.tools.use_selected_tool()
+			var removed: int = before - state.get_total_remaining_hairs()
+			_check(result["used"] and removed > 0 and result["removed"] == removed
+				and state.get_raw_hair_stock_count() == stock + removed, "%s の毛が在庫に入る" % id)
+			if id == &"sweeper":
+				await _verify_sweeper_drive(main, state)
+			if id == &"linen_machine":
+				_verify_laundry_inside(main, state.current_layout.rooms[0])
+				_check(_other_room_hairs(state) < remote, "ワゴンで別の客室の布からも取れる")
+		if group.has(&"convoy"):
+			var stock: HairStock = state.save_data.building_progress.hair_stocks[0]
+			stock.count += 16000
+			var before: int = state.get_raw_hair_stock_count()
+			main.open_tool_shop()
+			main.tool_shop_panel.get_haul_button().pressed.emit()
+			_check(before - state.get_raw_hair_stock_count() == 15000, "車列で 3 台分を売る")
+			main.close_tool_shop()
+		else:
+			SelfcheckNextBuildingScript.make_everyone_happy(state)
+			_check(state.next_building.advance() != null, "全員ご機嫌で次の建物へ進む")
+			await _checker.process_frame
+
+
+## 洗濯機とワゴンの外側の端も客室の壁より内側にあるか
+func _verify_laundry_inside(main: Node3D, room: MansionLayout.RoomDef) -> void:
+	var laundry: Node3D = main.big_tools.get_models_root().get_node("Laundry")
+	for path: String in ["Washer", "Wagon/Basket"]:
+		var part := laundry.get_node(path) as MeshInstance3D
+		var bounds: AABB = part.global_transform * part.get_aabb()
+		var limit: Vector3 = room.size * 0.5 - Vector3.ONE * MansionWorld.WALL_THICKNESS_M
+		_check(bounds.position.x >= room.center.x - limit.x and bounds.end.x <= room.center.x + limit.x
+			and bounds.position.z >= room.center.z - limit.z and bounds.end.z <= room.center.z + limit.z,
+			"%s がホテルの壁の内側に収まる" % path)
+
+
+## 清掃車を押したまま停車し、別の道路へ走ってから離す
+func _verify_sweeper_drive(main: Node3D, state: Node) -> void:
+	main.tools.allow_uncaptured_use = true
+	await _checker.process_frame
+	await _checker.process_frame
+	Input.action_press(HandController.ACTION_PLUCK)
+	await _checker.process_frame
+	await _checker.process_frame
+	var parked: int = state.get_total_remaining_hairs()
+	await _checker.process_frame
+	_check(state.get_total_remaining_hairs() == parked, "停車中は吸い続けない")
+	var start: Vector3 = main.player.global_position
+	var sweeps: Array[Dictionary] = []
+	var collect := func(result: Dictionary) -> void: sweeps.append(result)
+	main.tools.tool_used.connect(collect)
+	# 同じフレーム内に移動させ、衝突による位置の補正を挟まず走行距離だけを変える。
+	for distance: float in [0.75, 0.0, 0.5, 2.5]:
+		main.player.global_position = start + Vector3.RIGHT * distance
+		main.tools._continue_use(0.0)
+		_check(sweeps.size() == {0.75: 0, 0.0: 1, 0.5: 2, 2.5: 4}[distance],
+			"清掃車は折り返しと端数を含めて 1 m ごとに吸う (位置 %s)" % distance)
+	main.tools.tool_used.disconnect(collect)
+	parked = state.get_total_remaining_hairs()
+	main.player.set_spawn(state.current_layout.rooms[1].center, 0.0)
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(state.get_total_remaining_hairs() < parked, "清掃車は押したまま隣の道路へ進むと毛を吸う")
+	Input.action_release(HandController.ACTION_PLUCK)
+	await _checker.process_frame
+	await _checker.process_frame
+	var released: int = state.get_total_remaining_hairs()
+	main.player.set_spawn(start, 0.0)
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(state.get_total_remaining_hairs() == released, "離してから道路を戻っても吸わない")
+	main.tools.allow_uncaptured_use = false
+
+
+## 最初の客室から離れた客室に残っている毛の本数
+func _other_room_hairs(state: Node) -> int:
+	return state.get_room_status(state.current_layout.rooms[1].room_id)["hair_count"]
 
 
 ## 最後の建物 (街全体) では、道具を買う画面の「次の建物へ進む」は押せず、最後の建物にいると出す
-func _verify_last_building_button(main: Node3D, game_state: Node) -> void:
-	while game_state.save_data.building_records.size() < BuildingRulesScript.BUILDING_ORDER.size() - 1:
-		game_state.save_data.building_records.append(BuildingRecord.new())
+func _verify_last_building_button(main: Node3D) -> void:
 	main.open_tool_shop()
 	await _checker.process_frame
 	var button: Button = main.tool_shop_panel.get_advance_button()
@@ -229,7 +388,7 @@ func _verify_advance_from_shop(
 		main.mansion_world.get_room_node_count() == next_tuning.room_count
 		and game_state.current_layout.rooms.size() == next_tuning.room_count
 		and game_state.get_total_remaining_hairs() == next_tuning.hair_count,
-		"次の建物は部屋が %d に増えた屋敷を組み直し、毛は最初の本数 (%d 本) から" % [
+		"次の建物は部屋が %d のホテルを組み直し、毛は最初の本数 (%d 本) から" % [
 			next_tuning.room_count, next_tuning.hair_count
 		],
 	)

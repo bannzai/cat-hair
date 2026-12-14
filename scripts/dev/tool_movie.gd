@@ -1,5 +1,5 @@
 extends RefCounted
-## 手元の道具を実際のクリックで使うところを、道具名を隠して同じ床で撮る。
+## 手元の道具を実際のクリックで使うところを、道具名を隠して屋敷の床と猫島の桟橋で撮る。
 
 ## シーン内の床にある毛へ照準を合わせる。
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
@@ -7,6 +7,8 @@ const HandAim := preload("res://scripts/dev/hand_aim.gd")
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 撮影を始める時のゲーム状態を用意する。
 const GameStateScript := preload("res://scripts/state/game_state.gd")
+## 録画用の進行で次の建物へ進む条件を満たす。
+const SelfcheckNextBuildingScript := preload("res://scripts/dev/selfcheck_next_building.gd")
 
 ## 接触中と採取後で床の毛を見比べられるよう、初めの範囲に残す最低本数。
 const MIN_HAIRS: int = 5
@@ -25,11 +27,18 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 	)
 	main.auto_advance_time = false
 	main.hud.hide()
-	for tool: Dictionary in ToolCatalogScript.hand_held_tools():
+	var tools := ToolCatalogScript.hand_held_tools()
+	tools.append(ToolCatalogScript.find_tool(ToolCatalogScript.TOOL_NET))
+	for tool: Dictionary in tools:
 		var tool_id: StringName = tool["id"]
 		if tool_id == ToolCatalogScript.TOOL_HAND:
 			continue
 		state.apply_tuning_and_rebuild(tuning, false)
+		while not ToolCatalogScript.available(tool, state.current_layout.building_id):
+			SelfcheckNextBuildingScript.make_everyone_happy(state)
+			if state.next_building.advance() == null:
+				push_error("録画する道具の売り場に進めない: %s" % tool_id)
+				return false
 		state.save_data.building_progress.money = int(tool["price"])
 		state.purchase(GameStateScript.PURCHASE_TOOL, tool_id)
 		if not main.tools.select_tool(tool_id):
@@ -42,6 +51,10 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 		if tool_id == ToolCatalogScript.TOOL_BRUSH:
 			if not await aim_for_brushing(tree, main):
 				push_error("ブラシが届く猫を狙えない")
+				return false
+		elif tool_id == ToolCatalogScript.TOOL_NET:
+			if await HandAim.aim_at_first_room_hair(tree, main, MansionLayout.SURFACE_PIER) < 0:
+				push_error("網が届く桟橋の毛を狙えない")
 				return false
 		elif await HandAim.aim_at_floor_hairs(tree, main, radius, MIN_HAIRS) < 0:
 			push_error("%s が届く床の毛を狙えない" % tool_id)

@@ -596,7 +596,7 @@ func _check_reveal_by_tool_and_robot() -> void:
 		for surface_def: MansionLayout.SurfaceDef in robot_state.current_layout.surfaces:
 			if (
 				floor_spot == null and surface_def.surface_id == candidate.surface_id
-				and RobotRulesScript.CLEAN_SURFACE_TYPES.has(surface_def.surface_type)
+				and MansionLayout.WALKABLE.has(surface_def.surface_type)
 			):
 				floor_spot = candidate
 	_check(floor_spot != null, "既定の屋敷に、掃除ロボットが回る面 (床・カーペット) に埋めた探し物がある")

@@ -182,7 +182,7 @@ func _capture_look_prototype(main: Node3D, game_state: Node) -> bool:
 	return await _capture("tmp/screenshot-look-automation.png")
 
 
-## 道具を買う画面の「次の建物へ進む」を押した直後の、2 つ目の建物 (部屋が増えた屋敷) の画面を撮る。
+## 道具を買う画面の「次の建物へ進む」を押した直後の、ホテル の画面を撮る。
 ## 撮った後は成績を消して最初の屋敷に戻す (屋敷の組み直しは呼び出し側が行う。どちらも保存はしない)。撮れたら true
 func _capture_next_building(main: Node3D, game_state: Node) -> bool:
 	var override_before: bool = game_state.launched_with_cmdline_override
@@ -198,8 +198,87 @@ func _capture_next_building(main: Node3D, game_state: Node) -> bool:
 	set_pitch(main.player, LOOK_OVERVIEW_PITCH)
 	await process_frame
 	var ok: bool = await _capture_frozen(main, "tmp/screenshot-next-building.png")
+	game_state.launched_with_cmdline_override = true
+	if ok:
+		ok = await _capture_remaining_buildings(main, game_state)
+	game_state.launched_with_cmdline_override = override_before
 	game_state.save_data.building_records.clear()
 	return ok
+
+
+## 実際に次の建物へ進んで、入り口と専用の道具と結末を撮る
+func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
+	main.play_guide.set_controls_guide_open(false)
+	# 到着の知らせは直前の撮影に残し、別の場所の景色には重ねない。
+	main._process(MainScript.ADVANCE_POPUP_SECONDS)
+	for id: StringName in [&"hotel", &"cat_island", &"city"]:
+		if id != &"hotel":
+			SelfcheckNextBuildingScript.make_everyone_happy(state)
+			if state.next_building.advance() == null:
+				return false
+		await physics_frame
+		set_pitch(main.player, -0.15)
+		await process_frame
+		if not await _capture_frozen(main, "tmp/screenshot-%s.png" % id):
+			return false
+		state.save_data.building_progress.money = SelfcheckNextBuildingScript.PLENTY_OF_MONEY
+		main.open_tool_shop()
+		await process_frame
+		var last: StringName = &""
+		for tool: Dictionary in ToolCatalogScript.TOOLS:
+			if tool.get("building", &"") == id:
+				last = tool["id"]
+				main.tool_shop_panel.get_tool_button(last).pressed.emit()
+		await process_frame
+		main.tool_shop_panel.scroll_to_tool(last)
+		if not await _capture("tmp/screenshot-%s-shop.png" % id):
+			return false
+		main.close_tool_shop()
+		if not await _capture_local_tools(main, id):
+			return false
+	SelfcheckNextBuildingScript.make_everyone_happy(state)
+	await process_frame
+	await process_frame
+	if not main.ending.visible or not await _capture("tmp/screenshot-ending.png"):
+		return false
+	var close := InputEventKey.new()
+	close.physical_keycode = KEY_ESCAPE
+	close.pressed = true
+	Input.parse_input_event(close)
+	await process_frame
+	close = close.duplicate()
+	close.pressed = false
+	Input.parse_input_event(close)
+	await process_frame
+	return not main.ending.visible
+
+
+## 専用の道具の手元や運転席、ホテルでは買取業者のそばの機械とワゴンを撮る
+func _capture_local_tools(main: Node3D, id: StringName) -> bool:
+	if id == &"city":
+		var state: Node = main.get_game_state()
+		for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
+			if ToolCatalogScript.available(ToolCatalogScript.find_tool(tool_id), id):
+				if not main.tools.owns_tool(tool_id):
+					state.purchase(GameStateScript.PURCHASE_TOOL, tool_id)
+		main.tool_menu_panel.open()
+		if not await _capture("tmp/screenshot-city-menu.png"):
+			return false
+		main.tool_menu_panel.close()
+	for tool: Dictionary in ToolCatalogScript.TOOLS:
+		if tool.get("building", &"") != id or tool["kind"] == ToolCatalogScript.KIND_TRANSPORT:
+			continue
+		if not main.tools.select_tool(tool["id"]):
+			return false
+		if id == &"hotel":
+			var laundry: Node3D = main.big_tools.get_models_root().get_node("Laundry")
+			var center: Vector3 = laundry.global_position + Vector3(0, 0, -0.55)
+			main.player.set_spawn(center + Vector3.RIGHT * 2.5, 0.0)
+			await physics_frame
+			main.player.look_at_point(center + Vector3.UP * 0.77)
+		if not await _capture("tmp/screenshot-%s-%s.png" % [id, tool["id"]]):
+			return false
+	return true
 
 
 ## 2 部屋目以降を、部屋の端から中心を見下ろして tmp/screenshot-look-room-<番号>.png に撮る (見た目を全部の部屋に
@@ -334,7 +413,7 @@ func _capture_tool_not_owned(main: Node3D) -> String:
 	return ""
 
 
-## 道具 13 種の絵と名前を 1 枚に並べて撮る (道具を買う画面はスクロールで全部が写らないため)。撮れたら true
+## 全道具の絵と名前を 1 枚に並べて撮る (道具を買う画面はスクロールで全部が写らないため)。撮れたら true
 func _capture_tool_icon_sheet(main: Node3D) -> bool:
 	var sheet: PanelContainer = PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", UiTheme.panel_style())

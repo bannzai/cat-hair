@@ -182,7 +182,7 @@ func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 	)
 	var owned: OwnedTool = game_state.find_owned_tool(sheet)
 	var non_floor_before: int = _room_hairs_not_on(
-		game_state, room.room_id, ToolRulesScript.SHEET_SURFACE_TYPES
+		game_state, room.room_id, MansionLayout.WALKABLE
 	)
 	var room_before: int = int(game_state.get_room_status(room.room_id)["hair_count"])
 	await _checker.press_and_release_use()
@@ -193,7 +193,7 @@ func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 		and trace != null and trace.name == "AdhesiveSheet"
 		and absf(trace.global_position.x - room.center.x) < 0.01
 		and int(game_state.get_room_status(room.room_id)["hair_count"]) < room_before
-		and _room_hairs_not_on(game_state, room.room_id, ToolRulesScript.SHEET_SURFACE_TYPES)
+		and _room_hairs_not_on(game_state, room.room_id, MansionLayout.WALKABLE)
 		== non_floor_before,
 		"粘着シートを選んで使うと、部屋の床一面にシートが敷かれ、シートが 3 → %d 枚になり、床とカーペットの毛だけが減る"
 		% owned.consumable_count,

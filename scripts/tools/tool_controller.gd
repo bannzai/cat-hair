@@ -124,6 +124,10 @@ var _last_message: String = ""
 var _tape_target: Dictionary = {}
 ## 次の吸引までの残り秒。負なら掃除機を止めている
 var _vacuum_wait: float = -1.0
+## 清掃車の前のフレームの位置。押し始めるまでは無効
+var _drive_position := Vector3.INF
+## 清掃車の走行距離のうち、次の吸引まで持ち越す端数 (m)
+var _driven_m: float = 0.0
 ## 押している間、直前のフレームで吸い口が表面に向いていたか
 var _vacuum_on_surface: bool = false
 ## 前のフレームでつまむ操作が押されていたか (押した瞬間だけ使うため)
@@ -183,7 +187,8 @@ func _process(delta: float) -> void:
 	elif held and captured and enabled and _hand != null:
 		_continue_use(delta)
 	if not (held and enabled and captured) and (
-		_was_pressed or not _tape_target.is_empty() or _stroking or _vacuum_wait >= 0.0
+		_was_pressed or not _tape_target.is_empty() or _stroking
+		or _vacuum_wait >= 0.0 or _drive_position.is_finite()
 	):
 		if not held and enabled and captured and not _tape_target.is_empty():
 			if _hand.can_touch(_tape_target["point"]):
@@ -202,7 +207,14 @@ func _begin_contact(target: Dictionary) -> void:
 
 ## 押したままの視点の移動と吸引の経過時間を道具に反映する
 func _continue_use(delta: float) -> void:
-	if _stroking:
+	if _drive_position.is_finite():
+		# 停車中に吸い続けず、道路を 1 m 進むごとに今いる区画の道路を掃く。
+		_driven_m += (_camera.global_position - _drive_position).slide(Vector3.UP).length()
+		_drive_position = _camera.global_position
+		while _driven_m >= 1.0:
+			_driven_m -= 1.0
+			_use_at({}, Vector3.INF)
+	elif _stroking:
 		stroke_toward(_hand.aim_target(), ToolRulesScript.stroke_speed(_selected_tool_id) * delta)
 	elif _vacuum_wait >= 0.0:
 		var target: Dictionary = _hand.aim_target()
@@ -228,6 +240,8 @@ func _continue_use(delta: float) -> void:
 
 ## 入力を離した・操作できなくなった時に接触を終える。途中の貼り付けは採取せずに解除できる
 func _cancel_use() -> void:
+	_drive_position = Vector3.INF
+	_driven_m = 0.0
 	_tape_target = {}
 	_stroking = false
 	_vacuum_wait = -1.0
@@ -281,15 +295,20 @@ func reset_for_new_progress() -> void:
 		_glow_light.visible = false
 
 
-## 運転席からの眺めになっているか (吸引車を選んでいて、操作を受け付けている時)
+## 運転席からの眺めになっているか (乗り物を選んでいて、操作を受け付けている時)
 func is_in_driver_seat() -> bool:
 	return _cockpit != null and _cockpit.visible
 
 
-## 運転席は吸引車を選んでいる時、手元の道具は手に持つ道具を選んでいる時の、どちらも操作を受け付けている時だけ見せる
+## 運転席は乗り物を選んでいる時、手元の道具は手に持つ道具を選んでいる時の、どちらも操作を受け付けている時だけ見せる
 func _sync_held_views() -> void:
 	if _cockpit != null:
-		_cockpit.visible = enabled and _selected_tool_id == ToolCatalogScript.TOOL_SUCTION_TRUCK
+		_cockpit.visible = enabled and _selected_tool_id in [
+			ToolCatalogScript.TOOL_SUCTION_TRUCK, ToolCatalogScript.TOOL_SWEEPER,
+			ToolCatalogScript.TOOL_BOAT, ToolCatalogScript.TOOL_SKY_ROLLER
+		]
+		for part: Node3D in _cockpit.get_node("Equipment").get_children():
+			part.visible = part.name == _selected_tool_id
 	held_view.set_model_visible(enabled)
 
 
@@ -377,7 +396,10 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	_stroke_removed = 0
 	var result: Dictionary = _use_at(target, Vector3.INF)
 	_stroking = _stroking and bool(result["used"])
-	if _selected_tool_id == ToolCatalogScript.TOOL_VACUUM:
+	if _selected_tool_id == ToolCatalogScript.TOOL_SWEEPER and _camera != null:
+		_drive_position = _camera.global_position
+		_driven_m = 0.0
+	elif _selected_tool_id == ToolCatalogScript.TOOL_VACUUM:
 		_vacuum_on_surface = result["used"]
 		if result["used"]:
 			_vacuum_wait = ToolRulesScript.VACUUM_INTERVAL_SECONDS
@@ -485,7 +507,9 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 			_:
 				result["message"] = "手はつまむ操作で使う"
 	if bool(result["used"]) and not roll_from.is_finite() and (
-		tool_def["kind"] != ToolCatalogScript.KIND_SWEEP or ToolRulesScript.rolls(_selected_tool_id)
+		tool_def["kind"] != ToolCatalogScript.KIND_SWEEP
+		or ToolRulesScript.rolls(_selected_tool_id)
+		or _selected_tool_id == ToolCatalogScript.TOOL_NET
 	):
 		held_view.jab()
 	if _stroking and bool(result["used"]):
@@ -709,7 +733,13 @@ func _use_room_tool(tool_def: Dictionary, result: Dictionary) -> void:
 	if room == null:
 		result["message"] = "%s は部屋の中で使う" % tool_def["name"]
 		return
-	var plan: Dictionary = plan_room_removal(_world, room.room_id, tool_id, owned.level, _rng)
+	var collect_linen: bool = (
+		tool_id == ToolCatalogScript.TOOL_LINEN_MACHINE
+		and _game_state.find_owned_tool(ToolCatalogScript.TOOL_WAGON) != null
+	)
+	var plan: Dictionary = plan_room_removal(
+		_world, room.room_id, tool_id, owned.level, _rng, collect_linen
+	)
 	var removed: int = _game_state.apply_tool_sweep(tool_id, plan["counts_by_surface"])
 	if removed < 0:
 		result["message"] = "%s をかけられない" % tool_def["name"]
@@ -720,7 +750,8 @@ func _use_room_tool(tool_def: Dictionary, result: Dictionary) -> void:
 	)
 	if tool_def["kind"] == ToolCatalogScript.KIND_SHEET:
 		_show_sheet_trace(room)
-	_finish_result(tool_def, result, int(plan["in_range"]), removed, room.display_name)
+	_finish_result(tool_def, result, int(plan["in_range"]), removed,
+		"全客室" if collect_linen else room.display_name)
 
 
 ## 道具を使えた結果と文言を result に入れる。動作音を持つ道具は空振りでも鳴り、ほかの道具は取れた時だけ鳴る
@@ -785,6 +816,7 @@ static func plan_room_removal(
 	tool_id: StringName,
 	level: int,
 	rng: RandomNumberGenerator,
+	collect_linen: bool = false,
 ) -> Dictionary:
 	var counts_by_surface: Dictionary = {}
 	var removed_ids: PackedInt32Array = PackedInt32Array()
@@ -803,7 +835,7 @@ static func plan_room_removal(
 		var surface_def: MansionLayout.SurfaceDef = world.get_surface_def(surface_index)
 		if (
 			surface_def == null
-			or surface_def.room_id != room_id
+			or (surface_def.room_id != room_id and not collect_linen)
 			or not ToolRulesScript.covers_surface(tool_id, surface_def.surface_type)
 		):
 			continue

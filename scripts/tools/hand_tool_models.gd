@@ -33,6 +33,8 @@ static func build(tool_id: StringName) -> Node3D:
 			_build_vacuum(model)
 		ToolCatalogScript.TOOL_GLOW_LIGHT:
 			_build_glow_light(model)
+		ToolCatalogScript.TOOL_NET:
+			_build_net(model)
 		ToolCatalogScript.TOOL_BRUSH:
 			_build_brush(model)
 		_:
@@ -45,6 +47,28 @@ static func build(tool_id: StringName) -> Node3D:
 		# 紙の幅と外側の金具が重ならない角度。
 		model.rotation_degrees = Vector3(26, 6, -12)
 	return model
+
+
+## 桟橋の網。柄の先の輪から奥に向けて網目をたわませる
+static func _build_net(model: Node3D) -> void:
+	var rim := _material(BRASS, 0.4)
+	var cord := _material(Color("aad3ca"), 0.9)
+	_tube(model, "Handle", rim, [Vector4(0, 0, 79, 14), Vector4(0, 0, -133, 12)])
+	var hoop: Array[Vector4] = []
+	for i: int in range(41):
+		var angle: float = TAU * i / 40.0
+		hoop.append(Vector4(100 * cos(angle), 0, -242 + 112 * sin(angle), 5))
+	_tube(model, "Hoop", rim, hoop)
+	for i: int in range(-5, 6):
+		var t: float = i / 6.0
+		var r: float = sqrt(1.0 - t * t)
+		for crosswise: bool in [true, false]:
+			var thread: Array[Vector4] = []
+			for j: int in range(-6, 7):
+				var s: float = j * r / 6.0
+				thread.append(Vector4(100 * (s if crosswise else t), -65 * (r * r - s * s),
+					-242 + 112 * (t if crosswise else s), 1.7))
+			_tube(model, "Cord%d" % model.get_child_count(), cord, thread)
 
 
 ## 指の付け根から手首へ絞った作業用手袋。太い柄は四指で包み、ピンセットは人差し指と親指だけで挟む。

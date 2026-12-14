@@ -120,7 +120,7 @@ func initialize_from_storage(
 	if loaded_save != null and not launched_with_cmdline_override:
 		save_data = loaded_save
 		loaded_from_save = true
-		current_layout = MansionBuilderScript.build_layout(_building_tuning())
+		current_layout = _build_layout()
 		_reconcile_progress_with_layout()
 	else:
 		loaded_from_save = false
@@ -159,7 +159,7 @@ func apply_tuning_and_rebuild(new_tuning: MansionTuning, persist: bool = true) -
 		_create_fresh_save(safe_tuning)
 	else:
 		save_data.tuning = safe_tuning
-		current_layout = MansionBuilderScript.build_layout(_building_tuning())
+		current_layout = _build_layout()
 		save_data.building_progress = _build_progress()
 	if persist:
 		launched_with_cmdline_override = false
@@ -320,11 +320,14 @@ func sell_hair_stocks() -> int:
 ## ダンプカーを持っていない時と積む物が無い時は何も変えずに両方 0
 func haul_with_dump_truck() -> Dictionary:
 	var result: Dictionary = {"hauled_hairs": 0, "earned": 0}
-	if find_owned_tool(ToolCatalogScript.TOOL_DUMP_TRUCK) == null:
+	if save_data == null or save_data.building_progress == null:
+		return result
+	var capacity: int = ProcessingRulesScript.haul_capacity(save_data.building_progress.owned_tools)
+	if capacity == 0:
 		return result
 	var stocks: Array[HairStock] = save_data.building_progress.hair_stocks
 	var plan: Dictionary = ProcessingRulesScript.haul_plan(
-		stocks, ProcessingRulesScript.DUMP_TRUCK_CAPACITY_HAIRS
+		stocks, capacity
 	)
 	result["hauled_hairs"] = ProcessingRulesScript.plan_hairs(stocks, plan)
 	result["earned"] = _sell_plan(plan)
@@ -388,7 +391,7 @@ func purchase(kind: StringName, item_id: StringName) -> bool:
 func _buy_tool(tool_id: StringName) -> bool:
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
 	if (
-		tool_def.is_empty()
+		not ToolCatalogScript.available(tool_def, current_layout.building_id)
 		or tool_id == ToolCatalogScript.TOOL_HAND
 		or (
 			ToolRulesScript.count_owned(save_data.building_progress.owned_tools, tool_id)
@@ -588,7 +591,7 @@ func _create_fresh_save(target_tuning: MansionTuning) -> void:
 	save_data = SaveDataScript.new()
 	save_data.schema_version = SaveDataScript.SCHEMA_VERSION
 	save_data.tuning = target_tuning.clamped()
-	current_layout = MansionBuilderScript.build_layout(_building_tuning())
+	current_layout = _build_layout()
 	save_data.building_progress = _build_progress()
 
 
@@ -599,13 +602,18 @@ func _building_tuning() -> MansionTuning:
 	)
 
 
+## 保存・新規・作り直しのどの入口でも成績から同じ建物を組み立てる
+func _build_layout() -> MansionLayout:
+	return MansionBuilderScript.build_layout(
+		_building_tuning(), BuildingRulesScript.building_id_at(next_building.building_index())
+	)
+
+
 ## 今の屋敷の作り current_layout と今いる建物の作りから、その建物に入った時の進行を作る
 func _build_progress() -> BuildingProgress:
-	var progress: BuildingProgress = MansionBuilderScript.build_initial_progress(
+	return MansionBuilderScript.build_initial_progress(
 		current_layout, _building_tuning()
 	)
-	progress.building_id = BuildingRulesScript.building_id_at(next_building.building_index())
-	return progress
 
 
 ## 読み込んだ進行の面・探し物・住人を、所持金・道具・在庫を保ったまま今のレイアウトに合わせる

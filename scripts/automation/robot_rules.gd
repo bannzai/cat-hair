@@ -3,8 +3,6 @@ extends RefCounted
 ## 掃除ロボットは買った 1 台ずつ (OwnedTool) が回る部屋の順 (OwnedTool.robot_room_ids) を持ち、その順に 1 部屋ずつ
 ## 決まった秒数留まって、部屋の床とカーペットの毛を一定の間隔で 1 本ずつ取る。取った毛は在庫 (毛のまま) に入る。
 
-## 屋敷の作りの型 (表面の種類の定数)
-const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 ## 面ごとの毛の型 (毛の色の並び)
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 ## 決まった所を順に回る動きの時刻の計算
@@ -26,10 +24,6 @@ const ROOM_SECONDS: float = 20.0
 const PICK_INTERVAL_SECONDS: float = 1.0
 ## 2 台目以降の掃除ロボットの時刻のずれ (秒)。同じ順で回る 2 台が重ならないようにずらす
 const PHASE_STEP_SECONDS: float = 5.0
-## 毛を取る面の種類 (床に置いて走る掃除ロボットが届く面)
-const CLEAN_SURFACE_TYPES: Array[StringName] = [
-	MansionLayoutScript.SURFACE_FLOOR, MansionLayoutScript.SURFACE_CARPET
-]
 ## 部屋の中で走る輪の大きさ (部屋の半幅に対する比率)。壁と家具の手前を回る大きさ
 const LOOP_RATIO: float = 0.55
 ## 1 部屋に留まる間に輪を回る周回数。輪の長さ (部屋の幅 6 m ほどで約 8 m) を、家庭用の掃除ロボットの速さ

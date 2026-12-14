@@ -249,7 +249,7 @@ static func drawn_counts_of(layout: MansionLayout, hair_count: int) -> PackedInt
 			String(surface.surface_id), surface.frame(), surface.extents, surface.hair_weight,
 			no_exclusions,
 			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR, {},
-			surface.surface_type in MansionWorldScript.FLOOR_LIKE_SURFACE_TYPES,
+			surface.surface_type in MansionLayout.WALKABLE,
 		)
 	var drawn: PackedInt32Array = field._drawn_counts(totals, total)
 	field.free()

@@ -65,15 +65,15 @@ func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
 
 
-## 道具が手を含めて 13 (手に持つ 8 つと大型の 5 つ) あり、id が重ならず、消耗品と探し物を傷める道具が想定どおりか
+## 道具が手を含めて 20 (共通 13 と専用 7) あり、id が重ならず、消耗品と探し物を傷める道具が想定どおりか
 func _check_tool_catalog() -> void:
 	var ids: Array[StringName] = ToolCatalogScript.all_tool_ids()
 	var unique: Dictionary = {}
 	for tool_id: StringName in ids:
 		unique[tool_id] = true
 	_check(
-		ids.size() == 13 and unique.size() == 13 and ids[0] == ToolCatalogScript.TOOL_HAND,
-		"道具は手を先頭に 13 (手に持つ 8 つと大型の 5 つ) で id が重ならない (実際: %s)" % str(ids),
+		ids.size() == 20 and unique.size() == 20 and ids[0] == ToolCatalogScript.TOOL_HAND,
+		"道具は手を先頭に 20 (共通 13 と専用 7) で id が重ならない (実際: %s)" % str(ids),
 	)
 	var consumable_tools: Array[StringName] = []
 	var damaging_tools: Array[StringName] = []
@@ -123,8 +123,8 @@ func _check_miss_ratio() -> void:
 				if ratio <= 0.0 or ratio >= 1.0:
 					all_in_range = false
 	_check(
-		sweep_count == 5 and all_in_range,
-		"毛を取る 5 つの道具は、どのレベル・表面でも取りこぼしが 0 より大きく 1 未満 (取り切れない)",
+		sweep_count == 6 and all_in_range,
+		"毛を取る 6 つの道具は、どのレベル・表面でも取りこぼしが 0 より大きく 1 未満 (取り切れない)",
 	)
 	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
 	var good: float = ToolRulesScript.miss_ratio(roller, 1, MansionLayoutScript.SURFACE_SUIT)

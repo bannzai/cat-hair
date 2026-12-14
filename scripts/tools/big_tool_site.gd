@@ -151,7 +151,12 @@ func refresh_models() -> void:
 	var has_android: bool = (
 		ToolRulesScript.count_owned(owned_tools, ToolCatalogScript.TOOL_ANDROID) > 0
 	)
-	var key: String = "%d/%s/%s/%s" % [processors, has_truck, has_android, _android_room_id]
+	var convoy: bool = _game_state.find_owned_tool(ToolCatalogScript.TOOL_CONVOY) != null
+	var trucks: int = 3 if convoy else int(has_truck)
+	var key: String = "%d/%s/%s/%s" % [processors, trucks, has_android, _android_room_id]
+	var machine: bool = _game_state.find_owned_tool(ToolCatalogScript.TOOL_LINEN_MACHINE) != null
+	var wagon: bool = _game_state.find_owned_tool(ToolCatalogScript.TOOL_WAGON) != null
+	key += "/%s/%s" % [machine, wagon]
 	if key == _models_key and _models_root != null:
 		return
 	_models_key = key
@@ -162,6 +167,14 @@ func refresh_models() -> void:
 	_models_root.name = "BigToolModels"
 	add_child(_models_root)
 	var trader: Vector3 = _world.get_trader_position()
+	if machine or wagon:
+		var laundry := BigToolModelsScript.build_laundry(machine, wagon)
+		_models_root.add_child(laundry)
+		# 買取業者は南西の隅に立つ。西壁沿いに北へ並べ、ドラムを客室側へ向ける。
+		var room: MansionLayout.RoomDef = _game_state.current_layout.rooms[0]
+		laundry.rotation.y = -PI * 0.5
+		laundry.scale = Vector3.ONE * minf(1.0, room.size.x / 6.0)
+		laundry.global_position = trader + Vector3(-0.16, 0, -1.16)
 	for index: int in range(processors):
 		var processor: Node3D = BigToolModelsScript.build_processor()
 		processor.name = "HairProcessor%d" % index
@@ -169,10 +182,10 @@ func refresh_models() -> void:
 		processor.global_position = trader + Vector3(
 			PROCESSOR_ROW_START_M + PROCESSOR_SPACING_M * float(index), 0.0, -PROCESSOR_NORTH_OFFSET_M
 		)
-	if has_truck:
+	for i: int in range(trucks):
 		var truck: Node3D = BigToolModelsScript.build_dump_truck()
 		_models_root.add_child(truck)
-		truck.global_position = trader + DUMP_TRUCK_OFFSET_M
+		truck.global_position = trader + DUMP_TRUCK_OFFSET_M + Vector3.RIGHT * 5.5 * i
 		truck.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 	if has_android:
 		var android: Node3D = BigToolModelsScript.build_android()

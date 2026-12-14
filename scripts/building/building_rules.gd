@@ -35,11 +35,10 @@ const BUILDING_NAMES: Dictionary = {
 	BUILDING_CAT_ISLAND: "猫島",
 	BUILDING_CITY: "街全体",
 }
-## 建物が 1 つ進むごとに増やす部屋の数。建物そのもの (#17) を作るまでは、屋敷の部屋を増やした物を次の建物にする。
+## 建物が 1 つ進むごとに増やす部屋の数。
 ## 毛・物・探し物の数は部屋の数に比例させ、部屋あたりの量を最初の屋敷と同じにする。
 ## 2 にしたのは、既定の部屋数 (MansionTuning.DEFAULT_ROOM_COUNT) の屋敷から最後の建物まで、
 ## 部屋の上限 (MansionTuning.MAX_ROOM_COUNT) で丸めずに建物ごとに広くなるため。
-## 値は建物そのものを作る #17 で建物ごとの作りに置き換える
 const EXTRA_ROOMS_PER_BUILDING: int = 2
 ## 住人に返した探し物 1 つにつき持ち越しで足す手の強化の段の数。1 にしたのは、屋敷の既定の探し物
 ## (MansionTuning.DEFAULT_FOUND_ITEM_COUNT) を全部返しても、すべての強化 (HandRules.UPGRADE_IDS) が上限の段

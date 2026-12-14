@@ -10,6 +10,7 @@ const HairStockScript := preload("res://scripts/data/hair_stock.gd")
 ## 毛を売る値段の計算 (毛のままの 1 本の売値)
 const EconomyRulesScript := preload("res://scripts/economy/economy_rules.gd")
 
+const Tools := preload("res://scripts/tools/tool_catalog.gd")
 ## 加工の形を、加工の進む順 (毛のまま → 毛玉 → フェルト → 人形) に並べた表
 const FORMS_IN_ORDER: Array[StringName] = [
 	HairStockScript.FORM_RAW,
@@ -264,3 +265,16 @@ static func _copy_stock(stock: HairStock) -> HairStock:
 	copy.form = stock.form
 	copy.count = stock.count
 	return copy
+
+
+## 車列を持つ時は単車に代わって 3 台で運ぶ
+static func haul_capacity(owned: Array[OwnedTool]) -> int:
+	var capacity: int = 0
+	for tool: OwnedTool in owned:
+		if tool == null:
+			continue
+		if tool.tool_id == Tools.TOOL_CONVOY:
+			return 3 * DUMP_TRUCK_CAPACITY_HAIRS
+		if tool.tool_id == Tools.TOOL_DUMP_TRUCK:
+			capacity = DUMP_TRUCK_CAPACITY_HAIRS
+	return capacity

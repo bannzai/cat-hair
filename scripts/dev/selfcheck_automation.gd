@@ -503,7 +503,7 @@ func _check_game_state_robots() -> void:
 		picked_types_ok = (
 			picked_types_ok and surface_def != null
 			and surface_def.room_id == cleaner.current_layout.rooms[0].room_id
-			and surface_def.surface_type in RobotRulesScript.CLEAN_SURFACE_TYPES
+			and surface_def.surface_type in MansionLayout.WALKABLE
 		)
 	var dropped: int = 0
 	for drop: Dictionary in changes["drops"]:

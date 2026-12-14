@@ -32,6 +32,12 @@ const CATS: Array[Dictionary] = [
 		"offset": Vector2(0.4, 1.1),
 	},
 ]
+## 屋敷の猫と一緒に暮らす各地の猫
+const LOCAL_CATS: Dictionary = {
+	&"hotel": {"id": &"butter", "name": "バター", "color": SurfaceHairScript.COLOR_WHITE},
+	&"cat_island": {"id": &"nori", "name": "のり", "color": SurfaceHairScript.COLOR_BLACK},
+	&"city": {"id": &"signal", "name": "シグナル", "color": SurfaceHairScript.COLOR_CALICO},
+}
 ## 通り道の 1 部屋に立ち止まる秒数。プレイヤーが部屋に入ってから猫に気付き、近づいてブラシをかけられる長さ。値は仮で、自動テストプレイ (issue #13) で調整する。
 const WALK_STOP_SECONDS: float = 8.0
 ## 昼寝の場所で寝ている秒数。通り道の 1 部屋より長く、寝ている面に毛が溜まって見える長さ
@@ -71,13 +77,16 @@ static func build_routes(layout: MansionLayout) -> Array[Dictionary]:
 	var routes: Array[Dictionary] = []
 	if layout == null or layout.rooms.is_empty():
 		return routes
-	for cat_index: int in range(CATS.size()):
-		var cat_def: Dictionary = CATS[cat_index]
+	var cats: Array[Dictionary] = CATS.duplicate()
+	if LOCAL_CATS.has(layout.building_id):
+		cats.append(LOCAL_CATS[layout.building_id])
+	for cat_index: int in range(cats.size()):
+		var cat_def: Dictionary = cats[cat_index]
 		var start_room: int = cat_index % layout.rooms.size()
 		var stops: Array[Dictionary] = []
 		for room_index: int in walk_order(layout, start_room):
 			var room: MansionLayout.RoomDef = layout.rooms[room_index]
-			var point: Vector3 = free_point(layout, room, cat_def["offset"])
+			var point: Vector3 = free_point(layout, room, cat_def.get("offset", Vector2(-1.1, -0.6)))
 			var surface: MansionLayout.SurfaceDef = surface_under(layout, room.room_id, point)
 			if surface == null:
 				continue
@@ -182,7 +191,7 @@ static func surface_under(
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
 		if surface.room_id != room_id:
 			continue
-		if surface.surface_type == MansionLayoutScript.SURFACE_FLOOR:
+		if surface.surface_type in MansionLayoutScript.GROUND:
 			# 部屋の床 (部屋の最初の床の面)。扉の開口の床の面 (後に続く) は選ばない
 			if floor_surface == null:
 				floor_surface = surface

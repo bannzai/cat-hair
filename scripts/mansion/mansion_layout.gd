@@ -5,8 +5,16 @@ extends RefCounted
 
 ## 床の表面種別
 const SURFACE_FLOOR: StringName = &"floor"
+## ホテルのテーブルクロス、猫島の桟橋、街の道路
+const SURFACE_LINEN: StringName = &"linen"
+const SURFACE_PIER: StringName = &"pier"
+const SURFACE_ROAD: StringName = &"road"
+## 開口を含む地面。猫が毛を落とし、床の層を作る
+const GROUND: Array[StringName] = [SURFACE_FLOOR, SURFACE_PIER, SURFACE_ROAD]
 ## カーペットの表面種別
 const SURFACE_CARPET: StringName = &"carpet"
+## 床に敷いた物を含めて掃除ロボットと粘着シートが届く面
+const WALKABLE: Array[StringName] = [SURFACE_FLOOR, SURFACE_PIER, SURFACE_ROAD, SURFACE_CARPET]
 ## ソファの表面種別
 const SURFACE_SOFA: StringName = &"sofa"
 ## ニットの表面種別
@@ -36,6 +44,8 @@ const DOOR_WIDTH_M: float = 1.8
 ## ドア開口の高さ (m)。身長 1.7m に対して十分な頭上余裕がある標準的な洋館ドア高さ
 const DOOR_HEIGHT_M: float = 2.4
 
+## この建物の作りを選ぶ識別子
+var building_id: StringName
 ## このレイアウトの入力になった調整値
 var tuning: MansionTuning = null
 ## 1 階の部屋一覧 (RoomDef)

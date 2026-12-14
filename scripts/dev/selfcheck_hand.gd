@@ -648,7 +648,7 @@ func _check_entrance_floor_coverage(layout: MansionLayout, field: Node3D) -> voi
 func _floor_hairs_clear_of_objects(layout: MansionLayout, hair_field: Node3D) -> bool:
 	for surface_idx: int in range(layout.surfaces.size()):
 		var surface: MansionLayout.SurfaceDef = layout.surfaces[surface_idx]
-		if not surface.surface_type in MansionWorldScript.FLOOR_LIKE_SURFACE_TYPES:
+		if not surface.surface_type in MansionLayout.WALKABLE:
 			continue
 		for slot: int in range(hair_field.get_surface_visible_instance_count(surface_idx)):
 			var root: Vector3 = hair_field.get_hair_transform(

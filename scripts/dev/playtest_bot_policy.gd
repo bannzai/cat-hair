@@ -82,6 +82,10 @@ const ROOM_TOOL_IDS: Array[StringName] = [
 	ToolCatalogScript.TOOL_SUCTION_TRUCK,
 	ToolCatalogScript.TOOL_ADHESIVE_SHEET,
 	ToolCatalogScript.TOOL_ANDROID,
+	ToolCatalogScript.TOOL_BOAT,
+	ToolCatalogScript.TOOL_LINEN_MACHINE,
+	ToolCatalogScript.TOOL_SWEEPER,
+	ToolCatalogScript.TOOL_SKY_ROLLER,
 ]
 ## 毛の密度を求める時に面積で割る下限 (m2)。毛の付く表面の無い部屋で 0 で割らないための値で、
 ## 道具の範囲 (いちばん小さいピンセットで約 0.045 m2) より小さい
@@ -195,7 +199,9 @@ static func purchase_candidates(snapshot: Dictionary) -> Array[Dictionary]:
 	var candidates: Array[Dictionary] = []
 	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
 		var tool_id: StringName = tool_def["id"]
-		if tool_id == ToolCatalogScript.TOOL_HAND:
+		if tool_id == ToolCatalogScript.TOOL_HAND or not ToolCatalogScript.available(
+			tool_def, snapshot.get("building_id", &"mansion")
+		):
 			continue
 		var owned: Dictionary = _owned_entry(snapshot, tool_id)
 		if owned.is_empty():

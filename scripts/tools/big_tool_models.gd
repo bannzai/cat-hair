@@ -5,6 +5,9 @@ extends RefCounted
 ## 寸法と色は、CI の撮影 (tmp/screenshot-*.png) で、部屋の家具 (1 m 前後) と並べて道具と分かる大きさ・色を目で見て決めた値で、
 ## ゲームの計算には使わない
 
+## 運転席に付ける装備の識別子
+const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+
 ## 運転席の内装の色 (濃い灰色。部屋の暖かい色の前で、運転席の枠と分かる色)
 const COCKPIT_COLOR: Color = Color(0.18, 0.19, 0.21)
 ## 吸引車の車体と計器の差し色 (黄色。作業車と分かり、部屋の床と壁の茶色と見分けやすい色)
@@ -41,6 +44,38 @@ const PROCESSOR_SIZE_M: Vector3 = Vector3(0.5, 0.6, 0.5)
 const PROCESSOR_COLOR: Color = Color(0.2, 0.55, 0.55)
 ## ダンプカーの荷台の色
 const DUMP_BED_COLOR: Color = Color(0.75, 0.35, 0.18)
+
+
+## ホテルの買取業者のそばに置くドラム式洗濯機と、畳んだリネンを載せたワゴン
+static func build_laundry(machine: bool, wagon: bool) -> Node3D:
+	var laundry := Node3D.new()
+	laundry.name = "Laundry"
+	var ivory := _material(Color("fff2dc"), 0.58)
+	var blue := _material(Color("1f4855"), 0.29)
+	var brass := _material(Color("dfac64"), 0.32)
+	if machine:
+		_add_box(laundry, "Washer", Vector3(0, 0.68, 0), Vector3(1.2, 1.36, 0.82), ivory)
+		_add_box(laundry, "Dial", Vector3(0, 1.22, -0.42), Vector3(1.15, 0.14, 0.04), blue)
+		for i: int in range(2):
+			var drum := CylinderMesh.new()
+			drum.top_radius = 0.48 - i * 0.06
+			drum.bottom_radius = drum.top_radius
+			drum.height = 0.09
+			_add_mesh(laundry, "Drum%d" % i, drum, Vector3(0, 0.61, -0.43 - i * 0.04),
+				brass if i == 0 else blue).rotation.x = PI / 2
+	if wagon:
+		var cart := Node3D.new()
+		cart.name = "Wagon"
+		cart.position.x = -1.2
+		laundry.add_child(cart)
+		for x: float in [-0.34, 0.34]:
+			for z: float in [-0.21, 0.21]:
+				_add_joint(cart, "Wheel", Vector3(x, 0.1, z), 0.1, blue)
+		_add_box(cart, "Basket", Vector3(0, 0.43, 0), Vector3(0.9, 0.57, 0.64), brass)
+		for i: int in range(4):
+			_add_box(cart, "Towels", Vector3(0, 0.78 + i * 0.1, 0),
+				Vector3(0.76, 0.095, 0.53), ivory if i % 2 else blue)
+	return laundry
 
 
 ## 業務用の吸引車の運転席 (計器盤・ハンドル・窓の柱・屋根の縁・ホースの付け根) をカメラの手前に組み立てる。
@@ -82,6 +117,39 @@ static func build_cockpit() -> Node3D:
 		cockpit, "Hose", hose_mesh, Vector3(0.82, -0.35, -0.9), accent
 	)
 	hose.rotation_degrees = Vector3(80.0, 0.0, 20.0)
+	var equipment := Node3D.new()
+	equipment.name = "Equipment"
+	cockpit.add_child(equipment)
+	var boat := Node3D.new()
+	boat.name = ToolCatalogScript.TOOL_BOAT
+	equipment.add_child(boat)
+	var brushes := Node3D.new()
+	brushes.name = ToolCatalogScript.TOOL_SWEEPER
+	equipment.add_child(brushes)
+	var sling := Node3D.new()
+	sling.name = ToolCatalogScript.TOOL_SKY_ROLLER
+	equipment.add_child(sling)
+	var paper := _material(Color("fff1d2"), 0.8)
+	var red := _material(Color("d74f32"), 0.6)
+	var drum := CylinderMesh.new()
+	drum.top_radius = 0.21
+	drum.bottom_radius = 0.21
+	drum.height = 2.4
+	_add_mesh(sling, "Roll", drum, Vector3(0, -0.39, -2.1), paper).rotation.z = PI / 2
+	for side: int in [-1, 1]:
+		var at := Vector3(side * 1.26, -0.39, -2.1)
+		_add_box(sling, "Axle", at, Vector3(0.16, 0.16, 0.16), red)
+		_add_box(sling, "Cable", at + Vector3(0, 1.1, 0), Vector3(0.028, 2.2, 0.028), body)
+		var prow := Vector3(side * 0.42, -0.36, -1.84)
+		var rail := _add_box(boat, "Bow", prow, Vector3(0.09, 0.19, 1.94), paper)
+		rail.rotation.y = 0.45 * side
+		_add_box(rail, "Stripe", Vector3.UP * 0.1, Vector3(0.09, 0.03, 1.94), red)
+		var brush := CylinderMesh.new()
+		brush.top_radius = 0.24
+		brush.bottom_radius = 0.34
+		brush.height = 0.14
+		var base := _add_mesh(brushes, "Broom", brush, Vector3(side * 0.76, -0.42, -1.7), body)
+		_add_box(base, "Arm", Vector3(0, 0.1, 0.35), Vector3(0.15, 0.1, 0.84), accent)
 	return cockpit
 
 
