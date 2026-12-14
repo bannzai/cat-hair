@@ -69,13 +69,13 @@ func _check(condition: bool, label: String) -> void:
 func _check_catalog() -> void:
 	var selectable: Array[StringName] = ToolCatalogScript.selectable_tool_ids()
 	_check(
-		selectable.size() == 10
+		selectable.size() == 15
 		and selectable[8] == ToolCatalogScript.TOOL_SUCTION_TRUCK
 		and selectable[9] == ToolCatalogScript.TOOL_ADHESIVE_SHEET
 		and not selectable.has(ToolCatalogScript.TOOL_ANDROID)
 		and not selectable.has(ToolCatalogScript.TOOL_HAIR_PROCESSOR)
 		and not selectable.has(ToolCatalogScript.TOOL_DUMP_TRUCK),
-		"キーで選ぶ道具は 10 で、9 が吸引車・0 が粘着シート、アンドロイド・加工機・ダンプカーは選ばない (実際: %s)"
+		"選べる道具は全建物で 15 で、9 が吸引車・0 が粘着シート、アンドロイド・加工機・ダンプカーは選ばない (実際: %s)"
 		% str(selectable),
 	)
 	_check(
@@ -483,7 +483,7 @@ func _check_game_state_room_tools() -> void:
 	var only_floor_like: bool = not sheet_surfaces.is_empty()
 	for surface_id: Variant in sheet_surfaces:
 		var surface_def: MansionLayout.SurfaceDef = _surface_def(state.current_layout, surface_id)
-		if not ToolRulesScript.SHEET_SURFACE_TYPES.has(surface_def.surface_type):
+		if not MansionLayout.WALKABLE.has(surface_def.surface_type):
 			only_floor_like = false
 	var notified: Array[int] = [0]
 	state.state_changed.connect(func() -> void: notified[0] += 1)

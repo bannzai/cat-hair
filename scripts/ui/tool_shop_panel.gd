@@ -49,6 +49,9 @@ const DESCRIPTION_SEPARATOR: String = " / "
 ## 表面の種類の表示名
 const SURFACE_NAMES: Dictionary = {
 	MansionLayoutScript.SURFACE_FLOOR: "床",
+	MansionLayoutScript.SURFACE_LINEN: "リネン",
+	MansionLayoutScript.SURFACE_PIER: "桟橋",
+	MansionLayoutScript.SURFACE_ROAD: "道路",
 	MansionLayoutScript.SURFACE_CARPET: "カーペット",
 	MansionLayoutScript.SURFACE_SOFA: "ソファ",
 	MansionLayoutScript.SURFACE_KNIT: "ニット",
@@ -118,17 +121,20 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 		if near_trader
 		else "毛と加工品を売る (裏口の買取業者の近くで売れる)"
 	)
-	_haul_button.visible = (
-		ToolRulesScript.count_owned(owned_tools, ToolCatalogScript.TOOL_DUMP_TRUCK) > 0
-	)
+	_haul_button.visible = game_state.haul_capacity() > 0
 	_haul_button.disabled = stock_value <= 0
-	_haul_button.text = "毛を運ぶダンプカーで運び出して売る (1 回 %d 本分まで。どこからでも)" % (
-		ProcessingRulesScript.DUMP_TRUCK_CAPACITY_HAIRS
-	)
+	_haul_button.text = "%sで運び出して売る (1 回 %d 本分まで。どこからでも)" % [
+		"ダンプカーの車列" if game_state.find_owned_tool(ToolCatalogScript.TOOL_CONVOY) != null
+		else "毛を運ぶダンプカー", game_state.haul_capacity()
+	]
 	_refresh_advance_button(game_state)
 	for tool_def: Dictionary in ToolCatalogScript.TOOLS:
 		var tool_id: StringName = tool_def["id"]
 		if tool_id == ToolCatalogScript.TOOL_HAND:
+			continue
+		var card: Control = _tool_buttons[tool_id].get_parent().get_parent()
+		card.visible = ToolCatalogScript.available(tool_def, game_state.current_layout.building_id)
+		if not card.visible:
 			continue
 		var owned: OwnedTool = game_state.find_owned_tool(tool_id)
 		var owned_count: int = ToolRulesScript.count_owned(owned_tools, tool_id)
@@ -231,7 +237,7 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 		parts.append("未購入")
 	match tool_def["kind"]:
 		ToolCatalogScript.KIND_ROOM:
-			parts.append("運転席から今いる部屋をまるごと吸う")
+			parts.append(tool_def.get("effect", "運転席から今いる部屋をまるごと吸う"))
 		ToolCatalogScript.KIND_SHEET:
 			parts.append("今いる部屋の床一面に敷き、床とカーペットの毛を捕まえる")
 		ToolCatalogScript.KIND_AUTO:
@@ -246,7 +252,7 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 				% int(ProcessingRulesScript.PROCESS_INTERVAL_SECONDS)
 			)
 		ToolCatalogScript.KIND_TRANSPORT:
-			parts.append("在庫を売り先へ運び出す")
+			parts.append(tool_def.get("effect", "在庫を売り先へ運び出す"))
 	if ToolRulesScript.removes_hair(tool_id):
 		# 「取りこぼし」はかけた所に残った毛 (DIRECTION.md「用語」) の呼び方で、知らせが本数で出す。ここは 1 本ごとの
 		# 取り逃す割合なので別の言葉で書き、知らせと同じ語で別の数を出さない (issue #171)

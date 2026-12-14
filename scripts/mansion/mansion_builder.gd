@@ -225,18 +225,24 @@ const ROOM_SLOTS: Array[Dictionary] = [
 
 
 ## 調整値から屋敷 1 階のレイアウトを組み立てる
-static func build_layout(raw_tuning: MansionTuning) -> MansionLayout:
+static func build_layout(
+	raw_tuning: MansionTuning, building_id: StringName = BuildingProgressScript.BUILDING_MANSION
+) -> MansionLayout:
 	var safe_tuning: MansionTuning = (
 		raw_tuning.clamped() if raw_tuning != null else MansionTuningScript.new()
 	)
 	var layout: MansionLayout = MansionLayoutScript.new()
 	layout.tuning = safe_tuning
+	layout.building_id = building_id
 	_build_rooms(layout, safe_tuning)
 	_build_doorway_surfaces(layout)
 	var faces: Dictionary = _build_objects_and_surfaces(layout, safe_tuning)
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
 		if surface.surface_type == MansionLayoutScript.SURFACE_FLOOR:
 			faces["densities"][surface.surface_id] = HARD_SURFACE_DENSITY
+			match building_id:
+				&"cat_island": surface.surface_type = MansionLayoutScript.SURFACE_PIER
+				&"city": surface.surface_type = MansionLayoutScript.SURFACE_ROAD
 	HairFall.assign_weights(layout, _room_budgets(layout), faces["densities"], faces["owners"])
 	_build_found_item_spots(layout, safe_tuning)
 	_configure_spawn(layout, safe_tuning)
@@ -252,7 +258,7 @@ static func build_initial_progress(
 		tuning.clamped() if tuning != null else MansionTuningScript.new()
 	)
 	var progress: BuildingProgress = BuildingProgressScript.new()
-	progress.building_id = BuildingProgressScript.BUILDING_MANSION
+	progress.building_id = layout.building_id
 	progress.elapsed_seconds = 0.0
 	progress.money = 0
 	progress.surface_hairs = distribute_hairs(layout, safe_tuning.hair_count)
@@ -365,6 +371,10 @@ static func _build_rooms(layout: MansionLayout, tuning: MansionTuning) -> void:
 		else:
 			room.room_id = StringName("room_%d" % room_idx)
 			room.display_name = "部屋 %d" % (room_idx + 1)
+		match layout.building_id:
+			&"hotel": room.display_name = "ホテル %d 号室" % (101 + room_idx)
+			&"cat_island": room.display_name = "猫島 第 %d 桟橋" % (1 + room_idx)
+			&"city": room.display_name = "中央通り %d 丁目" % (1 + room_idx)
 		room.grid_x = grid_x
 		room.grid_z = grid_z
 		room.center = Vector3(float(grid_x) * room_width, 0.0, -float(grid_z) * room_width)
@@ -470,6 +480,8 @@ static func _build_objects_and_surfaces(layout: MansionLayout, tuning: MansionTu
 		obj.room_id = room.room_id
 		obj.object_kind = preset["kind"]
 		obj.surface_type = preset["surface_type"]
+		if layout.building_id == &"hotel" and obj.object_kind == MansionLayoutScript.OBJECT_TABLE:
+			obj.surface_type = MansionLayoutScript.SURFACE_LINEN
 		var raw_size: Vector3 = preset["size"]
 		var fit_scale: float = minf(
 			1.0,

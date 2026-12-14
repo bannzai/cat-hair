@@ -85,7 +85,7 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 	)
 	bot._last_room_id = game_state.current_layout.rooms[0].room_id
 	var action: Dictionary = bot.step()
-	_check(bot.all_milestones_reached(), "次の建物へ進むと、bot の節目がそろう")
+	_check(not bot.all_milestones_reached(), "ホテルに着いても bot は遊び続ける")
 	_check(
 		bot._last_room_id == &"",
 		"次の建物へ進むと、bot は最後に掃除した部屋を忘れる (次の建物の最初の掃除に移動の秒を足さない)",
@@ -118,6 +118,12 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 		"2 回目に進んでも次の建物の節目は 1 回目の秒のままで、通しの秒は 2 つの建物の遊んだ時間の和 (実際: %.1f 秒)"
 		% bot.elapsed_seconds(),
 	)
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	bot.step()
+	_check(not bot.all_milestones_reached(), "街に着いただけでは終わらない")
+	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
+	bot.step()
+	_check(bot.all_milestones_reached(), "街全体で全員ご機嫌になると bot の節目がそろう")
 	await _checker.process_frame
 
 

@@ -49,6 +49,7 @@ const MILESTONE_FIRST_ROBOT: String = "first_robot"
 const MILESTONE_ALL_HAPPY: String = "all_happy"
 ## 節目の名前: 次の建物へ進んだ (秒は進む直前の、終えた建物で遊んだ時間)
 const MILESTONE_NEXT_BUILDING: String = "next_building"
+const MILESTONE_ENDING: String = "ending"
 ## 1 手の種類: 次の建物へ進む (方針は選ばず、進める時に bot が先に行う)
 const ACTION_ADVANCE: StringName = &"advance"
 
@@ -96,7 +97,8 @@ func elapsed_seconds() -> float:
 ## 測る節目 (MILESTONE_*) にすべて着いたか
 func all_milestones_reached() -> bool:
 	return _milestones.has_all([
-		MILESTONE_FIRST_TOOL, MILESTONE_FIRST_ROBOT, MILESTONE_ALL_HAPPY, MILESTONE_NEXT_BUILDING
+		MILESTONE_FIRST_TOOL, MILESTONE_FIRST_ROBOT, MILESTONE_ALL_HAPPY,
+		MILESTONE_NEXT_BUILDING, MILESTONE_ENDING
 	])
 
 
@@ -106,6 +108,9 @@ func all_milestones_reached() -> bool:
 func step() -> Dictionary:
 	if _milestones.has(MILESTONE_FIRST_ROBOT) and _game_state.next_building.can_advance():
 		return _advance_building()
+	if _game_state.next_building.reached_ending():
+		_mark(MILESTONE_ENDING)
+		return {"kind": &"ending", "seconds": 0.0}
 	var action: Dictionary = PolicyScript.choose_action(snapshot())
 	var seconds: float = _execute(action)
 	action["seconds"] = seconds
@@ -129,12 +134,16 @@ func snapshot() -> Dictionary:
 		owned[tool.tool_id] = {"level": tool.level, "consumable_count": tool.consumable_count}
 	var area_by_room: Dictionary = {}
 	var covered_by_room: Dictionary = {}
+	var room_tools: Array[StringName] = []
+	for tool_id: StringName in PolicyScript.ROOM_TOOL_IDS:
+		if ToolCatalogScript.available(ToolCatalogScript.find_tool(tool_id), layout.building_id):
+			room_tools.append(tool_id)
 	for surface: MansionLayout.SurfaceDef in layout.surfaces:
 		area_by_room[surface.room_id] = (
 			float(area_by_room.get(surface.room_id, 0.0)) + surface.extents.x * surface.extents.y
 		)
 		var covered: Dictionary = covered_by_room.get(surface.room_id, {})
-		for tool_id: StringName in PolicyScript.ROOM_TOOL_IDS:
+		for tool_id: StringName in room_tools:
 			if not ToolRulesScript.covers_surface(tool_id, surface.surface_type):
 				continue
 			var entry: Dictionary = covered.get(tool_id, {"hairs": 0, "surfaces": 0})
@@ -162,6 +171,7 @@ func snapshot() -> Dictionary:
 			ready_cat_ids.append(route["cat_id"])
 	return {
 		"money": _game_state.get_money(),
+		"building_id": layout.building_id,
 		"stock_value": ProcessingRulesScript.stock_value(progress.hair_stocks),
 		"owned": owned,
 		"hand_levels": {

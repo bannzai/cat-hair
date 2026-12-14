@@ -37,6 +37,11 @@ func everyone_happy() -> bool:
 	return BuildingRulesScript.everyone_happy(resident_moods())
 
 
+## 住人の機嫌だけで決まる最終地点。建物を進める操作は要らない
+func reached_ending() -> bool:
+	return not BuildingRulesScript.has_next_building(building_index()) and everyone_happy()
+
+
 ## 次の建物へ進めるか (住人全員がご機嫌で、次の建物がある)。保存データか今いる建物の進行が無い時は、
 ## GameState.get_room_status が機嫌を 0 として返すため進めない
 func can_advance() -> bool:

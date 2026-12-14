@@ -140,7 +140,7 @@ func rebuild() -> void:
 		return
 	_floor_indices.clear()
 	for surface_index: int in range(layout.surfaces.size()):
-		if layout.surfaces[surface_index].surface_type == MansionLayout.SURFACE_FLOOR:
+		if layout.surfaces[surface_index].surface_type in MansionLayout.GROUND:
 			_floor_indices.append(surface_index)
 	for spot: MansionLayout.FoundItemSpotDef in layout.found_item_spots:
 		var item: Node3D = _build_item(spot)

@@ -25,10 +25,6 @@ const TRADER_SCENES: Dictionary[TraderLook, PackedScene] = {
 	TraderLook.PEDDLER: preload("res://assets/models/buyer_peddler.glb"),
 }
 
-## 上に物が重なり得る、床の高さの表面の種類 (物の真下に毛を置かない)
-const FLOOR_LIKE_SURFACE_TYPES: Array[StringName] = [
-	MansionLayoutScript.SURFACE_FLOOR, MansionLayoutScript.SURFACE_CARPET
-]
 ## 室内補助ライト (OmniLight3D) を置く部屋数の上限。
 ## 出典 (Godot 4 公式ドキュメント「OpenGL 3 / GL Compatibility レンダラーの制限」):
 ## GL Compatibility では 1 メッシュあたり同時適用できる Omni/Spot ライト数の既定上限が 8
@@ -814,9 +810,9 @@ func _build_hairs(layout: MansionLayout, progress: BuildingProgress) -> void:
 			surface.extents,
 			surface.hair_weight,
 			surface_exclusions(layout, surface),
-			surface.surface_type == MansionLayoutScript.SURFACE_FLOOR,
+			surface.surface_type in MansionLayoutScript.GROUND,
 			floor_drift_geometry(layout, surface),
-			surface.surface_type in FLOOR_LIKE_SURFACE_TYPES,
+			surface.surface_type in MansionLayout.WALKABLE,
 		)
 		var group_counts: PackedInt32Array = PackedInt32Array()
 		var surface_hair: SurfaceHair = (
@@ -841,7 +837,7 @@ static func surface_exclusions(
 	layout: MansionLayout, surface: MansionLayout.SurfaceDef
 ) -> Array[Dictionary]:
 	var exclusions: Array[Dictionary] = []
-	if surface.surface_type in FLOOR_LIKE_SURFACE_TYPES:
+	if surface.surface_type in MansionLayout.WALKABLE:
 		exclusions = _object_footprints_in_room(layout, surface)
 		if surface.room_id == layout.rooms[0].room_id:
 			# 個々の毛は足元に置かない。毛の層 (FloorFur) は足元も覆い、買取業者はその上に立つ
@@ -861,7 +857,7 @@ static func surface_exclusions(
 static func floor_drift_geometry(
 	layout: MansionLayout, surface: MansionLayout.SurfaceDef
 ) -> Dictionary:
-	if surface.surface_type != MansionLayoutScript.SURFACE_FLOOR:
+	if surface.surface_type not in MansionLayoutScript.GROUND:
 		return {}
 	var center := Vector2(surface.center.x, surface.center.z)
 	var depth: float = MansionBuilderScript.DOOR_CORRIDOR_DEPTH_M

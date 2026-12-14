@@ -81,6 +81,34 @@ const SHAPES: Dictionary = {
 		'<path d="M3 14l24 6l-3 12H5zM27 22h9l7 6v6H24M5 32h19"/>'
 		+ '<circle cx="11" cy="37" r="4"/><circle cx="36" cy="37" r="4"/>'
 	),
+	ToolCatalogScript.TOOL_LINEN_MACHINE: (
+		'<path d="M6 5h36v38H6zM6 14h36M12 10h6M35 10h1M34 28a'
+		+ '10 10 0 1 1-20 0a10 10 0 1 1 20 0M15 28q4-5 9 0t9 0"/>'
+	),
+	ToolCatalogScript.TOOL_WAGON: (
+		'<path d="M4 9h6l5 24h24l4-19H12M19 14V8h18v6M19 39h2m'
+		+ '13 0h2"/>'
+	),
+	ToolCatalogScript.TOOL_BOAT: (
+		'<path d="M3 25h42l-9 12H12zM13 24l4-12h14l5 12M24 12V'
+		+ '5M7 42q4-4 8 0t8 0t8 0t8 0"/>'
+	),
+	ToolCatalogScript.TOOL_NET: (
+		'<path d="M5 44l16-16M42 17a13 13 0 1 1-26 0a13 13 0 1'
+		+ ' 1 26 0M18 13h22M18 21h22M25 6v22M33 6v22"/>'
+	),
+	ToolCatalogScript.TOOL_SWEEPER: (
+		'<path d="M5 32V13h21v19zM26 18h9l7 10v4H26M12 37h3m15'
+		+ ' 0h3M40 33v6m-4 2h9"/>'
+	),
+	ToolCatalogScript.TOOL_CONVOY: (
+		'<path d="M3 8h21v11H3zM24 11h7l4 8H24M7 23h2m17 0h2M1'
+		+ '2 28h21v10H12zM33 31h7l4 7H33M17 42h2m17 0h2"/>'
+	),
+	ToolCatalogScript.TOOL_SKY_ROLLER: (
+		'<path d="M12 5h26M25 5v6M16 11h15q14 1 12 11H16L4 12v'
+		+ '-5M18 22l-5 10m22-10 4 10M7 32h37v10H7z"/>'
+	),
 }
 
 ## 画像にした絵 (道具の id -> Texture2D)。同じ道具の絵を何度も画像にしない

@@ -63,7 +63,8 @@ const RARE_HAIRS: Array[Dictionary] = [
 ## 器用さは布と床の違いを保ちながら少しずつ狙いやすくする (DIRECTION.md「手で毛を取る」)。
 static func grab_radius(surface_type: StringName, dexterity_level: int) -> float:
 	var flat: bool = surface_type in [
-		MansionLayoutScript.SURFACE_FLOOR, MansionLayoutScript.SURFACE_FURNITURE]
+		MansionLayoutScript.SURFACE_FLOOR, MansionLayoutScript.SURFACE_FURNITURE,
+		MansionLayoutScript.SURFACE_PIER, MansionLayoutScript.SURFACE_ROAD]
 	return (FLAT_GRAB_RADIUS_M if flat else FABRIC_GRAB_RADIUS_M) + (
 		DEXTERITY_RADIUS_STEP_M * maxi(0, dexterity_level))
 

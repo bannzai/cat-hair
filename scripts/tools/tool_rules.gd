@@ -38,10 +38,6 @@ const VACUUM_INTERVAL_SECONDS: float = 0.5
 ## (PROJECT.md「道具」の「紙がすごい勢いで減り」)
 const ROLL_STEPS_PER_SHEET: int = 4
 
-## 建物を覆う粘着シートが毛を捕まえる表面 (床一面に敷くため、床とカーペット)
-const SHEET_SURFACE_TYPES: Array[StringName] = [
-	MansionLayoutScript.SURFACE_FLOOR, MansionLayoutScript.SURFACE_CARPET
-]
 
 ## 表面の得意・不得意: 得意
 const RATING_GOOD: int = 1
@@ -117,11 +113,21 @@ static func covers_surface(tool_id: StringName, surface_type: StringName) -> boo
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
 	if tool_def.is_empty():
 		return false
+	match tool_id:
+		ToolCatalogScript.TOOL_LINEN_MACHINE:
+			return surface_type in [
+				MansionLayout.SURFACE_LINEN, MansionLayout.SURFACE_SUIT,
+				MansionLayout.SURFACE_KNIT, MansionLayout.SURFACE_SOFA
+			]
+		ToolCatalogScript.TOOL_BOAT:
+			return surface_type in [MansionLayout.SURFACE_PIER, MansionLayout.SURFACE_CARPET]
+		ToolCatalogScript.TOOL_SWEEPER:
+			return surface_type == MansionLayout.SURFACE_ROAD
 	match tool_def["kind"]:
 		ToolCatalogScript.KIND_ROOM, ToolCatalogScript.KIND_AUTO:
 			return true
 		ToolCatalogScript.KIND_SHEET:
-			return SHEET_SURFACE_TYPES.has(surface_type)
+			return MansionLayout.WALKABLE.has(surface_type)
 	return false
 
 

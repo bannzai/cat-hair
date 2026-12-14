@@ -26,9 +26,8 @@ const SAVE_PATH: String = "user://bot_play_save_data.json"
 const SIMULATE_JSON_PATH: String = "res://tmp/simulate.json"
 ## 取りこぼしと珍しい毛の抽選のシード。毎回同じ結果にして、値を変えた前後の所要時間を比べられるようにする
 const BOT_SEED: int = 13
-## make simulate を打ち切るゲーム内の秒 (3 時間)。目標の上限 120 分を超えても全員がご機嫌にならない時に、
-## 届いた所までを JSON に書いて終える長さ
-const MAX_GAME_SECONDS: float = 10800.0
+## 目標の 8 時間を過ぎても 1 時間は測り、未到達と時間超過を区別する
+const MAX_GAME_SECONDS: float = 32400.0
 ## simulate (録画の固定 FPS が無い) で音声の解放を待つフレーム数を数える FPS。Godot の既定の
 ## physics/common/physics_ticks_per_second (60) に合わせ、headless の 1 フレームを 1/60 秒とみなす
 const SIMULATE_RELEASE_FPS: int = 60
@@ -119,6 +118,9 @@ func _simulate(bot: RefCounted) -> bool:
 	# 所要時間が目標から外れても結果は書いて成功にするが、最初の道具すら買えない時は bot か値の壊れなので失敗にする
 	if not (report["milestone_minutes"] as Dictionary).has(PlaytestBotScript.MILESTONE_FIRST_TOOL):
 		push_error("bot_play.gd: %d 秒遊んでも最初の道具を買えなかった" % int(max_seconds))
+		return false
+	if not bot.all_milestones_reached():
+		push_error("bot_play.gd: %d 秒以内に街全体を終えられなかった" % int(max_seconds))
 		return false
 	print("simulate OK")
 	return true

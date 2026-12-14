@@ -289,7 +289,10 @@ func is_in_driver_seat() -> bool:
 ## 運転席は吸引車を選んでいる時、手元の道具は手に持つ道具を選んでいる時の、どちらも操作を受け付けている時だけ見せる
 func _sync_held_views() -> void:
 	if _cockpit != null:
-		_cockpit.visible = enabled and _selected_tool_id == ToolCatalogScript.TOOL_SUCTION_TRUCK
+		_cockpit.visible = enabled and _selected_tool_id in [
+			ToolCatalogScript.TOOL_SUCTION_TRUCK, ToolCatalogScript.TOOL_SWEEPER,
+			ToolCatalogScript.TOOL_BOAT, ToolCatalogScript.TOOL_SKY_ROLLER
+		]
 	held_view.set_model_visible(enabled)
 
 
@@ -709,7 +712,13 @@ func _use_room_tool(tool_def: Dictionary, result: Dictionary) -> void:
 	if room == null:
 		result["message"] = "%s は部屋の中で使う" % tool_def["name"]
 		return
-	var plan: Dictionary = plan_room_removal(_world, room.room_id, tool_id, owned.level, _rng)
+	var collect_linen: bool = (
+		tool_id == ToolCatalogScript.TOOL_LINEN_MACHINE
+		and _game_state.find_owned_tool(ToolCatalogScript.TOOL_WAGON) != null
+	)
+	var plan: Dictionary = plan_room_removal(
+		_world, room.room_id, tool_id, owned.level, _rng, collect_linen
+	)
 	var removed: int = _game_state.apply_tool_sweep(tool_id, plan["counts_by_surface"])
 	if removed < 0:
 		result["message"] = "%s をかけられない" % tool_def["name"]
@@ -720,7 +729,8 @@ func _use_room_tool(tool_def: Dictionary, result: Dictionary) -> void:
 	)
 	if tool_def["kind"] == ToolCatalogScript.KIND_SHEET:
 		_show_sheet_trace(room)
-	_finish_result(tool_def, result, int(plan["in_range"]), removed, room.display_name)
+	_finish_result(tool_def, result, int(plan["in_range"]), removed,
+		"全客室" if collect_linen else room.display_name)
 
 
 ## 道具を使えた結果と文言を result に入れる。動作音を持つ道具は空振りでも鳴り、ほかの道具は取れた時だけ鳴る
@@ -785,6 +795,7 @@ static func plan_room_removal(
 	tool_id: StringName,
 	level: int,
 	rng: RandomNumberGenerator,
+	collect_linen: bool = false,
 ) -> Dictionary:
 	var counts_by_surface: Dictionary = {}
 	var removed_ids: PackedInt32Array = PackedInt32Array()
@@ -803,7 +814,7 @@ static func plan_room_removal(
 		var surface_def: MansionLayout.SurfaceDef = world.get_surface_def(surface_index)
 		if (
 			surface_def == null
-			or surface_def.room_id != room_id
+			or (surface_def.room_id != room_id and not collect_linen)
 			or not ToolRulesScript.covers_surface(tool_id, surface_def.surface_type)
 		):
 			continue
