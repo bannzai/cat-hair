@@ -390,7 +390,7 @@ const TOOLS: Array[Dictionary] = [
 		"radius_m": 0.0, "max_hairs": 2100, "base_miss_ratio": 0.32,
 		"good": [MansionLayoutScript.SURFACE_ROAD], "bad": [],
 		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,
-		"damages_found_items": true,
+		"damages_found_items": false,
 	},
 	{
 		"id": TOOL_CONVOY, "name": "ダンプカーの車列", "building": &"city",

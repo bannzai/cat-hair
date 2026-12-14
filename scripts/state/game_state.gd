@@ -320,6 +320,8 @@ func sell_hair_stocks() -> int:
 ## ダンプカーを持っていない時と積む物が無い時は何も変えずに両方 0
 func haul_with_dump_truck() -> Dictionary:
 	var result: Dictionary = {"hauled_hairs": 0, "earned": 0}
+	if save_data == null or save_data.building_progress == null:
+		return result
 	var capacity: int = ProcessingRulesScript.haul_capacity(save_data.building_progress.owned_tools)
 	if capacity == 0:
 		return result
