@@ -170,10 +170,13 @@ func _verify_local_tools(main: Node3D, state: Node) -> void:
 			var remote: int = _other_room_hairs(state)
 			var result: Dictionary
 			if id == &"net":
+				main.tools.use_selected_tool_at({})
+				_check(not main.tools.held_view.is_jabbing(), "狙いが外れた時は網を動かさない")
 				var bot: RefCounted = PlaytestBotScript.new()
 				bot.setup(main, BOT_SEED)
 				var room: MansionLayout.RoomDef = state.current_layout.rooms[1]
 				result = main.tools.use_selected_tool_at(bot._hair_target(room.room_id, id))
+				_check(main.tools.held_view.is_jabbing(), "毛をすくう時に網を突き出す")
 			else:
 				result = main.tools.use_selected_tool()
 			var removed: int = before - state.get_total_remaining_hairs()

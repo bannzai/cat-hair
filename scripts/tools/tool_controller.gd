@@ -501,7 +501,9 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 			_:
 				result["message"] = "手はつまむ操作で使う"
 	if bool(result["used"]) and not roll_from.is_finite() and (
-		tool_def["kind"] != ToolCatalogScript.KIND_SWEEP or ToolRulesScript.rolls(_selected_tool_id)
+		tool_def["kind"] != ToolCatalogScript.KIND_SWEEP
+		or ToolRulesScript.rolls(_selected_tool_id)
+		or _selected_tool_id == ToolCatalogScript.TOOL_NET
 	):
 		held_view.jab()
 	if _stroking and bool(result["used"]):
