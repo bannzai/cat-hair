@@ -125,6 +125,8 @@ var auto_advance_automation: bool = true:
 		auto_advance_automation = value
 		if automation != null:
 			automation.auto_advance = value
+## 新しく始める時に届く住人の依頼
+var intro := preload("res://scripts/ui/resident_intro.gd").new()
 ## 街の掃除を終えた時の一枚絵
 var ending := preload("res://scripts/building/ending.gd").new()
 ## 住人の様子を最後に知らせた部屋の id (部屋の外は空)。部屋が変わった時だけ知らせる
@@ -182,8 +184,8 @@ func _ready() -> void:
 	remaining_hair_label.add_theme_font_override("font", UiTheme.strong_font())
 	remaining_hair_label.add_theme_font_size_override("font_size", UiTheme.SIZE_LARGE)
 
-	start_button.pressed.connect(_on_start_pressed)
-	new_game_button.pressed.connect(_on_new_game_pressed)
+	start_button.pressed.connect(_on_start_pressed.bind(false))
+	new_game_button.pressed.connect(_on_start_pressed.bind(true))
 	settings_button.pressed.connect(_on_settings_pressed)
 	dev_tuning_panel.apply_requested.connect(_on_dev_tuning_applied)
 	dev_tuning_panel.close_requested.connect(close_dev_panel)
@@ -205,6 +207,8 @@ func _ready() -> void:
 
 	_game_state = _resolve_game_state()
 	_build_hand_ui()
+	ui_root.add_child(intro)
+	intro.finished.connect(enter_mansion)
 	ui_root.add_child(ending)
 	set_debug_hud_visible(false)
 	if not _game_state.state_changed.is_connected(_refresh_hud):
@@ -551,12 +555,8 @@ func _set_title_mode() -> void:
 
 ## 保存データの有無に応じてタイトルのボタン文言と「はじめから」表示を更新する
 func _refresh_title_buttons() -> void:
-	if _game_state != null and _game_state.loaded_from_save:
-		start_button.text = "続きから"
-		new_game_button.visible = true
-	else:
-		start_button.text = "はじめる"
-		new_game_button.visible = false
+	new_game_button.visible = _game_state.loaded_from_save
+	start_button.text = "続きから" if _game_state.loaded_from_save else "はじめる"
 
 
 ## GameState の現在レイアウトと進行から 3D 屋敷とスポーン位置を再構築する
@@ -938,18 +938,16 @@ func _on_mansion_rebuilt(_layout: MansionLayout) -> void:
 	_rebuild_world_from_state()
 
 
-## 「はじめる」/「続きから」ボタン押下ハンドラ
-func _on_start_pressed() -> void:
+## 「はじめから」だけ進行を初期化し、新しい屋敷では住人の依頼を聞いてから遊び始める
+func _on_start_pressed(reset_progress: bool) -> void:
 	AudioManagerScript.play_button_sfx(get_tree())
-	enter_mansion()
-
-
-## 「はじめから」ボタン押下ハンドラ
-func _on_new_game_pressed() -> void:
-	AudioManagerScript.play_button_sfx(get_tree())
-	if _game_state != null:
+	if reset_progress:
 		_game_state.start_new_game()
-	enter_mansion()
+	if _game_state.loaded_from_save:
+		enter_mansion()
+	else:
+		title_overlay.hide()
+		intro.present()
 
 
 ## 「設定」ボタン押下ハンドラ
