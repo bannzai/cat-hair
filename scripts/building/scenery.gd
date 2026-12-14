@@ -113,7 +113,8 @@ static func hotel(room: Node3D, number: int) -> void:
 		for panel: Node in wall.get_children():
 			if panel.name not in [&"Panel", &"LeftPanel", &"RightPanel"]:
 				continue
-			var size: Vector3 = panel.get_child(0).mesh.size
+			var collision := panel.get_child(0) as CollisionShape3D
+			var size: Vector3 = (collision.shape as BoxShape3D).size
 			var at := Vector3(panel.position.x, 0, 0)
 			Models._add_box(wall, "Wainscot%s" % panel.name, at + Vector3.UP * 0.55,
 				Vector3(size.x, 1.1, size.z + 0.018), green)

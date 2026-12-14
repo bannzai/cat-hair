@@ -154,6 +154,9 @@ func refresh_models() -> void:
 	var convoy: bool = _game_state.find_owned_tool(ToolCatalogScript.TOOL_CONVOY) != null
 	var trucks: int = 3 if convoy else int(has_truck)
 	var key: String = "%d/%s/%s/%s" % [processors, trucks, has_android, _android_room_id]
+	var machine: bool = _game_state.find_owned_tool(ToolCatalogScript.TOOL_LINEN_MACHINE) != null
+	var wagon: bool = _game_state.find_owned_tool(ToolCatalogScript.TOOL_WAGON) != null
+	key += "/%s/%s" % [machine, wagon]
 	if key == _models_key and _models_root != null:
 		return
 	_models_key = key
@@ -164,6 +167,10 @@ func refresh_models() -> void:
 	_models_root.name = "BigToolModels"
 	add_child(_models_root)
 	var trader: Vector3 = _world.get_trader_position()
+	if machine or wagon:
+		var laundry := BigToolModelsScript.build_laundry(machine, wagon)
+		_models_root.add_child(laundry)
+		laundry.global_position = trader + Vector3(-1.1, 0, -0.42)
 	for index: int in range(processors):
 		var processor: Node3D = BigToolModelsScript.build_processor()
 		processor.name = "HairProcessor%d" % index

@@ -182,7 +182,7 @@ func _capture_look_prototype(main: Node3D, game_state: Node) -> bool:
 	return await _capture("tmp/screenshot-look-automation.png")
 
 
-## 道具を買う画面の「次の建物へ進む」を押した直後の、2 つ目の建物 (部屋が増えた屋敷) の画面を撮る。
+## 道具を買う画面の「次の建物へ進む」を押した直後の、ホテル の画面を撮る。
 ## 撮った後は成績を消して最初の屋敷に戻す (屋敷の組み直しは呼び出し側が行う。どちらも保存はしない)。撮れたら true
 func _capture_next_building(main: Node3D, game_state: Node) -> bool:
 	var override_before: bool = game_state.launched_with_cmdline_override
@@ -232,9 +232,8 @@ func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 		if not await _capture("tmp/screenshot-%s-shop.png" % id):
 			return false
 		main.close_tool_shop()
-		if main.tools.select_tool(last):
-			if not await _capture("tmp/screenshot-%s-tool.png" % id):
-				return false
+		if not await _capture_local_tools(main, id):
+			return false
 	SelfcheckNextBuildingScript.make_everyone_happy(state)
 	await process_frame
 	await process_frame
@@ -250,6 +249,22 @@ func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 	Input.parse_input_event(close)
 	await process_frame
 	return not main.ending.visible
+
+
+## 専用の道具の手元や運転席、ホテルでは買取業者のそばの機械とワゴンを撮る
+func _capture_local_tools(main: Node3D, id: StringName) -> bool:
+	for tool: Dictionary in ToolCatalogScript.TOOLS:
+		if tool.get("building", &"") != id or tool["kind"] == ToolCatalogScript.KIND_TRANSPORT:
+			continue
+		if not main.tools.select_tool(tool["id"]):
+			return false
+		if id == &"hotel":
+			var trader: Vector3 = main.mansion_world.get_trader_position()
+			main.player.set_spawn(trader + Vector3(-1.2, 0, -3.0), 0.0)
+			main.player.look_at_point(trader + Vector3(-1.2, 0.75, 0))
+		if not await _capture("tmp/screenshot-%s-%s.png" % [id, tool["id"]]):
+			return false
+	return true
 
 
 ## 2 部屋目以降を、部屋の端から中心を見下ろして tmp/screenshot-look-room-<番号>.png に撮る (見た目を全部の部屋に

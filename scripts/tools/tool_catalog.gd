@@ -386,7 +386,7 @@ const TOOLS: Array[Dictionary] = [
 		"id": TOOL_SWEEPER, "name": "道路清掃車", "building": &"city",
 		"kind": KIND_ROOM, "price": 18000,
 		"effect": "道路を走って毛を吸う",
-		"usage": "左クリック / E: 道路を走って毛を吸う",
+		"usage": "左クリック / E を押したまま走って道路の毛を吸う",
 		"radius_m": 0.0, "max_hairs": 2100, "base_miss_ratio": 0.32,
 		"good": [MansionLayoutScript.SURFACE_ROAD], "bad": [],
 		"consumable_name": "", "initial_consumables": 0, "refill_price": 0, "refill_count": 0,

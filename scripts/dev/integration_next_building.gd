@@ -179,6 +179,8 @@ func _verify_local_tools(main: Node3D, state: Node) -> void:
 			var removed: int = before - state.get_total_remaining_hairs()
 			_check(result["used"] and removed > 0 and result["removed"] == removed
 				and state.get_raw_hair_stock_count() == stock + removed, "%s の毛が在庫に入る" % id)
+			if id == &"sweeper":
+				await _verify_sweeper_drive(main, state)
 			if id == &"linen_machine":
 				_check(_other_room_hairs(state) < remote, "ワゴンで別の客室の布からも取れる")
 		if group.has(&"convoy"):
@@ -195,6 +197,34 @@ func _verify_local_tools(main: Node3D, state: Node) -> void:
 			await _checker.process_frame
 
 
+## 清掃車を押したまま停車し、別の道路へ走ってから離す
+func _verify_sweeper_drive(main: Node3D, state: Node) -> void:
+	main.tools.allow_uncaptured_use = true
+	await _checker.process_frame
+	await _checker.process_frame
+	Input.action_press(HandController.ACTION_PLUCK)
+	await _checker.process_frame
+	await _checker.process_frame
+	var parked: int = state.get_total_remaining_hairs()
+	await _checker.process_frame
+	_check(state.get_total_remaining_hairs() == parked, "停車中は吸い続けない")
+	var start: Vector3 = main.player.global_position
+	main.player.set_spawn(state.current_layout.rooms[1].center, 0.0)
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(state.get_total_remaining_hairs() < parked, "清掃車は押したまま隣の道路へ進むと毛を吸う")
+	Input.action_release(HandController.ACTION_PLUCK)
+	await _checker.process_frame
+	await _checker.process_frame
+	var released: int = state.get_total_remaining_hairs()
+	main.player.set_spawn(start, 0.0)
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(state.get_total_remaining_hairs() == released, "離してから道路を戻っても吸わない")
+	main.tools.allow_uncaptured_use = false
+
+
+## 最初の客室から離れた客室に残っている毛の本数
 func _other_room_hairs(state: Node) -> int:
 	return state.get_room_status(state.current_layout.rooms[1].room_id)["hair_count"]
 
