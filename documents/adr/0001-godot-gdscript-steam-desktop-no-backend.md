@@ -4,6 +4,8 @@
 
 Accepted
 
+ビルドと動作確認をどのマシンで行うかの決定は [0003](0003-follow-user-settings-for-where-to-build-and-verify.md) が置き換えた (2026-12-19)
+
 ## Context
 
 屋敷の猫の毛を手で 1 本ずつ取るところから自動化まで進める、一人称 3D のインクリメンタルゲームを作る ( https://github.com/bannzai/IdeaMemo/issues/406 )。立ち上げ情報 (同 issue の new-app-config) でエンジンは Godot、配信先は Steam (PC)、リポジトリは public に決まっている。

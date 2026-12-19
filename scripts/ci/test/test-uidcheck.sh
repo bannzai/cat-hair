@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# make uidcheck (scripts/dev/uid_check.gd) のテスト。Godot を起動するため CI の check-and-export だけが実行する
-# (このマシンでは実行しない。AGENTS.md「検証方法」)。
+# make uidcheck (scripts/dev/uid_check.gd) のテスト。Godot を起動する (CI の check-and-export が実行する)。
 # 作業ツリーに検証用の .gd / .gd.uid を一時的に置き、通るべき状態で通り、壊れた .uid で落ちることを確かめる。
 # 置いたファイルは終了時に消すため、何度実行しても結果は同じ (冪等)。
 # 使い方: bash scripts/ci/test/test-uidcheck.sh <Godot の実行ファイル> (リポジトリの直下で実行する)
