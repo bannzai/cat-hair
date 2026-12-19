@@ -1,6 +1,6 @@
 # cat-hair の検証・ビルド入口。target 命名は ~/.claude/rules/makefile-target-naming.md に従う
 # (`build-<対象>` = エクスポートだけ。`run` = エディタなしでの起動)。
-# このマシンで実行してよい target は AGENTS.md「検証方法」を参照 (Godot を起動する target は CI で実行する)。
+# どのマシンで実行するかは AGENTS.md「検証方法」のとおりユーザー設定に従う。
 #
 # GODOT は Godot 4.7 の実行ファイル。macOS ローカルの既定値は /Applications/Godot.app。CI では
 # make の引数 (`make check GODOT=<Linux バイナリのパス>`) で Linux バイナリを渡す。
@@ -100,8 +100,7 @@ integration: import
 	bash scripts/ci/check-godot-log.sh $(LOG_DIR)/integration-cmdline.log
 
 # 全部の .gd.uid を Godot が識別子として読め、Godot の書く表記と一致し、スクリプトに結び付いていることの検証
-# (scripts/dev/uid_check.gd)。make uid が作った .uid を Godot が使えるかを CI で確かめる。Godot を起動するため
-# このマシンでは実行しない (AGENTS.md「検証方法」)
+# (scripts/dev/uid_check.gd)。make uid が作った .uid を Godot が使えるかを確かめる (CI の check-and-export が実行する)
 uidcheck: import
 	"$(GODOT)" --headless $(ENGINE_LOG) --path . $(SCRIPT_FLAGS) --script res://scripts/dev/uid_check.gd > $(LOG_DIR)/uidcheck.log 2>&1; \
 	echo "exit=$$?" >> $(LOG_DIR)/uidcheck.log; \
