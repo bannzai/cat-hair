@@ -227,9 +227,9 @@ func _attach_hair(start: Vector3, color: Color) -> void:
 			hair.rotation.y = _hair_rng.randf() * TAU
 		Tools.TOOL_RUBBER_GLOVE:
 			hair.landing = Vector3(
-				_hair_rng.randf_range(-0.045, 0.045), 0, _hair_rng.randf_range(-0.006, 0.002)
+				_hair_rng.randf_range(-0.042, 0.042), 0, _hair_rng.randf_range(-0.002, 0.04)
 			)
-			hair.rotation.y = _hair_rng.randf_range(-0.35, 0.35)
+			hair.rotation.y = _hair_rng.randf_range(-0.65, 0.65)
 		Tools.TOOL_TWEEZERS:
 			hair.rotation.y = _hair_rng.randf_range(-0.85, 0.85)
 		Tools.TOOL_VACUUM:

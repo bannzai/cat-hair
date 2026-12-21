@@ -248,44 +248,21 @@ static func can_carry(player_position: Vector3, hiding: Vector3) -> bool:
 	)
 
 
-## 一歩分の抜け毛。中心ほど密に、端はばらけさせ、隣の区間に毛先が重なるようにする。
+## 一歩分の抜け毛。床と同じ毛束を使い、歩く向きに毛先を寄せ、左右への散らばりに濃淡を付ける。
 static func _build_trail_patch(rng: RandomNumberGenerator) -> ArrayMesh:
+	var wisp := HairLook.build_mesh()
 	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	tool.set_normal(Vector3.UP)
-	var drift: float = rng.randf_range(-0.035, 0.035)
-	for strand: int in range(rng.randi_range(125, 235)):
+	var drift: float = rng.randf_range(-0.06, 0.06)
+	var spread: float = rng.randf_range(0.05, 0.095)
+	for strand: int in range(rng.randi_range(95, 185)):
 		var z: float = (rng.randf() - 0.5) * RequestRulesScript.TRAIL_SPACING_M
-		var x: float = rng.randfn(drift, 0.051)
+		var x: float = rng.randfn(drift, spread)
 		var center := Vector3(x, rng.randf_range(0.001, 0.005), z)
-		var angle: float = rng.randfn(drift * 4.0, 0.46)
-		var along: Vector3 = Vector3.BACK.rotated(Vector3.UP, angle)
-		var side: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, angle)
-		var length: float = HairLook.HAIR_LENGTH_M * rng.randf_range(0.65, 1.55)
-		var bend: float = rng.randf_range(-0.014, 0.014)
-		var width: float = rng.randf_range(0.00065, 0.0013)
-		tool.set_color(Color(0.96, 0.95, 0.92).darkened(rng.randf_range(0.0, 0.26)))
-		var previous: Vector3 = center - along * length * 0.5
-		var edge: Vector3 = side * width
-		for step: int in range(1, 6):
-			var t: float = step / 5.0
-			var point: Vector3 = center + along * (length * (t - 0.5))
-			point += (side * bend + Vector3.UP * 0.003) * sin(t * PI)
-			var tip: Vector3 = side * width * (1.0 - 0.9 * t * t)
-			for vertex: Vector3 in [
-				previous - edge, previous + edge, point - tip,
-				previous + edge, point + tip, point - tip,
-			]:
-				tool.add_vertex(vertex)
-			previous = point
-			edge = tip
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 1.0
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	tool.set_material(material)
-	tool.index()
+		var angle: float = rng.randfn(drift * 4.0, 0.56)
+		var basis := Basis(Vector3.UP, angle).scaled(Vector3.ONE * rng.randf_range(0.75, 1.45))
+		var root: Vector3 = center - basis.z * HairLook.HAIR_LENGTH_M * 0.5
+		tool.append_from(wisp, 0, Transform3D(basis, root))
+	tool.set_material(HairLook.build_material())
 	return tool.commit()
 
 

@@ -430,7 +430,7 @@ static func build_caught_hair(tool_id: StringName, rng: RandomNumberGenerator) -
 			ToolCatalogScript.TOOL_TWEEZERS:
 				point = Vector3(bend + tilt * 22 * t, -length * t, -16 * wave + curl * t)
 			ToolCatalogScript.TOOL_RUBBER_GLOVE:
-				point = Vector3(along, -3 - bend * 0.2 + 13 * t * t, 20 * (0.5 - t) + bend)
+				point = Vector3(along * 0.7, -1 - wave, 38 * (0.5 - t) + bend)
 			ToolCatalogScript.TOOL_BRUSH:
 				point = Vector3(-10 * wave, -14 * wave + tilt * along, along)
 			ToolCatalogScript.TOOL_VACUUM:
