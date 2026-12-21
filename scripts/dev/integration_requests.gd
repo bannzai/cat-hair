@@ -389,13 +389,13 @@ func _verify_heights_on_floor_hair(main: Node3D, game_state: Node) -> void:
 		)
 		game_state.advance_time(RequestRulesScript.RUNAWAY_START_SECONDS)
 		var item_node: Node3D = main.requests.get_item_node(spot.found_item_id)
-		var clumps: Array[Node] = main.requests.get_trail_clumps()
-		_check(not clumps.is_empty() and clumps.all(func(mark: MeshInstance3D) -> bool:
+		var marks: Array[Node] = main.requests.get_trail_marks()
+		_check(not marks.is_empty() and marks.all(func(mark: MeshInstance3D) -> bool:
 			return mark.get_aabb().size.y < 0.02
 		), "毛の跡は床に沿い、丸く盛り上がらない")
 		item_node.position.y = -1.0
-		for clump: Node3D in clumps:
-			clump.position.y = -1.0
+		for mark: Node3D in marks:
+			mark.position.y = -1.0
 		# 待つ秒数はフレーム数の上限に響くため、次のフレームで合わせ直させる。SceneTree の process_frame はノードの
 		# _process より前に出るため、2 フレーム待つ
 		main.requests.refresh()
@@ -403,16 +403,16 @@ func _verify_heights_on_floor_hair(main: Node3D, game_state: Node) -> void:
 		await _checker.process_frame
 		var lowest: float = INF
 		var highest: float = -INF
-		for clump: Node3D in clumps:
-			lowest = minf(lowest, clump.position.y)
-			highest = maxf(highest, clump.position.y)
+		for mark: Node3D in marks:
+			lowest = minf(lowest, mark.position.y)
+			highest = maxf(highest, mark.position.y)
 		var layer_height: float = main.mansion_world.get_hair_field().floor_height_at(
-			(clumps[0] as Node3D).position
+			(marks[0] as Node3D).position
 		)
 		_check(
 			item_node.position.y >= spot.position.y - 0.001 and lowest >= 0.0 and highest > 0.0
 			and (layer_height > 0.0) == layered
-			and (not layered or is_equal_approx((clumps[0] as Node3D).position.y, layer_height)),
+			and (not layered or is_equal_approx((marks[0] as Node3D).position.y, layer_height)),
 			"探し物と毛の跡は床の毛 (%s) の上に乗る (実際: 探し物 %.3f / 置き場所 %.3f・跡 %.3f〜%.3f・層 %.3f)" % [
 				"層の面" if layered else "1 本ずつ", item_node.position.y, spot.position.y, lowest, highest,
 				layer_height,
@@ -484,8 +484,7 @@ func _verify_runaway_cat(main: Node3D, game_state: Node) -> void:
 	var resident: StringName = MansionBuilderScript.resident_id_for_room(owner_room.room_id)
 	# 届けた時に最大 (RequestRules.RUNAWAY_RETURN_MOOD) へ上がったと分かるよう、ご機嫌の線 (EconomyRules.HAPPY_MOOD) より下にしておく
 	game_state.save_data.building_progress.resident_moods[resident] = 0.2
-	# 抱えられる距離 (RequestController.CARRY_RANGE_M) の内側に立つ
-	main.player.set_spawn(hiding + Vector3(0.5, 0.0, 0.0), 0.0)
+	_check(_follow_trail(main), "持ち主の部屋から、見えている毛の跡を順にたどって猫を抱えられる")
 	for _frame: int in range(SETTLE_FRAMES):
 		await _checker.physics_frame
 	await _checker.process_frame
@@ -506,6 +505,22 @@ func _verify_runaway_cat(main: Node3D, game_state: Node) -> void:
 		),
 		"抱えた猫を持ち主の部屋に届けると、住人がご機嫌になり、猫が通り道に戻る。毛の跡は逃げる前と届けた後には出ない",
 	)
+
+
+## 隠れ場所の座標を使わず、実際に描く跡を目標にプレイヤーの衝突判定を通して進む。
+static func _follow_trail(main: Node3D) -> bool:
+	var player: CharacterBody3D = main.player
+	for mark: MeshInstance3D in main.requests.get_trail_marks():
+		var step: Vector3 = (mark.global_position - player.global_position).slide(Vector3.UP)
+		if not mark.is_visible_in_tree() or mark.mesh == null or step.length() > 0.25:
+			return false
+		player.move_and_collide(step)
+		if (mark.global_position - player.global_position).slide(Vector3.UP).length() > 0.01:
+			return false
+		main.requests.interact_at(player.global_position)
+		if main.get_game_state().requests.runaway_status() == &"carried":
+			return true
+	return false
 
 
 ## 探し物 spot の面の毛を、手でつまむ GameState の入口 (pluck_hair) で 1 本ずつ取り、探し物が出てくるまで続ける

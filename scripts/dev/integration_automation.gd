@@ -544,8 +544,10 @@ func _verify_brush_cat(main: Node3D, game_state: Node) -> void:
 		% [CatRulesScript.BRUSH_HAIRS, str(aimed), main.tool_message_label.text],
 	)
 	var caught: Node3D = main.tools.held_view.get_model().get_node_or_null("Hairs")
-	_check(caught != null and caught.get_child_count() > 0, "猫から取った毛がブラシに残る")
+	_check(caught != null and caught.get_child_count() == CatRulesScript.BRUSH_HAIRS,
+		"猫から取った本数だけブラシに残る")
 	await _checker.press_and_release_use()
+	_check(caught != null and caught.get_child_count() == 0, "休んでいる猫からはブラシに毛が付かない")
 	_check(
 		game_state.get_raw_hair_stock_count() == stock_before + CatRulesScript.BRUSH_HAIRS
 		and main.tool_message_label.text.contains("休んでいる"),

@@ -77,8 +77,8 @@ const RUNAWAY_START_SECONDS: float = 300.0
 const RUNAWAY_CAT_INDEX: int = 0
 ## 逃げた猫を届けた時の、持ち主の住人の機嫌 (ご機嫌の最大)
 const RUNAWAY_RETURN_MOOD: float = 1.0
-## 毛の跡の毛の塊の間隔 (m)。歩幅 (約 0.7 m) ほどで、立った目線から次の塊が 2〜3 個先まで見える間隔
-const TRAIL_SPACING_M: float = 0.8
+## 跡の高さを床に合わせる間隔。起伏をまたいで毛先が浮かないよう猫の一歩ほどに区切る。
+const TRAIL_SPACING_M: float = 0.16
 
 
 ## 置き場所の番号 spot_index の探し物の種類 (ITEM_KINDS の 1 件) を返す
@@ -236,8 +236,7 @@ static func runaway_hiding_point(layout: MansionLayout) -> Vector3:
 	)
 
 
-## 毛の跡の毛の塊を置く所を、持ち主の部屋の中心から部屋の中心を順に通って隠れている所まで TRAIL_SPACING_M ごとに返す
-## (隠れている所そのものは含めない)
+## 持ち主の部屋からドアを通り、隠れ場所まで抜け毛が続くよう曲がり角と終点も含める。
 static func trail_points(layout: MansionLayout) -> Array[Vector3]:
 	var points: Array[Vector3] = []
 	var path: Array[MansionLayout.RoomDef] = runaway_path(layout)
@@ -250,8 +249,10 @@ static func trail_points(layout: MansionLayout) -> Array[Vector3]:
 	for index: int in range(corners.size() - 1):
 		var from: Vector3 = corners[index]
 		var span: Vector3 = corners[index + 1] - from
-		for step: int in range(floori(span.length() / TRAIL_SPACING_M)):
-			points.append(from + span * (float(step) * TRAIL_SPACING_M / span.length()))
+		var steps: int = ceili(span.length() / TRAIL_SPACING_M)
+		for step: int in range(steps):
+			points.append(from + span * (float(step) / steps))
+	points.append(corners.back())
 	return points
 
 
