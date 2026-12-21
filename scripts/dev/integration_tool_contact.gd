@@ -224,6 +224,10 @@ static func _check_hair_limit(tree: SceneTree, main: Node3D, hairs: Node3D) -> v
 	colors.resize(40)
 	main.tools.held_view.collect_hairs(points, colors)
 	tree._check(hairs.get_child_count() == 40, "取れた毛が40本ならすべて描く")
+	var first: MeshInstance3D = hairs.get_child(0)
+	tree._check(hairs.get_children().any(func(hair: MeshInstance3D) -> bool:
+		return hair.mesh.get_aabb() != first.mesh.get_aabb()
+	), "持ち上げた毛は向きや倍率だけでなく毛筋の形も異なる")
 	main.tools.held_view.collect_hairs(
 		PackedVector3Array([Vector3.ZERO]), PackedColorArray([Color.WHITE])
 	)

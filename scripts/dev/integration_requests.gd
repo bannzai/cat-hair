@@ -390,6 +390,9 @@ func _verify_heights_on_floor_hair(main: Node3D, game_state: Node) -> void:
 		game_state.advance_time(RequestRulesScript.RUNAWAY_START_SECONDS)
 		var item_node: Node3D = main.requests.get_item_node(spot.found_item_id)
 		var clumps: Array[Node] = main.requests.get_trail_clumps()
+		_check(not clumps.is_empty() and clumps.all(func(mark: MeshInstance3D) -> bool:
+			return mark.get_aabb().size.y < 0.02
+		), "毛の跡は床に沿い、丸く盛り上がらない")
 		item_node.position.y = -1.0
 		for clump: Node3D in clumps:
 			clump.position.y = -1.0
