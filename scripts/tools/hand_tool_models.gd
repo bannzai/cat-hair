@@ -47,6 +47,7 @@ static func build(tool_id: StringName) -> Node3D:
 	if tool_id == ToolCatalogScript.TOOL_LINT_ROLLER:
 		# 紙の幅と外側の金具が重ならない角度。
 		model.rotation_degrees = Vector3(26, 6, -12)
+		model.position.x -= 0.06
 	return model
 
 
@@ -209,6 +210,7 @@ static func _build_lint_roller(model: Node3D) -> void:
 	roll.name = "Roll"
 	roll.position.z = -0.201
 	model.add_child(roll)
+	_add_contact(model, roll.position + Vector3.DOWN * ROLLER_RADIUS_M)
 	# 窓際でも白い毛が紙の反射に紛れない生成りの紙。
 	var paper := _material(Color("948975"), 0.92)
 	_bar(roll, "Paper", paper, Vector3.ZERO, ROLLER_RADIUS_M * 1000, 170).rotation.y = PI / 2
@@ -456,12 +458,9 @@ static func build_caught_hair(
 	return surface.commit()
 
 
-## 表面に当てる点と、そこで毛が集まる位置
+## 表面に当てる点。粘着ローラーは筒が回転しても接触点は真下にある。
 static func _add_contact(model: Node3D, point: Vector3) -> void:
 	var contact: Marker3D = Marker3D.new()
 	contact.name = "Contact"
 	contact.position = point
 	model.add_child(contact)
-	var hairs: Node3D = Node3D.new()
-	hairs.name = "Hairs"
-	contact.add_child(hairs)

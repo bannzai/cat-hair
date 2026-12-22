@@ -408,7 +408,9 @@ func verify_roller_travel_and_reach(main: Node3D, game_state: Node) -> void:
 	var steps: Array[int] = [0]
 	var on_used: Callable = func(_result: Dictionary) -> void: steps[0] += 1
 	tools.use_selected_tool_at(start)
-	var jabbed_on_press: bool = tools.held_view.is_jabbing()
+	tools.held_view.animate(0.01)
+	var contact: Node3D = tools.held_view.get_model().get_node("Contact")
+	var press_gap: float = contact.global_position.distance_to(origin)
 	tools.tool_used.connect(on_used)
 	# 0.10 m 進んで戻ると、始めの点からは離れていないが 0.20 m 転がっている
 	tools.stroke_toward(at.call(0.10), INF)
@@ -441,8 +443,8 @@ func verify_roller_travel_and_reach(main: Node3D, game_state: Node) -> void:
 		% [after_forward, after_back],
 	)
 	_check(
-		jabbed_on_press,
-		"粘着ローラーを押した時の 1 回で、手元の道具を前へ突き出す (issue #171 のレビュー)",
+		press_gap < 0.001,
+		"粘着ローラーを押したフレームで、筒の底が狙った点に届く",
 	)
 	_check(
 		straight == 3,

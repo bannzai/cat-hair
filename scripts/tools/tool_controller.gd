@@ -102,7 +102,7 @@ var _trace_material: StandardMaterial3D = null
 var _stroking: bool = false
 ## 粘着ローラーまたはスポンジが触れている表面の添字
 var _stroke_surface: int = -1
-## 道具が今いる表面の点 (照準の先へ道具ごとの速さで追い付く)
+## 採取する帯の先端。道具の表示とは独立に、道具ごとの速さで照準へ進む
 var _stroke_contact: Vector3 = Vector3.ZERO
 ## 最後に毛を取った点 (ここから ROLL_STEP_M 転がるたびに、通った帯の毛を取る)
 var _stroke_anchor: Vector3 = Vector3.ZERO
@@ -196,8 +196,8 @@ func _process(delta: float) -> void:
 		_cancel_use()
 	_was_pressed = held
 	_was_captured = captured
+	_update_aim()
 	held_view.animate(delta)
-	_update_range_ring()
 
 
 ## 表面に接した道具の姿を、狙った位置と表面の法線に合わせる
@@ -312,9 +312,8 @@ func _sync_held_views() -> void:
 	held_view.set_model_visible(enabled)
 
 
-## 毛を取る道具を選んでいて操作を受け付けている時、照準の先 (転がしている間は転がっている点) の表面に、
-## 道具の届く半径の輪を置く。届く表面が無い時と、毛を範囲で取らない道具の時は隠す
-func _update_range_ring() -> void:
+## 採取で毛の高さが変わった後の照準に、道具の先と輪を一緒に合わせる。貼ったテープだけは押した位置に残す。
+func _update_aim() -> void:
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(_selected_tool_id)
 	var target: Dictionary = {}
 	if (
@@ -325,15 +324,14 @@ func _update_range_ring() -> void:
 	):
 		target = _hand.aim_target() if _tape_target.is_empty() else _tape_target
 	if target.is_empty():
+		if _stroking:
+			held_view.end_contact()
 		held_view.place_ring(Basis.IDENTITY, Vector3.ZERO, 0.0)
 		return
-	var surface_index: int = target["surface_index"]
-	var point: Vector3 = target["point"]
-	if _stroking and surface_index == _stroke_surface:
-		point = _stroke_contact
-	held_view.place_ring(
-		_world.get_surface_def(surface_index).basis, point, float(tool_def["radius_m"])
-	)
+	var surface: Basis = _world.get_surface_def(target["surface_index"]).basis
+	if _stroking:
+		held_view.move_contact(target["point"], surface.y)
+	held_view.place_ring(surface, target["point"], float(tool_def["radius_m"]))
 
 
 ## 道具を使える状態で持っているか (手は最初から持っている)
@@ -386,7 +384,7 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	held_view.start_use()
 	_stroking = ToolRulesScript.sweeps_along_path(_selected_tool_id)
 	if not target.is_empty() and _selected_tool_id in [
-		ToolCatalogScript.TOOL_PACKING_TAPE, ToolCatalogScript.TOOL_RUBBER_GLOVE,
+		ToolCatalogScript.TOOL_PACKING_TAPE,
 		ToolCatalogScript.TOOL_VACUUM, ToolCatalogScript.TOOL_TWEEZERS,
 	]:
 		_begin_contact(target)
@@ -409,6 +407,7 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	elif _selected_tool_id == ToolCatalogScript.TOOL_PACKING_TAPE or not result["used"]:
 		held_view.end_contact()
 	if _stroking:
+		_begin_contact(target)
 		_restart_stroke(target["surface_index"], target["point"])
 	return result
 
@@ -422,13 +421,10 @@ func stroke_toward(target: Dictionary, max_move_m: float) -> void:
 	if target.is_empty():
 		if _selected_tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE:
 			_stroke_surface = -1
-			held_view.end_contact()
 		return
 	var point: Vector3 = target["point"]
 	if int(target["surface_index"]) != _stroke_surface:
 		_restart_stroke(target["surface_index"], point)
-		if _selected_tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE:
-			_begin_contact(target)
 		return
 	var to_target: Vector3 = point - _stroke_contact
 	var move: float = minf(to_target.length(), max_move_m)
@@ -436,12 +432,6 @@ func stroke_toward(target: Dictionary, max_move_m: float) -> void:
 		return
 	var direction: Vector3 = to_target.normalized()
 	var remaining: float = move
-	if ToolRulesScript.rolls(_selected_tool_id):
-		held_view.add_roll(move)
-	else:
-		held_view.move_contact(
-			_stroke_contact + direction * move, _world.get_surface_def(_stroke_surface).basis.y
-		)
 	while _stroking and remaining > 0.0:
 		var advance: float = minf(
 			remaining, maxf(ToolRulesScript.ROLL_STEP_M - _stroke_travel, 0.0)
@@ -465,6 +455,7 @@ func stroke_toward(target: Dictionary, max_move_m: float) -> void:
 		_stroke_travel = 0.0
 		if not bool(result["used"]):
 			_stroking = false
+			held_view.end_contact()
 
 
 ## 表面 surface_index の点 point から転がし直す (前に取ってからの道のりを捨てる)
@@ -508,7 +499,6 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 				result["message"] = "手はつまむ操作で使う"
 	if bool(result["used"]) and not roll_from.is_finite() and (
 		tool_def["kind"] != ToolCatalogScript.KIND_SWEEP
-		or ToolRulesScript.rolls(_selected_tool_id)
 		or _selected_tool_id == ToolCatalogScript.TOOL_NET
 	):
 		held_view.jab()

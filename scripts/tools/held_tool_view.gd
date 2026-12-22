@@ -6,6 +6,8 @@ const HandToolModelsScript := preload("res://scripts/tools/hand_tool_models.gd")
 
 ## 道具の識別子
 const Tools := preload("res://scripts/tools/tool_catalog.gd")
+## 採取中に照準に合わせ続ける道具の判定
+const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 床と同じ毛色の抽選
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 貼る・つまむ瞬間を短いクリックでも見せるための片道の時間
@@ -36,15 +38,15 @@ var _model: Node3D = null
 var _ring: MeshInstance3D = null
 ## 使った時の突き出しの残りの秒
 var _jab_remaining: float = 0.0
-## 粘着ローラーの筒を回す、転がした距離の合計 (m)
-var _roll_distance: float = 0.0
+## 道具を離すときの戻り先。構える角度は道具によって異なる。
+var _rest: Transform3D
 
 
 ## 手元に表示している道具の識別子
 var _tool_id: StringName
 ## 表面に当たる道具の先端・粘着面の中心
 var _contact: Marker3D
-## この押下で取れた毛束を置く接触点の子
+## この押下で取れた毛束の親
 var _hairs: Node3D
 ## 現在触れている表面のワールド座標
 var _point: Vector3
@@ -60,7 +62,7 @@ var _using: bool = false
 var _released: bool = false
 ## 生えていた毛を見せる向きに道具を戻しているか
 var _lifted: bool = false
-## 今回の接触からスポンジが表面をこすった距離 (m)
+## スポンジのひねりと粘着ローラーの回転に使う、表面を動いた距離 (m)
 var _sweep_distance: float = 0.0
 ## 採取の抽選とは独立した見た目の乱数。操作順が同じなら撮影でも同じ毛筋になる。
 var _hair_rng := RandomNumberGenerator.new()
@@ -72,7 +74,7 @@ var _hair_material := HairFieldScript.HairLook.build_mansion_material()
 class CaughtHair extends MeshInstance3D:
 	## 取る前に毛が生えていたワールド座標
 	var start: Vector3
-	## 道具の接触点から見た付着位置
+	## 毛を付ける親から見た位置
 	var landing: Vector3
 	## 毛を取ってからの秒数
 	var age: float = 0.0
@@ -111,19 +113,20 @@ func rebuild(tool_id: StringName) -> void:
 	_lifted = false
 	_reach = 0.0
 	_jab_remaining = 0.0
-	_roll_distance = 0.0
+	_sweep_distance = 0.0
 	if _camera == null:
 		return
 	_model = HandToolModelsScript.build(tool_id)
 	if _model != null:
 		_camera.add_child(_model)
+		_rest = _model.transform
 		_contact = _model.get_node_or_null("Contact")
-		if _contact != null:
-			_hairs = _contact.get_node("Hairs")
-		elif tool_id in [Tools.TOOL_LINT_ROLLER, Tools.TOOL_BRUSH]:
+		if _contact != null or tool_id == Tools.TOOL_BRUSH:
 			_hairs = Node3D.new()
 			_hairs.name = "Hairs"
-			var parent: Node3D = _model.get_node("Roll") if tool_id == Tools.TOOL_LINT_ROLLER else _model
+			var parent: Node3D = _contact if _contact != null else _model
+			if tool_id == Tools.TOOL_LINT_ROLLER:
+				parent = _model.get_node("Roll")
 			parent.add_child(_hairs)
 
 
@@ -141,11 +144,6 @@ func jab() -> void:
 ## 突き出して戻す途中か
 func is_jabbing() -> bool:
 	return _jab_remaining > 0.0
-
-
-## 粘着ローラーを distance_m (m) 転がした分だけ筒を回す
-func add_roll(distance_m: float) -> void:
-	_roll_distance += distance_m
 
 
 ## 新しい押下は手元から伸ばし直し、前の押下で取った毛を外す
@@ -175,11 +173,15 @@ func begin_contact(point: Vector3, normal: Vector3) -> void:
 	_lifted = false
 	_contact_age = 0.0
 	_sweep_distance = 0.0
+	if ToolRulesScript.sweeps_along_path(_tool_id):
+		_reach = 1.0
 
 
 ## こすったり吸ったりしながら照準が移った時の接触位置
 func move_contact(point: Vector3, normal: Vector3) -> void:
-	if _using:
+	if not _using or _released:
+		begin_contact(point, normal)
+	else:
 		_sweep_distance += point.distance_to(_point)
 		_point = point
 		_normal = normal.normalized()
@@ -250,13 +252,13 @@ func _attach_hair(start: Vector3, color: Color, size: Vector2) -> void:
 				_hair_rng.randf_range(-0.043, -0.036), -0.037, _hair_rng.randf_range(-0.21, -0.143)
 			)
 	_hairs.add_child(hair)
-	if _contact == null:
+	if _hairs.get_parent() != _contact:
 		hair.position = hair.landing
 	else:
 		hair.global_position = start
 
 
-## 道具が表面に当たって戻る様子と毛の移動、粘着ローラーの突き出しと筒の回転を進める
+## 道具が表面に当たって戻る様子と毛の移動、粘着ローラーの筒の回転を進める
 func animate(delta: float) -> void:
 	if get_model() == null:
 		return
@@ -266,13 +268,8 @@ func animate(delta: float) -> void:
 		return
 	_jab_remaining = maxf(0.0, _jab_remaining - delta)
 	var push: float = JAB_DISTANCE_M * sin(PI * _jab_remaining / JAB_SECONDS)
-	_model.position = HandToolModelsScript.HELD_OFFSET + Vector3(0.0, 0.0, -push)
-	if _tool_id == Tools.TOOL_LINT_ROLLER:
-		_model.position.x -= 0.06
+	_model.position = _rest.origin + Vector3(0.0, 0.0, -push)
 	_align_sleeve()
-	var roll: Node3D = _model.get_node_or_null("Roll")
-	if roll != null:
-		roll.rotation.x = -_roll_distance / HandToolModelsScript.ROLLER_RADIUS_M
 
 
 ## 手首から画面右下の外まで袖を伸ばす。手を返すときも袖口は手首と一緒に回る。
@@ -291,7 +288,7 @@ func _animate_contact(delta: float) -> void:
 		_contact_age += delta
 		if (
 			_contact_age >= REACH_SECONDS + PINCH_SECONDS if _tool_id == Tools.TOOL_TWEEZERS
-			else _released and _contact_age >= REACH_SECONDS
+			else _released and (_reach >= 1.0 or _contact_age >= REACH_SECONDS)
 		):
 			_using = false
 			_lifted = true
@@ -300,16 +297,15 @@ func _animate_contact(delta: float) -> void:
 			_reach = minf(1.0, _reach + delta / REACH_SECONDS)
 	else:
 		_reach = maxf(0.0, _reach - delta / LIFT_SECONDS)
-	var rotation: Vector3 = HandToolModelsScript.HELD_ROTATION_DEG
-	var offset: Vector3 = HandToolModelsScript.HELD_OFFSET
+	var rest: Basis = _rest.basis
+	var offset: Vector3 = _rest.origin
 	if _lifted and _tool_id == Tools.TOOL_PACKING_TAPE:
 		offset += Vector3(-0.048, 0.018, 0.034)
 	elif _lifted and _tool_id == Tools.TOOL_TWEEZERS:
-		rotation += Vector3(6, 9, -15)
+		rest = Basis.from_euler(rest.get_euler() + Vector3(6, 9, -15) * PI / 180.0)
 		offset += Vector3(-0.034, 0.035, 0.03)
 	elif _lifted and _tool_id == Tools.TOOL_RUBBER_GLOVE:
 		offset += Vector3(-0.025, -0.025, 0.01)
-	var rest: Basis = Basis.from_euler(rotation * PI / 180.0)
 	if _lifted and _tool_id == Tools.TOOL_PACKING_TAPE:
 		# 粘着面は掌の -Y 側。掌の正面をカメラに向け、指先 (-Z) は画面の左上へ向ける
 		var back_of_hand: Vector3 = offset.normalized()
@@ -334,7 +330,7 @@ func _animate_contact(delta: float) -> void:
 			Tools.TOOL_TWEEZERS:
 				turn = 1.02
 				surface = surface.rotated(side, -0.46)
-		# 床までの距離に比例させ、道具の先は実際に採取した点に置く。
+		# 床までの距離に比例させ、道具の先を表面に置く。
 		var distance: float = _camera.global_position.distance_to(_point)
 		var size: float = maxf(1.0, distance / (0.68 if _tool_id == Tools.TOOL_TWEEZERS else 0.78))
 		surface = surface.rotated(_normal, turn).scaled(Vector3.ONE * size)
@@ -342,6 +338,10 @@ func _animate_contact(delta: float) -> void:
 		_model.transform = _model.transform.interpolate_with(
 			_camera.global_transform.affine_inverse() * target, smoothstep(0.0, 1.0, _reach)
 		)
+	if _tool_id == Tools.TOOL_LINT_ROLLER:
+		var roll: Node3D = _model.get_node("Roll")
+		roll.rotation.x = -_sweep_distance / HandToolModelsScript.ROLLER_RADIUS_M
+		return
 	# 床から飛んでくる毛は道具の拡大に巻き込まず、元の長さを保つ。
 	_contact.scale = Vector3.ONE / _model.scale.x
 	if _tool_id == Tools.TOOL_TWEEZERS:

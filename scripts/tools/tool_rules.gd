@@ -24,7 +24,7 @@ const MAX_HAND_UPGRADE_LEVEL: int = 9
 ## 転がす道具 (粘着ローラー) を押している間、前に毛を取った所から照準の先へ転がってこの距離 (m) 進むたびに、
 ## 通った帯 (道具の半径の 2 倍の幅 × この長さ) の毛を 1 回取る。帯の面積が 1 回で触れる上限にほぼ収まる長さ (ToolCatalog の粘着ローラーの行)
 const ROLL_STEP_M: float = 0.15
-## 転がす道具が照準の先へ追い付く速さの上限 (m / 秒)。視点を速く振っても、手で粘着ローラーを転がす速さ
+## 粘着ローラーで採取する帯が照準の先へ進む速さの上限 (m / 秒)。視点を速く振っても、手で粘着ローラーを転がす速さ
 ## (1 秒に腕を半分ほど動かす見当) を超えて取らない。bot は転がす秒をこの速さで見積もる
 const ROLL_SPEED_M_S: float = 0.5
 ## スポンジで抵抗を感じながらこする速さ (m/秒)。ローラーよりゆっくり面に沿わせる
@@ -153,7 +153,7 @@ static func sweeps_along_path(tool_id: StringName) -> bool:
 	return rolls(tool_id) or tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE
 
 
-## 動かした照準にスポンジ・粘着ローラーが追い付く速さ (m/秒)
+## スポンジ・粘着ローラーで採取する帯が進む速さ (m/秒)
 static func stroke_speed(tool_id: StringName) -> float:
 	return SCRUB_SPEED_M_S if tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE else ROLL_SPEED_M_S
 
