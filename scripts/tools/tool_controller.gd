@@ -703,8 +703,11 @@ func _use_sweep_tool_on_target(
 				_stroke_in_range += 1
 	var points: PackedVector3Array = []
 	var colors: PackedColorArray = []
+	var sizes: PackedVector2Array = []
 	for hair_id: int in removed_ids:
-		points.append(hair_field.get_hair_transform(hair_id).origin)
+		var hair: Transform3D = hair_field.get_hair_transform(hair_id)
+		points.append(hair.origin)
+		sizes.append(Vector2(hair.basis.x.length(), hair.basis.z.length()))
 		colors.append(hair_field.get_hair_color(hair_id))
 		hair_field.remove_hair(hair_id)
 	_game_state.requests.apply_tool(
@@ -715,7 +718,7 @@ func _use_sweep_tool_on_target(
 		for key: Vector2i in _stroke_remaining.keys():
 			if not hair_field.has_hair(key.x) or HairFieldScript.hair_key(hair_field, key.x) != key:
 				_stroke_remaining.erase(key)
-	held_view.collect_hairs(points, colors, new_consumable and ToolRulesScript.rolls(tool_id))
+	held_view.collect_hairs(points, colors, new_consumable and ToolRulesScript.rolls(tool_id), sizes)
 	if not rolled_band:
 		_show_trace(target["point"], surface_def, float(tool_def["radius_m"]))
 	_finish_result(tool_def, result, hair_ids.size(), removed, "")

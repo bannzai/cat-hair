@@ -120,6 +120,11 @@ static func _capture_roll(shooter: SceneTree, main: Node3D, tool_id: StringName)
 	)
 	main.player.look_at_point(start["point"] + direction * ROLL_SHOT_STEP_M)
 	await _wait_roll(shooter)
+	# 紙を替える前の2枚に写った量を、取りこぼしを除いた実際の採取数で比較する。
+	var total_rolling: int = game_state.get_total_remaining_hairs()
+	print("粘着ローラーの同じ紙で取った毛は押した直後が%d本、転がした途中が%d本" % [
+		total_before - total_pressed, total_before - total_rolling
+	])
 	ok = ok and await shooter._capture_frozen(
 		main, "tmp/screenshot-held-%s-rolling.png" % tool_id
 	)
