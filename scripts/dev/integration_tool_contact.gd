@@ -110,6 +110,7 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 ## 採取が次の帯へ進む前に急に視点を振って戻し、毎回そのフレームの照準と道具の接触面を比べる。
 static func _check_tracking(tree: SceneTree, main: Node3D, tool_id: StringName) -> void:
 	var model: Node3D = main.tools.held_view.get_model()
+	var rest: Transform3D = model.transform
 	var start: Vector3 = main.hand.aim_target()["point"]
 	var toward: Vector3 = (main.player.global_position - start).slide(Vector3.UP).normalized()
 	Input.action_press(HandController.ACTION_PLUCK)
@@ -133,14 +134,28 @@ static func _check_tracking(tree: SceneTree, main: Node3D, tool_id: StringName) 
 			tip = model.get_node("Contact").global_position
 		max_gap = maxf(max_gap, tip.distance_to(aim["point"]))
 		var ring: MeshInstance3D = main.tools.held_view.get_ring()
+		tree._check(ring.visible, "%s を当てている面に輪が出る" % tool_id)
 		max_ring_gap = maxf(max_ring_gap, ring.global_position.distance_to(aim["point"]))
 	print("integration: %s 照準との最大距離 道具 %.6f m 輪 %.6f m" % [tool_id, max_gap, max_ring_gap])
 	tree._check(max_gap < 0.001 and max_ring_gap < 0.01,
 		"%s の先と輪が、視点を速く振ったフレームで照準に付いてくる" % tool_id)
 	tree._check(main.get_game_state().get_total_remaining_hairs() == remaining,
 		"%s で視点を速く振っても 0.05 秒で追加の毛は取れない" % tool_id)
+	if tool_id != Catalog.TOOL_VACUUM:
+		main.player.look_at_point(main.player.get_camera().global_position + Vector3.UP)
+		main.tools._process(0.25)
+		tree._check(not main.tools.held_view.get_ring().visible, "%s が届かないと輪が消える" % tool_id)
+		main.tools._process(0.4)
+		tree._check(model.position.distance_to(rest.origin) < 0.05, "%s は照準を外すと手元に戻る" % tool_id)
+		main.player.look_at_point(start)
+		main.tools._process(0.01)
+		var contact: Node3D = model.get_node("Contact")
+		tree._check(contact.global_position.distance_to(main.hand.aim_target()["point"]) < 0.001,
+			"%s は床へ照準を戻したフレームで接触し直す" % tool_id)
 	Input.action_release(HandController.ACTION_PLUCK)
 	main.tools._process(0.01)
+	main.tools.held_view.animate(0.4)
+	tree._check(model.position.distance_to(rest.origin) < 0.05, "%s を離すと手元に戻る" % tool_id)
 
 
 ## 天井を向いて戻る間も押し続けた時の吸引と、吸い口へ動く毛を実際の位置で確かめる。

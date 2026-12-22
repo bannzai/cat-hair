@@ -5,6 +5,8 @@ extends RefCounted
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 撮影する道具の識別子を参照する。
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 押しながら床を往復する道具の判定。
+const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 撮影を始める時のゲーム状態を用意する。
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 録画用の進行で次の建物へ進む条件を満たす。
@@ -32,9 +34,7 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 		var tool_id: StringName = tool["id"]
 		if tool_id == ToolCatalogScript.TOOL_HAND:
 			continue
-		main.hud.visible = tool_id in [
-			ToolCatalogScript.TOOL_RUBBER_GLOVE, ToolCatalogScript.TOOL_LINT_ROLLER
-		]
+		main.hud.visible = ToolRulesScript.sweeps_along_path(tool_id)
 		state.apply_tuning_and_rebuild(tuning, false)
 		while not ToolCatalogScript.available(tool, state.current_layout.building_id):
 			SelfcheckNextBuildingScript.make_everyone_happy(state)
@@ -96,7 +96,7 @@ static func capture_contact(
 	var before: int = state.get_total_remaining_hairs()
 	mouse_button.call(true)
 	var during_ok: bool
-	if tool_id in [ToolCatalogScript.TOOL_RUBBER_GLOVE, ToolCatalogScript.TOOL_LINT_ROLLER]:
+	if ToolRulesScript.sweeps_along_path(tool_id):
 		during_ok = await _wipe_floor(tree, main, start, capture_stage)
 	else:
 		await tree.create_timer(0.25 if tool_id == ToolCatalogScript.TOOL_TWEEZERS else 0.23).timeout
@@ -129,17 +129,26 @@ static func _wipe_floor(
 	):
 		across = -across
 	await tree.create_timer(0.25).timeout
+	await tree.process_frame
 	# 30 fps で 2 秒間に 5 往復し、採取の上限より速く視点を振る。
 	var ok: bool = false
+	var contact: Node3D = main.tools.held_view.get_model().get_node("Contact")
+	var max_gap: float = 0.0
 	for step: int in range(1, 61):
 		var travel: float = float(step) / 60.0
 		main.player.look_at_point(
 			start + forward * 0.30 * travel + across * 0.32 * absf(sin(5.0 * PI * travel))
 		)
 		await tree.process_frame
+		var aim: Dictionary = main.hand.aim_target()
+		if aim.is_empty():
+			push_error("往復中に照準が床を外れた (フレーム %d)" % step)
+			return false
+		max_gap = maxf(max_gap, contact.global_position.distance_to(aim["point"]))
 		if step == 30:
 			ok = await capture_stage.call("during")
-	return ok
+	print("%s 往復中の60フレームで照準との最大距離 %.6f m" % [main.tools.get_selected_tool_id(), max_gap])
+	return ok and max_gap < 0.001
 
 
 ## 直前に描いたフレームを静止画の保存対象にする
