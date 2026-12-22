@@ -210,7 +210,7 @@ static func _build_lint_roller(model: Node3D) -> void:
 	roll.position.z = -0.201
 	model.add_child(roll)
 	# 窓際でも白い毛が紙の反射に紛れない生成りの紙。
-	var paper := _material(Color("a69c89"), 0.92)
+	var paper := _material(Color("948975"), 0.92)
 	_bar(roll, "Paper", paper, Vector3.ZERO, ROLLER_RADIUS_M * 1000, 170).rotation.y = PI / 2
 	for side: int in [-1, 1]:
 		_bar(roll, "Edge", _material(Color("887355"), 0.84),
@@ -442,7 +442,10 @@ static func build_caught_hair(
 				ToolCatalogScript.TOOL_BRUSH:
 					point = Vector3(-0.01 * wave, across - 0.014 * wave + tilt * along, along)
 				ToolCatalogScript.TOOL_VACUUM:
-					point = Vector3(across + bend, wave * 0.006, along)
+					# 吸い上げる途中で帯が真横を向かないよう、回転と逆に傾けておく。
+					point = Vector3(bend, wave * 0.006, along) + Vector3(across, 0, 0).rotated(
+						Vector3.BACK, -0.7
+					)
 			surface.set_uv(Vector2(side, 1.0 - t))
 			surface.add_vertex(point)
 		if i > 0:

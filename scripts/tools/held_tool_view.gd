@@ -241,11 +241,9 @@ func _attach_hair(start: Vector3, color: Color, size: Vector2) -> void:
 			hair.rotation.y = _hair_rng.randf() * TAU
 		Tools.TOOL_LINT_ROLLER:
 			hair.landing.x = _hair_rng.randf_range(-0.06, 0.06)
-			# 新しく巻き取った面を手前に出し、既に付いた毛は紙と一緒に裏へ回す。
-			var eye: Vector3 = _model.to_local(_camera.global_position) - _hairs.get_parent().position
-			hair.rotation.x = (
-				_roll_distance / HandToolModelsScript.ROLLER_RADIUS_M
-				+ atan2(eye.z, eye.y) + _hair_rng.randf_range(-1.05, 1.05)
+			# 少ない本数でも回転中に裏側へ偏らないよう、黄金角ずつずらして全周に散らす。
+			hair.rotation.x = _hairs.get_child_count() * PI * (3.0 - sqrt(5.0)) + (
+				_hair_rng.randf_range(-0.12, 0.12)
 			)
 		Tools.TOOL_BRUSH:
 			hair.landing = Vector3(
