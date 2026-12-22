@@ -66,6 +66,17 @@ static func build_material() -> StandardMaterial3D:
 	return material
 
 
+## 屋敷の表面と、そこから道具に移った毛に共通の透け方と縁の光。
+static func build_mansion_material() -> StandardMaterial3D:
+	var material := build_material()
+	# 窓下では縮小した毛束を画素ごとに抜くと点だけが残る。屋敷に置く毛は床と混ぜて毛先まで線をつなぎ、
+	# 縁の光を毛色に寄せて、黒や三毛が木目の反射と同じ白に見えるのを抑える。
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.rim = 0.25
+	material.rim_tint = 0.8
+	return material
+
+
 ## 床に積もった毛の山の絵
 static func floor_texture() -> Texture2D:
 	return preload("res://assets/textures/floor_fur_wisp.png")

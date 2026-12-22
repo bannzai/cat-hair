@@ -1,6 +1,7 @@
 extends RefCounted
 ## 一人称で持つ道具。部品の寸法は mm、照準と毛を結ぶ接触点は屋敷と同じ m で指定する。
 
+const HairLook := preload("res://scripts/hair_look.gd")
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 
 ## 照準と下端の知らせの間に、指から道具の先までが収まる構え
@@ -208,7 +209,8 @@ static func _build_lint_roller(model: Node3D) -> void:
 	roll.name = "Roll"
 	roll.position.z = -0.201
 	model.add_child(roll)
-	var paper := _material(Color("c5bcaa"), 0.92)
+	# 窓際でも白い毛が紙の反射に紛れない生成りの紙。
+	var paper := _material(Color("948975"), 0.92)
 	_bar(roll, "Paper", paper, Vector3.ZERO, ROLLER_RADIUS_M * 1000, 170).rotation.y = PI / 2
 	for side: int in [-1, 1]:
 		_bar(roll, "Edge", _material(Color("887355"), 0.84),
@@ -409,34 +411,49 @@ static func _material(color: Color, roughness: float, metallic: float = 0) -> St
 	return material
 
 
-## 取った毛一本の中心線。粘着面では両端が寝て、縁や植毛に引っ掛かった毛は面からはみ出す。
-static func build_caught_hair(tool_id: StringName, rng: RandomNumberGenerator) -> ArrayMesh:
-	var path: Array[Vector4] = []
-	var length: float = rng.randf_range(30, 61)
-	var curl: float = rng.randf_range(-12, 12)
-	var tilt: float = rng.randf_range(-0.7, 0.7)
-	var radius: float = rng.randf_range(0.55, 0.89)
+## 床で見えていた毛束の絵を、道具の面や毛の垂れ方に合わせて曲げた帯に貼る。
+static func build_caught_hair(
+	tool_id: StringName, rng: RandomNumberGenerator, color: Color, size: Vector2
+) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_color(color)
+	var curl: float = rng.randf_range(-0.006, 0.006)
+	var tilt: float = rng.randf_range(-0.85, 0.85)
+	# 紙の丸みに沿うよう、毛の長さを約5 mmずつに分ける。
 	for i: int in range(11):
 		var t: float = i / 10.0
 		var wave: float = sin(t * PI)
-		var bend: float = curl * wave
-		var along: float = (t - 0.5) * length
-		var point := Vector3(bend, -wave, along)
-		match tool_id:
-			ToolCatalogScript.TOOL_LINT_ROLLER:
-				var r: float = ROLLER_RADIUS_M * 1000 + radius + 0.5 * wave
-				var arc: float = (along * cos(tilt) - bend * sin(tilt)) / r
-				point = Vector3(along * sin(tilt) + bend * cos(tilt), r * cos(arc), r * sin(arc))
-			ToolCatalogScript.TOOL_TWEEZERS:
-				point = Vector3(bend + tilt * 22 * t, -length * t, -16 * wave + curl * t)
-			ToolCatalogScript.TOOL_RUBBER_GLOVE:
-				point = Vector3(along * 0.7, -1 - wave, 38 * (0.5 - t) + bend)
-			ToolCatalogScript.TOOL_BRUSH:
-				point = Vector3(-10 * wave, -14 * wave + tilt * along, along)
-			ToolCatalogScript.TOOL_VACUUM:
-				point = Vector3(bend, wave * 6, along * 1.3)
-		path.append(Vector4(point.x, point.y, point.z, radius * (1.0 - 0.82 * t * t)))
-	return _tube_mesh(path, 4)
+		var along: float = (t - 0.5) * HairLook.HAIR_LENGTH_M * size.y
+		for side: int in [0, 1]:
+			var across: float = (2 * side - 1) * HairLook.CARD_HALF_WIDTH_M * size.x
+			var bend: float = curl * wave
+			var point := Vector3(across + bend, -0.001 * wave, along)
+			match tool_id:
+				ToolCatalogScript.TOOL_LINT_ROLLER:
+					var flat := Vector2(across + bend, along).rotated(tilt)
+					var r: float = ROLLER_RADIUS_M + 0.0008 + 0.0005 * wave
+					point = Vector3(flat.x, r * cos(flat.y / r), r * sin(flat.y / r))
+				ToolCatalogScript.TOOL_TWEEZERS:
+					point = Vector3(across + bend + tilt * 0.028 * t,
+						-t * HairLook.HAIR_LENGTH_M * size.y, -0.012 * wave + curl * t)
+				ToolCatalogScript.TOOL_RUBBER_GLOVE:
+					point = Vector3(across + bend, -0.001 - 0.002 * wave, along)
+				ToolCatalogScript.TOOL_BRUSH:
+					point = Vector3(-0.01 * wave, across - 0.014 * wave + tilt * along, along)
+				ToolCatalogScript.TOOL_VACUUM:
+					# 吸い上げる途中で帯が真横を向かないよう、回転と逆に傾けておく。
+					point = Vector3(bend, wave * 0.006, along) + Vector3(across, 0, 0).rotated(
+						Vector3.BACK, -0.7
+					)
+			surface.set_uv(Vector2(side, 1.0 - t))
+			surface.add_vertex(point)
+		if i > 0:
+			var a: int = (i - 1) * 2
+			for index: int in [a, a + 1, a + 2, a + 1, a + 3, a + 2]:
+				surface.add_index(index)
+	surface.generate_normals()
+	return surface.commit()
 
 
 ## 表面に当てる点と、そこで毛が集まる位置

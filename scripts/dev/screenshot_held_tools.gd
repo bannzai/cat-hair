@@ -61,6 +61,15 @@ static func _capture_tool(shooter: SceneTree, main: Node3D, tool_id: StringName)
 		var uncaptured: bool = main.tools.allow_uncaptured_use
 		main.tools.allow_uncaptured_use = true
 		await _settle(shooter)
+		if tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE:
+			# 長くこすった後と同じ手元の姿で、押し当てただけの時の量を見比べる。
+			_press_tool(true)
+			await shooter.create_timer(0.45).timeout
+			_press_tool(false)
+			await shooter.create_timer(0.35).timeout
+			if not await _capture_contact_stage("pressed", shooter, main, tool_id):
+				main.tools.allow_uncaptured_use = uncaptured
+				return "スポンジを押し当てた直後を保存できない"
 		var ok: bool = await ToolMovie.capture_contact(
 			shooter, main, tool_id, _press_tool, _capture_contact_stage.bind(shooter, main, tool_id)
 		)

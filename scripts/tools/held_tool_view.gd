@@ -14,8 +14,8 @@ const REACH_SECONDS: float = 0.17
 const PINCH_SECONDS: float = 0.15
 ## 手首を返す途中で粘着面が見えるよう、戻りには押し当てる時の約 2 倍の秒数を取る
 const LIFT_SECONDS: float = 0.32
-## 集めた塊が大きくなって道具を隠さないよう、描く毛束の本数に上限を置く
-const MAX_VISIBLE_HAIRS: int = 40
+## 紙1枚で触れる最大本数まで描き、スポンジをこすり続けても増え続けないようにする。
+const MAX_VISIBLE_HAIRS: int = 240
 
 ## 届く範囲の輪の色 (木目や毛を透かす淡い象牙色)
 const RING_COLOR: Color = Color(0.98, 0.89, 0.69, 0.64)
@@ -64,6 +64,8 @@ var _lifted: bool = false
 var _sweep_distance: float = 0.0
 ## 採取の抽選とは独立した見た目の乱数。操作順が同じなら撮影でも同じ毛筋になる。
 var _hair_rng := RandomNumberGenerator.new()
+## 色は毛束ごとの頂点に持たせ、素材はすべての道具で共有する。
+var _hair_material := HairFieldScript.HairLook.build_mansion_material()
 
 
 ## 取った毛の出発点と、手元の道具のどこに付くか
@@ -193,43 +195,45 @@ func brush_hairs(count: int, group: int) -> void:
 	if _tool_id != Tools.TOOL_BRUSH or _hairs == null:
 		return
 	for i: int in range(mini(count, MAX_VISIBLE_HAIRS - _hairs.get_child_count())):
-		_attach_hair(Vector3.ZERO, HairFieldScript.pick_hair_color_in_group(_hair_rng, group))
+		var scale: Vector3 = HairFieldScript.random_hair_basis(_hair_rng).get_scale()
+		_attach_hair(Vector3.ZERO, HairFieldScript.pick_hair_color_in_group(_hair_rng, group),
+			Vector2(scale.x, scale.z))
 
 
 ## 実際に取れた毛を元の位置と色で描く。一度に表示する本数は道具の輪郭が隠れない範囲に抑える。
 func collect_hairs(
-	points: PackedVector3Array, colors: PackedColorArray, new_sheet: bool = false
+	points: PackedVector3Array, colors: PackedColorArray, new_sheet: bool = false,
+	sizes: PackedVector2Array = PackedVector2Array()
 ) -> void:
 	if _hairs == null:
 		return
 	if new_sheet or (_tool_id == Tools.TOOL_VACUUM and not points.is_empty()):
 		_clear_caught_hairs()
 	for i: int in range(mini(points.size(), MAX_VISIBLE_HAIRS - _hairs.get_child_count())):
-		_attach_hair(points[i], colors[i])
+		_attach_hair(points[i], colors[i], sizes[i] if not sizes.is_empty() else Vector2.ONE)
 
 
 ## 一押しで複数回取れるため、一回の採取ごとに手元の表示に追加する。
-func _attach_hair(start: Vector3, color: Color) -> void:
+func _attach_hair(start: Vector3, color: Color, size: Vector2) -> void:
 	var hair := CaughtHair.new()
 	hair.start = start
-	hair.mesh = HandToolModelsScript.build_caught_hair(_tool_id, _hair_rng)
+	hair.mesh = HandToolModelsScript.build_caught_hair(_tool_id, _hair_rng, color, size)
 	hair.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.albedo_color = color
-	hair.material_override = material
+	hair.material_override = _hair_material
 	match _tool_id:
 		Tools.TOOL_PACKING_TAPE:
+			# 毛の向きと独立に粘着面を端まで使い、長い毛は端から少しだけはみ出す。
+			hair.rotation.y = _hair_rng.randf() * PI
 			hair.landing = Vector3(
-				_hair_rng.randf_range(-0.026, 0.026), -0.001, _hair_rng.randf_range(-0.024, 0.024)
+				_hair_rng.randf_range(-0.032, 0.032), -0.001, _hair_rng.randf_range(-0.031, 0.031)
 			)
-			hair.rotation.y = _hair_rng.randf() * TAU
 		Tools.TOOL_RUBBER_GLOVE:
+			# こすり始めは前縁に集め、溜まるにつれて研磨面の奥まで広げる。
+			var depth: float = minf(0.1, 0.022 + 0.0005 * _hairs.get_child_count())
 			hair.landing = Vector3(
-				_hair_rng.randf_range(-0.042, 0.042), 0, _hair_rng.randf_range(-0.002, 0.04)
+				_hair_rng.randf_range(-0.05, 0.05), 0, depth * pow(_hair_rng.randf(), 1.5)
 			)
-			hair.rotation.y = _hair_rng.randf_range(-0.65, 0.65)
+			hair.rotation.y = _hair_rng.randf_range(-1.45, 1.45)
 		Tools.TOOL_TWEEZERS:
 			hair.rotation.y = _hair_rng.randf_range(-0.85, 0.85)
 		Tools.TOOL_VACUUM:
@@ -237,10 +241,13 @@ func _attach_hair(start: Vector3, color: Color) -> void:
 			hair.rotation.y = _hair_rng.randf() * TAU
 		Tools.TOOL_LINT_ROLLER:
 			hair.landing.x = _hair_rng.randf_range(-0.06, 0.06)
-			hair.rotation.x = _hair_rng.randf() * TAU
+			# 少ない本数でも回転中に裏側へ偏らないよう、黄金角ずつずらして全周に散らす。
+			hair.rotation.x = _hairs.get_child_count() * PI * (3.0 - sqrt(5.0)) + (
+				_hair_rng.randf_range(-0.12, 0.12)
+			)
 		Tools.TOOL_BRUSH:
 			hair.landing = Vector3(
-				_hair_rng.randf_range(-0.042, -0.033), -0.037, _hair_rng.randf_range(-0.204, -0.15)
+				_hair_rng.randf_range(-0.043, -0.036), -0.037, _hair_rng.randf_range(-0.21, -0.143)
 			)
 	_hairs.add_child(hair)
 	if _contact == null:
