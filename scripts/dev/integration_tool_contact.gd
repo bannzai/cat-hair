@@ -216,22 +216,38 @@ static func _check_suction_interval(tree: SceneTree, main: Node3D, point: Vector
 	main.tools._process(0.01)
 
 
-## 毛束の表示上限ちょうどと、同じ操作にもう1本加わった時の本数を確かめる。
+## 少量から紙1枚で取れる最大量まで毛が増え、上限を超えても表示を増やし続けない。
 static func _check_hair_limit(tree: SceneTree, main: Node3D, hairs: Node3D) -> void:
 	var points: PackedVector3Array = []
 	var colors: PackedColorArray = []
 	points.resize(40)
 	colors.resize(40)
+	colors.fill(Color("cf7131"))
 	main.tools.held_view.collect_hairs(points, colors)
 	tree._check(hairs.get_child_count() == 40, "取れた毛が40本ならすべて描く")
 	var first: MeshInstance3D = hairs.get_child(0)
 	tree._check(hairs.get_children().any(func(hair: MeshInstance3D) -> bool:
 		return hair.mesh.get_aabb() != first.mesh.get_aabb()
 	), "持ち上げた毛は向きや倍率だけでなく毛筋の形も異なる")
+	var material: StandardMaterial3D = first.material_override
+	var arrays: Array = first.mesh.surface_get_arrays(0)
+	tree._check(material.vertex_color_use_as_albedo and arrays[Mesh.ARRAY_COLOR] != null
+		and arrays[Mesh.ARRAY_COLOR][0].to_html() == "cf7131ff",
+		"取った毛の色は床と同じく頂点色として渡す")
+	tree._check(material.albedo_texture == preload("res://assets/textures/hair_wisp_card.png")
+		and material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+		and material.shading_mode == BaseMaterial3D.SHADING_MODE_PER_PIXEL
+		and arrays[Mesh.ARRAY_TEX_UV] != null,
+		"手元でも床と同じ毛束を透かし、室内光を受ける")
+	points.resize(200)
+	colors.resize(200)
+	colors.fill(Color.WHITE)
+	main.tools.held_view.collect_hairs(points, colors)
+	tree._check(hairs.get_child_count() == 240, "40本の後に200本取ると240本まで増える")
 	main.tools.held_view.collect_hairs(
 		PackedVector3Array([Vector3.ZERO]), PackedColorArray([Color.WHITE])
 	)
-	tree._check(hairs.get_child_count() == 40, "41本目を取っても手元に描く毛は40本まで")
+	tree._check(hairs.get_child_count() == 240, "241本目で手元に描く毛の上限を超えない")
 
 
 ## 吸い口に到着する直前に次の吸引が来ても、次に取った毛が床の位置に現れる。
