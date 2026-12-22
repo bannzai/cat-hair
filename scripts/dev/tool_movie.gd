@@ -1,5 +1,5 @@
 extends RefCounted
-## 手元の道具を実際のクリックで使うところを、道具名を隠して屋敷の床と猫島の桟橋で撮る。
+## 手元の道具を実際のクリックで使うところを、屋敷の床と猫島の桟橋で撮る。
 
 ## シーン内の床にある毛へ照準を合わせる。
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
@@ -26,13 +26,15 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 		OS.get_cmdline_user_args(), state.get_tuning()
 	)
 	main.auto_advance_time = false
-	main.hud.hide()
 	var tools := ToolCatalogScript.hand_held_tools()
 	tools.append(ToolCatalogScript.find_tool(ToolCatalogScript.TOOL_NET))
 	for tool: Dictionary in tools:
 		var tool_id: StringName = tool["id"]
 		if tool_id == ToolCatalogScript.TOOL_HAND:
 			continue
+		main.hud.visible = tool_id in [
+			ToolCatalogScript.TOOL_RUBBER_GLOVE, ToolCatalogScript.TOOL_LINT_ROLLER
+		]
 		state.apply_tuning_and_rebuild(tuning, false)
 		while not ToolCatalogScript.available(tool, state.current_layout.building_id):
 			SelfcheckNextBuildingScript.make_everyone_happy(state)
@@ -61,17 +63,12 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 			return false
 		await tree.create_timer(0.35).timeout
 		_mark("before", tool_id)
-		if not TOOL_IDS.has(tool_id):
+		if not TOOL_IDS.has(tool_id) and tool_id != ToolCatalogScript.TOOL_LINT_ROLLER:
 			mouse_button.call(true)
 			await tree.create_timer(0.09).timeout
 			if not main.tools.held_view.is_jabbing():
 				push_error("%s を使えない" % tool_id)
 				return false
-			if tool_id == ToolCatalogScript.TOOL_LINT_ROLLER:
-				var start: Vector3 = main.hand.aim_target()["point"]
-				var toward: Vector3 = main.player.global_position - start
-				main.player.look_at_point(start + toward.slide(Vector3.UP).normalized() * 0.3)
-				await tree.create_timer(0.5).timeout
 			_mark("during", tool_id)
 			mouse_button.call(false)
 			await tree.create_timer(0.35).timeout
@@ -99,7 +96,7 @@ static func capture_contact(
 	var before: int = state.get_total_remaining_hairs()
 	mouse_button.call(true)
 	var during_ok: bool
-	if tool_id == ToolCatalogScript.TOOL_RUBBER_GLOVE:
+	if tool_id in [ToolCatalogScript.TOOL_RUBBER_GLOVE, ToolCatalogScript.TOOL_LINT_ROLLER]:
 		during_ok = await _wipe_floor(tree, main, start, capture_stage)
 	else:
 		await tree.create_timer(0.25 if tool_id == ToolCatalogScript.TOOL_TWEEZERS else 0.23).timeout
@@ -114,7 +111,7 @@ static func capture_contact(
 	return during_ok and after_ok
 
 
-## スポンジを当ててから、立ち位置側に引きながら横へぬぐう。
+## スポンジと粘着ローラーを押し当て、手前に引きながら速く往復する。
 ## 左右のうち床の中心へ近づく側に振り、壁を越えずに同じ面をこする。
 static func _wipe_floor(
 	tree: SceneTree, main: Node3D, start: Vector3, capture_stage: Callable
@@ -132,11 +129,13 @@ static func _wipe_floor(
 	):
 		across = -across
 	await tree.create_timer(0.25).timeout
-	# 30 fps で 2 秒掛け、毛の間を横へ 32 cm 掃いてから戻る。最後は比較撮影と同じく手前 30 cm。
+	# 30 fps で 2 秒間に 5 往復し、採取の上限より速く視点を振る。
 	var ok: bool = false
 	for step: int in range(1, 61):
 		var travel: float = float(step) / 60.0
-		main.player.look_at_point(start + forward * 0.30 * travel + across * 0.32 * sin(PI * travel))
+		main.player.look_at_point(
+			start + forward * 0.30 * travel + across * 0.32 * absf(sin(5.0 * PI * travel))
+		)
 		await tree.process_frame
 		if step == 30:
 			ok = await capture_stage.call("during")
