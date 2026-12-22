@@ -66,7 +66,7 @@ static func build_material() -> StandardMaterial3D:
 	return material
 
 
-## 屋敷の表面と、そこから道具に移った毛に共通の透け方と縁の光。
+## 屋敷の表面、そこから道具に移った毛、逃げた猫の毛の跡に共通の透け方と縁の光。
 static func build_mansion_material() -> StandardMaterial3D:
 	var material := build_material()
 	# 窓下では縮小した毛束を画素ごとに抜くと点だけが残る。屋敷に置く毛は床と混ぜて毛先まで線をつなぎ、
