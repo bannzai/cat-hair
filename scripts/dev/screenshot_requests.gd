@@ -128,10 +128,21 @@ static func _capture_trail(shooter: SceneTree, main: Node3D, suffix: String) -> 
 	var trail: Array[Vector3] = RequestRulesScript.trail_points(layout)
 	if trail.size() < 2 or not main.requests.get_trail_state()["visible"]:
 		return "逃げた猫の毛の跡が出ない"
-	# 持ち主の部屋の中心から 4 つ目 (約 2.4 m 先) の塊を見ると、手前の塊と隣の部屋へ続く先の両方が画面に入る
-	main.player.look_at_point(trail[mini(3, trail.size() - 1)])
+	var direction: Vector3 = trail[0].direction_to(trail[1])
+	main.player.look_at_point(trail[0] + direction * 2.4)
 	await shooter.process_frame
 	await shooter.process_frame
 	if not await shooter._capture_frozen(main, "tmp/screenshot-runaway-trail%s.png" % suffix):
 		return "逃げた猫の毛の跡を保存できない"
+	# しゃがむ操作はないため、撮影中だけ腰の高さから最初の一歩を見下ろす。
+	var head: Node3D = main.player.get_node("Head")
+	var standing: float = head.position.y
+	head.position.y = 0.85
+	main.player.look_at_point(trail[0] + direction * 0.8)
+	var saved: bool = await shooter._capture_frozen(
+		main, "tmp/screenshot-runaway-trail-close%s.png" % suffix
+	)
+	head.position.y = standing
+	if not saved:
+		return "逃げた猫の毛の跡を近くから保存できない"
 	return ""

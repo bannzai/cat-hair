@@ -102,11 +102,13 @@ func _check_item_shapes() -> void:
 			and bounds.size.y < 0.06,
 			"探し物 %s に形があり、置く面に接して手のひらに乗る大きさ (実際: %s)" % [kind["name"], bounds],
 		)
-	var clump: AABB = RequestControllerScript._build_trail_clump().get_aabb()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = RequestControllerScript.TRAIL_SEED
+	var patch: ArrayMesh = RequestControllerScript._build_trail_patch(rng)
+	var trail_bounds: AABB = patch.get_aabb()
 	_check(
-		absf(clump.position.y) < 0.001 and clump.size.x > 0.14 and clump.size.x < 0.26
-		and clump.size.y >= RequestControllerScript.TRAIL_CLUMP_HEIGHT_M and clump.size.y < 0.06,
-		"毛の跡の塊は、床に接した猫の抜け毛の塊の大きさの山 (実際: %s)" % clump,
+		trail_bounds.position.y >= 0.0 and trail_bounds.end.y < 0.02 and trail_bounds.size.z >= 0.16,
+		"一歩分の毛先が次の跡に届き、床から 2 cm 以上盛り上がらない (実際: %s)" % trail_bounds,
 	)
 
 
@@ -656,7 +658,7 @@ func _check_reach_boundaries() -> void:
 	)
 
 
-## 間取りを固定した屋敷で、逃げた猫がドアをたどって最も遠い部屋に隠れ、毛の跡が TRAIL_SPACING_M おきに続くか。
+## 間取りを固定した屋敷で、逃げた猫がドアをたどって最も遠い部屋に隠れ、毛の跡が途切れず続くか。
 ## 間取り: 持ち主の部屋 A (0,0) - ドア - B (1,0) - ドア - C (2,0)。A の南の D (0,1) は隣り合うがドアが無い
 func _check_runaway_path_on_fixed_layout() -> void:
 	var layout: MansionLayout = _fixed_layout([
@@ -714,16 +716,15 @@ func _check_runaway_path_on_fixed_layout() -> void:
 		% [str(south_ids), str(north_ids), str(west_ids)],
 	)
 	var trail: Array[Vector3] = RequestRulesScript.trail_points(layout)
-	var spaced: bool = trail.size() >= 9
-	for index: int in range(1, mini(trail.size(), 5)):
-		if not is_equal_approx(
-			trail[index].distance_to(trail[index - 1]), RequestRulesScript.TRAIL_SPACING_M
-		):
-			spaced = false
+	var continuous: bool = not trail.is_empty()
+	for index: int in range(1, trail.size()):
+		var gap: float = trail[index].distance_to(trail[index - 1])
+		if gap <= 0.0 or gap > 0.161:
+			continuous = false
 	_check(
-		spaced and trail[0].is_equal_approx(Vector3.ZERO),
-		"毛の跡は持ち主の部屋の中心から %.1f m おきに隣の部屋へ続く (実際: %d か所)"
-		% [RequestRulesScript.TRAIL_SPACING_M, trail.size()],
+		continuous and trail[0].is_equal_approx(Vector3.ZERO)
+		and trail[-1].is_equal_approx(RequestRulesScript.runaway_hiding_point(layout)),
+		"毛の跡は曲がり角も途切れず持ち主の部屋から隠れ場所まで続く (実際: %d か所)" % trail.size(),
 	)
 
 

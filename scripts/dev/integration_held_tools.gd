@@ -280,6 +280,13 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 	await checker.process_frame
 	await checker.process_frame
 	var after_press: int = game_state.get_total_remaining_hairs()
+	var paper_hairs: Node3D = roll_node.get_node_or_null("Hairs")
+	_check(paper_hairs != null and paper_hairs.get_child_count() > 0,
+		"粘着ローラーで取った毛は紙と一緒に回る位置に付く")
+	var first_sheet: Array[int] = []
+	if paper_hairs != null:
+		for hair: Node in paper_hairs.get_children():
+			first_sheet.append(hair.get_instance_id())
 	# 視点を横へ動かし、狙いの点を床の上で横へ ROLL_TRAVEL_M 動かす (下へ動かすと足元に届く前に止まる)
 	for _motion: int in range(MAX_LOOK_EVENTS):
 		var aim: Dictionary = main.hand.aim_target()
@@ -338,6 +345,9 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 		"転がすと紙が減り (%d → %d 枚)、転がした所に毛が残る (%d 本のうち %d 本取れ、%d 本残った)"
 		% [paper_before, owned.consumable_count, touched_ids.size(), removed, left_in_stroke],
 	)
+	_check(not first_sheet.is_empty() and paper_hairs.get_children().all(func(hair: Node) -> bool:
+		return not first_sheet.has(hair.get_instance_id())
+	), "紙を替えると前の紙に付いた毛は残らない")
 	print(
 		"integration: 粘着ローラーを %.0f px ずつ転がした所 %d 本 (1 回ずつの範囲の合計 %d 本)・取れた %d 本・残った %d 本"
 		% [look_step_px, touched_ids.size(), in_range, removed, left_in_stroke]

@@ -328,6 +328,11 @@ static func _profile(
 
 ## 中心と半径を通る管。曲がった指や金具でも、隣の断面の向きに合わせてねじれを抑える。
 static func _tube(parent: Node3D, label: String, mat: Material, path: Array[Vector4]) -> void:
+	_part(parent, label, _tube_mesh(path, 16), mat)
+
+
+## 中心線に沿って太さを変える部品の形。画面で数画素の細い毛は断面の頂点を減らせる。
+static func _tube_mesh(path: Array[Vector4], sides: int) -> ArrayMesh:
 	var rings: Array[PackedVector3Array] = []
 	var axis := Vector3.BACK
 	for i: int in range(path.size()):
@@ -338,10 +343,10 @@ static func _tube(parent: Node3D, label: String, mat: Material, path: Array[Vect
 		if axis.is_zero_approx():
 			axis = Vector3.UP.slide(direction).normalized()
 		var ring := PackedVector3Array()
-		for j: int in range(16):
-			ring.append(Vector3(p.x, p.y, p.z) + p.w * axis.rotated(direction, TAU * j / 16.0))
+		for j: int in range(sides):
+			ring.append(Vector3(p.x, p.y, p.z) + p.w * axis.rotated(direction, TAU * j / sides))
 		rings.append(ring)
-	_part(parent, label, _skin(rings, true), mat)
+	return _skin(rings, true)
 
 
 ## 隣り合う断面をつないだ曲面。小口の縁だけ法線を分ける。
@@ -404,33 +409,34 @@ static func _material(color: Color, roughness: float, metallic: float = 0) -> St
 	return material
 
 
-## 道具に付く毛は数 cm の長さにし、近づけた時にも板状に見えないよう、先に向かって細く曲がる 3 本の毛筋に分ける
-static func build_caught_hair() -> ArrayMesh:
-	var geometry: SurfaceTool = SurfaceTool.new()
-	geometry.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for strand: int in range(3):
-		var previous: PackedVector3Array = []
-		for i: int in range(9):
-			var t: float = i / 8.0
-			var bend: float = sin(t * PI)
-			var middle: Vector3 = Vector3(
-				(strand - 1.0) * (0.0018 + 0.0035 * t) + bend * (0.005 + 0.001 * strand),
-				bend * (0.002 + 0.0008 * strand), t * (0.043 - 0.004 * strand)
-			)
-			var radius: float = 0.00085 * (1.0 - 0.8 * t)
-			var ring: PackedVector3Array = []
-			for side: int in range(3):
-				var angle: float = TAU * side / 3.0
-				ring.append(middle + Vector3(cos(angle), sin(angle), 0) * radius)
-			if i > 0:
-				for side: int in range(3):
-					var next: int = (side + 1) % 3
-					for vertex: Vector3 in [
-						previous[side], previous[next], ring[next], previous[side], ring[next], ring[side]
-					]:
-						geometry.add_vertex(vertex)
-			previous = ring
-	return geometry.commit()
+## 取った毛一本の中心線。粘着面では両端が寝て、縁や植毛に引っ掛かった毛は面からはみ出す。
+static func build_caught_hair(tool_id: StringName, rng: RandomNumberGenerator) -> ArrayMesh:
+	var path: Array[Vector4] = []
+	var length: float = rng.randf_range(30, 61)
+	var curl: float = rng.randf_range(-12, 12)
+	var tilt: float = rng.randf_range(-0.7, 0.7)
+	var radius: float = rng.randf_range(0.55, 0.89)
+	for i: int in range(11):
+		var t: float = i / 10.0
+		var wave: float = sin(t * PI)
+		var bend: float = curl * wave
+		var along: float = (t - 0.5) * length
+		var point := Vector3(bend, -wave, along)
+		match tool_id:
+			ToolCatalogScript.TOOL_LINT_ROLLER:
+				var r: float = ROLLER_RADIUS_M * 1000 + radius + 0.5 * wave
+				var arc: float = (along * cos(tilt) - bend * sin(tilt)) / r
+				point = Vector3(along * sin(tilt) + bend * cos(tilt), r * cos(arc), r * sin(arc))
+			ToolCatalogScript.TOOL_TWEEZERS:
+				point = Vector3(bend + tilt * 22 * t, -length * t, -16 * wave + curl * t)
+			ToolCatalogScript.TOOL_RUBBER_GLOVE:
+				point = Vector3(along * 0.7, -1 - wave, 38 * (0.5 - t) + bend)
+			ToolCatalogScript.TOOL_BRUSH:
+				point = Vector3(-10 * wave, -14 * wave + tilt * along, along)
+			ToolCatalogScript.TOOL_VACUUM:
+				point = Vector3(bend, wave * 6, along * 1.3)
+		path.append(Vector4(point.x, point.y, point.z, radius * (1.0 - 0.82 * t * t)))
+	return _tube_mesh(path, 4)
 
 
 ## 表面に当てる点と、そこで毛が集まる位置

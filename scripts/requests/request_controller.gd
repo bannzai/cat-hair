@@ -23,21 +23,11 @@ const LookPrototypeRoomScript := preload("res://scripts/look/look_prototype_room
 const TOGGLE_KEY: Key = KEY_J
 ## 探し物の名前の札の、物の上の高さ (m)。札が物に重ならず、物と一緒に視界に入る高さ
 const ITEM_LABEL_LIFT_M: float = 0.22
-## 毛の跡の塊 1 つの表面に絡ませる毛の本数。芯が毛の隙間から少し見えるだけになり、輪郭から毛先が飛び出す本数
-const TRAIL_STRANDS: int = 260
-## 毛の跡の塊の毛 1 本の区切りの数。曲がりが折れ線に見えない数
-const TRAIL_STRAND_SEGMENTS: int = 6
-## 毛の跡の塊の毛 1 本の半分の幅 (m)。実際の毛より太くし、2 m 離れた画面で 1 画素ほどの線に見える幅
-const TRAIL_STRAND_HALF_WIDTH_M: float = 0.0008
-## 毛の跡の塊の半径 (m)。立った目線から床の毛と見分けられ、猫 1 匹の抜け毛の塊に見える大きさ
-const TRAIL_CLUMP_RADIUS_M: float = 0.08
-## 毛の跡の塊の高さ (m)。平たい円盤に見えず、床の毛から盛り上がって見える高さ
-const TRAIL_CLUMP_HEIGHT_M: float = 0.045
-## 毛の跡の塊の芯の、1 周の区切りの数と、中心から縁までの区切りの数。塊の輪郭が、見下ろす距離で角張って見えない数
-const TRAIL_CORE_SEGMENTS: Vector2i = Vector2i(20, 6)
-## 毛の跡の毛の色 (逃げる猫の白い毛の、わずかに黄みのある白。1 に近づけると明かりの下で白く飛び、毛の 1 本ずつが見えなくなる)
-const TRAIL_COLOR: Color = Color(0.95, 0.94, 0.91)
-## 毛の跡の塊の形を決める乱数の種。撮影で毎回同じ形にするための固定値 (値に意味は無く、作った日付)
+## 床の毛と同じ長さを基準にし、進む向きと密度で周囲の毛から見分けられるようにする。
+const HairLook := preload("res://scripts/hair_look.gd")
+## 一歩ごとの形を使い回す数。視野に同じ形が続かないようにする。
+const TRAIL_VARIANTS: int = 9
+## 撮影のたびに毛の散らばりが変わらないようにする種
 const TRAIL_SEED: int = 20261213
 ## 隠れている逃げた猫を抱えられる、プレイヤーの足元からの水平距離 (m)。手の届く距離 (HandController.REACH_M) より短い、
 ## しゃがんで手を伸ばす距離
@@ -53,7 +43,7 @@ var panel: RequestListPanel = null
 var _game_state: Node = null
 ## 探し物 id -> 屋敷に置いた探し物のノード
 var _item_nodes: Dictionary = {}
-## 毛の跡の毛の塊の親
+## 毛の跡の親
 var _trail_root: Node3D = null
 ## 依頼の出来事を出す画面の知らせ
 var _notices: HudNotices = null
@@ -146,14 +136,20 @@ func rebuild() -> void:
 		var item: Node3D = _build_item(spot)
 		add_child(item)
 		_item_nodes[spot.found_item_id] = item
-	var clump_mesh: ArrayMesh = _build_trail_clump()
-	for point: Vector3 in RequestRulesScript.trail_points(layout):
-		var clump: MeshInstance3D = MeshInstance3D.new()
-		clump.mesh = clump_mesh
-		clump.position = point
-		# 同じ形の塊が並んで見えないよう、場所ごとに回す
-		clump.rotation.y = point.x * 2.3 + point.z * 3.1
-		_trail_root.add_child(clump)
+	var trail: Array[Vector3] = RequestRulesScript.trail_points(layout)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = TRAIL_SEED
+	var patches: Array[ArrayMesh] = []
+	for i: int in range(mini(TRAIL_VARIANTS, trail.size())):
+		patches.append(_build_trail_patch(rng))
+	for i: int in range(trail.size()):
+		var mark := MeshInstance3D.new()
+		mark.mesh = patches[i % patches.size()]
+		mark.position = trail[i]
+		var along: Vector3 = trail[mini(i + 1, trail.size() - 1)] - trail[maxi(i - 1, 0)]
+		mark.rotation.y = atan2(along.x, along.z)
+		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_trail_root.add_child(mark)
 	refresh()
 
 
@@ -187,8 +183,8 @@ func _process(delta: float) -> void:
 				_game_state.requests.find_spot(found_item_id).position.y, floor_hair_top(item.position)
 			)
 	if _trail_root != null and _trail_root.visible:
-		for clump: Node3D in _trail_root.get_children():
-			clump.position.y = floor_hair_top(clump.position)
+		for mark: Node3D in _trail_root.get_children():
+			mark.position.y = floor_hair_top(mark.position)
 
 
 ## 点 point の真上の、床の毛の上端の高さ (m)。層の面がある屋敷は層の高さ、1 本ずつ重なる屋敷は近くの毛の根元のいちばん高い所
@@ -213,15 +209,15 @@ func get_item_node(found_item_id: StringName) -> Node3D:
 	return _item_nodes.get(found_item_id)
 
 
-## 毛の跡の毛の塊の数と、見えているかを返す ({"count", "visible"}。検証用)
+## 毛の跡の数と、見えているかを返す ({"count", "visible"}。検証用)
 func get_trail_state() -> Dictionary:
 	if _trail_root == null:
 		return {"count": 0, "visible": false}
 	return {"count": _trail_root.get_child_count(), "visible": _trail_root.visible}
 
 
-## 毛の跡の毛の塊のノード (検証用)
-func get_trail_clumps() -> Array[Node]:
+## 毛の跡のノード (検証用)
+func get_trail_marks() -> Array[Node]:
 	return _trail_root.get_children() if _trail_root != null else []
 
 
@@ -252,86 +248,22 @@ static func can_carry(player_position: Vector3, hiding: Vector3) -> bool:
 	)
 
 
-## 毛の跡の塊 1 つ。縁の不揃いな低い山の芯に、曲がった細い毛を絡ませる。屋敷の毛の透明な板 (HairLook) は、重ねると
-## 乱数で抜く画素が点の集まりに見えるため、毛を 1 本ずつ細い面で作る
-static func _build_trail_clump() -> ArrayMesh:
-	var tool: SurfaceTool = SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ring: int in range(TRAIL_CORE_SEGMENTS.y):
-		for segment: int in range(TRAIL_CORE_SEGMENTS.x):
-			# 1 つの四角の角 (x が 1 周の向き、y が中心から縁の向きの番号)
-			var corners: Array[Vector3] = []
-			for corner: Vector2i in [
-				Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)
-			]:
-				corners.append(_trail_surface(
-					TAU * float(segment + corner.x) / float(TRAIL_CORE_SEGMENTS.x),
-					float(ring + corner.y) / float(TRAIL_CORE_SEGMENTS.y)
-				))
-			# 芯は毛の影の色。表面の毛が 1 本ずつ見分けられるよう、毛より 3 割以上暗くし、縁ほど暗くする
-			_add_quad(
-				tool, corners,
-				TRAIL_COLOR.darkened(0.35 + 0.2 * pow(float(ring) / float(TRAIL_CORE_SEGMENTS.y), 2.0))
-			)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	rng.seed = TRAIL_SEED
-	for _strand: int in range(TRAIL_STRANDS):
-		_add_trail_strand(tool, rng)
-	tool.index()
-	tool.generate_normals()
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	# 頂点の色は sRGB の値で書く。読ませないと芯の影の色も白く飛び、毛の 1 本ずつが見えなくなる (CI の撮影で確かめた)
-	material.vertex_color_is_srgb = true
-	# 毛の塊は光を返さないので、つやを出さない
-	material.roughness = 1.0
-	# 毛の細い面は横からは裏も見えるため、両面を描く
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	tool.set_material(material)
+## 一歩分の抜け毛。床と同じ毛束を使い、歩く向きに毛先を寄せ、左右への散らばりに濃淡を付ける。
+static func _build_trail_patch(rng: RandomNumberGenerator) -> ArrayMesh:
+	var wisp := HairLook.build_mesh()
+	var tool := SurfaceTool.new()
+	var drift: float = rng.randf_range(-0.06, 0.06)
+	var spread: float = rng.randf_range(0.05, 0.095)
+	for strand: int in range(rng.randi_range(95, 185)):
+		var z: float = (rng.randf() - 0.5) * RequestRulesScript.TRAIL_SPACING_M
+		var x: float = rng.randfn(drift, spread)
+		var center := Vector3(x, rng.randf_range(0.001, 0.005), z)
+		var angle: float = rng.randfn(drift * 4.0, 0.56)
+		var basis := Basis(Vector3.UP, angle).scaled(Vector3.ONE * rng.randf_range(0.75, 1.45))
+		var root: Vector3 = center - basis.z * HairLook.HAIR_LENGTH_M * 0.5
+		tool.append_from(wisp, 0, Transform3D(basis, root))
+	tool.set_material(HairLook.build_material())
 	return tool.commit()
-
-
-## 塊の表面に沿って曲がる毛 1 本を足す。中心のまわりを回りながら内外へ流れ、真ん中が少し浮く
-static func _add_trail_strand(tool: SurfaceTool, rng: RandomNumberGenerator) -> void:
-	var angle: float = rng.randf() * TAU
-	# 平方根を取ると円の中に一様に散る
-	var from_center: float = sqrt(rng.randf()) * 0.9
-	# 回る角度 (rad) と、中心からの割合の変わり方。塊の縁の近くで猫の毛の長さ (数 cm) になる範囲で、向きをそろえない
-	var swirl: float = rng.randf_range(0.4, 1.5) * (1.0 if rng.randf() < 0.5 else -1.0)
-	var drift: float = rng.randf_range(-0.35, 0.45)
-	var lift: float = rng.randf_range(0.002, 0.009)
-	var color: Color = TRAIL_COLOR.darkened(rng.randf() * 0.25)
-	var points: Array[Vector3] = []
-	for step: int in range(TRAIL_STRAND_SEGMENTS + 1):
-		var along: float = float(step) / float(TRAIL_STRAND_SEGMENTS)
-		points.append(
-			_trail_surface(angle + swirl * along, clampf(from_center + drift * along, 0.05, 1.3))
-			+ Vector3.UP * lift * (0.3 + sin(PI * along))
-		)
-	for step: int in range(TRAIL_STRAND_SEGMENTS):
-		var side: Vector3 = (
-			(points[step + 1] - points[step]).cross(Vector3.UP).normalized() * TRAIL_STRAND_HALF_WIDTH_M
-		)
-		_add_quad(tool, [
-			points[step] - side, points[step + 1] - side, points[step + 1] + side, points[step] + side,
-		], color)
-
-
-## 4 つの角 corners (表から見て時計回り) の四角を、三角形 2 枚で足す
-static func _add_quad(tool: SurfaceTool, corners: Array[Vector3], color: Color) -> void:
-	for index: int in [0, 1, 2, 0, 2, 3]:
-		tool.set_color(color)
-		tool.add_vertex(corners[index])
-
-
-## 毛の跡の塊の芯の表面の点。向き angle、中心から縁までの割合 from_center (1 より外は床の上) の所の、塊の中の座標
-static func _trail_surface(angle: float, from_center: float) -> Vector3:
-	# 周期の違う 2 つの波を足し、丸い円盤に見えない不揃いな縁にする (1 周で元に戻るよう、波の数は整数)
-	return (
-		Vector3.RIGHT.rotated(Vector3.UP, angle) * from_center * TRAIL_CLUMP_RADIUS_M
-		* (1.0 + 0.1 * sin(angle * 3.0 + 0.7) + 0.05 * sin(angle * 7.0 + 2.0))
-		+ Vector3.UP * maxf(0.0, 1.0 - from_center * from_center) * TRAIL_CLUMP_HEIGHT_M
-	)
 
 
 ## 探し物 1 つの見た目 (種類の形と名前の札) を、埋めた面の向きに合わせて作る

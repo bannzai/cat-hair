@@ -6,6 +6,8 @@ const HandToolModelsScript := preload("res://scripts/tools/hand_tool_models.gd")
 
 ## 道具の識別子
 const Tools := preload("res://scripts/tools/tool_catalog.gd")
+## 床と同じ毛色の抽選
+const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 貼る・つまむ瞬間を短いクリックでも見せるための片道の時間
 const REACH_SECONDS: float = 0.17
 ## ピンセットの先が閉じるところを床の上で見せる時間
@@ -60,8 +62,8 @@ var _released: bool = false
 var _lifted: bool = false
 ## 今回の接触からスポンジが表面をこすった距離 (m)
 var _sweep_distance: float = 0.0
-## 実際の毛の色で描くため、道具どうしで共有する毛筋の形
-var _hair_mesh: ArrayMesh = HandToolModelsScript.build_caught_hair()
+## 採取の抽選とは独立した見た目の乱数。操作順が同じなら撮影でも同じ毛筋になる。
+var _hair_rng := RandomNumberGenerator.new()
 
 
 ## 取った毛の出発点と、手元の道具のどこに付くか
@@ -79,6 +81,7 @@ func setup(camera: Camera3D) -> void:
 	_camera = camera
 	if _ring != null:
 		return
+	_hair_rng.seed = 20261222
 	_ring = MeshInstance3D.new()
 	_ring.name = "RangeRing"
 	_ring.mesh = TorusMesh.new()
@@ -115,6 +118,11 @@ func rebuild(tool_id: StringName) -> void:
 		_contact = _model.get_node_or_null("Contact")
 		if _contact != null:
 			_hairs = _contact.get_node("Hairs")
+		elif tool_id in [Tools.TOOL_LINT_ROLLER, Tools.TOOL_BRUSH]:
+			_hairs = Node3D.new()
+			_hairs.name = "Hairs"
+			var parent: Node3D = _model.get_node("Roll") if tool_id == Tools.TOOL_LINT_ROLLER else _model
+			parent.add_child(_hairs)
 
 
 ## 手元の姿を見せるか (操作を受け付けている間だけ見せる)
@@ -180,49 +188,65 @@ func end_contact() -> void:
 	_released = true
 
 
-## 実際に取れた毛だけを、屋敷に生えていた位置・色で吸い口へ動かすか、道具に付ける。
-## テープでは毛先が面から大きくはみ出さない長さにし、スポンジでは前縁に絡んだ毛が重なる幅に分散する。
-## ピンセットの先には垂れる長さを出し、遠くの吸い口へ向かう毛は床から浮いた軌道を追える大きさにする
-func collect_hairs(points: PackedVector3Array, colors: PackedColorArray) -> void:
+## 猫から在庫に移った毛だけを、床に落ちる時と同じ毛色で植毛に絡ませる。
+func brush_hairs(count: int, group: int) -> void:
+	if _tool_id != Tools.TOOL_BRUSH or _hairs == null:
+		return
+	for i: int in range(mini(count, MAX_VISIBLE_HAIRS - _hairs.get_child_count())):
+		_attach_hair(Vector3.ZERO, HairFieldScript.pick_hair_color_in_group(_hair_rng, group))
+
+
+## 実際に取れた毛を元の位置と色で描く。一度に表示する本数は道具の輪郭が隠れない範囲に抑える。
+func collect_hairs(
+	points: PackedVector3Array, colors: PackedColorArray, new_sheet: bool = false
+) -> void:
 	if _hairs == null:
 		return
-	if _tool_id == Tools.TOOL_VACUUM and not points.is_empty():
+	if new_sheet or (_tool_id == Tools.TOOL_VACUUM and not points.is_empty()):
 		_clear_caught_hairs()
 	for i: int in range(mini(points.size(), MAX_VISIBLE_HAIRS - _hairs.get_child_count())):
-		var slot: int = _hairs.get_child_count()
-		var hair: CaughtHair = CaughtHair.new()
-		hair.start = points[i]
-		hair.mesh = _hair_mesh
-		hair.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var material: StandardMaterial3D = StandardMaterial3D.new()
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.albedo_color = colors[i]
-		hair.material_override = material
-		var angle: float = slot * 2.39996
-		hair.rotation.y = angle
-		match _tool_id:
-			Tools.TOOL_PACKING_TAPE:
-				# 毛の根元を面の内側に散らし、毛先を少しずつ違う方向に寝かせる
-				hair.landing = Vector3(
-					(fmod(slot * 0.618 + 0.28, 1.0) - 0.5) * 0.064, -0.002,
-					(fmod(slot * 0.415 + 0.51, 1.0) - 0.5) * 0.060
-				)
-				hair.rotation.x = PI
-				hair.scale = Vector3(0.85, 0.8, 0.64)
-			Tools.TOOL_RUBBER_GLOVE:
-				hair.landing = Vector3(sin(angle) * 0.042, -0.002, 0.019 + cos(angle) * 0.014)
-				hair.rotation.x = PI
-				hair.scale = Vector3(1.45, 1.8, 0.8)
-			Tools.TOOL_TWEEZERS:
-				hair.rotation.y = 1.3 + 0.5 * sin(angle)
-				hair.rotation.z = -0.65
-				# 閉じた銀色の先と重ならないよう、毛の曲がった先を長く見せる
-				hair.scale = Vector3(2.8, 2.5, 3.5)
-			Tools.TOOL_VACUUM:
-				hair.scale = Vector3(2.2, 2.0, 1.8)
-		_hairs.add_child(hair)
-		hair.global_position = hair.start
+		_attach_hair(points[i], colors[i])
+
+
+## 一押しで複数回取れるため、一回の採取ごとに手元の表示に追加する。
+func _attach_hair(start: Vector3, color: Color) -> void:
+	var hair := CaughtHair.new()
+	hair.start = start
+	hair.mesh = HandToolModelsScript.build_caught_hair(_tool_id, _hair_rng)
+	hair.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.albedo_color = color
+	hair.material_override = material
+	match _tool_id:
+		Tools.TOOL_PACKING_TAPE:
+			hair.landing = Vector3(
+				_hair_rng.randf_range(-0.026, 0.026), -0.001, _hair_rng.randf_range(-0.024, 0.024)
+			)
+			hair.rotation.y = _hair_rng.randf() * TAU
+		Tools.TOOL_RUBBER_GLOVE:
+			hair.landing = Vector3(
+				_hair_rng.randf_range(-0.042, 0.042), 0, _hair_rng.randf_range(-0.002, 0.04)
+			)
+			hair.rotation.y = _hair_rng.randf_range(-0.65, 0.65)
+		Tools.TOOL_TWEEZERS:
+			hair.rotation.y = _hair_rng.randf_range(-0.85, 0.85)
+		Tools.TOOL_VACUUM:
+			hair.landing.x = _hair_rng.randf_range(-0.075, 0.075)
+			hair.rotation.y = _hair_rng.randf() * TAU
+		Tools.TOOL_LINT_ROLLER:
+			hair.landing.x = _hair_rng.randf_range(-0.06, 0.06)
+			hair.rotation.x = _hair_rng.randf() * TAU
+		Tools.TOOL_BRUSH:
+			hair.landing = Vector3(
+				_hair_rng.randf_range(-0.042, -0.033), -0.037, _hair_rng.randf_range(-0.204, -0.15)
+			)
+	_hairs.add_child(hair)
+	if _contact == null:
+		hair.position = hair.landing
+	else:
+		hair.global_position = start
 
 
 ## 道具が表面に当たって戻る様子と毛の移動、粘着ローラーの突き出しと筒の回転を進める
@@ -322,7 +346,7 @@ func _animate_contact(delta: float) -> void:
 	_animate_hairs(delta)
 
 
-## 床にあった毛を塊や吸い口へ運ぶ。テープとピンセットの毛は接触した瞬間から道具に付く
+## 床にあった毛をスポンジの縁や吸い口へ運ぶ。テープとピンセットの毛は接触した瞬間から道具に付く
 func _animate_hairs(delta: float) -> void:
 	for hair: CaughtHair in _hairs.get_children():
 		hair.age += delta
@@ -338,6 +362,7 @@ func _animate_hairs(delta: float) -> void:
 				var arc: float = sin(progress * PI)
 				hair.global_position += _normal * arc * 0.16
 				hair.rotation.z = arc * 1.4
+				hair.scale = Vector3.ONE * (1.0 - 0.95 * smoothstep(0.7, 1.0, progress))
 				if progress >= 1.0:
 					_hairs.remove_child(hair)
 					hair.queue_free()

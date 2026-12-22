@@ -532,10 +532,12 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 func brush_cat(cat_id: StringName) -> Dictionary:
 	if cat_id == &"":
 		return {"used": false, "message": "ブラシをかける猫がいない (猫に近づいて狙う)"}
-	var cat_name: String = _cat_name(cat_id)
+	var route: Dictionary = _cat_route(cat_id)
+	var cat_name: String = str(route.get("name", cat_id))
 	var taken: int = _game_state.automation.brush_cat(cat_id)
 	if taken <= 0:
 		return {"used": false, "message": "%s はブラッシングの後で休んでいる" % cat_name}
+	held_view.brush_hairs(taken, SurfaceHairScript.STANDARD_COLORS.find(route["color"]))
 	_play_sfx(AudioCatalog.SFX_PLUCK_HAIR)
 	return {
 		"used": true,
@@ -563,12 +565,12 @@ func aimed_cat_id() -> StringName:
 	return cat_id
 
 
-## 猫の表示名 (通り道の名前)
-func _cat_name(cat_id: StringName) -> String:
+## ブラシをかける猫の名前と毛色を持つ通り道
+func _cat_route(cat_id: StringName) -> Dictionary:
 	for route: Dictionary in _game_state.automation.get_cat_routes():
 		if route["cat_id"] == cat_id:
-			return str(route["name"])
-	return String(cat_id)
+			return route
+	return {}
 
 
 ## 手に持つ毛を取る道具を使う。狙いの先に毛の付く表面が無い時は、何もせずに文言だけを入れる。
@@ -702,9 +704,8 @@ func _use_sweep_tool_on_target(
 	var points: PackedVector3Array = []
 	var colors: PackedColorArray = []
 	for hair_id: int in removed_ids:
-		if tool_id != ToolCatalogScript.TOOL_LINT_ROLLER:
-			points.append(hair_field.get_hair_transform(hair_id).origin)
-			colors.append(hair_field.get_hair_color(hair_id))
+		points.append(hair_field.get_hair_transform(hair_id).origin)
+		colors.append(hair_field.get_hair_color(hair_id))
 		hair_field.remove_hair(hair_id)
 	_game_state.requests.apply_tool(
 		tool_id,
@@ -714,8 +715,7 @@ func _use_sweep_tool_on_target(
 		for key: Vector2i in _stroke_remaining.keys():
 			if not hair_field.has_hair(key.x) or HairFieldScript.hair_key(hair_field, key.x) != key:
 				_stroke_remaining.erase(key)
-	if not points.is_empty():
-		held_view.collect_hairs(points, colors)
+	held_view.collect_hairs(points, colors, new_consumable and ToolRulesScript.rolls(tool_id))
 	if not rolled_band:
 		_show_trace(target["point"], surface_def, float(tool_def["radius_m"]))
 	_finish_result(tool_def, result, hair_ids.size(), removed, "")
