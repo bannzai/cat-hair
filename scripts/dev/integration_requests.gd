@@ -393,6 +393,13 @@ func _verify_heights_on_floor_hair(main: Node3D, game_state: Node) -> void:
 		_check(not marks.is_empty() and marks.all(func(mark: MeshInstance3D) -> bool:
 			return mark.get_aabb().size.y < 0.02
 		), "毛の跡は床に沿い、丸く盛り上がらない")
+		var floor_material: StandardMaterial3D = main.mansion_world.get_hair_field()._hair_material
+		_check(not marks.is_empty() and marks.all(func(mark: MeshInstance3D) -> bool:
+			return (
+				(mark.get_active_material(0) as StandardMaterial3D).transparency
+				== floor_material.transparency
+			)
+		), "毛の跡は床の毛と同じ透け方で描く (違うと途切れた点の並びに見える)")
 		item_node.position.y = -1.0
 		for mark: Node3D in marks:
 			mark.position.y = -1.0

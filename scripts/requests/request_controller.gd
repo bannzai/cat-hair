@@ -262,7 +262,7 @@ static func _build_trail_patch(rng: RandomNumberGenerator) -> ArrayMesh:
 		var basis := Basis(Vector3.UP, angle).scaled(Vector3.ONE * rng.randf_range(0.75, 1.45))
 		var root: Vector3 = center - basis.z * HairLook.HAIR_LENGTH_M * 0.5
 		tool.append_from(wisp, 0, Transform3D(basis, root))
-	tool.set_material(HairLook.build_material())
+	tool.set_material(HairLook.build_mansion_material())
 	return tool.commit()
 
 
