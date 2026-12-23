@@ -36,6 +36,7 @@ static func prepare() -> void:
 		build_laundry(true, true), build_processor(), build_dump_truck(), build_android()
 	]:
 		machine.free()
+	_model("SheetRoll", _build_sheet_roll).free()
 
 
 ## ホテルの買取業者のそばに置くドラム式洗濯機 (machine) と、畳んだリネンを載せたワゴン (wagon)
