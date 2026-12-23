@@ -187,6 +187,12 @@ func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 	var room_before: int = int(game_state.get_room_status(room.room_id)["hair_count"])
 	await _checker.press_and_release_use()
 	var trace: Node3D = main.tools.get_trace()
+	await _checker.process_frame
+	await _checker.process_frame
+	_check(
+		trace != null and trace.get_node_or_null("Film") != null,
+		"粘着シートの形が、使った後の 2 フレームのうちに組み立てられる",
+	)
 	_check(
 		main.tools.get_selected_tool_id() == sheet
 		and owned.consumable_count == 2

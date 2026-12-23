@@ -56,6 +56,7 @@ var _models_key: String = ""
 func setup(game_state: Node, world: MansionWorld) -> void:
 	_game_state = game_state
 	_world = world
+	BigToolModelsScript.prepare()
 
 
 ## 遊んだ時間を delta_seconds 秒進め、アンドロイドの掃除の時期が来た回数だけ掃除する。戻り値は取った本数の合計
