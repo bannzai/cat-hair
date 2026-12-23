@@ -6,9 +6,10 @@ extends RefCounted
 const RAIL_HEIGHT_M: Dictionary = {&"cat_island": 0.75, &"city": 0.48}
 ## 通り道の上に架ける門の梁の高さ (m)。屋敷の扉 (MansionLayout.DOOR_HEIGHT_M) より上を空ける
 const GATE_HEIGHT_M: float = 2.75
-## 街のビルの壁の色と階数。先頭は北に立つ、猫の耳と肉球の看板の付いた主役のビル
+## 街のビルの壁の色と階数。先頭は北に立つ、猫の耳と肉球の看板の付いた主役のビルで、
+## 看板が入口からの視界に収まる高さにする
 const TOWERS: Array[Array] = [
-	[&"plum_wall", 15],
+	[&"plum_wall", 6],
 	[&"lilac_wall", 8],
 	[&"blue_wall", 11],
 	[&"blush_wall", 6],
