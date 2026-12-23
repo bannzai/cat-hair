@@ -207,7 +207,7 @@ static func build_face(color: StringName) -> MeshInstance3D:
 		var points: Array[Vector3] = []
 		for point: Vector2 in MOUTH_PATH:
 			points.append(_on_face(side * point.x, point.y, 0.0015))
-		builder.tube(mouth, points, 0.0022)
+		builder.tube(mouth, points, 0.0022, Vector3.BACK)
 		for tip_y: float in WHISKER_TIP_Y_M:
 			var root_y: float = lerpf(0.268, tip_y, 0.3)
 			var root: Vector3 = _on_face(side * 0.040, root_y, -0.003)
@@ -255,7 +255,7 @@ static func build_closed_eyes(color: StringName) -> MeshInstance3D:
 			points.append(
 				_on_face(side * EYE_HALF_SPAN_M + t * 0.021, EYE_Y_M - 0.010 * (1.0 - t * t), 0.004)
 			)
-		builder.tube(line, points, 0.0028)
+		builder.tube(line, points, 0.0028, Vector3.BACK)
 	return builder.build("ClosedEyes")
 
 

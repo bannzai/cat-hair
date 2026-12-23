@@ -58,7 +58,10 @@ func ball(material: Material, center: Vector3, radii: Vector3, rings: int = 8) -
 
 
 ## 点の並び points を通る太さ radius の筒を足す。両端は丸く閉じる
-func tube(material: Material, points: Array[Vector3], radius: float) -> void:
+## reference は断面の向きの基準 (SweptMesh.sweep)。横へ曲がる線は、途中でねじれないよう線の通る面に垂直な向きを渡す
+func tube(
+	material: Material, points: Array[Vector3], radius: float, reference: Vector3 = Vector3.RIGHT
+) -> void:
 	var tool: SurfaceTool = SweptMesh.begin()
 	var centers: Array[Vector3] = points.duplicate()
 	var radii: Array[Vector2] = []
@@ -70,7 +73,7 @@ func tube(material: Material, points: Array[Vector3], radius: float) -> void:
 	centers.append(points[-1] + tail)
 	radii.push_front(Vector2.ZERO)
 	radii.append(Vector2.ZERO)
-	SweptMesh.sweep(tool, centers, radii, _no_paint)
+	SweptMesh.sweep(tool, centers, radii, _no_paint, reference)
 	_append_tool(material, tool, Transform3D.IDENTITY)
 
 

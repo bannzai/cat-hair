@@ -99,10 +99,10 @@ static func _build_face() -> MeshInstance3D:
 		)), Vector3(0.0, 1.312, -0.250), Vector3(0.032, 0.027, 0.028), 14
 	)
 	var smile: Array[Vector3] = []
-	for step: int in range(9):
-		var t: float = float(step) / 4.0 - 1.0
+	for step: int in range(17):
+		var t: float = float(step) / 8.0 - 1.0
 		smile.append(_on_face(t * 0.055, MOUTH_Y_M + 0.020 * t * t, 0.001))
-	builder.tube(ModelMaterials.paint(ModelMaterials.PALETTE[&"berry"]), smile, 0.0042)
+	builder.tube(ModelMaterials.paint(ModelMaterials.PALETTE[&"berry"]), smile, 0.0042, Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
 		builder.ball(
 			ModelMaterials.paint(ModelMaterials.PALETTE[&"rose"]),
@@ -117,22 +117,19 @@ static func _build_hood() -> MeshInstance3D:
 	var cloth: Material = ModelMaterials.fabric(&"teal", ModelMaterials.WEAVE_WOOL)
 	builder.ball(cloth, HOOD_CENTER, HOOD_RADII_M, 24)
 	builder.ball(cloth, Vector3(0.0, 1.425, -0.130), Vector3(0.168, 0.078, 0.130), 20)
-	# 顔のまわりの縁取り。フードの面に沿って、顎の下から左右へ折り返しの中まで上げる
+	# 顔のまわりの縁取り。フードの面に沿って、顎の下で左右を少し重ね、折り返しの中まで上げる
 	var trim: Material = ModelMaterials.fabric(&"mustard", ModelMaterials.WEAVE_KNIT)
 	for side: float in [-1.0, 1.0]:
 		var rim: Array[Vector3] = []
 		for step: int in range(21):
-			var angle: float = deg_to_rad(lerpf(-90.0, 35.0, float(step) / 20.0))
+			var angle: float = deg_to_rad(lerpf(-100.0, 35.0, float(step) / 20.0))
 			var x: float = side * 0.165 * cos(angle)
 			var y: float = 1.335 + 0.155 * sin(angle)
 			var inside: float = (
 				1.0 - pow(x / HOOD_RADII_M.x, 2.0) - pow((y - HOOD_CENTER.y) / HOOD_RADII_M.y, 2.0)
 			)
 			rim.append(Vector3(x, y, -HOOD_RADII_M.z * sqrt(maxf(inside, 0.0)) - 0.004))
-		builder.tube(trim, rim, 0.017)
-		if side > 0.0:
-			# 左右の縁取りが合わさる所を丸い留め具で隠す
-			builder.ball(trim, rim[0], Vector3.ONE * 0.021, 12)
+		builder.tube(trim, rim, 0.017, Vector3.BACK)
 	return builder.build("Hood")
 
 
