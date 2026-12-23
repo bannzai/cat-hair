@@ -66,9 +66,10 @@ const SelfcheckNextBuildingScript := preload("res://scripts/dev/selfcheck_next_b
 const TEST_SAVE_PATH: String = "user://screenshot_save_data.json"
 ## 部屋に入った直後と自動化の絵で見下ろす角度 (rad)。床と家具の上の毛が画面の下半分を占める角度
 const LOOK_OVERVIEW_PITCH: float = -0.45
-## 2 部屋目以降を撮る時に、部屋の中心から立つ位置までの水平距離 (部屋の幅に対する比率)。部屋の端の近くに立ち、
-## 部屋の家具の大半が画面に入る距離
-const ROOM_VIEW_DISTANCE_RATIO: float = 0.4
+## 2 部屋目以降を撮る時の見下ろす角度 (rad)。壁の飾り・天井の灯り・床のカーペットが 1 枚に入る角度
+const ROOM_VIEW_PITCH: float = -0.12
+## 2 部屋目以降を撮る時に、部屋の中心から隅へ寄って立つ距離 (部屋の幅に対する比率)
+const ROOM_VIEW_CORNER_RATIO: float = 0.38
 
 
 ## tree の準備が終わってから _run() を始める (シーンの追加は _initialize() の後でないとできない)
@@ -317,22 +318,18 @@ func _capture_local_tools(main: Node3D, id: StringName) -> bool:
 	return true
 
 
-## 2 部屋目以降を、部屋の端から中心を見下ろして tmp/screenshot-look-room-<番号>.png に撮る (見た目を全部の部屋に
+## 2 部屋目以降を、窓と主役の飾りの壁が両方見える隅から tmp/screenshot-look-room-<番号>.png に撮る (見た目を全部の部屋に
 ## 重ねたことを確かめる)。部屋の中で見た目の環境が切り替わらない時と、保存できない時は false
 func _capture_other_rooms(main: Node3D) -> bool:
 	var layout: MansionLayout = main.get_game_state().current_layout
 	var player: FirstPersonPlayer = main.get_node("Player")
 	for room_index: int in range(1, layout.rooms.size()):
 		var room: MansionLayout.RoomDef = layout.rooms[room_index]
-		player.set_spawn(
-			ViewPointScript.clear_spot(
-				layout, room, room.center, room.size.x * ROOM_VIEW_DISTANCE_RATIO, Vector3.BACK
-			),
-			0.0,
-		)
+		var corner: Vector3 = _room_view_direction(room, main.look_room) * room.size.x
+		player.set_spawn(room.center + corner * ROOM_VIEW_CORNER_RATIO, 0.0)
 		await physics_frame
 		player.look_at_point(room.center)
-		set_pitch(player, LOOK_OVERVIEW_PITCH)
+		set_pitch(player, ROOM_VIEW_PITCH)
 		await process_frame
 		if not main.look_room.is_prototype_active():
 			push_error("look FAIL: %d 部屋目の中で見た目の環境が切り替わらない" % (room_index + 1))
@@ -340,6 +337,14 @@ func _capture_other_rooms(main: Node3D) -> bool:
 		if not await _capture("tmp/screenshot-look-room-%d.png" % (room_index + 1)):
 			return false
 	return true
+
+
+## 部屋 room の中心から、窓の壁と主役の飾りの壁の両方の反対側の隅へ向かう向き (成分は -1 か 1)
+static func _room_view_direction(room: MansionLayout.RoomDef, look_room: Node3D) -> Vector3:
+	var window_inward: Vector3 = MansionDecor.INWARD[LookPrototypeRoom.window_wall_side(room)]
+	var content: Node = look_room.get_node("PrototypeContent/%s" % String(room.room_id))
+	var feature: Node3D = content.find_children("Feature", "MeshInstance3D", true, false)[0]
+	return window_inward + feature.global_basis.z
 
 
 ## プレイヤーの見下ろす角度を pitch (rad) にする

@@ -214,13 +214,13 @@ static func _segment_hits(from: Vector3, to: Vector3, faces: PackedVector3Array)
 	return false
 
 
-## 既製のモデルで描く家具を、物の箱に合わせて置いた時、モデルの範囲が箱とそろい (大きさが同じ・底が 0・中心が原点)、
+## 模型調の家具を、物の箱に合わせて置いた時、モデルの範囲が箱とそろい (大きさが同じ・底が 0・中心が原点)、
 ## モデルの無い種別では作らないか
 func _check_furniture_models_fit_box() -> void:
 	var box: Vector3 = Vector3(1.2, 0.7, 0.5)
 	var fits_ok: bool = true
 	var detail: PackedStringArray = []
-	for kind: StringName in FurnitureModels.SCENES.keys():
+	for kind: StringName in FurnitureModels.KINDS:
 		var fitted: Node3D = FurnitureModels.instantiate_fitted(kind, box)
 		var bounds: AABB = fitted.transform * FurnitureModels.merged_mesh_aabb(fitted)
 		var center: Vector3 = bounds.get_center()
@@ -234,7 +234,7 @@ func _check_furniture_models_fit_box() -> void:
 			detail.append("%s: %s" % [kind, bounds])
 		fitted.free()
 	_check(
-		FurnitureModels.SCENES.size() == 4 and fits_ok,
+		FurnitureModels.KINDS.size() == 4 and fits_ok,
 		"家具のモデル 4 種は、物の箱にちょうど収まり、底が床で中心が原点にそろう (ずれ: %s)" % ", ".join(detail),
 	)
 	# 範囲の合わせ方を、手で求めた範囲と比べる: 位置 (1, 0, 0)・倍率 2 の 1 m の箱 (範囲 x 0..2, y -1..1, z -1..1) と、

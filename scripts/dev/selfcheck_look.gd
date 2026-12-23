@@ -28,6 +28,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_room_predicates()
 	suite._check_prototype_environment()
+	suite._check_mansion_decor()
 	suite._check_apply_to_all_rooms()
 	suite._check_automation_props()
 	suite._check_apply_edges()
@@ -100,7 +101,7 @@ func _check_apply_to_all_rooms() -> void:
 	world.rebuild(layout, MansionBuilderScript.build_initial_progress(layout, tuning))
 	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
 	var world_hairs_before: int = world.get_hair_field().get_remaining_count()
-	# 既製のモデル (Model) の下に、材質の表にある名前 (Base) のメッシュを置き、モデルの中を飛ばしているかを確かめる
+	# 家具 (Model) の下に、材質の表にある名前 (Base) のメッシュを置き、モデルの中を飛ばしているかを確かめる
 	var probe_in_model: MeshInstance3D = MeshInstance3D.new()
 	probe_in_model.name = "Base"
 	probe_in_model.mesh = BoxMesh.new()
@@ -115,15 +116,15 @@ func _check_apply_to_all_rooms() -> void:
 	look_room.apply(layout, world)
 	_check(
 		probe_in_model.get_parent() != null,
-		"材質の検証のため、既製のモデルの下にメッシュを置けた",
+		"材質の検証のため、家具の下にメッシュを置けた",
 	)
 	_check(
 		probe_in_model.material_override == null,
-		"既製のモデル (Model) の下は、材質の表にある名前のメッシュでも試作の材質を上書きしない",
+		"家具 (Model) の下は、材質の表にある名前のメッシュでも試作の材質を上書きしない",
 	)
 	if probe_in_model.get_parent() == null:
 		probe_in_model.free()
-	# 写真の布の素材: 色と凹凸の写真を貼り、3 方向から投影し、写真の実寸 (カーペット 0.6 m・ニットとスーツ 0.27 m) で繰り返す
+	# 布の素材: 色むらの絵と凹凸の写真を貼り、3 方向から投影し、写真の実寸 (カーペット 0.6 m・ニットとスーツ 0.27 m) で繰り返す
 	var photo_ok: bool = true
 	for pair: Array in [[&"carpet", 0.6], [&"knit", 0.27], [&"suit", 0.27]]:
 		var fabric: StandardMaterial3D = look_room.get_material_for_kind(pair[0]) as StandardMaterial3D
@@ -133,11 +134,10 @@ func _check_apply_to_all_rooms() -> void:
 			or fabric.normal_texture == null
 			or not fabric.normal_enabled
 			or not fabric.uv1_triplanar
-			or not fabric.uv1_world_triplanar
 			or not fabric.uv1_scale.is_equal_approx(Vector3.ONE / float(pair[1]))
 		):
 			photo_ok = false
-	_check(photo_ok, "カーペット・ニット・スーツは、写真の布の素材を写真の実寸で 3 方向から貼る")
+	_check(photo_ok, "カーペット・ニット・スーツは、織り目の凹凸の写真を写真の実寸で 3 方向から貼る")
 
 	var first_room_id: StringName = layout.rooms[0].room_id
 	var floors_ok: bool = true
@@ -151,7 +151,7 @@ func _check_apply_to_all_rooms() -> void:
 		look_room.get_robot_room_id() == first_room_id and floors_ok,
 		"試作の床の材質は全部の部屋の床に付く",
 	)
-	# 置いた物: 基本の形で描く物 (カーペット・ニット・スーツ) のメッシュには試作の材質が付き、既製のモデル (Model) の中の
+	# 置いた物: 基本の形で描く物 (カーペット・ニット・スーツ) のメッシュには試作の材質が付き、家具 (Model) の中の
 	# メッシュはモデルの材質のまま
 	var prototype_materials: Array = []
 	for kind: StringName in LookPrototypeRoomScript.NODE_MATERIAL_KINDS.values():
@@ -185,7 +185,7 @@ func _check_apply_to_all_rooms() -> void:
 		and overridden_rooms.has_all(expected_rooms.keys())
 		and model_meshes > 0 and model_overridden == 0,
 		(
-			"試作の材質は、基本の形の物を置いた全部の部屋 (%d / %d 部屋) に付き、既製のモデルのメッシュ %d 個は"
+			"試作の材質は、基本の形の物を置いた全部の部屋 (%d / %d 部屋) に付き、家具のメッシュ %d 個は"
 			+ "材質を上書きしない (上書き %d)"
 		) % [overridden_rooms.size(), expected_rooms.size(), model_meshes, model_overridden],
 	)
@@ -378,29 +378,31 @@ func _check_window_view() -> void:
 
 	if glass_material == null or glass_material.emission_texture == null:
 		return
-	var view: Image = LookPrototypeRoomScript.make_outdoor_image()
 	var gain: float = (
 		glass_material.emission_energy_multiplier * LookPrototypeRoomScript.PROTOTYPE_EXPOSURE
 	)
-	var brightest: float = 0.0
-	for y: int in range(view.get_height()):
-		for x: int in range(view.get_width()):
-			var linear: Color = view.get_pixel(x, y).srgb_to_linear()
-			brightest = maxf(brightest, maxf(linear.r, maxf(linear.g, linear.b)) * gain)
-	_check(
-		brightest > 0.0 and brightest < 1.0,
-		"窓の外の景色のいちばん明るい所も、光らせる強さと露出を掛けて 1 未満で、ACES の色調で白く飛ばない (%.2f)"
-		% brightest,
-	)
-	# 空は絵の上端の行、木立は地平 (上から 58%) のすぐ上の行、芝生は下端の行の明るさの平均で比べる
-	var sky: float = _row_luminance(view, 0)
-	var trees: float = _row_luminance(view, int(view.get_height() * 0.56))
-	var lawn: float = _row_luminance(view, view.get_height() - 1)
-	_check(
-		sky > trees * 3.0 and lawn > trees and sky > lawn,
-		"窓の外は空がいちばん明るく、木立がいちばん暗く、芝生はその間 (空 %.2f・木立 %.2f・芝生 %.2f)"
-		% [sky, trees, lawn],
-	)
+	var pictures: Dictionary = {}
+	for index: int in range(WindowViews.SCENES.size()):
+		var view: Image = WindowViews.make_view(index)
+		pictures[hash(view.get_data())] = true
+		var brightest: float = 0.0
+		for y: int in range(view.get_height()):
+			for x: int in range(view.get_width()):
+				var linear: Color = view.get_pixel(x, y).srgb_to_linear()
+				brightest = maxf(brightest, maxf(linear.r, maxf(linear.g, linear.b)) * gain)
+		_check(
+			brightest > 0.0 and brightest < 1.0,
+			"窓の外の景色 %d のいちばん明るい所も、光らせる強さと露出を掛けて 1 未満で、ACES の色調で白く飛ばない (%.2f)"
+			% [index, brightest],
+		)
+		# 空は地平のすぐ上 (上から 45%) の行、地面は手前の丘 (上から 85%) の行の明るさの平均で比べる
+		var sky: float = _row_luminance(view, int(view.get_height() * 0.45))
+		var ground: float = _row_luminance(view, int(view.get_height() * 0.85))
+		_check(
+			sky > ground * 1.3,
+			"窓の外の景色 %d は、空が地面より明るい (空 %.2f・地面 %.2f)" % [index, sky, ground],
+		)
+	_check(pictures.size() == 4, "屋敷の 4 つの部屋の窓の外は、どれも違う景色")
 
 
 ## 画像 image の y 行目の、線形の明るさの平均
@@ -409,6 +411,55 @@ static func _row_luminance(image: Image, y: int) -> float:
 	for x: int in range(image.get_width()):
 		total += image.get_pixel(x, y).srgb_to_linear().get_luminance()
 	return total / float(image.get_width())
+
+
+## 屋敷の 4 つの部屋のそれぞれに、天井の灯り・主役の物・壁の飾りがあり、飾りが壁から 25 cm より内側 (歩く範囲) の
+## 頭より低い所へ張り出さず、部屋ごとに壁の色が違い、ホテルには付かないことを検証する
+func _check_mansion_decor() -> void:
+	var tuning: MansionTuning = MansionTuningScript.new()
+	tuning.hair_count = 1000
+	var layout: MansionLayout = MansionBuilderScript.build_layout(tuning)
+	var world: MansionWorld = MansionWorldScript.new()
+	world.rebuild(layout, MansionBuilderScript.build_initial_progress(layout, tuning))
+	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
+	look_room.apply(layout, world)
+	var wall_colors: Dictionary = {}
+	for room: MansionLayout.RoomDef in layout.rooms:
+		var content: Node = look_room.get_node("PrototypeContent/%s" % String(room.room_id))
+		var features: int = content.find_children("Feature", "MeshInstance3D", true, false).size()
+		var small: int = (
+			content.find_children("CatPortrait*", "MeshInstance3D", true, false).size()
+			+ content.find_children("PlantShelf*", "MeshInstance3D", true, false).size()
+		)
+		var deepest: float = 0.0
+		for side: StringName in MansionDecor.INWARD:
+			for mesh: Node in content.get_node("Wall_%s" % side).get_children():
+				deepest = maxf(deepest, (mesh as MeshInstance3D).get_aabb().end.z)
+		_check(
+			content.has_node("CeilingLamp") and features == 1 and small >= 1 and deepest <= 0.25,
+			"%s に、天井の灯り・主役の物 1 つ・壁の飾りがあり、壁から 25 cm 以内に収まる (主役 %d・飾り %d・%.2f m)"
+			% [room.display_name, features, small, deepest],
+		)
+		var room_node: Node = world.get_node("RoomsRoot/%s" % String(room.room_id))
+		_check(
+			not (room_node.get_node("CeilingLamp") as Node3D).visible,
+			"%s の仮の天井の灯りの箱を隠す" % room.display_name,
+		)
+		for wall_panel: Node in room_node.find_children("Panel", "StaticBody3D", true, false):
+			for mesh: Node in wall_panel.get_children():
+				if mesh is MeshInstance3D:
+					var paint: StandardMaterial3D = (mesh as MeshInstance3D).material_override
+					wall_colors[paint.albedo_color] = true
+	_check(wall_colors.size() == 4, "4 つの部屋の壁の色は、どれも違う (%d 色)" % wall_colors.size())
+	var hotel: MansionLayout = MansionBuilderScript.build_layout(tuning, &"hotel")
+	look_room.apply(hotel, null)
+	_check(
+		look_room.find_children("Feature", "", true, false).is_empty()
+		and look_room.get_window_node() != null,
+		"ホテルには屋敷の飾りを付けず、窓は付く",
+	)
+	look_room.free()
+	world.free()
 
 
 ## 部屋の無いレイアウト・屋敷の無い時・プレイヤーの無い時・窓を付ける壁が無い時と 4 面の壁に付ける時の重ね方を検証する
