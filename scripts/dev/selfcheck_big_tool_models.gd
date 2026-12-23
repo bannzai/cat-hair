@@ -11,8 +11,8 @@ const CockpitModelsScript := preload("res://scripts/tools/cockpit_models.gd")
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 屋敷レイアウト型スクリプト (部屋の定義を作る)
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
-## 照準の周りの空けておく範囲 (画面の中央からの傾き)。縦の画角 72 度の画面の高さの半分 (0.727) の約 5 分の 1
-const AIM_CLEAR_SLOPE: float = 0.15
+## 照準の周りの空けておく範囲 (画面の中央からの傾き)。縦の画角 72 度の画面の高さの半分 (0.727) の約 7 分の 1
+const AIM_CLEAR_SLOPE: float = 0.1
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null

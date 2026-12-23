@@ -46,9 +46,9 @@ static func _build_suction_truck(builder: ModelBuilder) -> void:
 	_steering_wheel(builder, Vector3(-0.36, -0.21, -0.68), _paint(&"rubber"), cream)
 	_gauges(builder, Vector3(0.24, -0.185, -0.72), [0.8, -0.5], _paint(&"mustard"))
 	# 丸い鼻先
-	builder.box(mustard, Vector3(0.0, -0.66, -1.45), Vector3(1.7, 0.36, 1.0), 0.16)
+	builder.box(mustard, Vector3(0.0, -0.56, -1.45), Vector3(1.7, 0.36, 1.0), 0.16)
 	builder.box(
-		cream, Vector3(0.0, -0.49, -1.45), Vector3(0.22, 0.05, 0.9), 0.025, Basis.IDENTITY, 2
+		cream, Vector3(0.0, -0.39, -1.45), Vector3(0.22, 0.05, 0.9), 0.025, Basis.IDENTITY, 2
 	)
 	# ホースは右の足元から鼻先の右を通り、前の床の吸い口へ下りる
 	var path: Array[Vector3] = [
@@ -228,13 +228,13 @@ static func _build_sweeper(builder: ModelBuilder) -> void:
 		)
 	# 前の丸いブラシ: 腕の先の円い台から、毛先が外へ広がる
 	for side: float in [-1.0, 1.0]:
-		var center: Vector3 = Vector3(0.74 * side, -0.62, -1.85)
+		var center: Vector3 = Vector3(0.74 * side, -0.42, -1.85)
 		builder.tube(
 			leaf,
 			(
 				[
 					Vector3(0.5 * side, -0.6, -1.0),
-					Vector3(0.62 * side, -0.4, -1.4),
+					Vector3(0.62 * side, -0.36, -1.4),
 					center + Vector3.UP * 0.12
 				]
 				as Array[Vector3]
@@ -313,7 +313,7 @@ static func _build_sky_roller(builder: ModelBuilder) -> void:
 	)
 	# 吊ったローラー: 紙の筒と両端の輪、頭の上へ伸びる綱
 	var along_x: Basis = _y_along(Vector3.RIGHT)
-	var center: Vector3 = Vector3(0.0, -0.74, -2.2)
+	var center: Vector3 = Vector3(0.0, -0.64, -2.2)
 	builder.disc(cream, center, 0.25, 1.9, 0.04, along_x)
 	for side: float in [-1.0, 1.0]:
 		var end: Vector3 = center + Vector3(0.98 * side, 0.0, 0.0)

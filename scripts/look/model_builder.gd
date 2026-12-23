@@ -89,7 +89,8 @@ func ring(
 	basis: Basis = Basis.IDENTITY,
 ) -> void:
 	var points: Array[Vector3] = []
-	for step: int in range(RING_STEPS + 1):
+	# 1 周より 2 点長く重ね、筒の両端の細くなった所を輪の中に隠す
+	for step: int in range(RING_STEPS + 3):
 		var angle: float = TAU * float(step) / float(RING_STEPS)
 		points.append(center + basis * (Vector3(cos(angle), 0.0, sin(angle)) * radius))
 	tube(material, points, thickness)
@@ -108,7 +109,7 @@ func tube(material: Material, points: Array[Vector3], radius: float) -> void:
 	centers.append(points[-1] + tail)
 	radii.push_front(Vector2.ZERO)
 	radii.append(Vector2.ZERO)
-	SweptMesh.sweep(tool, centers, radii, _no_paint)
+	SweptMesh.sweep(tool, centers, radii, _no_paint, _steady_reference(points))
 	_append_tool(material, tool, Transform3D.IDENTITY)
 
 
@@ -232,6 +233,21 @@ func _append_tool(material: Material, tool: SurfaceTool, frame: Transform3D) -> 
 	)
 	part["normals"] = normals
 	part["indices"] = indices
+
+
+## 筒の断面の向きの基準にする軸。どの区間ともいちばん平行になりにくい軸を選び、曲がりの途中で基準が替わって筒が
+## ねじれて細く見えることを防ぐ
+static func _steady_reference(points: Array[Vector3]) -> Vector3:
+	var best: Vector3 = Vector3.RIGHT
+	var best_overlap: float = INF
+	for axis: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+		var overlap: float = 0.0
+		for index: int in range(points.size() - 1):
+			overlap = maxf(overlap, absf((points[index + 1] - points[index]).normalized().dot(axis)))
+		if overlap < best_overlap:
+			best = axis
+			best_overlap = overlap
+	return best
 
 
 ## SweptMesh が求める頂点の色 (材質の色を使うため、白のまま)
