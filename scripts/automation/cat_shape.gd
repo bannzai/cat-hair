@@ -136,7 +136,11 @@ static func body_mesh(color: StringName) -> ArrayMesh:
 				tool, MUZZLE_CENTER * Vector3(side, 1.0, 1.0), MUZZLE_RADII_M,
 				func(_point: Vector3) -> Color: return muzzle_color
 			)
-			_add_ear(tool, side, 1.0, Vector3.ZERO, paint)
+			# 耳の外側の毛は、桃色の内側へ突き抜けない短さにする
+			_add_ear(
+				tool, side, 1.0, Vector3.ZERO,
+				func(point: Vector3) -> Color: return Color(_coat_color(color, point), 0.25)
+			)
 			# 耳の内側は、外側より一回り小さい桃色の耳を少し前に重ねる
 			_add_ear(
 				tool, side, 0.68, Vector3(0.0, 0.006, -0.012),
@@ -316,9 +320,9 @@ static func _add_ear(
 
 ## 口元の色。黒猫は体より少し明るい灰色、ほかは生成り。毛並みは口の線が埋もれない短さにする
 static func _muzzle_color(color: StringName) -> Color:
-	var dark_fur: bool = color == SurfaceHairScript.COLOR_BLACK
-	var color_name: StringName = &"gray_fur" if dark_fur else &"white_fur"
-	return Color((ModelMaterials.PALETTE[color_name] as Color).lightened(0.12), 0.1)
+	if color == SurfaceHairScript.COLOR_BLACK:
+		return Color(body_color(color).lerp(ModelMaterials.PALETTE[&"gray_fur"], 0.45), 0.1)
+	return Color((ModelMaterials.PALETTE[&"white_fur"] as Color).lightened(0.12), 0.1)
 
 
 ## 毛の色 color の体の頂点の色の決め方 (位置 -> 色と毛並みの長さ)。顔の前は目と口が埋もれないよう毛を短くする

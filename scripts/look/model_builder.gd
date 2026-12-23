@@ -48,11 +48,11 @@ func lathe(
 	_append_tool(material, tool, Transform3D(basis, origin))
 
 
-## 球 (radii で縦横の半径を変えられる) を足す
-func ball(material: Material, center: Vector3, radii: Vector3) -> void:
+## 球 (radii で縦横の半径を変えられる) を足す。rings は上下の分割の数で、大きく見せる球は増やす
+func ball(material: Material, center: Vector3, radii: Vector3, rings: int = 8) -> void:
 	var profile: Array[Vector2] = []
-	for step: int in range(9):
-		var angle: float = PI * (float(step) / 8.0 - 0.5)
+	for step: int in range(rings + 1):
+		var angle: float = PI * (float(step) / float(rings) - 0.5)
 		profile.append(Vector2(sin(angle), cos(angle)))
 	lathe(material, center, profile, Basis.from_scale(radii))
 

@@ -59,13 +59,13 @@ static func _build_outfit() -> MeshInstance3D:
 			Vector2(0.05, 0.070), Vector2(0.20, 0.072),
 		] as Array[Vector2])
 		builder.tube(coat, [
-			Vector3(side * 0.235, 0.98, -0.01), Vector3(side * 0.272, 0.82, -0.03),
-			Vector3(side * 0.280, 0.68, -0.07),
+			Vector3(side * 0.200, 0.98, -0.01), Vector3(side * 0.238, 0.82, -0.03),
+			Vector3(side * 0.268, 0.68, -0.07),
 		] as Array[Vector3], 0.062)
-		builder.ball(trim, Vector3(side * 0.281, 0.665, -0.074), Vector3(0.068, 0.022, 0.068))
-		builder.ball(leather, Vector3(side * 0.281, 0.615, -0.085), Vector3(0.056, 0.064, 0.058))
+		builder.ball(trim, Vector3(side * 0.270, 0.665, -0.074), Vector3(0.068, 0.022, 0.068))
+		builder.ball(leather, Vector3(side * 0.272, 0.615, -0.085), Vector3(0.056, 0.064, 0.058))
 	# 首元の鈴
-	builder.ball(ModelMaterials.brass(), Vector3(0.0, 1.075, -0.185), Vector3.ONE * 0.034)
+	builder.ball(ModelMaterials.brass(), Vector3(0.0, 1.075, -0.185), Vector3.ONE * 0.034, 14)
 	# 腰の鞄と、口からのぞく買い取った毛
 	builder.box(bag, Vector3(0.125, 0.56, -0.195), Vector3(0.20, 0.17, 0.09), 0.035)
 	builder.box(bag, Vector3(0.125, 0.615, -0.205), Vector3(0.21, 0.08, 0.10), 0.03)
@@ -90,13 +90,13 @@ static func _build_face() -> MeshInstance3D:
 	var skin: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"skin"])
 	builder.ball(
 		ModelMaterials.paint(ModelMaterials.PALETTE[&"ink"], 0.95), Vector3(0.0, 1.335, -0.075),
-		Vector3(0.180, 0.170, 0.145)
+		Vector3(0.180, 0.170, 0.145), 20
 	)
-	builder.ball(skin, FACE_CENTER, FACE_RADII_M)
+	builder.ball(skin, FACE_CENTER, FACE_RADII_M, 20)
 	builder.ball(
 		ModelMaterials.paint((ModelMaterials.PALETTE[&"skin"] as Color).lerp(
 			ModelMaterials.PALETTE[&"rose"], 0.45
-		)), Vector3(0.0, 1.312, -0.250), Vector3(0.032, 0.027, 0.028)
+		)), Vector3(0.0, 1.312, -0.250), Vector3(0.032, 0.027, 0.028), 14
 	)
 	var smile: Array[Vector3] = []
 	for step: int in range(9):
@@ -115,19 +115,24 @@ static func _build_face() -> MeshInstance3D:
 static func _build_hood() -> MeshInstance3D:
 	var builder: ModelBuilder = ModelBuilder.new()
 	var cloth: Material = ModelMaterials.fabric(&"teal", ModelMaterials.WEAVE_WOOL)
-	builder.ball(cloth, HOOD_CENTER, HOOD_RADII_M)
-	builder.ball(cloth, Vector3(0.0, 1.425, -0.130), Vector3(0.168, 0.078, 0.130))
-	# 顔のまわりの縁取り。フードの面に沿った輪
-	var rim: Array[Vector3] = []
-	for step: int in range(33):
-		var angle: float = TAU * float(step) / 32.0
-		var x: float = 0.165 * cos(angle)
-		var y: float = 1.335 + 0.155 * sin(angle)
-		var inside: float = (
-			1.0 - pow(x / HOOD_RADII_M.x, 2.0) - pow((y - HOOD_CENTER.y) / HOOD_RADII_M.y, 2.0)
-		)
-		rim.append(Vector3(x, y, -HOOD_RADII_M.z * sqrt(maxf(inside, 0.0)) - 0.004))
-	builder.tube(ModelMaterials.fabric(&"mustard", ModelMaterials.WEAVE_KNIT), rim, 0.017)
+	builder.ball(cloth, HOOD_CENTER, HOOD_RADII_M, 24)
+	builder.ball(cloth, Vector3(0.0, 1.425, -0.130), Vector3(0.168, 0.078, 0.130), 20)
+	# 顔のまわりの縁取り。フードの面に沿って、顎の下から左右へ折り返しの中まで上げる
+	var trim: Material = ModelMaterials.fabric(&"mustard", ModelMaterials.WEAVE_KNIT)
+	for side: float in [-1.0, 1.0]:
+		var rim: Array[Vector3] = []
+		for step: int in range(21):
+			var angle: float = deg_to_rad(lerpf(-90.0, 35.0, float(step) / 20.0))
+			var x: float = side * 0.165 * cos(angle)
+			var y: float = 1.335 + 0.155 * sin(angle)
+			var inside: float = (
+				1.0 - pow(x / HOOD_RADII_M.x, 2.0) - pow((y - HOOD_CENTER.y) / HOOD_RADII_M.y, 2.0)
+			)
+			rim.append(Vector3(x, y, -HOOD_RADII_M.z * sqrt(maxf(inside, 0.0)) - 0.004))
+		builder.tube(trim, rim, 0.017)
+		if side > 0.0:
+			# 左右の縁取りが合わさる所を丸い留め具で隠す
+			builder.ball(trim, rim[0], Vector3.ONE * 0.021, 12)
 	return builder.build("Hood")
 
 
