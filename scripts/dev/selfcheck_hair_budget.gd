@@ -57,12 +57,13 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_add_and_remove_buried()
 	suite._check_populate_over_budget_and_unlimited()
 	# 同じ残り 12 万本でも、保存版と開始時の本数で再開できるかが変わる。
-	suite._check_mansion_save(1, 120000, false, 99999)
-	suite._check_mansion_save(1, 9999999, false, 99999)
-	suite._check_mansion_save(2, 9999999, false, 99999)
+	suite._check_mansion_save(1, 120000, false, 9999999)
+	suite._check_mansion_save(1, 9999999, false, 9999999)
+	suite._check_mansion_save(2, 9999999, false, 9999999)
 	suite._check_mansion_save(3, 9999999, true, 120000)
 	suite._check_mansion_save(1, 120001, true, 120000)
 	suite._check_mansion_save(2, 120000, true, 120000)
+	suite._check_previous_default_save_continues()
 	suite._check_vacuum_pack_in_old_save()
 	suite._check_budget_boundary()
 	suite._check_every_surface_with_hairs_is_drawn()
@@ -655,6 +656,25 @@ func _check_mansion_save(version: int, initial: int, resumes: bool, expected: in
 		"版 %d・開始時 %d 本・残り 12 万本で起動後の再開可否 %s と残り %d 本" % [
 			version, initial, resumes, expected,
 		],
+	)
+	state.free()
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+
+
+## 前の既定の 99,999 本で始めた今の版の保存データを読み込むと、屋敷を作り直さず 99,999 本のまま続けられるか (issue #201)
+func _check_previous_default_save_continues() -> void:
+	var previous: Node = _make_budget_state(99999)
+	var saved: Dictionary = previous.save_data.to_dict()
+	previous.free()
+	var state: Node = _load_written_save(saved)
+	if state == null:
+		return
+	_check(
+		int(saved["schema_version"]) == 4 and state.loaded_from_save
+		and state.save_data.tuning.hair_count == 99999
+		and state.get_total_remaining_hairs() == 99999 and state.get_money() == 100000,
+		"版 4 の 99,999 本の屋敷を、開始時の本数・残り・所持金を変えずに続けられる (実際: 残り %d 本)"
+		% state.get_total_remaining_hairs(),
 	)
 	state.free()
 	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
