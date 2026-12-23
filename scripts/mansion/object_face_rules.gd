@@ -12,7 +12,7 @@ const UPWARD_FACE_MAX_TILT_RAD: float = 0.5236
 ## 背面だけが当たる
 const FACE_WALL_GAP_M: float = 0.25
 ## ニット椅子の座面のクッションの横の面の、後ろの端の X (物の幅に対する比率)。クッションの横は後ろの
-## 0.37 から前の 0.49 へ広がる 。MansionWorld の座面の衝突体の幅もこの内側に収め、
+## 0.37 から前の 0.49 へ広がる。MansionWorld の座面の衝突体の幅もこの内側に収め、
 ## 横の面の毛を衝突体が遮らないようにする
 const KNIT_CHAIR_SIDE_BACK_X_RATIO: float = 0.37
 ## ソファの座面の前の面の Z (物の奥行に対する比率)。MansionWorld の座面の

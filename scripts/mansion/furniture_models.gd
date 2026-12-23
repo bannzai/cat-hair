@@ -112,6 +112,10 @@ static func _build_sofa(builder: ModelBuilder, size: Vector3) -> void:
 		0.04,
 		Basis(Vector3.RIGHT, -0.07)
 	)
+	# 左右の座面の継ぎ目の奥を塞ぐ布。継ぎ目の上に載る毛が宙に浮かない
+	_ratio_box(
+		builder, cloth, size, Vector3(-0.02, 0.30, -0.34), Vector3(0.025, 0.455, 0.46), 0.005
+	)
 	for side: float in [-1.0, 1.0]:
 		_ratio_box(
 			builder,
