@@ -124,10 +124,10 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 	wide.room_size_m = MansionTuning.MAX_ROOM_SIZE_M
 	wide.room_count = MansionTuning.MAX_ROOM_COUNT
 	game_state.apply_tuning_and_rebuild(wide, false)
-	_verify_horizon(main, game_state.current_layout, "Post*")
+	_verify_horizon(main, game_state.current_layout)
 	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
 	bot.step()
-	_verify_horizon(main, game_state.current_layout, "Tower")
+	_verify_horizon(main, game_state.current_layout)
 	_check(not bot.all_milestones_reached(), "街に着いただけでは終わらない")
 	SelfcheckNextBuildingScript.make_everyone_happy(game_state)
 	bot.step()
@@ -146,11 +146,10 @@ func _verify_bot_advances(main: Node3D, game_state: Node) -> void:
 		await _checker._press_physical_key(KEY_ESCAPE)
 
 
-## 最大の区画でも灯台の土台とビルが遊べる範囲に入らないか
-func _verify_horizon(main: Node3D, layout: MansionLayout, pattern: String) -> void:
+## 最大の区画でも遠景 (灯台・島・店・ビルなど) が遊べる範囲に入らないか
+func _verify_horizon(main: Node3D, layout: MansionLayout) -> void:
 	var first: Node = main.mansion_world.get_node("RoomsRoot/" + str(layout.rooms[0].room_id))
-	# 灯台は区画の直下、柵の支柱はその下の柵にある。
-	var parts: Array[Node] = first.find_children(pattern, "MeshInstance3D", pattern == "Tower", false)
+	var parts: Array[Node] = first.find_children("Far*", "MeshInstance3D", false, false)
 	_check(not parts.is_empty(), "%s に遠景がある" % layout.building_id)
 	for part: MeshInstance3D in parts:
 		var bounds: AABB = part.global_transform * part.get_aabb()

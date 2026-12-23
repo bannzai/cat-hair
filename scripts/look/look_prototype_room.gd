@@ -2,11 +2,13 @@ class_name LookPrototypeRoom
 extends Node3D
 ## 見た目の方向 (issue #19 の試作を、issue #15 で屋敷の全部の部屋に広げた) を、屋敷に重ねるノード。
 ## 模型調の材質・窓から差す光と影を全部の部屋に付け、光・影・色の環境は屋敷のどこかの部屋の中にいる間だけ切り替える。
-## 屋敷の部屋には、部屋ごとの壁の色・窓の外の景色・飾り (MansionDecor) も付ける。絵柄の決まりは documents/ART_STYLE.md。
+## 屋敷とホテルの部屋には、部屋ごとの壁の色・窓の外の景色・飾り (MansionDecor) も付ける。絵柄の決まりは documents/ART_STYLE.md。
 ## 毛と画面の手は MansionWorld と手で毛を取る操作 (#9) が描く物をそのまま使い、ここでは描かない。
 ## MansionWorld の子は作り直しのたびに解放されるため、自分の物は自分の子に置き、
 ## MansionWorld のノードには材質と影の設定だけを上書きする。家具 (FurnitureModels) の材質は家具の物を使う。
 
+## 屋外の建物の空
+const Scenery := preload("res://scripts/building/scenery.gd")
 ## 屋敷の 3D ノード (壁の厚みの単一の正)
 const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
 
@@ -55,7 +57,7 @@ const PROTOTYPE_AMBIENT_ENERGY: float = 0.45
 const PROTOTYPE_EXPOSURE: float = 1.15
 ## 試作の部屋の家具の陰の濃さ (SSAO の強さ)。家具の足元と壁の隅に陰が付く値
 const PROTOTYPE_SSAO_INTENSITY: float = 1.6
-## 生成するテクスチャ (木目・壁紙・ノイズ) の 1 辺の画素数。木目と壁紙はノイズの画像を同じ画素の位置で読むため
+## 生成するテクスチャ (木目・ノイズ) の 1 辺の画素数。木目はノイズの画像を同じ画素の位置で読むため
 ## 全部同じ大きさにする。128 は床の 1 枚の板 (32 画素) が 1280x720 で潰れない最小の解像度
 const GENERATED_TEXTURE_SIZE: int = 128
 ## 1 枚の板の幅 (画素)。テクスチャ 1 枚に 4 枚の板を並べる
@@ -64,8 +66,6 @@ const WOOD_PLANK_PX: int = 32
 const FLOOR_TEXTURE_REPEAT_M: float = 0.8
 ## 布・ニット・カーペットのテクスチャが 1 回繰り返す長さ (m)。毛足の凹凸が 1 cm 前後に見える長さ
 const FABRIC_TEXTURE_REPEAT_M: float = 0.25
-## 壁紙のテクスチャが 1 回繰り返す長さ (m)。縦の縞が 8 cm 間隔に見える長さ
-const WALLPAPER_TEXTURE_REPEAT_M: float = 0.5
 ## 生成するテクスチャの画素の形式。RGB8 は Vulkan (CI の lavapipe) が受け付けず、読み込みのたびに RGBA8 へ変換して
 ## WARNING を出す (PR #30 の CI の --verbose の実行で観測) ため、最初から RGBA8 で作る
 const TEXTURE_IMAGE_FORMAT: Image.Format = Image.FORMAT_RGBA8
@@ -123,7 +123,7 @@ var _content_root: Node3D = null
 var _robots_root: Node3D = null
 ## 材質の種類 (NODE_MATERIAL_KINDS の値) から試作の材質への対応 (テクスチャの生成は 1 回だけにする)
 var _materials: Dictionary = {}
-## 部屋の並び順の、窓の外の景色の絵 (_ensure_materials で 1 回だけ作る)
+## WindowViews.SCENES の並び順の、窓の外の景色の絵 (_ensure_materials で 1 回だけ作る)
 var _outdoor_textures: Array[ImageTexture] = []
 
 
@@ -168,10 +168,8 @@ func apply(layout: MansionLayout, world: MansionWorld) -> void:
 	_override_room_materials(layout, world)
 	_prototype_environment = build_prototype_environment(_base_environment)
 	if layout.building_id in [&"cat_island", &"city"]:
-		_prototype_environment.background_mode = Environment.BG_COLOR
-		_prototype_environment.background_color = (
-			Color("93d2ef") if layout.building_id == &"cat_island" else Color("eaa486")
-		)
+		_prototype_environment.background_mode = Environment.BG_SKY
+		_prototype_environment.sky = Scenery.sky(layout.building_id)
 		_refresh_active()
 		return
 	for room_index: int in range(layout.rooms.size()):
@@ -179,8 +177,7 @@ func apply(layout: MansionLayout, world: MansionWorld) -> void:
 		room_content.name = String(layout.rooms[room_index].room_id)
 		_content_root.add_child(room_content)
 		_add_window_and_daylight(layout.rooms[room_index], room_index, room_content)
-		if layout.building_id == BuildingProgress.BUILDING_MANSION:
-			_dress_mansion_room(layout.rooms[room_index], room_index, room_content, world)
+		_dress_room(layout.rooms[room_index], room_index, room_content, world)
 		_enable_room_light_shadow(world, room_index)
 	_refresh_active()
 
@@ -358,23 +355,27 @@ func _override_meshes_under(node: Node) -> void:
 			var mesh_node_name: String = String(
 				child.get_parent().name if child.get_parent() is StaticBody3D else child.name
 			)
-			if NODE_MATERIAL_KINDS.has(mesh_node_name):
-				(child as MeshInstance3D).material_override = _materials[
-					NODE_MATERIAL_KINDS[mesh_node_name]
-				]
+			# 壁 (&"wall") の材質は部屋ごとに違うため、_dress_room が付ける
+			var material: Material = _materials.get(NODE_MATERIAL_KINDS.get(mesh_node_name))
+			if material != null:
+				(child as MeshInstance3D).material_override = material
 		_override_meshes_under(child)
 
 
-## 屋敷の room_index 番目の部屋に、部屋ごとの壁の色と飾りを付け、MansionWorld の仮の天井の灯りの箱を隠す
-func _dress_mansion_room(
+## 屋敷とホテルの room_index 番目の部屋に、部屋ごとの壁の色と飾りを付け、MansionWorld の仮の天井の灯りの箱を隠す
+func _dress_room(
 	room: MansionLayout.RoomDef, room_index: int, room_content: Node3D, world: MansionWorld
 ) -> void:
-	MansionDecor.add(room, room_index, window_wall_side(room), room_content)
+	MansionDecor.add(
+		room, room_index, window_wall_side(room), room_content, _layout.building_id
+	)
 	if world == null:
 		return
 	var room_node: Node = world.get_node("RoomsRoot/%s" % String(room.room_id))
 	(room_node.get_node("CeilingLamp") as Node3D).visible = false
-	var wall_color: Color = ModelMaterials.PALETTE[MansionDecor.theme(room_index)["wall"]]
+	var wall_color: Color = ModelMaterials.PALETTE[
+		MansionDecor.theme(room_index, _layout.building_id)["wall"]
+	]
 	var paint: Material = ModelMaterials.paint(wall_color, 0.92)
 	for wall: Node in room_node.get_children():
 		for panel: Node in wall.get_children():
@@ -427,7 +428,7 @@ func _add_window_and_daylight(
 	room_content.add_child(daylight)
 
 
-## 窓ガラス (外の光で光る面) と丸い木の窓枠をローカルの XY 面に組み立てる。屋敷の窓にはカーテンと窓台の花も付ける
+## 窓ガラス (外の光で光る面) と丸い木の窓枠をローカルの XY 面に組み立てる。カーテンと窓台の花も付ける
 func _build_window(window_root: Node3D, room_index: int) -> void:
 	# ガラスは外の景色 (空・木立・芝生) の絵だけを光らせ、部屋の灯りを照り返さない (albedo を黒にする)
 	var glass: StandardMaterial3D = make_material(Color.BLACK, 1.0)
@@ -436,7 +437,9 @@ func _build_window(window_root: Node3D, room_index: int) -> void:
 	# (Godot 4.7.2 の scene/resources/material.cpp: ADD は (emission + 絵)・MULTIPLY は (emission * 絵))
 	glass.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	glass.emission = Color.WHITE
-	glass.emission_texture = _outdoor_textures[room_index % _outdoor_textures.size()]
+	glass.emission_texture = _outdoor_textures[
+		MansionDecor.theme(room_index, _layout.building_id)["view"]
+	]
 	glass.emission_energy_multiplier = WINDOW_VIEW_ENERGY
 	# ガラスは壁の内側の面 (z = 0) から部屋の内側 (-z) へ、壁の面と重なってちらつかない最小の差の 5 mm 出して置く。
 	# ガラスは絵を 1 枚そのまま貼るため、面ごとに絵を分ける箱でなく板 (QuadMesh) にする。QuadMesh は +Z を向くため、
@@ -451,8 +454,7 @@ func _build_window(window_root: Node3D, room_index: int) -> void:
 	glass_instance.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	window_root.add_child(glass_instance)
 	var trim: MeshInstance3D = MansionDecor.build_window_trim(
-		WINDOW_SIZE_M, MansionDecor.theme(room_index)["curtain"],
-		_layout.building_id == BuildingProgress.BUILDING_MANSION,
+		WINDOW_SIZE_M, MansionDecor.theme(room_index, _layout.building_id)["curtain"],
 	)
 	trim.rotation.y = PI
 	window_root.add_child(trim)
@@ -665,10 +667,6 @@ func _ensure_materials() -> void:
 		Color(0.74, 0.43, 0.23), 0.55, wood_height, wood_height, 1.0, FLOOR_TEXTURE_REPEAT_M
 	)
 	_materials[&"dark_wood"] = ModelMaterials.wood(&"walnut")
-	# 壁: ホテルの、くすんだ緑灰の壁紙 (縦の細い縞)。屋敷の壁は部屋ごとの色を _dress_mansion_room が付ける
-	_materials[&"wall"] = _make_textured_material(
-		Color(0.52, 0.56, 0.50), 0.9, _make_wallpaper_image(), null, 0.0, WALLPAPER_TEXTURE_REPEAT_M
-	)
 	_materials[&"ceiling"] = ModelMaterials.paint(Color(0.95, 0.89, 0.78), 0.95)
 	_materials[&"carpet"] = ModelMaterials.fabric(&"berry", ModelMaterials.WEAVE_CARPET)
 	_materials[&"knit"] = ModelMaterials.fabric(&"mustard", ModelMaterials.WEAVE_KNIT)
@@ -714,25 +712,6 @@ static func _make_wood_height_image() -> Image:
 			# 継ぎ目の溝は板の明るさの 35%。1280x720 で 1 画素の線として見える暗さ
 			if y % WOOD_PLANK_PX == 0 or x == joint_x:
 				shade *= 0.35
-			image.set_pixel(x, y, Color(shade, shade, shade))
-	return image
-
-
-## 縦の細い縞の壁紙の明るさの画像
-static func _make_wallpaper_image() -> Image:
-	# 壁紙の紙の細かいむら。0.2 は数画素で変わる周波数。種は任意
-	var noise: Image = _make_noise_image(0.2, 5)
-	var image: Image = Image.create(
-		GENERATED_TEXTURE_SIZE, GENERATED_TEXTURE_SIZE, false, TEXTURE_IMAGE_FORMAT
-	)
-	for y: int in range(GENERATED_TEXTURE_SIZE):
-		for x: int in range(GENERATED_TEXTURE_SIZE):
-			# 1 枚に 6 本の縞 (0.5 m で繰り返すため 8 cm 間隔)。縞の明暗差は 8% に抑えて目立たせすぎない
-			# 紙のむらは明るさの 6% に抑え、縞より目立たせない
-			var shade: float = (
-				(1.0 if fposmod(float(x) / float(GENERATED_TEXTURE_SIZE) * 6.0, 1.0) >= 0.5 else 0.92)
-				* (0.94 + 0.06 * noise.get_pixel(x, y).r)
-			)
 			image.set_pixel(x, y, Color(shade, shade, shade))
 	return image
 

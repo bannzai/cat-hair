@@ -1,10 +1,10 @@
 class_name WindowViews
 extends RefCounted
-## 屋敷の窓の外に見える、模型調の丸い景色の絵 (空・雲・丘・木・家) を描く共通のコード。決まりは documents/ART_STYLE.md。
+## 屋敷とホテルの窓の外に見える、模型調の丸い景色の絵 (空・雲・丘・木・家) を描く共通のコード。決まりは documents/ART_STYLE.md。
 
 ## 絵の 1 辺の画素数。1.5 m の窓に寄って見ても木の輪郭の段が見えない最小の解像度
 const VIEW_SIZE: int = 256
-## 景色ごとの色。部屋の並び順に使う。sky は空の上、horizon は地平の空、far は奥の丘、near は手前の丘、crown は木の葉、
+## 景色ごとの色。どの部屋の窓に使うかは部屋の配色 ("view") が決める。sky は空の上、horizon は地平の空、far は奥の丘、near は手前の丘、crown は木の葉、
 ## accent は手前の花と家の屋根
 const SCENES: Array[Dictionary] = [
 	# 玄関: 前庭。緑の丸い木と赤い花
@@ -46,6 +46,26 @@ const SCENES: Array[Dictionary] = [
 		"crown": Color("4c8c50"),
 		"accent": Color("e88aa8"),
 		"houses": true
+	},
+	# ホテルの表側: 朝焼けの町並み
+	{
+		"sky": Color("e59aa6"),
+		"horizon": Color("fde3c4"),
+		"far": Color("b79ac4"),
+		"near": Color("7f9f8a"),
+		"crown": Color("4f7f72"),
+		"accent": Color("d0587c"),
+		"houses": true
+	},
+	# ホテルの裏側: 湾と島
+	{
+		"sky": Color("5fa8dc"),
+		"horizon": Color("fdeccb"),
+		"far": Color("3f8fae"),
+		"near": Color("8fae6a"),
+		"crown": Color("3f8f78"),
+		"accent": Color("e8784c"),
+		"houses": false
 	},
 ]
 

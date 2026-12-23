@@ -1,32 +1,26 @@
 extends RefCounted
-## 建物に置く物の自作モデル。寸法は m、原点は底面中央、手前は +Z。
+## 建物に置く物の自作モデル。寸法は m、原点は底面中央、手前は +Z。形と色の決まりは documents/ART_STYLE.md。
 ## 物の種類は保存済みの面と衝突体を選ぶ。見た目は建物ごとに作り、同じ形の部屋で共有する。
+## 毛の付く面は MansionBuilder.object_local_faces の位置にそろえる (ずれは selfcheck が検査する)。
 
-const GOLD := Color("cf9d54")
-const INK := Color("21313c")
-const STEEL := Color("91a4ac")
-const CLOTH := Color("fff6de")
-const TEAL := Color("13555a")
-const WOOD := Color("975938")
-const ORANGE := Color("e95821")
-const BLUE := Color("176796")
-const RED := Color("af3026")
-
-var _tool: SurfaceTool = SweptMesh.begin()
+var _builder: ModelBuilder = ModelBuilder.new()
 
 
 ## 建物を組み直す間だけ、同じ種類・同じ設置高さのメッシュを再利用する。
-func model(building: StringName, obj: MansionLayout.ObjectDef,
-		models: Dictionary) -> MeshInstance3D:
+func model(
+	building: StringName, obj: MansionLayout.ObjectDef, models: Dictionary
+) -> MeshInstance3D:
 	var key: String = String(obj.object_kind) + ("_high" if obj.wall_mounted else "")
-	if not models.has(key):
+	var instance: MeshInstance3D
+	if models.has(key):
+		instance = MeshInstance3D.new()
+		instance.mesh = models[key]
+		instance.name = instance.mesh.resource_name
+	else:
 		var title: String = _build(building, obj)
-		var mesh: ArrayMesh = SweptMesh.finish(_tool, 0.64)
-		mesh.resource_name = title
-		models[key] = mesh
-	var instance := MeshInstance3D.new()
-	instance.mesh = models[key]
-	instance.name = instance.mesh.resource_name
+		instance = _builder.build(title)
+		instance.mesh.resource_name = title
+		models[key] = instance.mesh
 	var size: Vector3 = MansionBuilder.preset_for_kind(obj.object_kind)["size"]
 	instance.scale = obj.size / size
 	return instance
@@ -50,152 +44,360 @@ func _build(building: StringName, obj: MansionLayout.ObjectDef) -> String:
 			_uniform(hotel, pier, obj.position.y)
 			return "Suitcase" if hotel else ("LifeVest" if pier else "SafetyVest")
 		MansionLayout.OBJECT_KNIT_CHAIR:
-			_folding_seat(hotel, pier)
+			_chair(hotel, pier)
 			return "DressingSeat" if hotel else ("AnglerSeat" if pier else "CafeSeat")
 		_:
 			_stand(hotel, pier)
 			return "LuggageRack" if hotel else ("DryingRack" if pier else "RoadBarrier")
 
 
-## 床と一緒に歩ける面。網の下には濡れた網を巻き取るための帆布を敷く。
+## 床と一緒に歩ける面。肉球の印のタイル、浮きの付いた漁網、縁取りのある排水口の格子
 func _ground(hotel: bool, pier: bool) -> void:
-	_block(0, 0.013, 0, 2.4, 0.026, 1.8, TEAL if hotel else (Color("456864") if pier else INK))
+	var cream: Material = BuildingMotifs.paint(&"cream")
 	if hotel:
+		_builder.box(
+			BuildingMotifs.paint(&"teal"), Vector3(0, 0.013, 0), Vector3(2.4, 0.026, 1.8), 0.012
+		)
 		for i: int in range(8):
 			for j: int in range(6):
-				_block((i - 3.5) * 0.30, 0.027, (j - 2.5) * 0.30, 0.296, 0.006, 0.296,
-					Color("b7aa8e") if (i + j) % 2 else Color("e8dcc1"))
+				_builder.box(
+					cream if (i + j) % 2 else BuildingMotifs.paint(&"blush_wall"),
+					Vector3((i - 3.5) * 0.295, 0.02, (j - 2.5) * 0.295),
+					Vector3(0.28, 0.02, 0.28),
+					0.008,
+					Basis.IDENTITY,
+					1
+				)
+		BuildingMotifs.paw(
+			_builder, BuildingMotifs.paint(&"teal"), Vector3(0, 0.026, 0.12), 0.26, 0.006
+		)
 	elif pier:
-		for i: int in range(-12, 13):
-			_block(i * 0.096, 0.028, 0, 0.009, 0.006, 1.78, CLOTH)
+		_builder.box(
+			ModelMaterials.fabric(&"teal", ModelMaterials.WEAVE_WOOL),
+			Vector3(0, 0.013, 0),
+			Vector3(2.4, 0.026, 1.8),
+			0.012
+		)
+		var rope: Material = BuildingMotifs.paint(&"cream", 0.95)
 		for i: int in range(-9, 10):
-			_block(0, 0.03, i * 0.096, 2.34, 0.006, 0.009, CLOTH)
+			_builder.box(
+				rope,
+				Vector3(i * 0.126, 0.026, 0),
+				Vector3(0.014, 0.009, 1.76),
+				0.004,
+				Basis.IDENTITY,
+				1
+			)
+		for i: int in range(-6, 7):
+			_builder.box(
+				rope,
+				Vector3(0, 0.027, i * 0.126),
+				Vector3(2.34, 0.009, 0.014),
+				0.004,
+				Basis.IDENTITY,
+				1
+			)
 		for side: int in [-1, 1]:
-			_rod(Vector3(-1.18, 0.03, side * 0.87), Vector3(1.18, 0.03, side * 0.87), 0.018, WOOD)
+			_rod(rope, Vector3(-1.17, 0.03, side * 0.87), Vector3(1.17, 0.03, side * 0.87), 0.018)
 			for i: int in range(-4, 5):
-				var p := Vector3(i * 0.26, 0.04, side * 0.87)
-				_rod(p - Vector3.RIGHT * 0.055, p + Vector3.RIGHT * 0.055, 0.043,
-					ORANGE if i % 2 else CLOTH)
+				_builder.ball(
+					BuildingMotifs.paint(&"coral") if i % 2 else cream,
+					Vector3(i * 0.26, 0.04, side * 0.87),
+					Vector3(0.062, 0.045, 0.045)
+				)
 	else:
-		for i: int in range(-12, 13):
-			_block(i * 0.094, 0.027, 0, 0.051, 0.006, 1.78, Color("575f66"))
-		for i: int in range(-2, 3):
-			_block(0, 0.028, i * 0.43, 2.4, 0.006, 0.046, STEEL)
+		_builder.box(
+			BuildingMotifs.paint(&"ink"), Vector3(0, 0.008, 0), Vector3(2.3, 0.016, 1.7), 0.007
+		)
+		for side: int in [-1, 1]:
+			_builder.box(
+				BuildingMotifs.paint(&"mustard"),
+				Vector3(0, 0.015, side * 0.86),
+				Vector3(2.4, 0.03, 0.08),
+				0.012
+			)
+			_builder.box(
+				BuildingMotifs.paint(&"mustard"),
+				Vector3(side * 1.16, 0.015, 0),
+				Vector3(0.08, 0.03, 1.8),
+				0.012
+			)
+		for i: int in range(-9, 10):
+			_builder.box(
+				BuildingMotifs.paint(&"slate"),
+				Vector3(i * 0.118, 0.019, 0),
+				Vector3(0.084, 0.022, 1.66),
+				0.01,
+				Basis.IDENTITY,
+				2
+			)
+		for i: int in range(-1, 2):
+			_builder.box(
+				BuildingMotifs.paint(&"slate"),
+				Vector3(0, 0.018, i * 0.5),
+				Vector3(2.26, 0.022, 0.07),
+				0.01,
+				Basis.IDENTITY,
+				2
+			)
 
 
-## 寝台は枕と足元の帯、桟橋は板張りと係船索、バス停は標識と路線板で見分ける。
+## 寝台は猫の耳の付いた頭板と枕と毛布、桟橋は板張りとロープを巻いた杭、バス停は標識と路線板で見分ける。
 func _seat(hotel: bool, pier: bool) -> void:
-	var frame: Color = WOOD if hotel else (Color("643e2b") if pier else INK)
-	var seat: Color = CLOTH if hotel else (Color("bb7740") if pier else BLUE)
+	var frame: Material = ModelMaterials.wood(&"walnut")
+	var seat: Material = ModelMaterials.wood(&"honey_wood")
+	if not hotel and not pier:
+		frame = BuildingMotifs.paint(&"navy")
+		seat = BuildingMotifs.paint(&"sky_blue", 0.6)
 	for s: int in [-1, 1]:
-		for z: float in [-0.24, 0.24]:
-			_block(s * 0.67, 0.16, z, 0.086, 0.32, 0.086, frame)
-		_block(s * 0.70, 0.303, 0.01, 0.14, 0.32, 0.51, frame, 0.022)
-		_block(s * 0.70, 0.455, 0.01, 0.16, 0.018, 0.52, GOLD if hotel else seat)
-	_block(0, 0.218, 0.055, 1.31, 0.118, 0.51, frame)
+		for z: float in [-0.2, 0.2]:
+			_builder.ball(frame, Vector3(s * 0.67, 0.08, z), Vector3(0.06, 0.08, 0.06))
+		_builder.box(frame, Vector3(s * 0.70, 0.294, 0.01), Vector3(0.14, 0.34, 0.51), 0.03)
+	_builder.box(frame, Vector3(0, 0.2, 0.05), Vector3(1.31, 0.12, 0.50), 0.025)
 	if hotel:
-		_block(0, 0.55, -0.25, 1.54, 0.5, 0.1, TEAL, 0.035)
-		_block(0, 0.311, 0.054, 1.26, 0.13, 0.514, CLOTH, 0.025)
-		# 枕を頭側の台に載せ、シーツの毛が付く範囲を空ける。
-		SweptMesh.sweep(_tool, [Vector3(-0.774, 0.462, 0), Vector3(-0.728, 0.475, 0),
-			Vector3(-0.662, 0.476, 0), Vector3(-0.589, 0.431, 0), Vector3(-0.55, 0.398, 0)],
-			[Vector2.ZERO, Vector2(0.20, 0.05), Vector2(0.248, 0.068),
-				Vector2(0.211, 0.046), Vector2.ZERO],
-			func(_p: Vector3) -> Color: return Color.WHITE, Vector3.BACK)
-		for i: int in range(-3, 4):
-			_block(i * 0.195, 0.55, -0.198, 0.009, 0.43, 0.005, GOLD)
-		_block(0.35, 0.377, 0.05, 0.26, 0.005, 0.523, TEAL)
-		_block(0.35, 0.294, 0.313, 0.26, 0.17, 0.006, TEAL)
-		_block(0.35, 0.236, 0.317, 0.26, 0.012, 0.004, GOLD)
+		var velvet: Material = ModelMaterials.fabric(&"berry", ModelMaterials.WEAVE_WOOL)
+		var linen: Material = ModelMaterials.fabric(&"cream", ModelMaterials.WEAVE_WOOL)
+		_builder.box(
+			velvet,
+			Vector3(0, 0.55, -0.25),
+			Vector3(1.54, 0.5, 0.104),
+			0.04,
+			Basis.IDENTITY,
+			ModelBuilder.CORNER_STEPS,
+			_lean_back.bind(0.07)
+		)
+		BuildingMotifs.ears(
+			_builder, velvet, Vector3(0, 0.77, -0.262), 0.95, Vector3(0.27, 0.2, 0.09)
+		)
+		_builder.box(linen, Vector3(0, 0.296, 0.054), Vector3(1.26, 0.16, 0.512), 0.035)
+		_builder.box(
+			ModelMaterials.fabric(&"teal", ModelMaterials.WEAVE_KNIT),
+			Vector3(0.2, 0.297, 0.054),
+			Vector3(0.84, 0.166, 0.52),
+			0.037
+		)
+		for s: int in [-1, 1]:
+			# 頭板に立て掛けた薄い枕。背もたれの面の毛が埋まらない厚みにする
+			_builder.box(linen, Vector3(s * 0.3, 0.5, -0.2), Vector3(0.46, 0.22, 0.024), 0.011)
+			_builder.ball(
+				ModelMaterials.brass(), Vector3(s * 0.70, 0.3, 0.262), Vector3(0.026, 0.026, 0.016)
+			)
 		return
+	# 座板と背板の隙間の奥の板。隙間に乗る毛も支える
+	_builder.box(frame, Vector3(0, 0.316, 0.06), Vector3(1.25, 0.1, 0.49), 0.02)
+	_builder.box(frame, Vector3(0, 0.59, -0.253), Vector3(1.46, 0.4, 0.084), 0.02)
 	for i: int in range(5):
-		_block(0, 0.326, -0.144 + i * 0.102, 1.27, 0.10, 0.099,
-			seat.lightened(0.035 * (i % 3)))
+		_builder.box(seat, Vector3(0, 0.316, -0.144 + i * 0.102), Vector3(1.27, 0.12, 0.096), 0.02)
 	for i: int in range(4):
-		_block(0, 0.405 + i * 0.101, -0.248, 1.53, 0.097, 0.10, seat)
-	for s: int in [-1, 1]:
-		_block(s * 0.695, 0.49, -0.256, 0.08, 0.62, 0.1, frame)
-		for y: float in [0.405, 0.708]:
-			_rod(Vector3(s * 0.69, y, -0.205), Vector3(s * 0.69, y, -0.19), 0.014, STEEL)
+		_builder.box(seat, Vector3(0, 0.43 + i * 0.108, -0.248), Vector3(1.5, 0.1, 0.1), 0.025)
 	if pier:
 		for s: int in [-1, 1]:
-			_rod(Vector3(s * 0.70, 0, -0.25), Vector3(s * 0.70, 0.94, -0.25), 0.083, frame)
+			_rod(frame, Vector3(s * 0.70, 0, -0.25), Vector3(s * 0.70, 0.94, -0.25), 0.08)
+			_builder.ball(
+				BuildingMotifs.paint(&"cream"),
+				Vector3(s * 0.70, 0.96, -0.25),
+				Vector3(0.094, 0.05, 0.094)
+			)
 			for i: int in range(3):
-				_ring(Vector3(s * 0.70, 0.82 + 0.03 * i, -0.25), 0.084, 0.016, CLOTH)
+				BuildingMotifs.ring(
+					_builder,
+					(
+						BuildingMotifs.paint(&"coral")
+						if i == 1
+						else BuildingMotifs.paint(&"cream", 0.95)
+					),
+					Vector3(s * 0.70, 0.76 + 0.036 * i, -0.25),
+					0.086,
+					0.02
+				)
 	else:
+		for s: int in [-1, 1]:
+			_builder.box(frame, Vector3(s * 0.70, 0.5, -0.256), Vector3(0.09, 0.66, 0.1), 0.03)
 		_bus_sign()
 
 
-## バスの窓、前照灯とタイヤを白抜きの標識の中に描く。
+## 前と後ろのどちらからも読める、丸い標識の中のバスと路線板
 func _bus_sign() -> void:
-	_rod(Vector3(-0.69, 0, -0.26), Vector3(-0.69, 1.97, -0.26), 0.036, STEEL)
-	_block(-0.69, 1.83, -0.25, 0.45, 0.45, 0.074, BLUE, 0.036)
-	_block(-0.69, 1.83, -0.209, 0.28, 0.3, 0.014, CLOTH)
-	_block(-0.69, 1.866, -0.20, 0.238, 0.124, 0.009, INK)
-	for s: int in [-1, 1]:
-		var x: float = -0.69 + s * 0.086
-		_block(x, 1.665, -0.21, 0.046, 0.05, 0.016, INK)
-		_block(x, 1.742, -0.20, 0.04, 0.034, 0.012, BLUE)
-	_block(-0.69, 1.23, -0.25, 0.31, 0.48, 0.076, CLOTH)
-	for i: int in range(6):
-		_block(-0.69, 1.42 - i * 0.07, -0.21, 0.24, 0.023, 0.006, RED if i == 0 else BLUE)
+	var blue: Material = BuildingMotifs.paint(&"sky_blue", 0.6)
+	var cream: Material = BuildingMotifs.paint(&"cream")
+	_rod(
+		BuildingMotifs.paint(&"navy"), Vector3(-0.69, 0, -0.26), Vector3(-0.69, 2.02, -0.26), 0.036
+	)
+	_builder.box(cream, Vector3(-0.69, 1.23, -0.26), Vector3(0.34, 0.5, 0.09), 0.03)
+	for side: float in [1.0, -1.0]:
+		var turn: Basis = Basis(Vector3.UP, 0.0 if side > 0.0 else PI)
+		var frame: Transform3D = Transform3D(turn, Vector3(-0.69, 1.8, -0.26))
+		var out: Basis = turn * BuildingMotifs.FRONT
+		BuildingMotifs.disc(_builder, blue, frame.origin, 0.28, 0.05, out)
+		BuildingMotifs.disc(_builder, cream, frame * Vector3(0, 0, 0.044), 0.22, 0.014, out)
+		_builder.box(
+			BuildingMotifs.paint(&"coral"),
+			frame * Vector3(0, 0.01, 0.062),
+			Vector3(0.27, 0.17, 0.03),
+			0.014,
+			turn
+		)
+		for s: int in [-1, 1]:
+			_builder.box(
+				cream,
+				frame * Vector3(s * 0.063, 0.04, 0.074),
+				Vector3(0.1, 0.07, 0.016),
+				0.007,
+				turn,
+				2
+			)
+			BuildingMotifs.disc(
+				_builder,
+				BuildingMotifs.paint(&"navy"),
+				frame * Vector3(s * 0.075, -0.08, 0.06),
+				0.034,
+				0.024,
+				out
+			)
+		for i: int in range(5):
+			_builder.box(
+				BuildingMotifs.paint(&"coral") if i == 0 else blue,
+				frame * Vector3(0, -0.4 - i * 0.082, 0.044),
+				Vector3(0.24, 0.04, 0.012),
+				0.005,
+				turn,
+				2
+			)
+	BuildingMotifs.ears(
+		_builder, blue, Vector3(-0.69, 2.03, -0.26), 0.26, Vector3(0.15, 0.14, 0.07)
+	)
 
 
-## 脚の間から床を掃除できる高さに、布・魚箱の蓋・屋台のカウンターを置く。
+## 脚の間から床を掃除できる高さに、リネンの天板・魚箱の蓋・屋台のカウンターを置く。
 func _cart(hotel: bool, pier: bool) -> void:
-	var frame: Color = GOLD if hotel else (WOOD if pier else INK)
+	var frame: Material = ModelMaterials.brass() if hotel else ModelMaterials.wood(&"walnut", true)
 	for s: int in [-1, 1]:
 		for end: int in [-1, 1]:
-			var x: float = s * 0.46
-			var z: float = end * 0.28
-			_rod(Vector3(x, 0 if pier else 0.075, z), Vector3(x, 0.76, z), 0.031, frame)
-			if not pier:
-				_rod(Vector3(x, 0.075, z - 0.03), Vector3(x, 0.075, z + 0.03), 0.075, INK)
-				_rod(Vector3(x, 0.075, z - 0.034), Vector3(x, 0.075, z + 0.034), 0.037, STEEL)
-	_block(0, 0.76, 0, 1.13, 0.08, 0.71, CLOTH if hotel else frame)
+			var foot: Vector3 = Vector3(s * 0.46, 0.08, end * 0.28)
+			_rod(frame, foot, Vector3(foot.x, 0.74, foot.z), 0.034)
+			if pier:
+				_builder.ball(frame, Vector3(foot.x, 0.05, foot.z), Vector3(0.055, 0.05, 0.055))
+			else:
+				BuildingMotifs.disc(
+					_builder,
+					BuildingMotifs.paint(&"navy"),
+					foot - Vector3(0, 0, 0.032),
+					0.08,
+					0.064,
+					BuildingMotifs.FRONT
+				)
+				BuildingMotifs.disc(
+					_builder,
+					BuildingMotifs.paint(&"cream"),
+					foot + Vector3(0, 0, 0.026),
+					0.042,
+					0.016,
+					BuildingMotifs.FRONT
+				)
 	if hotel:
-		for s: int in [-1, 1]:
-			var x: float = s * 0.54
-			_tube([Vector3(x, 0.78, -0.29), Vector3(x, 0.91, -0.29),
-				Vector3(x, 0.94, -0.25), Vector3(x, 0.94, 0.25),
-				Vector3(x, 0.91, 0.29), Vector3(x, 0.78, 0.29)], 0.017, GOLD)
-		_block(0, 0.48, 0, 1.01, 0.043, 0.63, TEAL)
-		for i: int in range(4):
-			for s: int in [-1, 1]:
-				_block(s * 0.21, 0.525 + i * 0.055, 0, 0.405, 0.054, 0.56,
-					Color("e1ddc9") if i % 2 else CLOTH, 0.02)
-		for s: int in [-1, 1]:
-			_block(0, 0.742, s * 0.355, 1.13, 0.116, 0.006, CLOTH)
-			_block(0, 0.705, s * 0.359, 1.13, 0.013, 0.003, TEAL)
+		_linen()
 	elif pier:
-		for i: int in range(7):
-			_block(0, 0.798, (i - 3) * 0.1, 1.12, 0.006, 0.097, WOOD.lightened(i % 3 * 0.06))
-		for s: int in [-1, 1]:
-			for i: int in range(3):
-				_block(0, 0.545 + i * 0.07, s * 0.305, 1.03, 0.064, 0.045, WOOD)
-			_block(s * 0.512, 0.61, 0, 0.042, 0.202, 0.65, WOOD.lightened(0.14))
-			_block(s * 0.535, 0.655, 0, 0.006, 0.047, 0.19, INK)
-			for end: int in [-1, 1]:
-				_block(s * 0.41, 0.65, end * 0.327, 0.049, 0.29, 0.014, STEEL)
-			# 魚の焼き印。尾びれまで楕円断面を絞ってつなぐ。
-			var fish: Vector3 = Vector3(0, 0.615, s * 0.33)
-			SweptMesh.sweep(_tool, [fish - Vector3.RIGHT * 0.16, fish - Vector3.RIGHT * 0.07,
-				fish + Vector3.RIGHT * 0.045, fish + Vector3.RIGHT * 0.12,
-				fish + Vector3.RIGHT * 0.18], [Vector2.ZERO, Vector2(0.061, 0.01),
-				Vector2(0.048, 0.01), Vector2(0.012, 0.01), Vector2(0.057, 0.01)],
-				func(_p: Vector3) -> Color: return CLOTH, Vector3.UP)
+		_fish_crate()
 	else:
-		for s: int in [-1, 1]:
-			_rod(Vector3(s * 0.535, 0.77, -0.31), Vector3(s * 0.535, 1.97, -0.31), 0.023, INK)
-			_block(0, 0.61, s * 0.31, 0.96, 0.22, 0.031, RED)
-			_block(0, 0.525, s * 0.328, 0.96, 0.02, 0.009, GOLD)
-		for i: int in range(9):
-			var x: float = (i - 4) * 0.125
-			var stripe: Color = RED if i % 2 == 0 else CLOTH
-			_block(x, 1.97, 0, 0.125, 0.046, 0.71, stripe)
-			for s: int in [-1, 1]:
-				_block(x, 1.91, s * 0.343, 0.125, 0.13, 0.024, stripe)
-				_rod(Vector3(x, 1.85, s * 0.331), Vector3(x, 1.85, s * 0.355), 0.062, stripe)
+		_market_stall()
+
+
+## 折ったタオルを積んだ棚と、布を掛けた天板
+func _linen() -> void:
+	_builder.box(
+		ModelMaterials.fabric(&"teal", ModelMaterials.WEAVE_WOOL),
+		Vector3(0, 0.76, 0),
+		Vector3(1.13, 0.08, 0.71),
+		0.025
+	)
+	_builder.box(
+		ModelMaterials.wood(&"walnut"), Vector3(0, 0.44, 0), Vector3(1.04, 0.05, 0.66), 0.022
+	)
+	for s: int in [-1, 1]:
+		var x: float = s * 0.545
+		_builder.tube(
+			ModelMaterials.brass(),
+			[
+				Vector3(x, 0.77, -0.28),
+				Vector3(x, 0.89, -0.28),
+				Vector3(x, 0.94, -0.22),
+				Vector3(x, 0.94, 0.22),
+				Vector3(x, 0.89, 0.28),
+				Vector3(x, 0.77, 0.28)
+			],
+			0.02
+		)
+		for i: int in range(3):
+			_builder.box(
+				ModelMaterials.fabric(
+					&"cream" if (i + s) % 2 else &"rose", ModelMaterials.WEAVE_KNIT
+				),
+				Vector3(s * 0.23, 0.505 + i * 0.076, 0),
+				Vector3(0.42, 0.078, 0.54),
+				0.034
+			)
+
+
+## 横板を張った箱と板の蓋。箱の前と後ろに魚の印を付ける
+func _fish_crate() -> void:
+	var wood: Material = ModelMaterials.wood(&"honey_wood")
+	_builder.box(wood, Vector3(0, 0.76, 0), Vector3(1.115, 0.078, 0.69), 0.01)
+	for i: int in range(7):
+		_builder.box(wood, Vector3(0, 0.76, (i - 3) * 0.102), Vector3(1.13, 0.08, 0.098), 0.02)
+	for s: int in [-1, 1]:
+		for i: int in range(2):
+			_builder.box(
+				wood, Vector3(0, 0.52 + i * 0.12, s * 0.3), Vector3(1.03, 0.112, 0.05), 0.022
+			)
+		_builder.box(wood, Vector3(s * 0.5, 0.58, 0), Vector3(0.05, 0.23, 0.6), 0.022)
+		BuildingMotifs.fish(
+			_builder,
+			BuildingMotifs.paint(&"coral"),
+			Transform3D(Basis.IDENTITY, Vector3(0, 0.58, s * 0.33)),
+			0.44,
+			0.04
+		)
+
+
+## 縞の日よけの下に電球を並べ、前と後ろに肉球の看板を付けた屋台
+func _market_stall() -> void:
+	_builder.box(
+		ModelMaterials.wood(&"honey_wood"), Vector3(0, 0.76, 0), Vector3(1.13, 0.08, 0.71), 0.025
+	)
+	for s: int in [-1, 1]:
+		_rod(
+			ModelMaterials.wood(&"walnut", true),
+			Vector3(s * 0.52, 0.76, -0.3),
+			Vector3(s * 0.52, 1.95, -0.3),
+			0.03
+		)
+		_builder.box(
+			BuildingMotifs.paint(&"teal"),
+			Vector3(0, 0.58, s * 0.29),
+			Vector3(0.94, 0.25, 0.06),
+			0.026
+		)
+		var out: Basis = (
+			BuildingMotifs.FRONT if s > 0 else (Basis(Vector3.UP, PI) * BuildingMotifs.FRONT)
+		)
+		BuildingMotifs.paw(
+			_builder, BuildingMotifs.paint(&"cream"), Vector3(0, 0.55, s * 0.315), 0.062, 0.016, out
+		)
+	var slope: Basis = Basis(Vector3.RIGHT, 0.16)
+	for i: int in range(7):
+		var x: float = (i - 3) * 0.165
+		var stripe: Material = ModelMaterials.fabric(
+			&"cream" if i % 2 else &"coral", ModelMaterials.WEAVE_WOOL
+		)
+		_builder.box(stripe, Vector3(x, 1.97, 0.02), Vector3(0.167, 0.06, 0.76), 0.02, slope)
+		_builder.box(stripe, Vector3(x, 1.86, 0.385), Vector3(0.163, 0.14, 0.036), 0.017)
+		_builder.ball(stripe, Vector3(x, 1.795, 0.385), Vector3(0.081, 0.06, 0.018))
+		if i % 2:
+			_builder.ball(
+				ModelMaterials.glow(ModelMaterials.PALETTE[&"lamp_glow"], 1.3),
+				Vector3(x, 1.86, 0.1),
+				Vector3(0.034, 0.044, 0.034)
+			)
 
 
 ## 依頼の服。胴・袖と台を従来の面に合わせ、入口で持ち上がる分も支柱を床まで延ばす。
@@ -204,134 +406,271 @@ func _uniform(hotel: bool, pier: bool, lift: float) -> void:
 	var body: Vector3 = size * MansionBuilder.SUIT_JACKET_SIZE_RATIO
 	var y: float = size.y * MansionBuilder.SUIT_JACKET_CENTER_RATIO.y
 	var z: float = body.z * 0.5
-	var color: Color = INK if hotel else (ORANGE if pier else Color("e6b934"))
-	var frame: Color = GOLD if hotel else (WOOD if pier else INK)
-	_block(0, 0.02 - lift, 0, size.x, MansionBuilder.SUIT_RACK_BASE_HEIGHT_M,
-		size.z * MansionBuilder.SUIT_RACK_BASE_DEPTH_RATIO, frame)
-	_rod(Vector3(0, -lift, 0), Vector3(0, 1.49, 0), 0.032, frame)
-	_block(0, y, 0, body.x, body.y, body.z, color, 0.05)
-	_tube([Vector3(-0.34, 1.36, 0), Vector3(-0.16, 1.43, 0), Vector3(0, 1.47, 0),
-		Vector3(0.16, 1.43, 0), Vector3(0.34, 1.36, 0)], 0.022, frame)
+	var cloth: Material = ModelMaterials.fabric(
+		&"berry" if hotel else (&"coral" if pier else &"mustard"), ModelMaterials.WEAVE_WOOL
+	)
+	# 胴衣は下に着た服の袖を違う色にして、袖の無い胴衣と読めるようにする
+	var sleeve: Material = (
+		cloth
+		if hotel
+		else ModelMaterials.fabric(&"teal" if pier else &"sky_blue", ModelMaterials.WEAVE_KNIT)
+	)
+	var trim: Material = ModelMaterials.brass() if hotel else BuildingMotifs.paint(&"cream")
+	var frame: Material = ModelMaterials.brass() if hotel else ModelMaterials.wood(&"walnut", true)
+	_builder.box(
+		ModelMaterials.wood(&"walnut"),
+		Vector3(0, MansionBuilder.SUIT_RACK_BASE_HEIGHT_M * 0.5 - lift, 0),
+		Vector3(
+			size.x,
+			MansionBuilder.SUIT_RACK_BASE_HEIGHT_M,
+			size.z * MansionBuilder.SUIT_RACK_BASE_DEPTH_RATIO
+		),
+		0.015
+	)
+	_rod(frame, Vector3(0, -lift, 0), Vector3(0, 1.49, 0), 0.032)
+	_builder.ball(frame, Vector3(0, 1.53, 0), Vector3.ONE * 0.05)
+	_builder.box(cloth, Vector3(0, y, 0), body, 0.05)
+	_builder.tube(
+		frame,
+		[
+			Vector3(-0.32, 1.36, 0),
+			Vector3(-0.16, 1.43, 0),
+			Vector3(0, 1.46, 0),
+			Vector3(0.16, 1.43, 0),
+			Vector3(0.32, 1.36, 0)
+		],
+		0.026
+	)
 	for s: int in [-1, 1]:
-		_block(s * (body.x + MansionBuilder.SUIT_SLEEVE_WIDTH_M) * 0.5,
-			y + body.y * MansionBuilder.SUIT_SLEEVE_LIFT_RATIO, 0,
-			MansionBuilder.SUIT_SLEEVE_WIDTH_M, body.y * MansionBuilder.SUIT_SLEEVE_LENGTH_RATIO,
-			body.z * MansionBuilder.SUIT_SLEEVE_DEPTH_RATIO, color, 0.033)
-		_tube([Vector3(s * 0.11, 1.42, 0), Vector3(s * 0.105, 1.38, z),
-			Vector3(0, 1.205, z)], 0.022, CLOTH if hotel else INK)
-		_block(s * 0.316, 0.76, 0, 0.113, 0.046, 0.177, GOLD if hotel else CLOTH)
-		if not hotel:
-			_block(s * 0.152, 1.18, z, 0.066, 0.345, 0.009, CLOTH)
-	_block(0, y, z, 0.019, body.y * 0.89, 0.006, GOLD if hotel else INK)
+		_builder.box(
+			sleeve,
+			Vector3(
+				s * (body.x + MansionBuilder.SUIT_SLEEVE_WIDTH_M) * 0.5,
+				y + body.y * MansionBuilder.SUIT_SLEEVE_LIFT_RATIO,
+				0
+			),
+			Vector3(
+				MansionBuilder.SUIT_SLEEVE_WIDTH_M,
+				body.y * MansionBuilder.SUIT_SLEEVE_LENGTH_RATIO,
+				body.z * MansionBuilder.SUIT_SLEEVE_DEPTH_RATIO
+			),
+			0.04
+		)
+		_builder.tube(
+			trim,
+			[
+				Vector3(s * 0.11, 1.4, 0),
+				Vector3(s * 0.11, 1.35, z * 0.9),
+				Vector3(s * 0.01, 1.2, z)
+			],
+			0.022
+		)
 	if hotel:
-		for i: int in range(4):
-			_rod(Vector3(0.032, 0.81 + i * 0.108, z),
-				Vector3(0.032, 0.81 + i * 0.108, z + 0.01), 0.013, GOLD)
-		# 壁掛けの分だけ上がるのは服だけで、旅行かばんとロープは床の台に載せる。
-		_block(0, 0.306 - lift, 0, 0.72, 0.42, 0.258, Color("833e24"), 0.042)
-		for s: int in [-1, 1]:
-			_block(s * 0.224, 0.306 - lift, 0, 0.044, 0.427, 0.262, GOLD)
-			_rod(Vector3(s * 0.28, 0.075 - lift, -0.04),
-				Vector3(s * 0.28, 0.075 - lift, 0.04), 0.035, INK)
-		_tube([Vector3(-0.098, 0.51 - lift, 0), Vector3(-0.084, 0.585 - lift, 0),
-			Vector3(0.084, 0.585 - lift, 0), Vector3(0.098, 0.51 - lift, 0)], 0.018, INK)
+		_bellhop_details(z, lift)
 	else:
-		for h: float in [0.82, 0.96]:
-			_block(0, h, 0, 0.544, 0.05, body.z + 0.008, INK if pier else CLOTH)
-			_block(0, h, z + 0.006, 0.076, 0.064, 0.01, STEEL)
+		_vest_details(pier, body, lift)
+
+
+## 制服の 2 列の金ボタンと、支柱に掛けた旅行かばん。床の台の毛が埋まらないよう、台から浮かせる。壁掛けの分だけ上がるのは服だけにする
+func _bellhop_details(front_z: float, lift: float) -> void:
+	for s: int in [-1, 1]:
+		for i: int in range(4):
+			_builder.ball(
+				ModelMaterials.brass(),
+				Vector3(s * 0.085, 0.78 + i * 0.12, front_z),
+				Vector3(0.022, 0.022, 0.014)
+			)
+	var leather: Material = BuildingMotifs.paint(&"mustard", 0.65)
+	_builder.box(leather, Vector3(0, 0.31 - lift, 0), Vector3(0.62, 0.38, 0.25), 0.06)
+	for s: int in [-1, 1]:
+		_builder.box(
+			BuildingMotifs.paint(&"walnut", 0.65),
+			Vector3(s * 0.19, 0.31 - lift, 0),
+			Vector3(0.06, 0.392, 0.262),
+			0.055
+		)
+	_builder.tube(
+		BuildingMotifs.paint(&"walnut", 0.65),
+		[
+			Vector3(-0.1, 0.49 - lift, 0),
+			Vector3(-0.08, 0.565 - lift, 0),
+			Vector3(0.08, 0.565 - lift, 0),
+			Vector3(0.1, 0.49 - lift, 0)
+		],
+		0.022
+	)
+	BuildingMotifs.paw(
+		_builder,
+		BuildingMotifs.paint(&"cream"),
+		Vector3(0, 0.29 - lift, 0.122),
+		0.05,
+		0.01,
+		BuildingMotifs.FRONT
+	)
+
+
+## 胴衣の帯と留め具、支柱の棚に載せたロープの束か三角の工事の置き物。棚は床の台の毛が埋まらない高さに付ける
+func _vest_details(pier: bool, body: Vector3, lift: float) -> void:
+	for height: float in [0.82, 0.98]:
+		_builder.box(
+			BuildingMotifs.paint(&"navy") if pier else BuildingMotifs.paint(&"cream"),
+			Vector3(0, height, 0),
+			Vector3(body.x + 0.008, 0.055, body.z + 0.01),
+			0.026
+		)
+		_builder.box(
+			ModelMaterials.brass(),
+			Vector3(0, height, body.z * 0.5 + 0.004),
+			Vector3(0.09, 0.07, 0.016),
+			0.007
+		)
+	BuildingMotifs.disc(
+		_builder, ModelMaterials.wood(&"honey_wood"), Vector3(0, 0.115 - lift, 0), 0.15, 0.03
+	)
+	if pier:
+		for i: int in range(5):
+			BuildingMotifs.ring(
+				_builder,
+				BuildingMotifs.paint(&"cream", 0.95),
+				Vector3(0, 0.168 - lift + i * 0.045, 0),
+				0.105,
+				0.027
+			)
+		return
+	_builder.lathe(
+		BuildingMotifs.paint(&"coral"),
+		Vector3(0, 0.14 - lift, 0),
+		[
+			Vector2(0, 0.13),
+			Vector2(0.03, 0.13),
+			Vector2(0.05, 0.11),
+			Vector2(0.36, 0.05),
+			Vector2(0.38, 0.03)
+		]
+	)
+	_builder.lathe(
+		BuildingMotifs.paint(&"cream"),
+		Vector3(0, 0.14 - lift, 0),
+		[Vector2(0.15, 0.097), Vector2(0.24, 0.08)]
+	)
+
+
+## 前へ広がるふっくらした座布と、少し後ろへ傾いた背。脚は建物ごとに猫脚・交差する木・丸棒にする
+func _chair(hotel: bool, pier: bool) -> void:
+	var frame: Material = ModelMaterials.brass() if hotel else ModelMaterials.wood(&"walnut", true)
+	if not hotel and not pier:
+		frame = BuildingMotifs.paint(&"navy")
+	var fabric: Material = ModelMaterials.fabric(
+		&"rose" if hotel else (&"teal" if pier else &"coral"), ModelMaterials.WEAVE_KNIT
+	)
+	var trim: Material = BuildingMotifs.paint(&"cream")
+	# 横の面の後ろの端は MansionBuilder の面 (KNIT_CHAIR_SIDE_BACK_X_RATIO) に合わせて狭くする
+	_builder.box(
+		fabric,
+		Vector3(0, 0.393, 0.045),
+		Vector3(0.58, 0.186, 0.49),
+		0.045,
+		Basis.IDENTITY,
+		ModelBuilder.CORNER_STEPS,
+		func(point: Vector3) -> Vector3:
+			return Vector3(point.x * (1.0 + 0.7 * point.z), point.y, point.z)
+	)
+	_builder.box(fabric, Vector3(0, 0.36, 0.278), Vector3(0.5, 0.2, 0.038), 0.018)
+	_builder.box(trim, Vector3(0, 0.272, 0.279), Vector3(0.5, 0.024, 0.04), 0.011)
+	_builder.box(
+		fabric,
+		Vector3(0, 0.745, -0.2375),
+		Vector3(0.5, 0.49, 0.085),
+		0.04,
+		Basis.IDENTITY,
+		ModelBuilder.CORNER_STEPS,
+		_lean_back.bind(0.17)
+	)
+	if hotel:
+		BuildingMotifs.ears(
+			_builder, fabric, Vector3(0, 0.96, -0.255), 0.31, Vector3(0.15, 0.13, 0.07)
+		)
+	for s: int in [-1, 1]:
+		var x: float = s * 0.295
 		if pier:
-			for i: int in range(5):
-				_ring(Vector3(0, 0.063 - lift + i * 0.043, 0), 0.108, 0.023, CLOTH)
+			for end: int in [-1, 1]:
+				# 座布の横の面の毛に脚が重ならないよう、座布の高さで内側へ寄せる
+				_builder.tube(
+					frame,
+					[
+						Vector3(x, 0.03, end * 0.25),
+						Vector3(s * 0.25, 0.3, end * 0.066),
+						Vector3(s * 0.25, 0.46, -end * 0.045),
+						Vector3(x, 0.64, -end * 0.17)
+					],
+					0.028
+				)
 		else:
-			for i: int in range(7):
-				_block((i - 3) * 0.105, 0.375, 0, 0.105, 0.16, 0.055, RED if i % 2 else CLOTH)
+			for end: int in [-1, 1]:
+				_builder.tube(
+					frame,
+					[
+						Vector3(s * 0.27, 0.03, end * 0.23 - 0.01),
+						Vector3(s * 0.24, 0.17, end * 0.2),
+						Vector3(s * 0.22, 0.32, end * 0.18)
+					],
+					0.028
+				)
+			for end: float in [-0.12, 0.17]:
+				_rod(frame, Vector3(s * 0.27, 0.36, end), Vector3(x, 0.65, end), 0.024)
+		_rod(frame, Vector3(x, 0.65, -0.13), Vector3(s * 0.23, 0.72, -0.24), 0.026)
+		_builder.box(
+			frame if hotel else ModelMaterials.wood(&"honey_wood"),
+			Vector3(s * 0.3, 0.652, 0.04),
+			Vector3(0.076, 0.044, 0.36),
+			0.02
+		)
 
 
-## 折り畳みの背と座布、交差する脚と肘掛け。
-func _folding_seat(hotel: bool, pier: bool) -> void:
-	var frame: Color = GOLD if hotel else (STEEL if pier else INK)
-	var fabric: Color = TEAL if hotel else (Color("34534b") if pier else RED)
-	_block(0, 0.446, 0.04, 0.606, 0.08, 0.49, fabric, 0.022)
-	_block(0, 0.38, 0.287, 0.47, 0.212, 0.021, fabric)
-	_block(0, 0.306, 0.299, 0.47, 0.019, 0.006, CLOTH)
-	_block(0, 0.772, -0.244, 0.48, 0.4, 0.102, fabric, 0.025)
-	for s: int in [-1, 1]:
-		var x: float = s * 0.29
-		for end: int in [-1, 1]:
-			_rod(Vector3(x, 0, end * 0.27), Vector3(x, 0.67, -end * 0.19), 0.024, frame)
-		_rod(Vector3(x, 0.46, -0.177), Vector3(s * 0.24, 1, -0.27), 0.026, frame)
-		_block(x, 0.657, 0, 0.068, 0.033, 0.426, frame)
-		_block(s * 0.307, 0.392, 0.03, 0.031, 0.137, 0.35, frame)
-		_block(s * 0.20, 0.77, -0.19, 0.025, 0.38, 0.007, CLOTH)
-
-
-## 細長い天板の下を開け、荷物台の革帯、干し網の桟、工事柵の反射板を作る。
+## 細長い天板の下を開け、荷物台の革帯、干した魚、工事柵の縞を作る。
 func _stand(hotel: bool, pier: bool) -> void:
-	var frame: Color = GOLD if hotel else (WOOD if pier else INK)
-	_block(0, 0.825, 0, 1.232, 0.17, 0.39, frame)
+	var frame: Material = ModelMaterials.wood(&"walnut" if hotel else &"honey_wood")
+	if not hotel and not pier:
+		frame = BuildingMotifs.paint(&"cream")
+	_builder.box(frame, Vector3(0, 0.825, 0), Vector3(1.232, 0.17, 0.39), 0.03)
+	var leg: Material = ModelMaterials.brass() if hotel else ModelMaterials.wood(&"walnut", true)
 	for s: int in [-1, 1]:
 		for end: int in [-1, 1]:
-			_rod(Vector3(s * 0.56, 0, end * 0.269), Vector3(s * 0.56, 0.81, -end * 0.185),
-				0.029, frame)
+			_rod(
+				leg,
+				Vector3(s * 0.56, 0.03, end * 0.255),
+				Vector3(s * 0.56, 0.8, -end * 0.16),
+				0.034
+			)
 	for i: int in range(11):
-		var color: Color = TEAL if hotel else (WOOD if pier else RED)
-		if i % 2:
-			color = INK if hotel else (WOOD.lightened(0.14) if pier else CLOTH)
-		_block((i - 5) * 0.14, 0.93, 0, 0.136, 0.04, 0.59, color)
-		if not hotel and not pier:
-			_block((i - 5) * 0.111, 0.825, 0, 0.111, 0.152, 0.398, color)
+		var slat: Material = ModelMaterials.wood(&"walnut" if i % 2 else &"honey_wood")
+		if hotel:
+			slat = ModelMaterials.fabric(&"teal" if i % 2 else &"berry", ModelMaterials.WEAVE_WOOL)
+		elif not pier:
+			slat = BuildingMotifs.paint(&"cream" if i % 2 else &"coral")
+			if i % 2 == 0:
+				_builder.box(
+					slat, Vector3((i - 5) * 0.11, 0.825, 0), Vector3(0.112, 0.176, 0.398), 0.03
+				)
+		_builder.box(slat, Vector3((i - 5) * 0.14, 0.927, 0), Vector3(0.138, 0.046, 0.59), 0.02)
+	if pier:
+		for i: int in range(4):
+			var top: Vector3 = Vector3((i - 1.5) * 0.25, 0.75, 0.13 if i % 2 else -0.13)
+			_rod(BuildingMotifs.paint(&"cream"), top, top + Vector3.DOWN * 0.07, 0.008)
+			BuildingMotifs.fish(
+				_builder,
+				BuildingMotifs.paint(&"coral" if i % 2 else &"cream"),
+				Transform3D(Basis(Vector3.BACK, PI * 0.5), top + Vector3.DOWN * 0.2),
+				0.26,
+				0.05
+			)
 
 
-## 角の丸い板。各面の縁に一列ずつ頂点を足し、芯の箱から丸みのぶんだけ法線方向に膨らませる。
-func _block(x: float, y: float, z: float, w: float, h: float, d: float,
-		color: Color, radius: float = 0.008) -> void:
-	var half := Vector3(w, h, d) * 0.5
-	var bevel: float = minf(radius, half[half.min_axis_index()] * 0.95)
-	var core: Vector3 = half - Vector3.ONE * bevel
-	var start: int = _tool.get_meta(SweptMesh.VERTEX_COUNT_META)
-	for axis: int in range(3):
-		var u: int = (axis + 1) % 3
-		var v: int = (axis + 2) % 3
-		for s: int in [-1, 1]:
-			var p := Vector3.ZERO
-			p[axis] = s * half[axis]
-			for a: float in [-half[u], -core[u], core[u], half[u]]:
-				p[u] = a
-				for b: float in [-half[v], -core[v], core[v], half[v]]:
-					p[v] = s * b
-					var nearest: Vector3 = p.clamp(-core, core)
-					_tool.set_color(color)
-					_tool.add_vertex(Vector3(x, y, z) + nearest + (p - nearest).normalized() * bevel)
-			for row: int in range(3):
-				for col: int in range(3):
-					var i: int = start + row * 4 + col
-					for index: int in [i, i + 1, i + 5, i, i + 5, i + 4]:
-						_tool.add_index(index)
-			start += 16
-	_tool.set_meta(SweptMesh.VERTEX_COUNT_META, start)
+## 背もたれの後ろの面だけを、上へ行くほど後ろへ slope の傾きで出す (毛の面の傾きに合わせる)
+static func _lean_back(point: Vector3, slope: float) -> Vector3:
+	return point - Vector3.BACK * (point.y * slope if point.z < 0.0 else 0.0)
 
 
-## 支柱や取っ手は端をふさいだ円形断面を道に沿わせる。
-func _tube(points: Array[Vector3], radius: float, color: Color) -> void:
-	var radii: Array[Vector2] = []
-	radii.resize(points.size())
-	radii.fill(Vector2.ONE * radius)
-	points.push_front(points[0] + (points[0] - points[1]).normalized() * 0.001)
-	points.append(points[-1] + (points[-1] - points[-2]).normalized() * 0.001)
-	radii.push_front(Vector2.ZERO)
-	radii.append(Vector2.ZERO)
-	SweptMesh.sweep(_tool, points, radii, func(_p: Vector3) -> Color: return color)
-
-
-## 丸棒の両端は部材の取り付け位置。
-func _rod(a: Vector3, b: Vector3, radius: float, color: Color) -> void:
-	_tube([a, b], radius, color)
-
-
-## 柱に巻いたロープの一巻き。
-func _ring(center: Vector3, radius: float, thickness: float, color: Color) -> void:
-	var points: Array[Vector3] = []
-	for i: int in range(25):
-		var angle: float = TAU * i / 24.0
-		points.append(center + Vector3(cos(angle), 0, sin(angle)) * radius)
-	_tube(points, thickness, color)
+## 端の丸い棒
+func _rod(material: Material, from: Vector3, to: Vector3, radius: float) -> void:
+	_builder.tube(material, [from, to], radius)

@@ -1,42 +1,47 @@
 class_name MansionDecor
 extends RefCounted
-## 屋敷の部屋の飾り (腰板・回り縁・天井と壁の灯り・窓のカーテン・主役の物・猫の額・棚) を作る。形は ModelBuilder、材質は
-## ModelMaterials で作る。決まりは documents/ART_STYLE.md。
+## 屋敷とホテルの部屋の飾り (腰板・回り縁・天井と壁の灯り・窓のカーテン・主役の物・猫の額・棚) を作る。形は ModelBuilder、材質は
+## ModelMaterials で作る。決まりは documents/ART_STYLE.md。ホテルの配色・主役の物・天井の灯りは HotelDecor にある。
 ## 飾りはすべて壁か天井に付け、床に立てない。床に立てると、床の毛を置かない範囲と歩ける範囲 (遊びのルール) が変わるため。
 
 ## 屋敷の 3D ノード (壁の厚みと扉の幅の単一の正)
 const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
 
 ## 部屋の並び順の配色 (ModelMaterials.PALETTE の色の名前) と主役の物。
-## wall は壁、panel は腰板の木か塗装、curtain はカーテンの布、arms は天井の灯りの腕の数
+## wall は壁、panel は腰板 (walnut は木、ほかは塗装)、curtain はカーテンの布、arms は天井の灯りの腕の数、
+## view は窓の外の景色 (WindowViews.SCENES の番号)
 const THEMES: Array[Dictionary] = [
 	{
 		"wall": &"sage_wall",
 		"panel": &"walnut",
 		"curtain": &"mustard",
 		"arms": 5,
-		"feature": &"clock"
+		"feature": &"clock",
+		"view": 0
 	},
 	{
 		"wall": &"honey_wall",
 		"panel": &"cream",
 		"curtain": &"teal",
 		"arms": 6,
-		"feature": &"cat_shelf"
+		"feature": &"cat_shelf",
+		"view": 1
 	},
 	{
 		"wall": &"blue_wall",
 		"panel": &"walnut",
 		"curtain": &"berry",
 		"arms": 4,
-		"feature": &"books"
+		"feature": &"books",
+		"view": 2
 	},
 	{
 		"wall": &"terracotta_wall",
 		"panel": &"cream",
 		"curtain": &"navy",
 		"arms": 8,
-		"feature": &"dishes"
+		"feature": &"dishes",
+		"view": 3
 	},
 ]
 ## 主役の物が要る壁の幅 (m)
@@ -65,18 +70,25 @@ const INWARD: Dictionary = {
 }
 
 
-## index 番目の部屋の配色 (配色の数を超えたら最初から繰り返す)
-static func theme(index: int) -> Dictionary:
-	return THEMES[index % THEMES.size()]
+## 建物 building の index 番目の部屋の配色 (配色の数を超えたら最初から繰り返す)
+static func theme(
+	index: int, building: StringName = BuildingProgress.BUILDING_MANSION
+) -> Dictionary:
+	var themes: Array[Dictionary] = HotelDecor.themes if building == &"hotel" else THEMES
+	return themes[index % themes.size()]
 
 
-## 部屋 room (並び順 index) の飾りを content の子に置く。window_side は窓のある壁 (無ければ空)
+## 建物 building の部屋 room (並び順 index) の飾りを content の子に置く。window_side は窓のある壁 (無ければ空)
 static func add(
-	room: MansionLayout.RoomDef, index: int, window_side: StringName, content: Node3D
+	room: MansionLayout.RoomDef,
+	index: int,
+	window_side: StringName,
+	content: Node3D,
+	building: StringName = BuildingProgress.BUILDING_MANSION,
 ) -> void:
 	var spots: Array[Dictionary] = []
 	var feature_spot: Dictionary = {}
-	var look: Dictionary = theme(index)
+	var look: Dictionary = theme(index, building)
 	for side: StringName in [&"north", &"east", &"south", &"west"]:
 		var frame: Node3D = Node3D.new()
 		frame.name = "Wall_%s" % side
@@ -101,7 +113,10 @@ static func add(
 			spots.append(
 				{"frame": frame, "x": (segment.x + segment.y) * 0.5, "width": segment.y - segment.x}
 			)
-	var needed: float = FEATURE_WIDTH_M[look["feature"]]
+	var hotel: bool = building == &"hotel"
+	var needed: float = (
+		HotelDecor.FEATURE_WIDTH_M if hotel else FEATURE_WIDTH_M[look["feature"]]
+	)
 	for spot: Dictionary in spots:
 		if (
 			spot["width"] >= needed
@@ -110,14 +125,19 @@ static func add(
 			feature_spot = spot
 	if not feature_spot.is_empty():
 		spots.erase(feature_spot)
-		_place(_build_feature(look["feature"]), feature_spot)
+		_place(
+			HotelDecor.build_feature(look) if hotel else _build_feature(look["feature"]), feature_spot
+		)
 	var small: int = 0
 	for spot: Dictionary in spots:
 		if spot["width"] < SMALL_WIDTH_M:
 			continue
 		_place(_build_plant_shelf() if small % 3 == 1 else _build_cat_portrait(index + small), spot)
 		small += 1
-	_add_ceiling_lamp(room, look["arms"], content)
+	if hotel:
+		HotelDecor.add_ceiling_lamp(room, look, content)
+	else:
+		_add_ceiling_lamp(room, look["arms"], content)
 
 
 ## 壁 side の内側の面の床の中央を原点に、+X を壁に向かって右、+Y を上、+Z を部屋の内側にした座標 (部屋の親の座標)
@@ -157,9 +177,9 @@ static func _add_trim(
 	var panel: Material = (
 		ModelMaterials.wood(&"walnut", true)
 		if wooden
-		else ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"])
+		else ModelMaterials.paint(ModelMaterials.PALETTE[look["panel"]])
 	)
-	var rail: Material = ModelMaterials.wood(&"honey_wood")
+	var rail: Material = look.get("rail", ModelMaterials.wood(&"honey_wood"))
 	for segment: Vector2 in segments:
 		var width: float = segment.y - segment.x
 		if width <= 0.1:
@@ -290,9 +310,9 @@ static func _build_wall_lamp() -> MeshInstance3D:
 	return lamp
 
 
-## 窓の部品 (丸い窓枠・桟・窓台) と、dressed の時は色 curtain のカーテンと窓台の花を作る。原点は窓の中心の壁の面、
+## 窓の部品 (丸い窓枠・桟・窓台) と、色 curtain のカーテンと窓台の花を作る。原点は窓の中心の壁の面、
 ## +X は壁に向かって右、+Z は部屋の内側。窓の光を遮らないよう影を落とさない
-static func build_window_trim(size: Vector2, curtain: StringName, dressed: bool) -> MeshInstance3D:
+static func build_window_trim(size: Vector2, curtain: StringName) -> MeshInstance3D:
 	var builder: ModelBuilder = ModelBuilder.new()
 	var wood: Material = ModelMaterials.wood(&"honey_wood")
 	var post: Material = ModelMaterials.wood(&"honey_wood", true)
@@ -307,38 +327,37 @@ static func build_window_trim(size: Vector2, curtain: StringName, dressed: bool)
 	builder.box(wood, Vector3(0.0, half.y, 0.03), Vector3(size.x + 0.13, 0.09, 0.08), 0.025)
 	builder.box(wood, Vector3(0.0, half.y * 0.3, 0.018), Vector3(size.x, 0.035, 0.04), 0.012)
 	builder.box(wood, Vector3(0.0, -half.y, 0.08), Vector3(size.x + 0.24, 0.06, 0.2), 0.022)
-	if dressed:
-		var cloth: Material = ModelMaterials.fabric(curtain, ModelMaterials.WEAVE_WOOL)
-		var top: float = half.y + 0.17
-		builder.tube(
+	var cloth: Material = ModelMaterials.fabric(curtain, ModelMaterials.WEAVE_WOOL)
+	var top: float = half.y + 0.17
+	builder.tube(
+		ModelMaterials.brass(),
+		[Vector3(-half.x - 0.42, top, 0.12), Vector3(half.x + 0.42, top, 0.12)],
+		0.016
+	)
+	for side: float in [-1.0, 1.0]:
+		builder.ball(
 			ModelMaterials.brass(),
-			[Vector3(-half.x - 0.42, top, 0.12), Vector3(half.x + 0.42, top, 0.12)],
-			0.016
+			Vector3(side * (half.x + 0.44), top, 0.12),
+			Vector3.ONE * 0.036
 		)
-		for side: float in [-1.0, 1.0]:
-			builder.ball(
-				ModelMaterials.brass(),
-				Vector3(side * (half.x + 0.44), top, 0.12),
-				Vector3.ONE * 0.036
-			)
-			for fold: int in range(8):
-				# 上は窓へ開き、窓の下から 3 割の高さで結び、裾でまた広がるひだ
-				var spread: float = float(fold) / 7.0
-				var points: Array[Vector3] = []
-				for step: int in range(13):
-					var height: float = lerpf(top - 0.01, -half.y - 0.12, float(step) / 12.0)
-					var pinch: float = 1.0 - 0.62 * exp(-pow((height + half.y * 0.35) / 0.28, 2.0))
-					var x: float = half.x + 0.36 - spread * 0.52 * pinch
-					points.append(Vector3(side * x, height, 0.10 + 0.028 * float(fold % 2)))
-				builder.tube(cloth, points, 0.046)
-			builder.box(
-				ModelMaterials.brass(),
-				Vector3(side * (half.x + 0.26), -half.y * 0.35, 0.12),
-				Vector3(0.29, 0.05, 0.15),
-				0.022
-			)
-		_add_plant(builder, Vector3(-half.x * 0.45, -half.y + 0.03, 0.09), &"coral", &"mustard")
-		_add_plant(builder, Vector3(half.x * 0.45, -half.y + 0.03, 0.09), &"teal", &"rose")
+		for fold: int in range(8):
+			# 上は窓へ開き、窓の下から 3 割の高さで結び、裾でまた広がるひだ
+			var spread: float = float(fold) / 7.0
+			var points: Array[Vector3] = []
+			for step: int in range(13):
+				var height: float = lerpf(top - 0.01, -half.y - 0.12, float(step) / 12.0)
+				var pinch: float = 1.0 - 0.62 * exp(-pow((height + half.y * 0.35) / 0.28, 2.0))
+				var x: float = half.x + 0.36 - spread * 0.52 * pinch
+				points.append(Vector3(side * x, height, 0.10 + 0.028 * float(fold % 2)))
+			builder.tube(cloth, points, 0.046)
+		builder.box(
+			ModelMaterials.brass(),
+			Vector3(side * (half.x + 0.26), -half.y * 0.35, 0.12),
+			Vector3(0.29, 0.05, 0.15),
+			0.022
+		)
+	_add_plant(builder, Vector3(-half.x * 0.45, -half.y + 0.03, 0.09), &"coral", &"mustard")
+	_add_plant(builder, Vector3(half.x * 0.45, -half.y + 0.03, 0.09), &"teal", &"rose")
 	var trim: MeshInstance3D = builder.build("Trim")
 	trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return trim

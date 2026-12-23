@@ -10,6 +10,8 @@ const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
 ## 物の種別ごとのモデルと、モデルの範囲を測る関数
 const FurnitureModels := preload("res://scripts/mansion/furniture_models.gd")
+## ホテル・猫島・街の物
+const LocalObjects := preload("res://scripts/building/local_objects.gd")
 ## 家具の毛の面の比率
 const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
 ## 長さを同じとみなす誤差 (m)。モデルを合わせる寸法 (cm 単位) より十分小さく、浮動小数の丸めより大きい値
@@ -47,6 +49,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_cat_fur_length()
 	suite._check_furniture_models_fit_box()
 	suite._check_furniture_faces_touch_model()
+	suite._check_building_objects_touch_model()
 	suite._check_robot_bumper_faces_forward()
 
 
@@ -124,45 +127,84 @@ func _check_cat_fur_length() -> void:
 
 
 ## 家具の毛の面 (座面・背もたれ・肘掛け・天板等) に垂直な線を当て、家具の表面が毛の面の位置にあるか (毛が宙に浮いたり
-## 家具に埋まったりしないか) を、面ごとに 9x9 の点で確かめる。椅子の掛け布の面は家具の形ではないため除く
+## 家具に埋まったりしないか) を確かめる。屋敷の椅子の掛け布の面は家具の形ではないため除く
 func _check_furniture_faces_touch_model() -> void:
 	for preset: Dictionary in MansionBuilderScript.OBJECT_PRESETS:
 		var kind: StringName = preset["kind"]
 		if not FurnitureModels.has_model(kind):
 			continue
+		var skipped: Array[StringName] = []
+		if kind == MansionLayout.OBJECT_KNIT_CHAIR:
+			var measured: Array[StringName] = []
+			for spec: Dictionary in ObjectFaceRules.measured_extra_specs(kind):
+				measured.append(spec["name"])
+			for face: Dictionary in MansionBuilderScript.object_local_faces(kind, preset["size"]):
+				if not measured.has(face["name"]):
+					skipped.append(face["name"])
 		var model: Node3D = FurnitureModels.instantiate_fitted(kind, preset["size"])
-		var triangles: Array[Dictionary] = []
-		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
-			var to_model: Transform3D = Transform3D.IDENTITY
-			var current: Node = node
-			while current != null:
-				to_model = (current as Node3D).transform * to_model
-				current = current.get_parent()
-			triangles.append({
-				"mesh": (node as MeshInstance3D).mesh.generate_triangle_mesh(),
-				"to_mesh": to_model.affine_inverse(), "to_model": to_model,
-			})
-		var measured: Array[StringName] = []
-		for spec: Dictionary in ObjectFaceRules.measured_extra_specs(kind):
-			measured.append(spec["name"])
-		for face: Dictionary in MansionBuilderScript.object_local_faces(kind, preset["size"]):
-			if kind == MansionLayout.OBJECT_KNIT_CHAIR and not measured.has(face["name"]):
-				continue
-			var touching: int = 0
-			var worst: float = 0.0
-			for step: int in range(81):
-				var gap: float = _face_gap(
-					face, Vector2(float(step % 9) / 8.0 - 0.5, float(step / 9) / 8.0 - 0.5) * 0.92, triangles
-				)
-				worst = maxf(worst, absf(gap))
-				if absf(gap) <= FACE_GAP_TOLERANCE_M:
-					touching += 1
-			_check(
-				float(touching) / 81.0 >= FACE_TOUCH_RATIO and worst <= FACE_GAP_LIMIT_M,
-				"%s の毛の面 '%s' は家具の表面にそろう (そろう点 %d / 81、最大のずれ %.3f m)"
-				% [kind, face["name"], touching, worst],
-			)
+		_check_faces_touch(String(kind), kind, preset["size"], model, skipped)
 		model.free()
+
+
+## ホテル・猫島・街の物も、すべての毛の面が物の表面にそろうか (床置きと壁掛けの両方)
+func _check_building_objects_touch_model() -> void:
+	for building: StringName in [&"hotel", &"cat_island", &"city"]:
+		for preset: Dictionary in MansionBuilderScript.OBJECT_PRESETS:
+			for mounted: bool in [false, true]:
+				if mounted and preset["kind"] != MansionLayout.OBJECT_SUIT_RACK:
+					continue
+				var obj: MansionLayout.ObjectDef = MansionLayout.ObjectDef.new()
+				obj.object_kind = preset["kind"]
+				obj.size = preset["size"]
+				obj.wall_mounted = mounted
+				obj.position.y = 0.12 if mounted else 0.0
+				var model: Node3D = LocalObjects.new().model(building, obj, {})
+				# 壁掛けの台の面は、MansionBuilder が毛を置かない
+				var skipped: Array[StringName] = []
+				if mounted:
+					skipped.append(&"base_top")
+				_check_faces_touch(
+					"%s の %s%s" % [building, obj.object_kind, " (壁掛け)" if mounted else ""],
+					obj.object_kind, obj.size, model, skipped
+				)
+				model.free()
+
+
+## 種類 kind・大きさ size の物の毛の面 (skipped を除く) に、面ごとに 9x9 の線を当て、model の表面とのずれを確かめる
+func _check_faces_touch(
+	label: String, kind: StringName, size: Vector3, model: Node3D, skipped: Array[StringName]
+) -> void:
+	var triangles: Array[Dictionary] = []
+	var parts: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
+	if model is MeshInstance3D:
+		parts.append(model)
+	for node: Node in parts:
+		var to_model: Transform3D = Transform3D.IDENTITY
+		var current: Node = node
+		while current != null:
+			to_model = (current as Node3D).transform * to_model
+			current = current.get_parent()
+		triangles.append({
+			"mesh": (node as MeshInstance3D).mesh.generate_triangle_mesh(),
+			"to_mesh": to_model.affine_inverse(), "to_model": to_model,
+		})
+	for face: Dictionary in MansionBuilderScript.object_local_faces(kind, size):
+		if skipped.has(face["name"]):
+			continue
+		var touching: int = 0
+		var worst: float = 0.0
+		for step: int in range(81):
+			var gap: float = _face_gap(
+				face, Vector2(float(step % 9) / 8.0 - 0.5, float(step / 9) / 8.0 - 0.5) * 0.92, triangles
+			)
+			worst = maxf(worst, absf(gap))
+			if absf(gap) <= FACE_GAP_TOLERANCE_M:
+				touching += 1
+		_check(
+			float(touching) / 81.0 >= FACE_TOUCH_RATIO and worst <= FACE_GAP_LIMIT_M,
+			"%s の毛の面 '%s' は物の表面にそろう (そろう点 %d / 81、最大のずれ %.3f m)"
+			% [label, face["name"], touching, worst],
+		)
 
 
 ## 毛の面 face の、中心からの比率 at の点から家具の表面までの、面の外向きのずれ (m)。表面が無ければ 1
