@@ -308,10 +308,16 @@ func _apply_cuts(bucket: Dictionary) -> void:
 	if dirty.size == Vector2i.ZERO:
 		return
 	_update_mesh(dirty.grow(1).intersection(grid_rect))
+	# 高さの変わった頂点の周りの毛だけを置き直す。猫の毛を戻す時は、減った所が離れていると範囲が床全体に広がり、
+	# 全部の毛を調べると 9,999,999 本の屋敷で画面が 0.3 秒止まるため (issue #201)
 	var step := _bounds.size / Vector2(_grid - Vector2i.ONE)
-	var extent := Rect2(_bounds.position + Vector2(dirty.position) * step, Vector2(dirty.size) * step)
+	var moved := PackedVector2Array()
+	for z: int in range(_grid.y):
+		for x: int in range(_grid.x):
+			if _surface[z * _grid.x + x] != old_surface[z * _grid.x + x]:
+				moved.append(_bounds.position + Vector2(x, z) * step)
 	var nearby: HairNearby = bucket["nearby"]
-	_redrape(bucket, old_surface, nearby.slots_in(extent.grow(SPACING + SLOPE_SAMPLE_M)))
+	_redrape(bucket, old_surface, nearby.slots_around(moved, SPACING + SLOPE_SAMPLE_M))
 
 
 ## 中心ほど大きい重みを残った高さに掛け、その体積の比で配る。半径 0 は中心の列だけから引く。配り切れなかった体積だけ返す。
