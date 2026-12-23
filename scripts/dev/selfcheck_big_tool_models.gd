@@ -101,7 +101,7 @@ func _check_floor_sheet_model() -> void:
 	var sheet: MeshInstance3D = BigToolModelsScript.build_floor_sheet(room, height_at)
 	var on_fur: bool = true
 	for point: Vector3 in sheet.mesh.get_faces():
-		var world: Vector3 = sheet.position + point
+		var world: Vector3 = room.center + sheet.position + point
 		on_fur = on_fur and world.y > float(height_at.call(world)) and world.y < 0.3
 	_check(on_fur, "粘着シートが毛の層の起伏に沿って、その上に乗る")
 	var floor_bounds: Rect2 = Rect2(-2.5, -2.0, 5.0, 4.0)
@@ -120,7 +120,7 @@ func _check_floor_sheet_model() -> void:
 	for edge_name: String in edges:
 		var edge: MeshInstance3D = sheet.get_node_or_null(edge_name) as MeshInstance3D
 		edges_ok = edges_ok and edge != null and _plan(edge).is_equal_approx(edges[edge_name])
-	_check(sheet.name == "AdhesiveSheet" and edges_ok, "粘着シートの四辺に、部屋の床の端に揃った縁がある")
+	_check(edges_ok, "粘着シートの四辺に、部屋の床の端に揃った縁がある")
 	# 幅 5 m の部屋は 1.2 m ごとに 4 本 (1.2・2.4・3.6・4.8 m) の継ぎ目
 	var seams: int = 0
 	for child: Node in sheet.get_children():

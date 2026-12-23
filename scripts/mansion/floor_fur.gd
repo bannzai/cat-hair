@@ -417,6 +417,11 @@ func _redrape(
 		strands.set_instance_transform(slot, strand)
 
 
+## 上から見た範囲 area (XZ) に、縁が接する所も含めて層が掛かるか
+func overlaps(area: Rect2) -> bool:
+	return _bounds.intersects(area, true)
+
+
 ## 指でつまむ毛を床から持ち上げる高さ (m)。描いている層の面の高さで、層が床に埋まった所・掘り切って床板が見える所は 0。
 func height_at(point: Vector3) -> float:
 	return _surface_height(Vector2(point.x, point.z), _surface)

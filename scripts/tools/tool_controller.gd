@@ -956,12 +956,36 @@ static func _make_unshaded_material(color: Color) -> StandardMaterial3D:
 	return material
 
 
-## 粘着シートを敷いた部屋の床一面に、半透明のシートを出す (前の跡は消す)。取りこぼした毛はシートの上に残って見える
+## 粘着シートを敷いた部屋の床一面に、半透明のシートを出す (前の跡は消す)。取りこぼした毛はシートの上に残って見える。
+## シートの形は次のフレームに組み立て、毛を取る処理と同じフレームに重ねて画面の止まる時間を延ばさない
 func _show_sheet_trace(room: MansionLayout.RoomDef) -> void:
 	if get_trace() != null:
 		_trace.queue_free()
-	_trace = BigToolModelsScript.build_floor_sheet(room, _world.get_hair_field().floor_height_at)
-	_world.add_child(_trace)
+	var trace: MeshInstance3D = MeshInstance3D.new()
+	trace.name = "AdhesiveSheet"
+	trace.position = room.center
+	_trace = trace
+	_world.add_child(trace)
+	await get_tree().process_frame
+	# 待つ間に、別の道具の跡や建物の作り直しで消えていることがある
+	if not is_instance_valid(trace) or trace.is_queued_for_deletion():
+		return
+	var size: Vector2 = Vector2(room.size.x, room.size.z)
+	var area: Rect2 = Rect2(Vector2(room.center.x, room.center.z) - size * 0.5, size)
+	# 屋敷の全部の面を頂点ごとにたどらないよう、部屋に掛かる毛の層だけを先に選ぶ
+	var layers: Array[FloorFur] = []
+	for fur: Node in _world.get_hair_field().find_children("*", "MeshInstance3D", true, false):
+		if fur is FloorFur and fur.visible and fur.overlaps(area):
+			layers.append(fur)
+	trace.add_child(BigToolModelsScript.build_floor_sheet(room, _highest_layer.bind(layers)))
+
+
+## 床の毛の層 layers のうち、point (ワールド座標) の真上でいちばん高い面の高さ (m)。どの層も無い所は 0
+static func _highest_layer(point: Vector3, layers: Array[FloorFur]) -> float:
+	var height: float = 0.0
+	for layer: FloorFur in layers:
+		height = maxf(height, layer.height_at(point))
+	return height
 
 
 ## 道具の表示名を返す

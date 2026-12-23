@@ -69,7 +69,7 @@ static func build_dump_truck() -> Node3D:
 	return _machine("DumpTruck", _build_dump_truck_body)
 
 
-## 部屋 room の床一面を覆う、半透明の粘着シートを組み立てる (置く場所も決めて返す)。
+## 部屋 room の床一面を覆う、半透明の粘着シートを、部屋の床の中心を原点にして組み立てる。
 ## height_at (ワールド座標の位置 -> 床からの高さ) は毛の層の上面で、シートはその起伏に沿って毛の上に乗る。
 ## 四辺の縁、SHEET_STRIP_WIDTH_M ごとの継ぎ目、南東の角に残したロールを子に持ち、床との境とシートの重なりが見える
 static func build_floor_sheet(room: MansionLayout.RoomDef, height_at: Callable) -> MeshInstance3D:
@@ -83,8 +83,8 @@ static func build_floor_sheet(room: MansionLayout.RoomDef, height_at: Callable) 
 	film.roughness = 0.45
 	film.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	film.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var sheet: MeshInstance3D = _draped("AdhesiveSheet", Rect2(-half, half * 2.0), surface, film)
-	sheet.position = room.center + Vector3(0.0, SHEET_LIFT_M, 0.0)
+	var sheet: MeshInstance3D = _draped("Film", Rect2(-half, half * 2.0), surface, film)
+	sheet.position.y = SHEET_LIFT_M
 	var tape: Material = _paint(&"mustard")
 	var width: float = SHEET_EDGE_WIDTH_M
 	var strips: Dictionary = {

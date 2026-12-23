@@ -52,6 +52,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	suite._verify_empty_mansion(main, game_state)
 	await suite._rebuild(game_state, MansionTuning.MAX_HAIR_COUNT)
 	suite._verify_floor_piles(main, game_state.current_layout)
+	await suite._verify_sheet_on_layer(main, game_state.current_layout.rooms[1])
 	await suite._verify_layer_pluck(main, game_state)
 	await suite._verify_bulk_pick(main, game_state)
 	await suite._verify_aim_under_open_objects(main, game_state.current_layout)
@@ -61,6 +62,26 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await IntegrationHeldToolsScript.select_with_q(checker, main, ToolCatalogScript.TOOL_HAND)
 	game_state.save_data.building_progress.money = 0
 	await checker.process_frame
+
+
+## 部屋 room に出した粘着シートが、床の毛の層に埋もれず、どの頂点でも層の面より上にあるか
+func _verify_sheet_on_layer(main: Node3D, room: MansionLayout.RoomDef) -> void:
+	main.tools._show_sheet_trace(room)
+	await _checker.process_frame
+	await _checker.process_frame
+	var film: MeshInstance3D = main.tools.get_trace().get_node("Film")
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var lowest_gap: float = INF
+	var highest_layer: float = 0.0
+	for vertex: Vector3 in film.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		var point: Vector3 = film.global_transform * vertex
+		var layer: float = field.floor_height_at(point)
+		lowest_gap = minf(lowest_gap, point.y - layer)
+		highest_layer = maxf(highest_layer, layer)
+	_check(
+		highest_layer > 0.0 and lowest_gap > 0.0,
+		"粘着シートが床の毛の層 (最高 %.3f m) の上に乗る (層との隙間の最小 %.3f m)" % [highest_layer, lowest_gap],
+	)
 
 
 ## 脚の間が開いた物 (机・サイドボード) の真下の奥 (中心) の床を、物の縁から OPEN_UNDER_STAND_M 離れたどこかの脇に立って
