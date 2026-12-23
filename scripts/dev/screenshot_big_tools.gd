@@ -1,6 +1,6 @@
 extends RefCounted
 ## 大型の道具の撮影 (scripts/dev/screenshot.gd から呼ぶ)。業務用の吸引車の運転席からの眺め、建物を覆う粘着シートを敷いた部屋、
-## アンドロイドが掃除した部屋、買取業者の横に並べた毛の加工機、裏口の外に停めた毛を運ぶダンプカー、
+## アンドロイドが掃除した部屋、買取業者の横に並べた毛の加工機、
 ## 加工品とダンプカーのボタンが出た道具を買う画面を撮る。
 
 ## 状態管理 autoload スクリプト (買う物の種類の定数を使う)
@@ -97,7 +97,7 @@ static func capture_all(shooter: SceneTree, main: Node3D) -> String:
 	return await _capture_processing(shooter, main, game_state)
 
 
-## 加工機 3 台を買取業者の横に並べて在庫を加工した所と、裏口の外のダンプカーと、加工品が出た道具を買う画面を撮る
+## 加工機 3 台を買取業者の横に並べて在庫を加工した所と、加工品が出た道具を買う画面を撮る
 static func _capture_processing(shooter: SceneTree, main: Node3D, game_state: Node) -> String:
 	for _index: int in range(3):
 		if not game_state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_HAIR_PROCESSOR):
@@ -112,11 +112,6 @@ static func _capture_processing(shooter: SceneTree, main: Node3D, game_state: No
 	main.player.look_at_point(trader + Vector3(1.6, 0.4, -0.2))
 	if not await shooter._capture_frozen(main, "tmp/screenshot-hair-processor.png"):
 		return "毛の加工機を保存できない"
-	main.player.set_spawn(trader + Vector3(2.0, 0.0, 8.5), 0.0)
-	await shooter.physics_frame
-	main.player.look_at_point(trader + Vector3(2.0, 1.0, 3.2))
-	if not await shooter._capture_frozen(main, "tmp/screenshot-dump-truck.png"):
-		return "ダンプカーを保存できない"
 	main.open_tool_shop()
 	# 道具の行の並びが決まってから、加工機とダンプカーの行が見える所まで送る
 	await shooter.process_frame
@@ -126,3 +121,19 @@ static func _capture_processing(shooter: SceneTree, main: Node3D, game_state: No
 	main.close_tool_shop()
 	return "" if shop_ok else "加工品とダンプカーのボタンが出た道具を買う画面を保存できない"
 
+
+## 街の最初の区画の中から、低い壁の向こうに停まる毛を運ぶダンプカーの列を撮る。屋敷とホテルは窓の外が絵で、停めた車は
+## 遊ぶ人から見えないため、外が見える街で撮る。撮れたら空文字、失敗したら理由を返す
+static func capture_dump_trucks(shooter: SceneTree, main: Node3D) -> String:
+	var truck: Node3D = main.big_tools.get_models_root().get_node_or_null("DumpTruck")
+	if truck == null:
+		return "ダンプカーの列を持っているのに姿が無い"
+	main.tools.select_tool(ToolCatalogScript.TOOL_HAND)
+	main.player.set_spawn(
+		main.mansion_world.get_trader_position() * Vector3(1.0, 0.0, 1.0) + Vector3(1.0, 0.0, -2.0), 0.0
+	)
+	await shooter.physics_frame
+	main.player.look_at_point(truck.global_position + Vector3(0.5, 0.9, 0.0))
+	if not await shooter._capture_frozen(main, "tmp/screenshot-dump-truck.png"):
+		return "ダンプカーを保存できない"
+	return ""

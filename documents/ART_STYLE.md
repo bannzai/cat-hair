@@ -44,6 +44,8 @@
 | 屋敷の部屋ごとの配色・主役の物・壁の飾り・天井の灯り・窓枠とカーテン | `MansionDecor` (`scripts/look/mansion_decor.gd`) |
 | 猫の形と顔 | `CatShape` (`scripts/automation/cat_shape.gd`) |
 | 猫の体の表面の毛並み (床の毛とは別) | `FurShells` (`scripts/look/fur_shells.gd`) |
+| 大型の道具・アンドロイド・加工機・ダンプカー・粘着シート | `scripts/tools/big_tool_models.gd` |
+| 乗り物 4 種の運転席 | `scripts/tools/cockpit_models.gd` |
 | 買取業者 | `TraderShape` (`scripts/look/trader_shape.gd`) |
 | ホテルの客室の配色・主役の物・天井の灯り | `HotelDecor` (`scripts/building/hotel_decor.gd`) |
 | ホテル・猫島・街に置く物 | `scripts/building/local_objects.gd` |
