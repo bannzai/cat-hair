@@ -1,5 +1,5 @@
 extends RefCounted
-## 屋敷の物の毛が付く面の決まり (上を向いた面か・壁に向いた面か) と、既製のモデルの毛の面を置く位置 (モデルを測った比率)。
+## 屋敷の物の毛が付く面の決まり (上を向いた面か・壁に向いた面か) と、家具の毛の面を置く位置 (FurnitureModels の形の表面の比率)。
 ## 面の組み立ては MansionBuilder.object_local_faces が、面ごとの本数は HairFall が決める。
 
 ## 屋敷レイアウト型スクリプト
@@ -11,11 +11,11 @@ const UPWARD_FACE_MAX_TILT_RAD: float = 0.5236
 ## 壁の厚みの半分 0.07 m と、家具を壁際に置く余白 (MansionBuilder.WALL_CLEARANCE_M 0.20 m) の間の値で、壁に寄せて置いた物の
 ## 背面だけが当たる
 const FACE_WALL_GAP_M: float = 0.25
-## ニット椅子 (GreenChair_01) の座面のクッションの横の面の、後ろの端の X (物の幅に対する比率)。クッションの横は後ろの
-## 0.37 から前の 0.49 へ広がる (横から当てた線で測った。PR #125)。MansionWorld の座面の衝突体の幅もこの内側に収め、
+## ニット椅子の座面のクッションの横の面の、後ろの端の X (物の幅に対する比率)。クッションの横は後ろの
+## 0.37 から前の 0.49 へ広がる 。MansionWorld の座面の衝突体の幅もこの内側に収め、
 ## 横の面の毛を衝突体が遮らないようにする
 const KNIT_CHAIR_SIDE_BACK_X_RATIO: float = 0.37
-## ソファ (Sofa_01) の座面の前の面の Z (物の奥行に対する比率。前から当てた線で測った。PR #125)。MansionWorld の座面の
+## ソファの座面の前の面の Z (物の奥行に対する比率)。MansionWorld の座面の
 ## 衝突体の前の端もここにそろえ、近くから前の面を狙った照準を衝突体が遮らないようにする
 const SOFA_FRONT_Z_RATIO: float = 0.47
 
@@ -43,14 +43,13 @@ static func faces_wall(room: MansionLayout.RoomDef, surface: MansionLayout.Surfa
 	return gap < FACE_WALL_GAP_M
 
 
-## 既製のモデルの、主な面以外の面 (背もたれの前と後ろ・肘掛けの上・側面・前の面)。比率はモデルの範囲に対する位置で、
-## glTF の三角形に上・前・後ろ・横から当てた線が最初に当たる位置を 8x8〜10x10 の格子で測った (PR #125)。曲面の所は、
-## 平らな面が表面から浮かない範囲 (浮きが数 cm 以内) に絞り、傾いた背もたれは面を傾ける
+## 家具の、主な面以外の面 (背もたれの前と後ろ・肘掛けの上・側面・前の面)。比率は家具の範囲に対する位置で、
+## FurnitureModels の形の表面に合わせてある (ずれは selfcheck が検査する)。曲面の所は、平らな面が表面から浮かない範囲に絞り、傾いた背もたれは面を傾ける
 static func measured_extra_specs(object_kind: StringName) -> Array[Dictionary]:
 	var specs: Array[Dictionary] = []
 	match object_kind:
 		MansionLayoutScript.OBJECT_SOFA:
-			# Sofa_01: 背もたれの前 (前端 -0.30 から上へ後ろに傾く) と後ろ (-0.45〜-0.48)、肘掛けの上 (高さ 0.57〜0.59)、
+			# ソファ: 背もたれの前 (前端 -0.30 から上へ後ろに傾く) と後ろ (-0.45〜-0.48)、肘掛けの上 (高さ 0.57〜0.59)、
 			# 肘掛けの外側 (±0.49)、座面の前 (0.47)
 			specs.append(rect_spec(&"back_front", Vector3(-0.39, 0.50, -0.30), Vector3(0.39, 0.50, -0.30),
 				Vector3(-0.39, 0.75, -0.30), Vector3.BACK))
@@ -64,7 +63,7 @@ static func measured_extra_specs(object_kind: StringName) -> Array[Dictionary]:
 				Vector3(0.39, 0.26, SOFA_FRONT_Z_RATIO), Vector3(-0.39, 0.44, SOFA_FRONT_Z_RATIO),
 				Vector3.BACK))
 		MansionLayoutScript.OBJECT_KNIT_CHAIR:
-			# GreenChair_01: 背もたれの前 (-0.29 から上へ後ろに傾く)、後ろ (-0.41〜-0.47)、肘掛けの上 (高さ 0.63〜0.64)、
+			# 椅子: 背もたれの前 (-0.29 から上へ後ろに傾く)、後ろ (-0.41〜-0.47)、肘掛けの上 (高さ 0.63〜0.64)、
 			# 座面のクッションの横 (高さ 0.31〜0.40。後ろの 0.37 から前の 0.49 へ広がる)。肘掛けの下は細い木の枠で布の面が無い
 			specs.append(rect_spec(&"back_front", Vector3(-0.30, 0.50, -0.295), Vector3(0.30, 0.50, -0.295),
 				Vector3(-0.30, 0.72, -0.295), Vector3.BACK))

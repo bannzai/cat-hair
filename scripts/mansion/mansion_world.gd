@@ -17,7 +17,7 @@ const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
 const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
 ## 毛を 1 本ずつ持って描くノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
-## 物の種別ごとの既製の 3D モデルと、物の箱に合わせて置く関数
+## 物の種別ごとの家具の形と、物の箱に合わせて置く関数
 const FurnitureModels := preload("res://scripts/mansion/furniture_models.gd")
 ## 裏口に置くモデル。正面はいずれも glTF の +Z。
 const TRADER_SCENES: Dictionary[TraderLook, PackedScene] = {

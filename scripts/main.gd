@@ -52,7 +52,7 @@ const ToolShopPanelScript := preload("res://scripts/ui/tool_shop_panel.gd")
 const EconomyRulesScript := preload("res://scripts/economy/economy_rules.gd")
 ## 次の建物へ進む決まりの計算 (進んだ時の知らせの文)
 const BuildingRulesScript := preload("res://scripts/building/building_rules.gd")
-## 見た目の方向 (写実の材質・窓の光・影) を屋敷の全部の部屋に重ねるノードのスクリプト
+## 見た目の方向 (模型調の材質・窓の光・影) を屋敷の全部の部屋に重ねるノードのスクリプト
 const LookPrototypeRoomScript := preload("res://scripts/look/look_prototype_room.gd")
 ## 見た目の試作の画面の表示 (所持金・道具の枠・案内) のスクリプト
 const LookPrototypeHudScript := preload("res://scripts/look/look_prototype_hud.gd")
