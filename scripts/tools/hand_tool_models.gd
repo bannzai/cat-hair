@@ -1,6 +1,10 @@
 extends RefCounted
 ## 一人称で持つ道具。部品の寸法は mm、照準と毛を結ぶ接触点は屋敷と同じ m で指定する。
 
+## 袖の生地の色の写真 (Poly Haven の CC0。出典は assets/CREDITS.md)
+const SLEEVE_ALBEDO: Texture2D = preload(
+	"res://assets/textures/poly_wool_herringbone/poly_wool_herringbone_diff_1k.jpg"
+)
 const HairLook := preload("res://scripts/hair_look.gd")
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 
@@ -398,7 +402,7 @@ static func _part(
 ## 手元で動く布や研磨面の繊維。屋敷にある布目を部品の座標で投影する。
 static func _fabric(color: Color, repeat_m: float) -> StandardMaterial3D:
 	var material := _material(color, 0.94)
-	material.albedo_texture = LookPrototypeRoom.SUIT_ALBEDO
+	material.albedo_texture = SLEEVE_ALBEDO
 	material.uv1_triplanar = true
 	material.uv1_scale = Vector3.ONE / repeat_m
 	return material

@@ -78,7 +78,7 @@
 
 ## 布の素材 (テクスチャ)
 
-表面の凹凸 (OpenGL の向きの法線) だけを使い、色はゲームが付ける。どの物に貼るかは `ModelMaterials.fabric` (`scripts/look/model_materials.gd`) の呼び出し元を正とする。Poly Haven の素材の利用条件は https://polyhaven.com/license (CC0 1.0)。
+表面の凹凸 (OpenGL の向きの法線) を使い、色はゲームが付ける。色の写真を使うのは、手に持つ道具の袖 (`scripts/tools/hand_tool_models.gd`) だけ。どの物に貼るかは `ModelMaterials.fabric` (`scripts/look/model_materials.gd`) の呼び出し元を正とする。Poly Haven の素材の利用条件は https://polyhaven.com/license (CC0 1.0)。
 
 - ファイル: `textures/dirty_carpet/` (`dirty_carpet_nor_gl_1k.jpg`)
 - 素材名・作者: Dirty Carpet / Rohit Seervi (Poly Haven)
