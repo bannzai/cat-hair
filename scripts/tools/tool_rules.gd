@@ -111,7 +111,29 @@ static func roll_count(count: int, chance: float, rng: RandomNumberGenerator) ->
 	return hits
 
 
-## 系統ごとに available 本ある毛から合わせて count 本 (available の合計まで) を、残りの本数に比例した抽選で取る時の、
+## total 本のうち group_count 本がある系統の毛の時、取った毛を戻さずに合わせて count 本取る抽選で、その系統から取る本数。
+## 取る本数か系統の本数の少ない方が EXACT_ROLL_LIMIT 本を超える時は、同じ平均と散らばりの正規分布の乱数 1 つで決める
+static func draw_count(
+	total: int, group_count: int, count: int, rng: RandomNumberGenerator
+) -> int:
+	var fewer: int = mini(group_count, count)
+	# 取り切れない分がほかの系統に無い時に、必ずこの系統から取る本数
+	var least: int = maxi(0, count - (total - group_count))
+	if fewer > EXACT_ROLL_LIMIT:
+		var chance: float = float(group_count) / total
+		var spread: float = sqrt(
+			count * chance * (1.0 - chance) * float(total - count) / (total - 1)
+		)
+		return clampi(roundi(rng.randfn(count * chance, spread)), least, fewer)
+	var more: int = maxi(group_count, count)
+	var hits: int = 0
+	for i: int in range(fewer):
+		if rng.randi_range(1, total - i) <= more - hits:
+			hits += 1
+	return hits
+
+
+## 系統ごとに available 本ある毛から合わせて count 本 (available の合計まで) を、取った毛を戻さない抽選で取る時の、
 ## 系統ごとの本数
 static func split_by_group(
 	available: PackedInt32Array, count: int, rng: RandomNumberGenerator
@@ -122,12 +144,8 @@ static func split_by_group(
 		rest += group_count
 	var left: int = mini(count, rest)
 	for group_count: int in available:
+		taken.append(draw_count(rest, group_count, left, rng))
 		rest -= group_count
-		# 後ろの系統で取り切れない分は、必ずこの系統から取る
-		taken.append(clampi(
-			roll_count(left, float(group_count) / maxi(1, rest + group_count), rng),
-			maxi(0, left - rest), mini(left, group_count)
-		))
 		left -= taken[-1]
 	return taken
 

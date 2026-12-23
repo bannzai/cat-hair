@@ -90,6 +90,21 @@ func _check_bulk_rolls() -> void:
 			within = within and taken[group] >= 0 and taken[group] <= available[group]
 		_check(within and total == mini(count, 70003),
 			"4 系統から %d 本取ると、持っている本数を超えず合計が合う (実際: %s)" % [count, taken])
+	# 3 本から戻さずに 2 本取ると、1 本だけの系統の毛は 2/3 の確率で入る (1 本ずつ戻す抽選では 5/9 になる)
+	var picked: int = 0
+	for _i: int in range(20000):
+		picked += ToolRulesScript.split_by_group(PackedInt32Array([1, 0, 2]), 2, rng)[0]
+	_check(absf(picked / 20000.0 - 2.0 / 3.0) < 0.02,
+		"3 本から 2 本取る時に 1 本だけの系統が選ばれる割合が 2/3 (実際: %.4f)" % (picked / 20000.0))
+	# 正規分布で決める本数でも、平均が系統の本数に比例する
+	var bulk_sum: int = 0
+	for _i: int in range(200):
+		bulk_sum += ToolRulesScript.split_by_group(available, 30000, rng)[0]
+	var bulk_mean: float = 30000.0 * 50000.0 / 70003.0
+	_check(absf(bulk_sum / 200.0 / bulk_mean - 1.0) < 0.01,
+		"4 系統から 30000 本取る時の 1 つ目の系統の平均が %.0f 本 (実際: %.0f)" % [
+			bulk_mean, bulk_sum / 200.0
+		])
 
 
 ## 道具が手を含めて 20 (共通 13 と専用 7) あり、id が重ならず、消耗品と探し物を傷める道具が想定どおりか
