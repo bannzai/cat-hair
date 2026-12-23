@@ -151,12 +151,11 @@ static func _capture_roll(shooter: SceneTree, main: Node3D, tool_id: StringName)
 	return ""
 
 
-## 転がっている点が ROLL_SHOT_STEP_M 先の狙いに追いつくまで (ToolRules.ROLL_SPEED_M_S で進む秒の 1.5 倍) 待つ
+## 転がっている点が ROLL_SHOT_STEP_M 先の狙いに追いつくまで (ToolRules.ROLL_SPEED_M_S で進む秒の 1.5 倍) 待つ。
+## Godot は 1 フレームで進めるゲーム内の時間に上限を設けるため、描画が遅いと実時間ではローラーが進み切らない。
+## ローラーと同じゲーム内の時間で数える create_timer で待つ
 static func _wait_roll(shooter: SceneTree) -> void:
-	var wait_ms: int = int(1500.0 * ROLL_SHOT_STEP_M / ToolRulesScript.ROLL_SPEED_M_S)
-	var started_ms: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - started_ms < wait_ms:
-		await shooter.process_frame
+	await shooter.create_timer(1.5 * ROLL_SHOT_STEP_M / ToolRulesScript.ROLL_SPEED_M_S).timeout
 
 
 ## 手元の姿・輪・案内が今の状態に描き直されるまで待つ

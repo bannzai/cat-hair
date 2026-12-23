@@ -23,9 +23,9 @@ const SLOW_LOOK_STEP_PX: float = 1.0
 const FAST_LOOK_STEP_PX: float = 30.0
 ## 狙いの点を ROLL_TRAVEL_M 動かすまでに流すマウスの移動の回数の上限
 const MAX_LOOK_EVENTS: int = 600
-## 視点を動かした後、転がっている点が狙いの点に追いつくのを待つ上限 (ミリ秒。ToolRules.ROLL_SPEED_M_S で 0.6 m に要る
+## 視点を動かした後、転がっている点が狙いの点に追いつくのを待つ上限 (ゲーム内の秒。ToolRules.ROLL_SPEED_M_S で 0.6 m に要る
 ## 1.4 秒より長い)
-const ROLL_WAIT_MS: int = 4000
+const ROLL_WAIT_SECONDS: float = 4.0
 ## 離した後に流すマウスの移動の回数
 const LOOK_STEPS_AFTER_RELEASE: int = 30
 
@@ -294,9 +294,9 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 			break
 		await checker._send_mouse_motion(Vector2(look_step_px, 0.0))
 	var moved_to: Dictionary = main.hand.aim_target()
-	var started_ms: int = Time.get_ticks_msec()
+	var roll_timer: SceneTreeTimer = checker.create_timer(ROLL_WAIT_SECONDS)
 	while (
-		Time.get_ticks_msec() - started_ms < ROLL_WAIT_MS
+		roll_timer.time_left > 0.0
 		and owned.consumable_count > paper_before - 2
 	):
 		await checker.process_frame
