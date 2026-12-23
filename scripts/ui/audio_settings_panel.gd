@@ -57,6 +57,7 @@ func _ready() -> void:
 	_bgm_volume_slider = get_node(BGM_VOLUME_SLIDER_PATH) as HSlider
 	_sfx_volume_slider = get_node(SFX_VOLUME_SLIDER_PATH) as HSlider
 	_save_error_label = get_node(SAVE_ERROR_LABEL_PATH) as Label
+	_save_error_label.add_theme_color_override("font_color", UiTheme.TEXT_ERROR_COLOR)
 	_close_button = get_node(CLOSE_BUTTON_PATH) as Button
 	_bgm_toggle.toggled.connect(_on_bgm_toggled)
 	_sfx_toggle.toggled.connect(_on_sfx_toggled)

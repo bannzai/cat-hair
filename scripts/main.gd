@@ -4,9 +4,6 @@ extends Node3D
 
 ## make check がメインシーンのロードと _ready の実行を確かめる印
 const BOOT_MESSAGE: String = "cat-hair boot"
-## タイトルの題名の文字の大きさ (px)。1280x720 の画面で、メニューの見出し (UiTheme.SIZE_HEADING) の 2 倍以上にして
-## 題名を最初に読ませる
-const TITLE_FONT_SIZE_PX: int = 64
 ## 状態管理 autoload スクリプト (headless 検証時のフォールバック生成に使用)
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 場面名・出来事名のカタログ
@@ -177,8 +174,6 @@ func _ready() -> void:
 	# 書体と見た目は project.godot の gui/theme/custom_font ではなく、UI ルートの theme に設定する (子にも効く)。
 	# custom_font で指定すると、初回の import でフォントの import より先に読もうとして ERROR になる
 	ui_root.theme = UiTheme.build_theme()
-	UiTheme.make_heading(title_label)
-	title_label.add_theme_font_size_override("font_size", TITLE_FONT_SIZE_PX)
 	var remaining_panel: PanelContainer = remaining_hair_label.get_parent() as PanelContainer
 	remaining_panel.add_theme_stylebox_override("panel", UiTheme.hud_style())
 	remaining_hair_label.add_theme_font_override("font", UiTheme.strong_font())
@@ -696,9 +691,9 @@ func _build_hand_ui() -> void:
 	pluck_popup_label.name = "PluckPopup"
 	pluck_popup_label.visible = false
 	pluck_popup_label.add_theme_font_size_override("font_size", 40)
-	pluck_popup_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.55))
-	pluck_popup_label.add_theme_color_override("font_outline_color", Color(0.1, 0.08, 0.05))
-	pluck_popup_label.add_theme_constant_override("outline_size", 8)
+	pluck_popup_label.add_theme_font_override("font", UiTheme.strong_font())
+	UiTheme.make_floating(pluck_popup_label)
+	pluck_popup_label.add_theme_constant_override("outline_size", 12)
 	pluck_popup_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pluck_popup_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pluck_popup_label.anchor_left = 0.5
@@ -767,6 +762,7 @@ func _build_tool_ui() -> void:
 	room_gauge_panel.offset_right = 290.0
 	room_gauge_panel.offset_top = 18.0
 	room_gauge_panel.offset_bottom = 170.0
+	room_gauge_panel.add_theme_stylebox_override("panel", UiTheme.hud_style())
 	room_gauge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(room_gauge_panel)
 	var gauge_layout: VBoxContainer = VBoxContainer.new()

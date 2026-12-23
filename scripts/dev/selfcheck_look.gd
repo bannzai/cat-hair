@@ -699,6 +699,7 @@ func _check_hud_samples() -> void:
 	)
 	look_hud.free()
 	_check_tool_icons_and_fonts()
+	_check_ui_colors()
 
 
 ## どの道具にも別々の絵があり、UI の書体は同梱フォントの太さ (wght) を本文 500・見出し 700 に固定しているか
@@ -726,6 +727,52 @@ func _check_tool_icons_and_fonts() -> void:
 		"UI の既定の書体は太さ 500、押せる物の書体は太さ 700 (同梱フォントの既定の 100 の Thin では細く薄い) (実際: %s / %s)"
 		% [body.variation_opentype if body else null, strong.variation_opentype if strong else null],
 	)
+
+
+## 画面の表示の面が明るい生成りで、面と文字の色の組がどれも読める明るさの差を持つこと。
+## 遊んでいる間の面は 3D の絵を透かすので、後ろが真っ黒の時と真っ白の時の両方で確かめる
+func _check_ui_colors() -> void:
+	var hud_on_black: Color = Color.BLACK.blend(UiTheme.HUD_SURFACE_COLOR)
+	var surfaces: Array[Color] = [
+		UiTheme.SURFACE_COLOR, UiTheme.CARD_COLOR, hud_on_black,
+		Color.WHITE.blend(UiTheme.HUD_SURFACE_COLOR),
+	]
+	var low: Array[String] = []
+	for surface: Color in surfaces:
+		if _relative_luminance(surface) < 0.6:
+			low.append("面が暗い %s" % surface)
+		for text_color: Color in [
+			UiTheme.TEXT_COLOR, UiTheme.TEXT_MUTED_COLOR, UiTheme.TEXT_ERROR_COLOR, UiTheme.ACCENT_COLOR,
+		]:
+			_append_low_contrast(low, text_color, surface, 4.5)
+	for button: Color in [
+		UiTheme.BUTTON_COLOR, UiTheme.BUTTON_HOVER_COLOR, UiTheme.BUTTON_PRESSED_COLOR,
+	]:
+		_append_low_contrast(low, UiTheme.TEXT_COLOR, button, 4.5)
+	for action: Color in [
+		UiTheme.ACCENT_COLOR, UiTheme.ACCENT_HOVER_COLOR, UiTheme.ACCENT_PRESSED_COLOR,
+	]:
+		_append_low_contrast(low, UiTheme.TEXT_ON_ACCENT_COLOR, action, 4.5)
+	_append_low_contrast(low, UiTheme.TEXT_DISABLED_COLOR, UiTheme.BUTTON_DISABLED_COLOR, 3.0)
+	_append_low_contrast(low, UiTheme.FLOATING_TEXT_COLOR, UiTheme.FLOATING_OUTLINE_COLOR, 4.5)
+	_check(low.is_empty(), "画面の表示の面が明るく、文字がどの面の上でも読める (足りない組: %s)" % [low])
+
+
+## 文字の色 text_color と面の色 surface の明るさの比 (WCAG 2 のコントラスト比) が minimum 未満なら low に足す
+static func _append_low_contrast(
+	low: Array[String], text_color: Color, surface: Color, minimum: float
+) -> void:
+	var first: float = _relative_luminance(text_color) + 0.05
+	var second: float = _relative_luminance(surface) + 0.05
+	var ratio: float = maxf(first, second) / minf(first, second)
+	if ratio < minimum:
+		low.append("%s / %s = %.2f" % [text_color, surface, ratio])
+
+
+## 色の相対輝度 (WCAG 2 の定義)
+static func _relative_luminance(color: Color) -> float:
+	var linear: Color = color.srgb_to_linear()
+	return 0.2126 * linear.r + 0.7152 * linear.g + 0.0722 * linear.b
 
 
 ## MansionWorld が作った部屋の床のメッシュ (衝突体の子) を返す

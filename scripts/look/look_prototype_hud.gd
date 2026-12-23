@@ -34,8 +34,6 @@ const TOOL_SLOT_ONE_LINE_CHARS: int = 6
 const TOOL_BAR_LEFT_PX: float = 374.0
 ## 道具の枠どうしの間隔 (px)。枠の線が隣の枠の線と重ならず、並んだ枠が 1 つの並びに見える狭さ
 const TOOL_SLOT_GAP_PX: int = 6
-## 道具の枠の線の色 (手に持っていない道具)。3D の絵を透かして見せる淡い白
-const SLOT_BORDER_COLOR: Color = Color(1.0, 1.0, 1.0, 0.2)
 ## 持っていない道具の枠の絵と文字の不透明度。持っている枠と並べた時に、まだ使えない枠だと分かる薄さ
 const UNOWNED_SLOT_ALPHA: float = 0.35
 ## 道具の枠の並びの右上に添える、枠が何かの案内
@@ -45,6 +43,8 @@ const TALK_GUIDE_TEXT: String = "E / 左クリック: 買取業者に話しか�
 ## 照準で選んでいる毛を取る操作の案内
 const PLUCK_GUIDE_TEXT: String = "E / 左クリック: 毛を取る"
 
+## 手に持っている道具の行の面 (幅は様子の文字に合わせて変える)
+var _detail_surface: Panel = null
 ## 所持金のラベル
 var _money_label: Label = null
 ## 今やることの案内のラベル
@@ -65,28 +65,40 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# 右下の一番下: 手に持っている道具の絵 (右端) と、その左に右寄せの様子の文字
+	# 右下の一番下: 手に持っている道具の絵 (右端) と、その左に右寄せの様子の文字。後ろに 2 つをまとめて囲む面を敷く
+	_detail_surface = Panel.new()
+	_detail_surface.name = "ToolDetailSurface"
+	_detail_surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail_surface.add_theme_stylebox_override("panel", UiTheme.hud_style())
+	_anchor_bottom_right(_detail_surface, Vector2(0.0, DETAIL_ROW_HEIGHT_PX), 0.0)
+	add_child(_detail_surface)
 	_selected_icon = ToolIcons.make_icon_rect(&"", SELECTED_ICON_SIZE_PX)
 	_selected_icon.name = "SelectedToolIcon"
 	_selected_icon.modulate = UiTheme.ACCENT_COLOR
 	_anchor_bottom_right(_selected_icon, Vector2(SELECTED_ICON_SIZE_PX, DETAIL_ROW_HEIGHT_PX), 0.0)
+	_selected_icon.offset_left -= UiTheme.SPACE_M
+	_selected_icon.offset_right -= UiTheme.SPACE_M
 	add_child(_selected_icon)
 	_detail_label = make_label("ToolDetail", UiTheme.SIZE_BODY, HORIZONTAL_ALIGNMENT_RIGHT)
+	_detail_label.add_theme_font_override("font", UiTheme.body_font())
 	_detail_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail_label.max_lines_visible = 1
 	_anchor_bottom_right(_detail_label, Vector2(DETAIL_TEXT_WIDTH_PX, DETAIL_ROW_HEIGHT_PX), 0.0)
-	_detail_label.offset_left -= SELECTED_ICON_SIZE_PX + ROW_GAP_PX
-	_detail_label.offset_right -= SELECTED_ICON_SIZE_PX + ROW_GAP_PX
+	_detail_label.offset_left -= UiTheme.SPACE_M + SELECTED_ICON_SIZE_PX + ROW_GAP_PX
+	_detail_label.offset_right -= UiTheme.SPACE_M + SELECTED_ICON_SIZE_PX + ROW_GAP_PX
 	add_child(_detail_label)
 
-	# その上: 所持金 (道具を買うためのお金なので道具の行に添える)。幅は 20 px の文字で「所持金 999,999,999 円」が収まる幅
+	# その上: 所持金 (道具を買うためのお金なので道具の行に添える)。面の幅は文字に合わせて左へ伸ばす
 	_money_label = make_label("MoneyLabel", UiTheme.SIZE_LARGE, HORIZONTAL_ALIGNMENT_RIGHT)
 	_money_label.add_theme_font_override("font", UiTheme.strong_font())
 	_money_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_money_label.add_theme_stylebox_override("normal", UiTheme.hud_style())
 	_anchor_bottom_right(
-		_money_label, Vector2(320.0, LABEL_LINE_HEIGHT_PX), DETAIL_ROW_HEIGHT_PX + ROW_GAP_PX
+		_money_label, Vector2(0.0, LABEL_LINE_HEIGHT_PX), DETAIL_ROW_HEIGHT_PX + ROW_GAP_PX
 	)
+	_money_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_money_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_money_label)
 
 	# さらに上: 道具の枠の並び (開発者向けの表示を出した時だけ)。TOOL_BAR_LEFT_PX から右端までの幅に右寄せで並べ、
@@ -105,7 +117,7 @@ func _init() -> void:
 	add_child(_tool_bar)
 	var caption: Label = make_label("Caption", UiTheme.SIZE_SMALL, HORIZONTAL_ALIGNMENT_RIGHT)
 	caption.text = TOOL_SLOTS_CAPTION
-	caption.add_theme_color_override("font_color", UiTheme.TEXT_MUTED_COLOR)
+	UiTheme.make_floating(caption)
 	_tool_bar.add_child(caption)
 	_tool_row = HFlowContainer.new()
 	_tool_row.name = "Row"
@@ -119,7 +131,6 @@ func _init() -> void:
 	# 左下の一番下: 今やることの案内。毛や人の上でも読めるよう面を付け、幅は文字に合わせて右へ伸ばす
 	_guide_label = make_label("GuideLabel", UiTheme.SIZE_LARGE, HORIZONTAL_ALIGNMENT_LEFT)
 	_guide_label.add_theme_font_override("font", UiTheme.strong_font())
-	_guide_label.add_theme_constant_override("outline_size", 0)
 	_guide_label.add_theme_stylebox_override("normal", UiTheme.hud_style())
 	_guide_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_guide_label.visible = false
@@ -202,6 +213,10 @@ func get_tool_slot_row() -> HFlowContainer:
 func set_selected_tool(tool_id: StringName, detail: String) -> void:
 	_selected_icon.texture = ToolIcons.icon(tool_id)
 	_detail_label.text = detail
+	var text_width: float = _detail_label.get_theme_font("font").get_string_size(
+		detail, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTheme.SIZE_BODY
+	).x
+	_detail_surface.offset_left = _detail_label.offset_right - text_width - UiTheme.SPACE_M
 
 
 ## 手に持っている道具の様子のラベル
@@ -223,7 +238,7 @@ static func tool_slot_text(tool_id: StringName) -> String:
 func _make_tool_slot(tool_id: StringName, owned: bool, selected: bool) -> PanelContainer:
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = UiTheme.HUD_SURFACE_COLOR
-	style.border_color = UiTheme.ACCENT_COLOR if selected else SLOT_BORDER_COLOR
+	style.border_color = UiTheme.ACCENT_COLOR if selected else UiTheme.BORDER_COLOR
 	# 手に持っている枠だけ線を 2 px にして、色の差だけに頼らず見分けられるようにする
 	style.set_border_width_all(2 if selected else 1)
 	style.set_corner_radius_all(UiTheme.CORNER_RADIUS)
@@ -248,7 +263,6 @@ func _make_tool_slot(tool_id: StringName, owned: bool, selected: bool) -> PanelC
 	layout.add_child(icon_rect)
 	var slot_text: String = tool_slot_text(tool_id)
 	var label: Label = make_label("ToolName", UiTheme.SIZE_SMALL, HORIZONTAL_ALIGNMENT_CENTER)
-	label.add_theme_constant_override("outline_size", 0)
 	label.text = slot_text
 	# 枠の幅に 1 行で収まらない名前 (「4 ゴム手袋とスポンジ」など) は、字を小さくして枠の中で 2 行に折り返す
 	if slot_text.length() > TOOL_SLOT_ONE_LINE_CHARS:
@@ -261,7 +275,7 @@ func _make_tool_slot(tool_id: StringName, owned: bool, selected: bool) -> PanelC
 	return slot
 
 
-## 縁取り付きの文字のラベルを作る (面を持たずに 3D の絵の上へ出す文字。明るい床・毛の上でも字の形が潰れない)
+## 遊んでいる間の面の上に出す文字のラベルを作る (面を持たずに出す時は UiTheme.make_floating で縁取りを付ける)
 static func make_label(
 	node_name: String, font_size: int, alignment: HorizontalAlignment
 ) -> Label:
@@ -271,8 +285,6 @@ static func make_label(
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", UiTheme.TEXT_COLOR)
-	label.add_theme_color_override("font_outline_color", UiTheme.HUD_OUTLINE_COLOR)
-	label.add_theme_constant_override("outline_size", UiTheme.HUD_OUTLINE_SIZE)
 	return label
 
 

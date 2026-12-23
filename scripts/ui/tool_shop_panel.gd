@@ -415,17 +415,20 @@ func _build() -> void:
 
 	_sell_button = Button.new()
 	_sell_button.name = "SellButton"
+	UiTheme.make_action(_sell_button)
 	_sell_button.pressed.connect(func() -> void: sell_requested.emit())
 	layout.add_child(_sell_button)
 
 	_haul_button = Button.new()
 	_haul_button.name = "HaulButton"
 	_haul_button.visible = false
+	UiTheme.make_action(_haul_button)
 	_haul_button.pressed.connect(func() -> void: haul_requested.emit())
 	layout.add_child(_haul_button)
 
 	_advance_button = Button.new()
 	_advance_button.name = "AdvanceButton"
+	UiTheme.make_action(_advance_button)
 	_advance_button.pressed.connect(func() -> void: advance_requested.emit())
 	layout.add_child(_advance_button)
 
@@ -454,6 +457,7 @@ func _build() -> void:
 		row.add_theme_constant_override("separation", UiTheme.SPACE_M)
 		card.add_child(row)
 		var icon: TextureRect = ToolIcons.make_icon_rect(tool_id, TOOL_ICON_SIZE_PX)
+		icon.modulate = UiTheme.TEXT_COLOR
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(icon)
 		var text_column: VBoxContainer = VBoxContainer.new()
@@ -476,6 +480,7 @@ func _build() -> void:
 		button.name = "ToolButton"
 		button.custom_minimum_size = Vector2(190.0, 0.0)
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		UiTheme.make_action(button)
 		button.pressed.connect(_on_tool_button_pressed.bind(tool_id))
 		row.add_child(button)
 		_tool_buttons[tool_id] = button
@@ -483,6 +488,7 @@ func _build() -> void:
 			var refill: Button = Button.new()
 			refill.name = "RefillButton"
 			refill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			UiTheme.make_action(refill)
 			refill.pressed.connect(
 				func() -> void: purchase_requested.emit(GameStateScript.PURCHASE_CONSUMABLE, tool_id)
 			)
@@ -492,6 +498,7 @@ func _build() -> void:
 	for upgrade_id: StringName in HAND_UPGRADE_NAMES.keys():
 		var upgrade_button: Button = Button.new()
 		upgrade_button.name = "HandUpgrade_%s" % String(upgrade_id)
+		UiTheme.make_action(upgrade_button)
 		upgrade_button.pressed.connect(
 			func() -> void: purchase_requested.emit(GameStateScript.PURCHASE_HAND_UPGRADE, upgrade_id)
 		)

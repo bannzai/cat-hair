@@ -192,6 +192,7 @@ func _build() -> void:
 
 	_buy_button = Button.new()
 	_buy_button.name = "BuyButton"
+	UiTheme.make_action(_buy_button)
 	_buy_button.pressed.connect(func() -> void: buy_requested.emit())
 	layout.add_child(_buy_button)
 

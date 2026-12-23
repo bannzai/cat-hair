@@ -68,6 +68,8 @@ func _init() -> void:
 		"MouseHint", HINT_FONT_SIZE_PX, HORIZONTAL_ALIGNMENT_LEFT
 	)
 	_anchor_bottom_left(_mouse_hint_label, MOUSE_HINT_BOTTOM_PX, MOUSE_HINT_HEIGHT_PX)
+	# 面を付けると、同じ段の中央に出る道具の知らせ (粘着ローラーの結果は約 680 px) に 1280 px の画面で重なるため、縁取りだけにする
+	UiTheme.make_floating(_mouse_hint_label)
 	add_child(_mouse_hint_label)
 	refresh_mouse_hint(false)
 
@@ -89,8 +91,6 @@ func _init() -> void:
 	_controls_label = LookPrototypeHud.make_label(
 		"ControlsText", CONTROLS_FONT_SIZE_PX, HORIZONTAL_ALIGNMENT_LEFT
 	)
-	# 面の中の文字は縁取りを付けない (面が背景を隠すため)
-	_controls_label.add_theme_constant_override("outline_size", 0)
 	_controls_label.text = "\n".join(CONTROLS_LINES)
 	_controls_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_controls_panel.add_child(_controls_label)

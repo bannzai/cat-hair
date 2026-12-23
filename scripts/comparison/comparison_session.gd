@@ -57,7 +57,7 @@ func begin(host: Node) -> void:
 	_guide.offset_bottom = -14.0
 	_guide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_guide.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_guide.add_theme_constant_override("outline_size", 4)
+	UiTheme.make_floating(_guide)
 	_guide.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
