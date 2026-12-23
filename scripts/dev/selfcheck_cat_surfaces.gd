@@ -56,6 +56,13 @@ static func _check_surface_choice(checker: SceneTree) -> void:
 		CatRulesScript.nap_surface_for(layout, 0, []) == carpet,
 		"上を向いていないソファの面 (背もたれ) では昼寝せず、カーペットを選ぶ",
 	)
+	var sofa_arm: MansionLayout.SurfaceDef = _surface(&"sofa_arm", MansionLayoutScript.SURFACE_SOFA)
+	sofa_arm.extents = Vector2(0.19, 0.66)
+	layout.surfaces.append(sofa_arm)
+	checker._check(
+		CatRulesScript.nap_surface_for(layout, 0, []) == carpet,
+		"猫の胴が載らない細いソファの面 (肘掛け) では昼寝せず、カーペットを選ぶ",
+	)
 	var sofa_seat: MansionLayout.SurfaceDef = _surface(&"sofa_seat", MansionLayoutScript.SURFACE_SOFA)
 	layout.surfaces.append(sofa_seat)
 	checker._check(
@@ -87,11 +94,12 @@ static func _check_surface_choice(checker: SceneTree) -> void:
 	)
 
 
-## どの建物でも、同じ時刻に昼寝する猫の体が重ならず、昼寝の所がソファかカーペットの面の上 (面の中で、面の高さ) にあり、
+## どの建物でも、同じ時刻に昼寝する猫の体が重ならず、猫の胴がどちらを向いてもソファかカーペットの面の中に収まり、面の高さにあり、
 ## カーペットの上で家具にめり込まないか。体どうしは、向きによらず重ならない距離 (足元から鼻先か尾までの長い方の 2 倍) で比べる
 static func _check_nap_spots(checker: SceneTree) -> void:
 	var bounds: AABB = CatShape.body_mesh(SurfaceHairScript.COLOR_WHITE).get_aabb()
 	var body_length: float = 2.0 * maxf(absf(bounds.position.z), absf(bounds.end.z))
+	var torso_reach: float = (CatShape.SPINE[-1][0] as Vector2).y
 	for building_id: StringName in BuildingRulesScript.BUILDING_ORDER:
 		var layout: MansionLayout = MansionBuilder.build_layout(MansionTuning.new(), building_id)
 		var routes: Array[Dictionary] = CatRulesScript.build_routes(layout)
@@ -114,8 +122,8 @@ static func _check_nap_spots(checker: SceneTree) -> void:
 				var surface: MansionLayout.SurfaceDef = layout.find_surface(stop["surface_id"])
 				var local: Vector3 = surface.frame().affine_inverse() * spot
 				if (
-					absf(local.x) > surface.extents.x * 0.5
-					or absf(local.z) > surface.extents.y * 0.5
+					absf(local.x) + torso_reach > surface.extents.x * 0.5
+					or absf(local.z) + torso_reach > surface.extents.y * 0.5
 					or absf(local.y) > 0.001
 					or not surface.surface_type in CatRulesScript.NAP_SURFACE_TYPES
 					or (
