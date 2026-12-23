@@ -1,6 +1,6 @@
 class_name MansionDecor
 extends RefCounted
-## 屋敷の部屋の飾り (腰板・回り縁・天井の灯り・窓のカーテン・主役の物・猫の額・棚) を作る。形は ModelBuilder、材質は
+## 屋敷の部屋の飾り (腰板・回り縁・天井と壁の灯り・窓のカーテン・主役の物・猫の額・棚) を作る。形は ModelBuilder、材質は
 ## ModelMaterials で作る。決まりは documents/ART_STYLE.md。
 ## 飾りはすべて壁か天井に付け、床に立てない。床に立てると、床の毛を置かない範囲と歩ける範囲 (遊びのルール) が変わるため。
 
@@ -44,6 +44,9 @@ const FEATURE_WIDTH_M: Dictionary = {
 }
 ## 額と棚が要る壁の幅 (m)
 const SMALL_WIDTH_M: float = 0.9
+## 壁の灯りの中心の、床からの高さと、壁の端からの距離 (m)。壁掛けのスーツと部屋の角の間に収まる
+const WALL_LAMP_HEIGHT_M: float = 1.5
+const WALL_LAMP_CORNER_M: float = 0.25
 ## 腰板の上端の高さ (m)。窓の下端 (LookPrototypeRoom の窓の中心の高さと大きさで決まる 0.8 m) より下
 const WAINSCOT_TOP_M: float = 0.74
 ## 本の色の名前
@@ -84,7 +87,13 @@ static func add(
 			continue
 		for segment: Vector2 in segments:
 			# 最初の部屋の南の壁は買取業者と札、北の扉の右は壁掛けのスーツが使う
-			if index == 0 and (side == &"south" or (side == &"north" and segment.x > 0.0)):
+			if index == 0 and side == &"north" and segment.x > 0.0:
+				# 部屋に入った時の視界に天井の灯りが入らないため、正面の壁にも灯りを付ける
+				_place(
+					_build_wall_lamp(), {"frame": frame, "x": segment.y - WALL_LAMP_CORNER_M}
+				)
+				continue
+			if index == 0 and side == &"south":
 				continue
 			spots.append(
 				{"frame": frame, "x": (segment.x + segment.y) * 0.5, "width": segment.y - segment.x}
@@ -239,6 +248,43 @@ static func _add_ceiling_lamp(room: MansionLayout.RoomDef, arms: int, content: N
 	lamp.position = room.center + Vector3(0.0, room.size.y, 0.0)
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	content.add_child(lamp)
+
+
+## 壁の灯り (真鍮の丸い台座・腕・受け皿と、丸い球)。影を落とさない
+static func _build_wall_lamp() -> MeshInstance3D:
+	var builder: ModelBuilder = ModelBuilder.new()
+	var brass: Material = ModelMaterials.brass()
+	var center: Vector3 = Vector3(0.0, WALL_LAMP_HEIGHT_M, 0.0)
+	builder.ball(brass, center + Vector3(0.0, -0.12, 0.01), Vector3(0.06, 0.09, 0.02))
+	(
+		builder
+		. tube(
+			brass,
+			[
+				center + Vector3(0.0, -0.13, 0.02),
+				center + Vector3(0.0, -0.17, 0.07),
+				center + Vector3(0.0, -0.15, 0.12),
+				center + Vector3(0.0, -0.09, 0.13),
+			],
+			0.012
+		)
+	)
+	(
+		builder
+		. lathe(
+			brass,
+			center + Vector3(0.0, -0.10, 0.13),
+			[Vector2(0.0, 0.025), Vector2(0.02, 0.05), Vector2(0.035, 0.045)]
+		)
+	)
+	builder.ball(
+		ModelMaterials.glow(Color(1.0, 0.80, 0.50), 1.5),
+		center + Vector3(0.0, 0.0, 0.13),
+		Vector3(0.085, 0.085, 0.085)
+	)
+	var lamp: MeshInstance3D = builder.build("WallLamp")
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return lamp
 
 
 ## 窓の部品 (丸い窓枠・桟・窓台) と、dressed の時は色 curtain のカーテンと窓台の花を作る。原点は窓の中心の壁の面、

@@ -424,6 +424,10 @@ func _check_mansion_decor() -> void:
 	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
 	look_room.apply(layout, world)
 	var wall_colors: Dictionary = {}
+	_check(
+		look_room.find_children("WallLamp", "MeshInstance3D", true, false).size() == 1,
+		"入った時に正面に見える最初の部屋の壁だけに、壁の灯りが付く",
+	)
 	for room: MansionLayout.RoomDef in layout.rooms:
 		var content: Node = look_room.get_node("PrototypeContent/%s" % String(room.room_id))
 		var features: int = content.find_children("Feature", "MeshInstance3D", true, false).size()
