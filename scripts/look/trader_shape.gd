@@ -24,7 +24,7 @@ static func build() -> Node3D:
 	body.add_child(_build_face())
 	body.add_child(_build_hood())
 	body.add_child(_build_ears())
-	# 壁の前に立つ時に背中が場所を取らないよう、前後を薄くして前へ寄せる
+	# 前後を薄くして前へ寄せる。立つ所は壁に近く、ケープの背中は約 7 cm 南の壁の中に入る (壁の裏へは抜けない)
 	body.scale.z = 0.9
 	body.position.z = -0.06
 	return body

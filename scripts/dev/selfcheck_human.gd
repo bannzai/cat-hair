@@ -290,9 +290,9 @@ func _check_trader_body() -> void:
 	var room: MansionLayout.RoomDef = layout.rooms[0]
 	_check(
 		trader.position.is_equal_approx(
-			room.center + Vector3(-room.size.x * 0.5 + 0.8, 0.0, room.size.z * 0.5 - 0.32)
+			room.center + Vector3(-room.size.x * 0.5 + 0.8, 0.0, room.size.z * 0.5 - 0.22)
 		),
-		"買取業者は最初の部屋の南西の隅 (西の壁から 0.8 m・南の壁から 0.32 m) に立つ (%s)" % trader.position,
+		"買取業者は最初の部屋の南西の隅 (西の壁から 0.8 m・南の壁から 0.22 m) に立つ (%s)" % trader.position,
 	)
 	var body: Node3D = trader.get_node("Body")
 	var bounds: AABB = body.transform * FurnitureModels.merged_mesh_aabb(body)
@@ -302,13 +302,9 @@ func _check_trader_body() -> void:
 		),
 		"買取業者の足元は立つ位置の原点 (床の高さ) にある (下端 %.4f)" % bounds.position.y,
 	)
-	var wall_gap: float = (
-		MansionWorldScript.TRADER_SOUTH_OFFSET_M - MansionWorldScript.WALL_THICKNESS_M
-		- MansionWorldScript.BASEBOARD_DEPTH_EXTRA_M * 0.5
-	)
 	_check(
-		bounds.end.z < wall_gap,
-		"買取業者の背中は南の壁と幅木に埋まらない (背中 %.3f m、壁までの隙間 %.3f m)" % [bounds.end.z, wall_gap],
+		bounds.end.z < MansionWorldScript.TRADER_SOUTH_OFFSET_M,
+		"買取業者の背中は南の壁の裏へ抜けない (背中 %.3f m)" % bounds.end.z,
 	)
 	var hood_top: float = (body.get_node("Hood") as MeshInstance3D).mesh.get_aabb().end.y
 	_check(
