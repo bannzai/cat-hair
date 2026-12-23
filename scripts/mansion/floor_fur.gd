@@ -37,6 +37,10 @@ const EMPTY_SINK_M: float = SPACING * 0.5
 ## 取った後に列に残った体積を 0 とみなす、1 本分の体積に対する割合。1 本分ずつ引いた和と列の体積は浮動小数の丸めで
 ## わずかにずれ、取り切ったのに 0 にならず床が見えない列が残るため、1 本の 100 万分の 1 未満の残りは 0 にする
 const EMPTY_EPSILON_HAIRS: float = 0.000001
+## 頂点の高さを描き直す最小の変化 (m)。掃除ロボットが 1 本取った時に房の頂点が下がる量 (FULL_DENSITY の床で 0.02 mm ほど) では
+## 描き直さず、溜まってから描く。手で 1 本取った列の変化 (FULL_DENSITY の床で 0.57 mm) より小さくし、取った跡はすぐ見せる。
+## 毎秒の回収のたびに周りの毛を置き直すと、9,999,999 本の屋敷で画面が 1 秒ごとに止まるため (issue #201)
+const REDRAW_STEP_M: float = 0.0001
 ## 回収位置を持たない、部屋全体にかかる道具を表す格子外の位置。
 const WHOLE_FLOOR := Vector2i(-1, -1)
 
@@ -167,6 +171,7 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 			_full_heights[index] = h
 			_max_height = maxf(_max_height, h)
 			_heights[index] = _full_heights[index] * fraction
+			_surface[index] = _drawn_height(index)
 			# 束ごとに毛並みの向きと色が少しずつ違う。隣り合う頂点の UV はつながったままにする。
 			uvs.append(p * 1.5 + Vector2(relief, noise.get_noise_2dv(p + Vector2(7, 9))) * 0.06)
 			var shade: float = clampf(0.83 + relief * 0.32, 0.65, 1.0)
@@ -307,15 +312,24 @@ func _apply_cuts(bucket: Dictionary) -> void:
 		dirty = grid_rect
 	if dirty.size == Vector2i.ZERO:
 		return
-	_update_mesh(dirty.grow(1).intersection(grid_rect))
 	# 高さの変わった頂点の周りの毛だけを置き直す。猫の毛を戻す時は、減った所が離れていると範囲が床全体に広がり、
 	# 全部の毛を調べると 9,999,999 本の屋敷で画面が 0.3 秒止まるため (issue #201)
 	var step := _bounds.size / Vector2(_grid - Vector2i.ONE)
 	var moved := PackedVector2Array()
-	for z: int in range(_grid.y):
-		for x: int in range(_grid.x):
-			if _surface[z * _grid.x + x] != old_surface[z * _grid.x + x]:
-				moved.append(_bounds.position + Vector2(x, z) * step)
+	var redrawn := Rect2i()
+	for z: int in range(dirty.position.y, dirty.end.y):
+		for x: int in range(dirty.position.x, dirty.end.x):
+			var i: int = z * _grid.x + x
+			var height: float = _drawn_height(i)
+			if absf(height - _surface[i]) < REDRAW_STEP_M:
+				continue
+			_surface[i] = height
+			moved.append(_bounds.position + Vector2(x, z) * step)
+			var vertex := Rect2i(x, z, 1, 1)
+			redrawn = vertex if redrawn.size == Vector2i.ZERO else redrawn.merge(vertex)
+	if moved.is_empty():
+		return
+	_update_mesh(redrawn.grow(1).intersection(grid_rect))
 	var nearby: HairNearby = bucket["nearby"]
 	_redrape(bucket, old_surface, nearby.slots_around(moved, SPACING + SLOPE_SAMPLE_M))
 
@@ -348,7 +362,14 @@ func _distribute_volume(
 	return signf(volume) * maxf(0.0, absf(volume) - capacity)
 
 
-## 格子の変更範囲の頂点と法線を更新し、色・UV・面のつながりを保って描き直す。
+## 頂点 i を描く高さ。高さ 0 の三角形は床板の裏に置き、同じ面でのちらつきを防ぐ。掘り切った所は沈めて床板を見せる
+func _drawn_height(i: int) -> float:
+	if _heights[i] > 0.0:
+		return _heights[i]
+	return -EMPTY_SINK_M if _full_heights[i] > 0.0 else -0.0001
+
+
+## 格子の変更範囲の頂点と法線を _surface に合わせ、色・UV・面のつながりを保って描き直す。
 func _update_mesh(dirty: Rect2i) -> void:
 	var step: Vector2 = _bounds.size / Vector2(_grid - Vector2i.ONE)
 	var vertices: PackedVector3Array = _arrays[Mesh.ARRAY_VERTEX]
@@ -356,10 +377,7 @@ func _update_mesh(dirty: Rect2i) -> void:
 	for z: int in range(dirty.position.y, dirty.end.y):
 		for x: int in range(dirty.position.x, dirty.end.x):
 			var i: int = z * _grid.x + x
-			# 高さ 0 の三角形は床板の裏に置き、同じ面でのちらつきを防ぐ。掘り切った所は沈めて床板を見せる
-			vertices[i].y = _heights[i] if _heights[i] > 0.0 else (
-				-EMPTY_SINK_M if _full_heights[i] > 0.0 else -0.0001)
-			_surface[i] = vertices[i].y
+			vertices[i].y = _surface[i]
 	# 法線は描いた面 (掘り切って沈めた頂点を含む) の傾きからとる。隣の頂点を先に描き直してから計る
 	for z: int in range(dirty.position.y, dirty.end.y):
 		for x: int in range(dirty.position.x, dirty.end.x):

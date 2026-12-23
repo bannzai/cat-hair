@@ -73,13 +73,14 @@ func find(
 	var transforms: Array[Transform3D] = bucket["transforms"]
 	var hair_ids: PackedInt32Array = bucket["hair_ids"]
 	var colors: PackedColorArray = bucket["colors"]
-	# 到達距離のないロボットもまず近傍を探す。要求本数に足りない時だけ面全体に広げる。
+	# 到達距離のないロボットもまず近傍を探す。要求本数に足りない時だけ範囲を広げ、最後に面全体を探す。
 	if nearest_first and is_inf(radius) and max_count <= INSERTION_LIMIT:
-		var close: PackedInt32Array = find(
-			bucket, point, 2.0 * CELL_SIZE, max_count, true, group, classify
-		)
-		if close.size() == max_count:
-			return close
+		for reach: float in [0.5 * CELL_SIZE, 2.0 * CELL_SIZE]:
+			var close: PackedInt32Array = find(
+				bucket, point, reach, max_count, true, group, classify
+			)
+			if close.size() == max_count:
+				return close
 	var result := PackedInt32Array()
 	var candidates: Array[Vector2] = []
 	var limit: float = radius * radius

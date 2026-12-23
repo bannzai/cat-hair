@@ -40,6 +40,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_reveal_keeps_distance_at_edge()
 	suite._check_reveal_skips_column_emptied_by_pluck()
 	await suite._check_dig_column_to_floor()
+	suite._check_small_changes_wait_for_redraw()
 	suite._check_old_save_digs()
 
 
@@ -256,6 +257,33 @@ func _check_dig_column_to_floor() -> void:
 		"掘り切った頂点の脇の高さ (毛の根元・照準) は、床板の下へ沈めた描いた面と同じ (%.4f m・描いた面 %.4f m)"
 		% [layer.height_at(middle), drawn_middle],
 	)
+	field.free()
+
+
+## 掃除ロボットのように埋もれた毛を 1 本だけ取っても層を描き直さず、取り続けて高さの差が溜まると描き直し、描いた面と
+## 実際の高さの差が REDRAW_STEP_M より小さいままか (issue #201)
+func _check_small_changes_wait_for_redraw() -> void:
+	var field: Node3D = _make_floor()
+	var layer: FloorFur = _layer(field)
+	var bucket: Dictionary = field._buckets[0]
+	var point := Vector3(0.3, 0.0, -0.2)
+	var column: Vector2i = layer.column_at(point)
+	var index: int = column.y * layer._grid.x + column.x
+	var built: Mesh = layer.mesh
+	var before: float = layer._surface[index]
+	HairFieldScript.remove_buried_hairs(field, 0, 0, 1, point)
+	layer._apply_cuts(bucket)
+	_check(layer.mesh == built and layer._heights[index] < before,
+		"埋もれた毛を 1 本取っても、層の高さだけが減り描き直さない")
+	var widest: float = 0.0
+	for _i: int in range(300):
+		HairFieldScript.remove_buried_hairs(field, 0, 0, 1, point)
+		layer._apply_cuts(bucket)
+		widest = maxf(widest, absf(layer._surface[index] - layer._heights[index]))
+	_check(
+		layer.mesh != built and layer._surface[index] < before and widest < FloorFur.REDRAW_STEP_M,
+		"埋もれた毛を取り続けると層を描き直し、描いた面と実際の高さの差が %.2f mm より小さい (最大 %.3f mm)"
+		% [FloorFur.REDRAW_STEP_M * 1000.0, widest * 1000.0])
 	field.free()
 
 
