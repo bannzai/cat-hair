@@ -47,6 +47,10 @@
 | 大型の道具・アンドロイド・加工機・ダンプカー・粘着シート | `scripts/tools/big_tool_models.gd` |
 | 乗り物 4 種の運転席 | `scripts/tools/cockpit_models.gd` |
 | 買取業者 | `TraderShape` (`scripts/look/trader_shape.gd`) |
+| ホテルの客室の配色・主役の物・天井の灯り | `HotelDecor` (`scripts/building/hotel_decor.gd`) |
+| ホテル・猫島・街に置く物 | `scripts/building/local_objects.gd` |
+| 猫島と街の床・柵・門・空・遠景と、ホテルの部屋番号の札 | `scripts/building/scenery.gd` |
+| 猫にちなんだ形 (肉球・魚・猫の耳) | `BuildingMotifs` (`scripts/building/building_motifs.gd`) |
 | 窓の外の景色 | `WindowViews` (`scripts/look/window_views.gd`) |
 | 部屋の光・影・色の環境と、床・天井・敷物の材質 | `LookPrototypeRoom` (`scripts/look/look_prototype_room.gd`) |
 

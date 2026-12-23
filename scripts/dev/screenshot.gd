@@ -167,7 +167,9 @@ func _capture_look_prototype(main: Node3D, game_state: Node) -> bool:
 	player.set_spawn(layout.spawn_position, layout.spawn_yaw)
 	await physics_frame
 	set_pitch(player, LOOK_OVERVIEW_PITCH)
-	if not await _capture("tmp/screenshot-look-enter.png") or not await _capture_other_rooms(main):
+	if not await _capture("tmp/screenshot-look-enter.png") or not await _capture_other_rooms(
+		main, "tmp/screenshot-look-room"
+	):
 		return false
 
 	if await HandAim.aim_at_floor_hair(self, main) < 0 or not look_room.is_prototype_active():
@@ -285,6 +287,16 @@ func _capture_local_objects(main: Node3D, layout: MansionLayout) -> bool:
 		var path: String = "tmp/screenshot-%s-%s.png" % [layout.building_id, obj.object_kind]
 		if not await _capture_frozen(main, path):
 			return false
+	if layout.building_id == &"hotel":
+		if not await _capture_other_rooms(main, "tmp/screenshot-hotel-room"):
+			return false
+	else:
+		# 入った時に見えない背中側の遠景
+		player.set_spawn(layout.rooms[0].center, layout.spawn_yaw + PI)
+		await physics_frame
+		set_pitch(player, 0.12)
+		if not await _capture_frozen(main, "tmp/screenshot-%s-scenery.png" % layout.building_id):
+			return false
 	player.set_spawn(layout.spawn_position, layout.spawn_yaw)
 	set_pitch(player, -0.15)
 	return true
@@ -323,9 +335,9 @@ func _capture_local_tools(main: Node3D, id: StringName) -> bool:
 	return true
 
 
-## 2 部屋目以降を、窓と主役の飾りの壁が両方見える隅から tmp/screenshot-look-room-<番号>.png に撮る (見た目を全部の部屋に
+## 2 部屋目以降を、窓と主役の飾りの壁が両方見える隅から <prefix>-<番号>.png に撮る (見た目を全部の部屋に
 ## 重ねたことを確かめる)。部屋の中で見た目の環境が切り替わらない時と、保存できない時は false
-func _capture_other_rooms(main: Node3D) -> bool:
+func _capture_other_rooms(main: Node3D, prefix: String) -> bool:
 	var layout: MansionLayout = main.get_game_state().current_layout
 	var player: FirstPersonPlayer = main.get_node("Player")
 	for room_index: int in range(1, layout.rooms.size()):
@@ -339,7 +351,7 @@ func _capture_other_rooms(main: Node3D) -> bool:
 		if not main.look_room.is_prototype_active():
 			push_error("look FAIL: %d 部屋目の中で見た目の環境が切り替わらない" % (room_index + 1))
 			return false
-		if not await _capture("tmp/screenshot-look-room-%d.png" % (room_index + 1)):
+		if not await _capture("%s-%d.png" % [prefix, room_index + 1]):
 			return false
 	return true
 
