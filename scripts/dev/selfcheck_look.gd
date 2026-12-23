@@ -402,7 +402,7 @@ func _check_window_view() -> void:
 			sky > ground * 1.3,
 			"窓の外の景色 %d は、空が地面より明るい (空 %.2f・地面 %.2f)" % [index, sky, ground],
 		)
-	_check(pictures.size() == 4, "屋敷の 4 つの部屋の窓の外は、どれも違う景色")
+	_check(pictures.size() == 6, "屋敷の 4 つとホテルの 2 つの窓の外の景色は、どれも違う")
 
 
 ## 画像 image の y 行目の、線形の明るさの平均

@@ -42,6 +42,10 @@
 | 色と材質 (木・布・塗装・真鍮・灯り) | `ModelMaterials` (`scripts/look/model_materials.gd`) |
 | 屋敷の家具 | `scripts/mansion/furniture_models.gd` |
 | 屋敷の部屋ごとの配色・主役の物・壁の飾り・天井の灯り・窓枠とカーテン | `MansionDecor` (`scripts/look/mansion_decor.gd`) |
+| ホテルの客室の配色・主役の物・天井の灯り | `HotelDecor` (`scripts/building/hotel_decor.gd`) |
+| ホテル・猫島・街に置く物 | `scripts/building/local_objects.gd` |
+| 猫島と街の床・柵・門・空・遠景と、ホテルの部屋番号の札 | `scripts/building/scenery.gd` |
+| 猫にちなんだ形 (肉球・魚・猫の耳) | `BuildingMotifs` (`scripts/building/building_motifs.gd`) |
 | 窓の外の景色 | `WindowViews` (`scripts/look/window_views.gd`) |
 | 部屋の光・影・色の環境と、床・天井・敷物の材質 | `LookPrototypeRoom` (`scripts/look/look_prototype_room.gd`) |
 

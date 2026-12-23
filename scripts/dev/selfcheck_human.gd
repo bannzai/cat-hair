@@ -259,9 +259,13 @@ func _check_building_objects_touch_model() -> void:
 				obj.wall_mounted = mounted
 				obj.position.y = 0.12 if mounted else 0.0
 				var model: Node3D = LocalObjects.new().model(building, obj, {})
+				# 壁掛けの台の面は、MansionBuilder が毛を置かない
+				var skipped: Array[StringName] = []
+				if mounted:
+					skipped.append(&"base_top")
 				_check_faces_touch(
 					"%s の %s%s" % [building, obj.object_kind, " (壁掛け)" if mounted else ""],
-					obj.object_kind, obj.size, model, []
+					obj.object_kind, obj.size, model, skipped
 				)
 				model.free()
 

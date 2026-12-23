@@ -183,6 +183,9 @@ func _seat(hotel: bool, pier: bool) -> void:
 				ModelMaterials.brass(), Vector3(s * 0.70, 0.3, 0.262), Vector3(0.026, 0.026, 0.016)
 			)
 		return
+	# 座板と背板の隙間の奥の板。隙間に乗る毛も支える
+	_builder.box(frame, Vector3(0, 0.316, 0.06), Vector3(1.25, 0.1, 0.49), 0.02)
+	_builder.box(frame, Vector3(0, 0.59, -0.253), Vector3(1.46, 0.4, 0.084), 0.02)
 	for i: int in range(5):
 		_builder.box(seat, Vector3(0, 0.316, -0.144 + i * 0.102), Vector3(1.27, 0.12, 0.096), 0.02)
 	for i: int in range(4):
@@ -338,6 +341,7 @@ func _linen() -> void:
 ## 横板を張った箱と板の蓋。箱の前と後ろに魚の印を付ける
 func _fish_crate() -> void:
 	var wood: Material = ModelMaterials.wood(&"honey_wood")
+	_builder.box(wood, Vector3(0, 0.76, 0), Vector3(1.115, 0.07, 0.69), 0.01)
 	for i: int in range(7):
 		_builder.box(wood, Vector3(0, 0.76, (i - 3) * 0.102), Vector3(1.13, 0.08, 0.098), 0.02)
 	for s: int in [-1, 1]:
@@ -467,7 +471,7 @@ func _uniform(hotel: bool, pier: bool, lift: float) -> void:
 		_vest_details(pier, body, lift)
 
 
-## 制服の 2 列の金ボタンと、床の台に載せた旅行かばん。壁掛けの分だけ上がるのは服だけにする
+## 制服の 2 列の金ボタンと、支柱に掛けた旅行かばん。床の台の毛が埋まらないよう、台から浮かせる。壁掛けの分だけ上がるのは服だけにする
 func _bellhop_details(front_z: float, lift: float) -> void:
 	for s: int in [-1, 1]:
 		for i: int in range(4):
@@ -477,35 +481,35 @@ func _bellhop_details(front_z: float, lift: float) -> void:
 				Vector3(0.022, 0.022, 0.014)
 			)
 	var leather: Material = BuildingMotifs.paint(&"mustard", 0.65)
-	_builder.box(leather, Vector3(0, 0.28 - lift, 0), Vector3(0.68, 0.42, 0.25), 0.06)
+	_builder.box(leather, Vector3(0, 0.31 - lift, 0), Vector3(0.62, 0.38, 0.25), 0.06)
 	for s: int in [-1, 1]:
 		_builder.box(
 			BuildingMotifs.paint(&"walnut", 0.65),
-			Vector3(s * 0.2, 0.28 - lift, 0),
-			Vector3(0.06, 0.432, 0.262),
+			Vector3(s * 0.19, 0.31 - lift, 0),
+			Vector3(0.06, 0.392, 0.262),
 			0.055
 		)
 	_builder.tube(
 		BuildingMotifs.paint(&"walnut", 0.65),
 		[
-			Vector3(-0.1, 0.48 - lift, 0),
-			Vector3(-0.08, 0.555 - lift, 0),
-			Vector3(0.08, 0.555 - lift, 0),
-			Vector3(0.1, 0.48 - lift, 0)
+			Vector3(-0.1, 0.49 - lift, 0),
+			Vector3(-0.08, 0.565 - lift, 0),
+			Vector3(0.08, 0.565 - lift, 0),
+			Vector3(0.1, 0.49 - lift, 0)
 		],
 		0.022
 	)
 	BuildingMotifs.paw(
 		_builder,
 		BuildingMotifs.paint(&"cream"),
-		Vector3(0, 0.26 - lift, 0.122),
+		Vector3(0, 0.29 - lift, 0.122),
 		0.05,
 		0.01,
 		BuildingMotifs.FRONT
 	)
 
 
-## 胴衣の帯と留め具、床の台に載せたロープの束か三角の工事の置き物
+## 胴衣の帯と留め具、支柱の棚に載せたロープの束か三角の工事の置き物。棚は床の台の毛が埋まらない高さに付ける
 func _vest_details(pier: bool, body: Vector3, lift: float) -> void:
 	for height: float in [0.82, 0.98]:
 		_builder.box(
@@ -520,19 +524,22 @@ func _vest_details(pier: bool, body: Vector3, lift: float) -> void:
 			Vector3(0.09, 0.07, 0.016),
 			0.007
 		)
+	BuildingMotifs.disc(
+		_builder, ModelMaterials.wood(&"honey_wood"), Vector3(0, 0.115 - lift, 0), 0.15, 0.03
+	)
 	if pier:
 		for i: int in range(5):
 			BuildingMotifs.ring(
 				_builder,
 				BuildingMotifs.paint(&"cream", 0.95),
-				Vector3(0, 0.066 - lift + i * 0.045, 0),
+				Vector3(0, 0.168 - lift + i * 0.045, 0),
 				0.105,
 				0.027
 			)
 		return
 	_builder.lathe(
 		BuildingMotifs.paint(&"coral"),
-		Vector3(0, 0.03 - lift, 0),
+		Vector3(0, 0.14 - lift, 0),
 		[
 			Vector2(0, 0.13),
 			Vector2(0.03, 0.13),
@@ -543,7 +550,7 @@ func _vest_details(pier: bool, body: Vector3, lift: float) -> void:
 	)
 	_builder.lathe(
 		BuildingMotifs.paint(&"cream"),
-		Vector3(0, 0.03 - lift, 0),
+		Vector3(0, 0.14 - lift, 0),
 		[Vector2(0.15, 0.097), Vector2(0.24, 0.08)]
 	)
 
@@ -572,8 +579,8 @@ func _chair(hotel: bool, pier: bool) -> void:
 	_builder.box(trim, Vector3(0, 0.272, 0.279), Vector3(0.5, 0.024, 0.04), 0.011)
 	_builder.box(
 		fabric,
-		Vector3(0, 0.77, -0.2375),
-		Vector3(0.5, 0.44, 0.085),
+		Vector3(0, 0.745, -0.2375),
+		Vector3(0.5, 0.49, 0.085),
 		0.04,
 		Basis.IDENTITY,
 		ModelBuilder.CORNER_STEPS,
@@ -587,7 +594,17 @@ func _chair(hotel: bool, pier: bool) -> void:
 		var x: float = s * 0.295
 		if pier:
 			for end: int in [-1, 1]:
-				_rod(frame, Vector3(x, 0.03, end * 0.25), Vector3(x, 0.64, -end * 0.17), 0.028)
+				# 座布の横の面の毛に脚が重ならないよう、座布の高さで内側へ寄せる
+				_builder.tube(
+					frame,
+					[
+						Vector3(x, 0.03, end * 0.25),
+						Vector3(s * 0.25, 0.3, end * 0.066),
+						Vector3(s * 0.25, 0.46, -end * 0.045),
+						Vector3(x, 0.64, -end * 0.17)
+					],
+					0.028
+				)
 		else:
 			for end: int in [-1, 1]:
 				_builder.tube(

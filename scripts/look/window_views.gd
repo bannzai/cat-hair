@@ -62,7 +62,7 @@ const SCENES: Array[Dictionary] = [
 		"sky": Color("5fa8dc"),
 		"horizon": Color("fdeccb"),
 		"far": Color("3f8fae"),
-		"near": Color("e2c388"),
+		"near": Color("8fae6a"),
 		"crown": Color("3f8f78"),
 		"accent": Color("e8784c"),
 		"houses": false
