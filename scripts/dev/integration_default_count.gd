@@ -76,10 +76,14 @@ func _verify_sheet_on_layer(main: Node3D, room: MansionLayout.RoomDef) -> void:
 	var surface: TriangleMesh = film.mesh.generate_triangle_mesh()
 	# 層の格子 (FloorFur.SPACING) の半分の間隔で、シートの頂点の間と層の頂点の近くも調べる
 	var step: float = FloorFur.SPACING * 0.5
-	for column: int in range(1, floori(room.size.x / step)):
-		for row: int in range(1, floori(room.size.z / step)):
+	# 光線が三角形の境目の真上を通って外れないよう、格子の線から半端な割合だけずらす
+	var shift: float = 0.37
+	for column: int in range(floori(room.size.x / step)):
+		for row: int in range(floori(room.size.z / step)):
 			var above: Vector3 = Vector3(
-				column * step - room.size.x * 0.5, room.size.y, row * step - room.size.z * 0.5
+				(column + shift) * step - room.size.x * 0.5,
+				room.size.y,
+				(row + shift) * step - room.size.z * 0.5
 			)
 			var point: Vector3 = (
 				film.global_transform

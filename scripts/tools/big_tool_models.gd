@@ -87,10 +87,10 @@ static func build_floor_sheet(room: MansionLayout.RoomDef, height_at: Callable) 
 	film.roughness = 0.45
 	film.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	film.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var sheet: MeshInstance3D = _draped("Film", floor_area, surface, film)
+	var points: PackedVector3Array = _drape_points(floor_area, surface)
+	var sheet: MeshInstance3D = _draped("Film", floor_area, points, film)
 	sheet.position.y = SHEET_LIFT_M
-	var heights: PackedVector3Array = sheet.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var on_film: Callable = _on_drape.bind(floor_area, heights)
+	var on_film: Callable = _on_drape.bind(floor_area, points)
 	var tape: Material = _paint(&"mustard")
 	var width: float = SHEET_EDGE_WIDTH_M
 	var strips: Dictionary = {
@@ -108,7 +108,9 @@ static func build_floor_sheet(room: MansionLayout.RoomDef, height_at: Callable) 
 			room.size.z
 		)
 	for strip_name: String in strips:
-		var strip: MeshInstance3D = _draped(strip_name, strips[strip_name], on_film, tape)
+		var strip: MeshInstance3D = _draped(
+			strip_name, strips[strip_name], _drape_points(strips[strip_name], on_film), tape
+		)
 		# シートの面と重なってちらつかないよう、わずかに上に置く
 		strip.position.y = 0.006
 		sheet.add_child(strip)
@@ -122,18 +124,30 @@ static func build_floor_sheet(room: MansionLayout.RoomDef, height_at: Callable) 
 	return sheet
 
 
-## 上から見た範囲 rect を SHEET_GRID_M 以下の格子に分け、surface (XZ -> 位置) の起伏に沿わせた面
+## 上から見た範囲 rect を SHEET_GRID_M 以下の格子に分け、surface (XZ -> 位置) に置いた頂点。
+## 北の行から順に、行の中は西から東へ並ぶ
+static func _drape_points(rect: Rect2, surface: Callable) -> PackedVector3Array:
+	var columns: int = ceili(rect.size.x / SHEET_GRID_M)
+	var rows: int = ceili(rect.size.y / SHEET_GRID_M)
+	var points: PackedVector3Array = PackedVector3Array()
+	for row: int in range(rows + 1):
+		for column: int in range(columns + 1):
+			var ratio: Vector2 = Vector2(float(column) / float(columns), float(row) / float(rows))
+			points.append(surface.call(rect.position + rect.size * ratio))
+	return points
+
+
+## 範囲 rect の格子の頂点 points (_drape_points) を張った面。
+## 法線の計算が頂点を並べ替えるため、できたメッシュの頂点の並びは points と違う
 static func _draped(
-	node_name: String, rect: Rect2, surface: Callable, material: Material
+	node_name: String, rect: Rect2, points: PackedVector3Array, material: Material
 ) -> MeshInstance3D:
 	var columns: int = ceili(rect.size.x / SHEET_GRID_M)
 	var rows: int = ceili(rect.size.y / SHEET_GRID_M)
 	var tool: SurfaceTool = SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row: int in range(rows + 1):
-		for column: int in range(columns + 1):
-			var ratio: Vector2 = Vector2(float(column) / float(columns), float(row) / float(rows))
-			tool.add_vertex(surface.call(rect.position + rect.size * ratio))
+	for point: Vector3 in points:
+		tool.add_vertex(point)
 	for row: int in range(rows):
 		for column: int in range(columns):
 			var a: int = row * (columns + 1) + column
@@ -149,7 +163,7 @@ static func _draped(
 	return instance
 
 
-## _draped が範囲 rect に作った面 (頂点の並び vertices) の上の、上から見て point にある位置
+## 範囲 rect の格子の頂点 vertices (_drape_points) を張った面の上の、上から見て point にある位置
 static func _on_drape(point: Vector2, rect: Rect2, vertices: PackedVector3Array) -> Vector3:
 	var columns: int = ceili(rect.size.x / SHEET_GRID_M)
 	var rows: int = ceili(rect.size.y / SHEET_GRID_M)
