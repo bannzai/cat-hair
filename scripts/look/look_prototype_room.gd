@@ -513,31 +513,29 @@ func _add_robot(parent_node: Node3D, robot_name: String, floor_position: Vector3
 ## 各部の比率は、家庭用の円盤型の掃除ロボットの一般的な形 (本体の上に一回り小さい蓋、後ろ寄りの
 ## 小さなセンサーの突起、前の縁の緩衝材) を本体の半径と高さに対する割合で置いたもの。実在の製品の配色と意匠を避けた無地
 static func add_robot_body(robot: Node3D) -> void:
-	# 本体: 艶のある濃い灰色の樹脂。上塗り (clearcoat) で窓の光の映り込みを出す
-	var body_material: StandardMaterial3D = make_material(Color(0.12, 0.12, 0.13), 0.35)
-	body_material.clearcoat_enabled = true
-	# 上塗りの強さ 0.6・粗さ 0.2 は、家電の樹脂の照りが見え、鏡のように映り込まない値
-	body_material.clearcoat = 0.6
-	body_material.clearcoat_roughness = 0.2
-	# 緩衝材と床との隙間: 光をほぼ返さない黒いゴム
-	var rubber_material: StandardMaterial3D = make_material(Color(0.03, 0.03, 0.03), 0.95)
+	# 粗さ 0.5 は、大型の道具と同じ塗った玩具の照り
+	var rubber: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"rubber"], 0.9)
+	var teal: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"teal"], 0.5)
+	var cream: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.5)
+	var coral: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"coral"], 0.5)
 	if _robot_meshes.is_empty():
 		_robot_meshes = _build_robot_meshes()
-	# 本体は下の縁を内へ丸めた円盤 (床との隙間の黒い縁は本体より内側の影に見せる)、上蓋は本体より一回り小さい
-	# 丸い蓋で蓋の段差を見せる。センサーは上蓋から突き出す丸い塔で後ろ寄りに置き、緩衝材は前 (+X) の弧を覆う帯にする。
-	# 上蓋の上端を ROBOT_HEIGHT_M にそろえる (形の寸法は _build_robot_meshes)
-	_add_robot_part(robot, "Skirt", _robot_meshes["skirt"], rubber_material)
-	_add_robot_part(robot, "Body", _robot_meshes["body"], body_material)
-	# 上蓋: つや消しの明るい灰色の樹脂。本体との艶の差で蓋の継ぎ目を見せる
-	_add_robot_part(robot, "Lid", _robot_meshes["lid"], make_material(Color(0.42, 0.43, 0.44), 0.6))
-	_add_robot_part(robot, "Sensor", _robot_meshes["sensor"], body_material)
-	_add_robot_part(robot, "Bumper", _robot_meshes["bumper"], rubber_material)
+	# 本体は下の縁を内へ丸めた円盤、上蓋は本体より一回り小さい丸い蓋。センサーは上蓋から突き出す丸い塔で後ろ寄りに置き、
+	# 緩衝材は前 (+X) の弧を覆う帯、顔は上蓋の前寄りの猫の耳と目にして、前の向きを見せる
+	_add_robot_part(robot, "Skirt", _robot_meshes["skirt"], rubber)
+	_add_robot_part(robot, "Body", _robot_meshes["body"], teal)
+	_add_robot_part(robot, "Lid", _robot_meshes["lid"], cream)
+	_add_robot_part(robot, "Sensor", _robot_meshes["sensor"], teal)
+	_add_robot_part(robot, "Bumper", _robot_meshes["bumper"], coral)
 	# 緩衝材のノードの原点は前の弧の真ん中 (体の前の縁) に置き、ノードの位置で前の向きが分かるようにする
 	(robot.get_node("Bumper") as Node3D).position = Vector3(ROBOT_RADIUS_M, 0.0, 0.0)
-	# 前の左右の下に付いた回転ブラシ: 毛先の明るい灰色
 	_add_robot_part(
-		robot, "SideBrushes", _robot_meshes["brushes"], make_material(Color(0.55, 0.55, 0.52), 0.9)
+		robot,
+		"SideBrushes",
+		_robot_meshes["brushes"],
+		ModelMaterials.paint(ModelMaterials.PALETTE[&"mustard"])
 	)
+	_add_robot_part(robot, "Face", _robot_meshes["face"], null)
 
 
 ## 掃除ロボットの部位の名前 -> メッシュ。体の前は +X、床に置く底が原点
@@ -602,10 +600,31 @@ static func _build_robot_meshes() -> Dictionary:
 				Vector3.UP,
 			)
 	meshes["brushes"] = SweptMesh.finish(brushes, SweptMesh.OVERRIDDEN_ROUGHNESS)
+	# 顔: 上蓋の前寄りに立つ猫の耳と、その前の丸い目。色は形が持つ
+	var face: ModelBuilder = ModelBuilder.new()
+	for side: float in [-1.0, 1.0]:
+		var ear: Vector3 = Vector3(radius * 0.36, height * 0.9, side * radius * 0.5)
+		# 耳の広い面を前 (+X) へ向ける
+		var turn: Basis = Basis(Vector3.UP, PI * 0.5 + side * -0.3)
+		face.cat_ear(
+			ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.5), ear, Vector3(0.07, 0.062, 0.036),
+			turn
+		)
+		face.cat_ear(
+			ModelMaterials.paint(ModelMaterials.PALETTE[&"rose"], 0.5),
+			ear + turn.z * 0.0105 + Vector3.UP * 0.006, Vector3(0.042, 0.042, 0.02), turn
+		)
+		face.ball(
+			ModelMaterials.paint(ModelMaterials.PALETTE[&"rubber"], 0.3),
+			Vector3(radius * 0.68, height * 0.985, side * radius * 0.24), Vector3(0.013, 0.005, 0.01)
+		)
+	var face_model: MeshInstance3D = face.build("Face")
+	meshes["face"] = face_model.mesh
+	face_model.free()
 	return meshes
 
 
-## 掃除ロボットの部位 mesh を、名前 node_name・材質 surface_material で robot の子に置く
+## 掃除ロボットの部位 mesh を、名前 node_name・材質 surface_material (null は形が持つ材質) で robot の子に置く
 static func _add_robot_part(
 	robot: Node3D, node_name: String, mesh: Mesh, surface_material: Material
 ) -> void:
@@ -619,18 +638,22 @@ static func _add_robot_part(
 ## 掃除ロボットが走り始めた壁際に、形だけの充電台を置く
 func _add_dock(parent_node: Node3D) -> void:
 	# 充電台は幅 32 cm・高さ 12 cm・奥行 14 cm (家庭用の標準)。帯の始まりの壁 (-X) に付ける
-	_add_box(
-		parent_node,
-		"Dock",
-		Vector3(
-			_robot_room.center.x - _robot_room.size.x * 0.5 + MansionWorldScript.WALL_THICKNESS_M + 0.07,
-			0.06,
-			_robot_room.center.z + float(ROBOT_LANES[1]["z_ratio"]) * _robot_room.size.z,
-		),
-		Vector3(0.14, 0.12, 0.32),
-		# 色はロボットの本体と同じ系統の濃い灰色で、本体より 1 段明るくして形の境目を見せる。粗さは本体と同じ艶消し
-		make_material(Color(0.18, 0.18, 0.19), 0.6),
+	var builder: ModelBuilder = ModelBuilder.new()
+	builder.box(
+		ModelMaterials.paint(ModelMaterials.PALETTE[&"teal"], 0.5), Vector3.ZERO,
+		Vector3(0.14, 0.12, 0.32), 0.035
 	)
+	builder.box(
+		ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.5), Vector3(0.06, 0.01, 0.0),
+		Vector3(0.04, 0.05, 0.2), 0.018
+	)
+	var dock: MeshInstance3D = builder.build("Dock")
+	dock.position = Vector3(
+		_robot_room.center.x - _robot_room.size.x * 0.5 + MansionWorldScript.WALL_THICKNESS_M + 0.07,
+		0.06,
+		_robot_room.center.z + float(ROBOT_LANES[1]["z_ratio"]) * _robot_room.size.z,
+	)
+	parent_node.add_child(dock)
 
 
 ## 直方体メッシュのノードを parent_node の子に置く

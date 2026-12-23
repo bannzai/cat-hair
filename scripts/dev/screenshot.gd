@@ -315,6 +315,11 @@ func _capture_local_tools(main: Node3D, id: StringName) -> bool:
 			main.player.look_at_point(center + Vector3.UP * 0.77)
 		if not await _capture("tmp/screenshot-%s-%s.png" % [id, tool["id"]]):
 			return false
+	if id == &"city":
+		var failure: String = await ScreenshotBigTools.capture_dump_trucks(self, main)
+		if not failure.is_empty():
+			printerr("ダンプカーの撮影に失敗: ", failure)
+			return false
 	return true
 
 

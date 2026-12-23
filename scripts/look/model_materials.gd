@@ -32,6 +32,7 @@ const PALETTE: Dictionary = {
 	&"leaf": Color(0.23, 0.43, 0.17),
 	&"brass": Color(0.83, 0.58, 0.22),
 	&"ink": Color(0.07, 0.06, 0.07),
+	&"rubber": Color(0.24, 0.20, 0.21),
 	&"rose": Color(0.85, 0.42, 0.40),
 	&"sage_wall": Color(0.40, 0.55, 0.42),
 	&"honey_wall": Color(0.86, 0.62, 0.34),

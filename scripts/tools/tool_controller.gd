@@ -32,6 +32,8 @@ const LookPrototypeRoomScript := preload("res://scripts/look/look_prototype_room
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 大型の道具の見た目 (運転席・床一面のシート)
 const BigToolModelsScript := preload("res://scripts/tools/big_tool_models.gd")
+## 乗り物の運転席の見た目
+const CockpitModelsScript := preload("res://scripts/tools/cockpit_models.gd")
 ## 手元の道具の姿と届く範囲の輪
 const HeldToolViewScript := preload("res://scripts/tools/held_tool_view.gd")
 ## 毛の描画・管理 (埋もれた毛の系統の本数と、その抽選・削除を使う)
@@ -146,7 +148,7 @@ func setup(game_state: Node, world: MansionWorld, hand: HandController, camera: 
 	_hand = hand
 	_camera = camera
 	if _cockpit == null:
-		_cockpit = BigToolModelsScript.build_cockpit()
+		_cockpit = CockpitModelsScript.build_cockpits()
 		_cockpit.visible = false
 		camera.add_child(_cockpit)
 	if _glow_light == null:
@@ -310,7 +312,7 @@ func _sync_held_views() -> void:
 			ToolCatalogScript.TOOL_SUCTION_TRUCK, ToolCatalogScript.TOOL_SWEEPER,
 			ToolCatalogScript.TOOL_BOAT, ToolCatalogScript.TOOL_SKY_ROLLER
 		]
-		for part: Node3D in _cockpit.get_node("Equipment").get_children():
+		for part: Node3D in _cockpit.get_children():
 			part.visible = part.name == _selected_tool_id
 	held_view.set_model_visible(enabled)
 
@@ -958,7 +960,7 @@ static func _make_unshaded_material(color: Color) -> StandardMaterial3D:
 func _show_sheet_trace(room: MansionLayout.RoomDef) -> void:
 	if get_trace() != null:
 		_trace.queue_free()
-	_trace = BigToolModelsScript.build_floor_sheet(room)
+	_trace = BigToolModelsScript.build_floor_sheet(room, _world.get_hair_field().floor_height_at)
 	_world.add_child(_trace)
 
 

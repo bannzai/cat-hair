@@ -5,6 +5,8 @@ extends RefCounted
 
 ## 角の丸みを分ける数 (大きい物)。撮影で角の輪郭が折れ線に見えない数
 const CORNER_STEPS: int = 4
+## 輪 1 周を分ける数。運転席の目の前のハンドルが、撮影で折れ線に見えない数
+const RING_STEPS: int = 28
 
 ## 材質 -> {"vertices", "normals", "indices"} (足した部品の頂点)
 var _parts: Dictionary = {}
@@ -57,6 +59,42 @@ func ball(material: Material, center: Vector3, radii: Vector3) -> void:
 	lathe(material, center, profile, Basis.from_scale(radii))
 
 
+## 縁を半径 rounding で丸めた円盤を足す。厚みの向きは basis の Y 軸で、center は厚みの真ん中
+func disc(
+	material: Material,
+	center: Vector3,
+	radius: float,
+	thickness: float,
+	rounding: float,
+	basis: Basis = Basis.IDENTITY,
+) -> void:
+	var half: float = thickness * 0.5
+	var r: float = minf(rounding, half)
+	# 平らな面の端にもう 1 点置き、縁の丸みの陰が面の中央まで広がらないようにする
+	var profile: Array[Vector2] = [Vector2(-half, (radius - r) * 0.97)]
+	for step: int in range(CORNER_STEPS):
+		var angle: float = PI * 0.5 * float(step) / float(CORNER_STEPS - 1)
+		profile.append(Vector2(-half + r * (1.0 - cos(angle)), radius - r + r * sin(angle)))
+	for index: int in range(profile.size() - 1, -1, -1):
+		profile.append(Vector2(-profile[index].x, profile[index].y))
+	lathe(material, center, profile, basis)
+
+
+## basis の Y 軸のまわりを 1 周する、半径 radius・太さ (筒の半径) thickness の輪を足す
+func ring(
+	material: Material,
+	center: Vector3,
+	radius: float,
+	thickness: float,
+	basis: Basis = Basis.IDENTITY,
+) -> void:
+	var points: Array[Vector3] = []
+	for step: int in range(RING_STEPS + 1):
+		var angle: float = TAU * float(step) / float(RING_STEPS)
+		points.append(center + basis * (Vector3(cos(angle), 0.0, sin(angle)) * radius))
+	tube(material, points, thickness)
+
+
 ## 点の並び points を通る太さ radius の筒を足す。両端は丸く閉じる
 func tube(material: Material, points: Array[Vector3], radius: float) -> void:
 	var tool: SurfaceTool = SweptMesh.begin()
@@ -72,6 +110,25 @@ func tube(material: Material, points: Array[Vector3], radius: float) -> void:
 	radii.append(Vector2.ZERO)
 	SweptMesh.sweep(tool, centers, radii, _no_paint)
 	_append_tool(material, tool, Transform3D.IDENTITY)
+
+
+## 先の丸い三角の猫の耳を足す。base は付け根の中心、size は幅 (X)・高さ (Y)・厚み (Z)、basis は耳の向き
+func cat_ear(
+	material: Material, base: Vector3, size: Vector3, basis: Basis = Basis.IDENTITY
+) -> void:
+	var taper: Callable = func(point: Vector3) -> Vector3:
+		# 先端で付け根の 0.22 倍まで細くする
+		var narrow: float = 1.0 - 0.78 * (point.y / size.y + 0.5)
+		return Vector3(point.x * narrow, point.y, point.z * narrow)
+	box(
+		material,
+		base + basis.y * size.y * 0.5,
+		size,
+		minf(size.x, size.z) * 0.45,
+		basis,
+		CORNER_STEPS,
+		taper
+	)
 
 
 ## 足した部品を 1 つのメッシュにした MeshInstance3D を、名前 node_name で作る
