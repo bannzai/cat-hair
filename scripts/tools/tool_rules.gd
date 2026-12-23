@@ -21,6 +21,10 @@ const HAND_UPGRADE_BASE_PRICE: int = 300
 ## 手の強化の段の上限 (一度につまめる本数が HandRules.MAX_GRAB_COUNT の 10 本になる段)
 const MAX_HAND_UPGRADE_LEVEL: int = 9
 
+## 埋もれた毛の取りこぼしを 1 本ずつ抽選する本数の上限。大型の道具は 1 回に数万本に触れ、1 本ずつ抽選すると画面が
+## 止まるため、これより多い時はまとめて決める。この本数なら正規分布との差は 1 回の結果のばらつきに埋もれる
+const EXACT_ROLL_LIMIT: int = 400
+
 ## 転がす道具 (粘着ローラー) を押している間、前に毛を取った所から照準の先へ転がってこの距離 (m) 進むたびに、
 ## 通った帯 (道具の半径の 2 倍の幅 × この長さ) の毛を 1 回取る。帯の面積が 1 回で触れる上限にほぼ収まる長さ (ToolCatalog の粘着ローラーの行)
 const ROLL_STEP_M: float = 0.15
@@ -91,6 +95,41 @@ static func touchable_count(range_count: int, max_hairs: int) -> int:
 ## 範囲内の 1 本について、0 以上 1 未満の乱数 roll が取りこぼし (その毛が残る) になるか
 static func is_missed(roll: float, ratio: float) -> bool:
 	return roll < ratio
+
+
+## count 本を 1 本ずつ確率 chance で抽選した時に当たる本数。EXACT_ROLL_LIMIT 本を超える時は、同じ平均と散らばりの
+## 正規分布の乱数 1 つで決める
+static func roll_count(count: int, chance: float, rng: RandomNumberGenerator) -> int:
+	if count > EXACT_ROLL_LIMIT:
+		return clampi(
+			roundi(rng.randfn(count * chance, sqrt(count * chance * (1.0 - chance)))), 0, count
+		)
+	var hits: int = 0
+	for _i: int in range(count):
+		if rng.randf() < chance:
+			hits += 1
+	return hits
+
+
+## 系統ごとに available 本ある毛から合わせて count 本 (available の合計まで) を、残りの本数に比例した抽選で取る時の、
+## 系統ごとの本数
+static func split_by_group(
+	available: PackedInt32Array, count: int, rng: RandomNumberGenerator
+) -> PackedInt32Array:
+	var taken: PackedInt32Array = PackedInt32Array()
+	var rest: int = 0
+	for group_count: int in available:
+		rest += group_count
+	var left: int = mini(count, rest)
+	for group_count: int in available:
+		rest -= group_count
+		# 後ろの系統で取り切れない分は、必ずこの系統から取る
+		taken.append(clampi(
+			roll_count(left, float(group_count) / maxi(1, rest + group_count), rng),
+			maxi(0, left - rest), mini(left, group_count)
+		))
+		left -= taken[-1]
+	return taken
 
 
 ## 道具を今のレベルから 1 上げる値段 (円) を返す。上限のレベルと表に無い道具・手は -1 (上げられない)
