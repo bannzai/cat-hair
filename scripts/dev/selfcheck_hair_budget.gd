@@ -776,6 +776,7 @@ func _check_room_tool_takes_buried(hair_count: int) -> void:
 	var world: MansionWorld = _make_budget_world(state)
 	var hair_field: Node3D = world.get_hair_field()
 	var truck: StringName = ToolCatalogScript.TOOL_SUCTION_TRUCK
+	state.save_data.building_progress.money = int(ToolCatalogScript.find_tool(truck)["price"])
 	state.purchase(GameStateScript.PURCHASE_TOOL, truck)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 12
