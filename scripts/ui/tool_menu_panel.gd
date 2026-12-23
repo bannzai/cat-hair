@@ -165,8 +165,8 @@ func _refresh_rows() -> void:
 			usage,
 		]
 		if index == _highlight:
-			_buttons[index].add_theme_color_override("font_color", UiTheme.ACCENT_COLOR)
-			_buttons[index].add_theme_color_override("font_hover_color", UiTheme.ACCENT_COLOR)
+			_buttons[index].add_theme_color_override("font_color", UiTheme.ACCENT_PRESSED_COLOR)
+			_buttons[index].add_theme_color_override("font_hover_color", UiTheme.ACCENT_PRESSED_COLOR)
 		else:
 			_buttons[index].remove_theme_color_override("font_color")
 			_buttons[index].remove_theme_color_override("font_hover_color")

@@ -131,6 +131,7 @@ static func build_theme() -> Theme:
 	# 道具のメニューの行の絵 (白で描いた ToolIcons) は、行の文字と同じ色で出す
 	for color_name: StringName in [
 		&"icon_normal_color", &"icon_hover_color", &"icon_pressed_color", &"icon_hover_pressed_color",
+		&"icon_focus_color",
 	]:
 		theme.set_color(color_name, "Button", TEXT_COLOR)
 	var disabled: StyleBoxFlat = _button_style(

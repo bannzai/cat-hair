@@ -749,6 +749,8 @@ func _check_ui_colors() -> void:
 		UiTheme.BUTTON_COLOR, UiTheme.BUTTON_HOVER_COLOR, UiTheme.BUTTON_PRESSED_COLOR,
 	]:
 		_append_low_contrast(low, UiTheme.TEXT_COLOR, button, 4.5)
+		# 道具のメニューで手に持っている道具の行の文字
+		_append_low_contrast(low, UiTheme.ACCENT_PRESSED_COLOR, button, 4.5)
 	for action: Color in [
 		UiTheme.ACCENT_COLOR, UiTheme.ACCENT_HOVER_COLOR, UiTheme.ACCENT_PRESSED_COLOR,
 	]:
