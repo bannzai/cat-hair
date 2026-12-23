@@ -94,14 +94,17 @@ static func _check_surface_choice(checker: SceneTree) -> void:
 	)
 
 
-## どの建物でも、同じ時刻に昼寝する猫の体が重ならず、猫の胴がどちらを向いてもソファかカーペットの面の中に収まり、面の高さにあり、
+## 実際に遊ぶ時の部屋と物の数で組んだどの建物でも、同じ時刻に昼寝する猫の体が重ならず、猫の胴がどちらを向いてもソファかカーペットの面の中に収まり、面の高さにあり、
 ## カーペットの上で家具にめり込まないか。体どうしは、向きによらず重ならない距離 (足元から鼻先か尾までの長い方の 2 倍) で比べる
 static func _check_nap_spots(checker: SceneTree) -> void:
 	var bounds: AABB = CatShape.body_mesh(SurfaceHairScript.COLOR_WHITE).get_aabb()
 	var body_length: float = 2.0 * maxf(absf(bounds.position.z), absf(bounds.end.z))
 	var torso_reach: float = (CatShape.SPINE[-1][0] as Vector2).y
-	for building_id: StringName in BuildingRulesScript.BUILDING_ORDER:
-		var layout: MansionLayout = MansionBuilder.build_layout(MansionTuning.new(), building_id)
+	for index: int in range(BuildingRulesScript.BUILDING_ORDER.size()):
+		var building_id: StringName = BuildingRulesScript.building_id_at(index)
+		var layout: MansionLayout = MansionBuilder.build_layout(
+			BuildingRulesScript.building_tuning(null, index), building_id
+		)
 		var routes: Array[Dictionary] = CatRulesScript.build_routes(layout)
 		var napping: int = 0
 		var closest: float = INF
@@ -136,10 +139,18 @@ static func _check_nap_spots(checker: SceneTree) -> void:
 		checker._check(
 			napping == routes.size() and closest > body_length and off_surface.is_empty(),
 			(
-				"%s の猫 %d 匹は同時に昼寝しても体が重ならず、ソファかカーペットの面の上で寝る"
+				"%s (%d 部屋) の猫 %d 匹は同時に昼寝しても体が重ならず、ソファかカーペットの面の上で寝る"
 				+ " (同時に寝た猫: %d / 最も近い距離: %.2f m / 体の長さ: %.2f m / 面から外れた猫: %s)"
 			)
-			% [building_id, routes.size(), napping, closest, body_length, str(off_surface)],
+			% [
+				building_id,
+				layout.rooms.size(),
+				routes.size(),
+				napping,
+				closest,
+				body_length,
+				str(off_surface),
+			],
 		)
 
 
