@@ -126,7 +126,7 @@ static func body_mesh(color: StringName) -> ArrayMesh:
 				tool, side, 0.72, Vector3(0.0, 0.004, -0.006),
 				func(_point: Vector3) -> Color: return INNER_EAR_COLOR
 			)
-		# 粗さ 0.85 は、毛並みが艶で白く光らず、写実の部屋の布の家具 (ソファ) と並んで浮かない見当
+		# 粗さ 0.85 は、毛並みが艶で白く光らず、部屋の布の家具 (ソファ) と並んで浮かない見当
 		_body_meshes[color] = SweptMesh.finish(tool, 0.85)
 	return _body_meshes[color]
 

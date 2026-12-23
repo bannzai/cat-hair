@@ -1,0 +1,182 @@
+class_name ModelBuilder
+extends RefCounted
+## 模型調の物を、角の丸い箱・回転体・筒を足し合わせて 1 つのメッシュに組む共通のコード。決まりは documents/ART_STYLE.md。
+## 材質ごとに 1 つの surface にまとめるため、部品を増やしても描画の命令は材質の数だけになる。
+
+## 角の丸みを分ける数 (大きい物)。撮影で角の輪郭が折れ線に見えない数
+const CORNER_STEPS: int = 4
+
+## 材質 -> {"vertices", "normals", "indices"} (足した部品の頂点)
+var _parts: Dictionary = {}
+
+
+## 角を半径 radius で丸めた箱を足す。center は箱の中心、basis は箱の向き。steps は角を分ける数 (本のように小さく数の多い物は 1)。
+## warp (箱の中の位置 -> 位置) を渡すと、丸めた箱の頂点を動かす (先の細い座面など)
+func box(
+	material: Material,
+	center: Vector3,
+	size: Vector3,
+	radius: float,
+	basis: Basis = Basis.IDENTITY,
+	steps: int = CORNER_STEPS,
+	warp: Callable = Callable(),
+) -> void:
+	var half: Vector3 = size * 0.5
+	var r: float = minf(radius, minf(half.x, minf(half.y, half.z)))
+	var inner: Vector3 = half - Vector3.ONE * r
+	var part: Dictionary = _part(material)
+	for axis: int in range(3):
+		for side: float in [-1.0, 1.0]:
+			_box_face(part, axis, side, inner, r, Transform3D(basis, center), steps, warp)
+
+
+## 下から上への [高さ, 半径] の並び profile を、origin を通る basis の Y 軸のまわりに回した形を足す。両端は閉じる
+func lathe(
+	material: Material, origin: Vector3, profile: Array[Vector2], basis: Basis = Basis.IDENTITY
+) -> void:
+	var closed: Array[Vector2] = [Vector2(profile[0].x, 0.0)]
+	closed.append_array(profile)
+	closed.append(Vector2(profile[-1].x, 0.0))
+	var tool: SurfaceTool = SweptMesh.begin()
+	var centers: Array[Vector3] = []
+	var radii: Array[Vector2] = []
+	for index: int in range(closed.size()):
+		# 同じ高さが続くと進む向きが決まらないため、0.1 mm ずつずらす
+		centers.append(Vector3.UP * (closed[index].x + 0.0001 * float(index)))
+		radii.append(Vector2.ONE * closed[index].y)
+	SweptMesh.sweep(tool, centers, radii, _no_paint)
+	_append_tool(material, tool, Transform3D(basis, origin))
+
+
+## 球 (radii で縦横の半径を変えられる) を足す
+func ball(material: Material, center: Vector3, radii: Vector3) -> void:
+	var profile: Array[Vector2] = []
+	for step: int in range(9):
+		var angle: float = PI * (float(step) / 8.0 - 0.5)
+		profile.append(Vector2(sin(angle), cos(angle)))
+	lathe(material, center, profile, Basis.from_scale(radii))
+
+
+## 点の並び points を通る太さ radius の筒を足す。両端は丸く閉じる
+func tube(material: Material, points: Array[Vector3], radius: float) -> void:
+	var tool: SurfaceTool = SweptMesh.begin()
+	var centers: Array[Vector3] = points.duplicate()
+	var radii: Array[Vector2] = []
+	for _point: Vector3 in points:
+		radii.append(Vector2.ONE * radius)
+	var head: Vector3 = (points[0] - points[1]).normalized() * radius * 0.5
+	var tail: Vector3 = (points[-1] - points[-2]).normalized() * radius * 0.5
+	centers.push_front(points[0] + head)
+	centers.append(points[-1] + tail)
+	radii.push_front(Vector2.ZERO)
+	radii.append(Vector2.ZERO)
+	SweptMesh.sweep(tool, centers, radii, _no_paint)
+	_append_tool(material, tool, Transform3D.IDENTITY)
+
+
+## 足した部品を 1 つのメッシュにした MeshInstance3D を、名前 node_name で作る
+func build(node_name: String) -> MeshInstance3D:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	for material: Material in _parts:
+		var part: Dictionary = _parts[material]
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = part["vertices"]
+		arrays[Mesh.ARRAY_NORMAL] = part["normals"]
+		arrays[Mesh.ARRAY_INDEX] = part["indices"]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+	var instance: MeshInstance3D = MeshInstance3D.new()
+	instance.name = node_name
+	instance.mesh = mesh
+	return instance
+
+
+## 材質 material の部品の入れ物
+func _part(material: Material) -> Dictionary:
+	if not _parts.has(material):
+		_parts[material] = {
+			"vertices": PackedVector3Array(),
+			"normals": PackedVector3Array(),
+			"indices": PackedInt32Array(),
+		}
+	return _parts[material]
+
+
+## 丸い箱の 1 つの面 (axis の軸の side の側) を part に足す。inner は丸みの中心がある箱の半分の大きさ
+func _box_face(
+	part: Dictionary,
+	axis: int,
+	side: float,
+	inner: Vector3,
+	r: float,
+	frame: Transform3D,
+	steps: int,
+	warp: Callable,
+) -> void:
+	var u_axis: int = (axis + 1) % 3
+	var v_axis: int = (axis + 2) % 3
+	var vertices: PackedVector3Array = part["vertices"]
+	var normals: PackedVector3Array = part["normals"]
+	var indices: PackedInt32Array = part["indices"]
+	var first: int = vertices.size()
+	var count: int = (steps + 1) * 2
+	for i: int in range(count):
+		for j: int in range(count):
+			var core: Vector3 = Vector3.ZERO
+			var direction: Vector3 = Vector3.ZERO
+			core[axis] = side * inner[axis]
+			direction[axis] = side
+			for pair: Array in [[u_axis, i], [v_axis, j]]:
+				var index: int = pair[1]
+				var sign_value: float = -1.0 if index <= steps else 1.0
+				# 角の側は 45 度まで開き、隣の面の端と同じ点で終わる
+				var turn: float = (
+					float(steps - index) if index <= steps else float(index - steps - 1)
+				)
+				core[pair[0]] = sign_value * inner[pair[0]]
+				direction[pair[0]] = sign_value * tan(PI * 0.25 * turn / float(steps))
+			direction = direction.normalized()
+			var point: Vector3 = core + direction * r
+			if warp.is_valid():
+				point = warp.call(point)
+			vertices.append(frame * point)
+			normals.append((frame.basis * direction).normalized())
+	for i: int in range(count - 1):
+		for j: int in range(count - 1):
+			var a: int = first + i * count + j
+			var b: int = a + count
+			# Godot の表の面は時計回り
+			if side > 0.0:
+				indices.append_array(PackedInt32Array([a, b + 1, b, a, a + 1, b + 1]))
+			else:
+				indices.append_array(PackedInt32Array([a, b, b + 1, a, b + 1, a + 1]))
+	part["vertices"] = vertices
+	part["normals"] = normals
+	part["indices"] = indices
+
+
+## SweptMesh で作った形を、frame の位置と向きで材質 material の部品に足す
+func _append_tool(material: Material, tool: SurfaceTool, frame: Transform3D) -> void:
+	tool.generate_normals()
+	var arrays: Array = tool.commit_to_arrays()
+	var part: Dictionary = _part(material)
+	var first: int = (part["vertices"] as PackedVector3Array).size()
+	var normal_basis: Basis = frame.basis.inverse().transposed()
+	var normals: PackedVector3Array = part["normals"]
+	for normal: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
+		normals.append((normal_basis * normal).normalized())
+	var indices: PackedInt32Array = part["indices"]
+	for index: int in arrays[Mesh.ARRAY_INDEX]:
+		indices.append(first + index)
+	part["vertices"] = (
+		(part["vertices"] as PackedVector3Array)
+		+ (frame * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+	)
+	part["normals"] = normals
+	part["indices"] = indices
+
+
+## SweptMesh が求める頂点の色 (材質の色を使うため、白のまま)
+static func _no_paint(_point: Vector3) -> Color:
+	return Color.WHITE
