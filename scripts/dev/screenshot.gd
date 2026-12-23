@@ -487,6 +487,7 @@ func _capture_tool_icon_sheet(main: Node3D) -> bool:
 		var cell: VBoxContainer = VBoxContainer.new()
 		cell.custom_minimum_size = Vector2(150.0, 0.0)
 		var icon_rect: TextureRect = ToolIcons.make_icon_rect(tool_def["id"], 64.0)
+		icon_rect.modulate = UiTheme.TEXT_COLOR
 		cell.add_child(icon_rect)
 		var label: Label = Label.new()
 		label.text = str(tool_def["name"])
