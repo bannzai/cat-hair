@@ -108,6 +108,12 @@ func _verify_nap_posture(main: Node3D, game_state: Node) -> void:
 	var cat: Node3D = main.automation.get_cat_node(route["cat_id"])
 	var cycle: float = float(route["cycle_seconds"])
 	var nap_start: float = cycle - CatRulesScript.NAP_SECONDS
+	for part_name: String in ["Body", "Legs"]:
+		var fur: MultiMeshInstance3D = cat.get_node(part_name).get_node_or_null("Fur")
+		_check(
+			fur != null and fur.multimesh.instance_count > 1 and fur.multimesh.mesh != null,
+			"猫の %s に、重ねた毛並み (Fur) が付いている" % part_name,
+		)
 	var postures: Array[String] = []
 	# 次の巡の、通り道で立ち止まった後・昼寝の所へ歩いている途中・昼寝の所に着いた後の 3 つの時刻を順に見る
 	var base: float = (floori(game_state.automation.get_seconds() / cycle) + 1) * cycle
@@ -121,11 +127,17 @@ func _verify_nap_posture(main: Node3D, game_state: Node) -> void:
 		var body: Node3D = cat.get_node("Body")
 		var legs: Node3D = cat.get_node("Legs")
 		postures.append(
-			"%s/%s" % ["伏せ" if body.position.y < 0.0 else "立ち", "脚あり" if legs.visible else "脚なし"]
+			"%s/%s/%s" % [
+				"伏せ" if body.position.y < 0.0 else "立ち", "脚あり" if legs.visible else "脚なし",
+				"%s%s" % [
+					"開いた目" if body.get_node("Eyes").visible else "",
+					"閉じた目" if body.get_node("ClosedEyes").visible else "",
+				],
+			]
 		)
 	_check(
-		postures == ["立ち/脚あり", "立ち/脚あり", "伏せ/脚なし"],
-		"猫は昼寝の所に着いてから伏せて脚を隠し、立ち止まっている間と昼寝の所へ歩く途中は立つ (実際: %s)"
+		postures == ["立ち/脚あり/開いた目", "立ち/脚あり/開いた目", "伏せ/脚なし/閉じた目"],
+		"猫は昼寝の所に着いてから伏せて脚を隠して目を閉じ、立ち止まっている間と昼寝の所へ歩く途中は立つ (実際: %s)"
 		% str(postures),
 	)
 

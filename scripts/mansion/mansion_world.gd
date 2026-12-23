@@ -2,9 +2,6 @@ class_name MansionWorld
 extends Node3D
 ## MansionLayout と BuildingProgress を受け取り、屋敷 1 階の 3D 空間と、表面ごとの毛 (HairField) を構築する。
 
-## 開発者調整画面で見比べる買取業者の姿。
-enum TraderLook { HAT, CAT_HOOD, CAT_MASK, PEDDLER }
-
 ## 屋敷レイアウト型スクリプト
 const Scenery := preload("res://scripts/building/scenery.gd")
 const LocalObjects := preload("res://scripts/building/local_objects.gd")
@@ -19,13 +16,6 @@ const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 物の種別ごとの家具の形と、物の箱に合わせて置く関数
 const FurnitureModels := preload("res://scripts/mansion/furniture_models.gd")
-## 裏口に置くモデル。正面はいずれも glTF の +Z。
-const TRADER_SCENES: Dictionary[TraderLook, PackedScene] = {
-	TraderLook.HAT: preload("res://assets/models/buyer.glb"),
-	TraderLook.CAT_HOOD: preload("res://assets/models/buyer_cat_hood.glb"),
-	TraderLook.CAT_MASK: preload("res://assets/models/buyer_cat_mask.glb"),
-	TraderLook.PEDDLER: preload("res://assets/models/buyer_peddler.glb"),
-}
 
 ## 室内補助ライト (OmniLight3D) を置く部屋数の上限。
 ## 出典 (Godot 4 公式ドキュメント「OpenGL 3 / GL Compatibility レンダラーの制限」):
@@ -69,23 +59,10 @@ const SIGN_FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
 const TRADER_WEST_OFFSET_M: float = 0.8
 ## 買取業者を立たせる所の、最初の部屋の南の壁 (屋敷の外に面した裏口の側) からの距離 (m)。
 const TRADER_SOUTH_OFFSET_M: float = 0.22
-## 買取業者の背の高さ (m。頭の上まで。帽子は含めない)。人の背の高さの見当で、札がプレイヤーの目線より少し上に来る高さ。
-## 買取業者のモデルは、帽子を除いた全身の範囲の高さがこの値になるよう縦横の釣り合いを保って縮める
+## 買取業者の背の高さ (m。フードの上端まで。猫の耳は含めない)。人の背の高さの見当で、札がプレイヤーの目線より少し上に来る高さ
 const TRADER_HEIGHT_M: float = 1.6
-## 買取業者のモデルの帽子のノードの名前 (scripts/assets/convert_models.py の HAT_OBJECT_NAME)。背の高さと立つ位置の
-## 合わせから外す (帽子の分で体が縮まず、つばの分で体が後ろへずれないため。issue #154)
-const TRADER_HAT_NODE: String = "Hat"
-## 帽子姿の GLB のメッシュ範囲をノードの変換後に測ると、身長 1.6 m でつばを含む上端は 1.618957 m。
-## 以前の照準の上端 (帽子の上 1 cm) を mm に丸め、見た目を選び直しても同じ所を狙えるようにする。
+## 買取業者を狙える範囲の上端の、足元からの高さ (m)。フードの上端より少し上で、猫の耳の先は含めない
 const TRADER_AIM_HEIGHT_M: float = 1.629
-
-## 開発者調整画面に出す見た目ごとの名前 (並びは選ぶ欄の並び。先頭が既定の見た目)
-const TRADER_LOOK_CAPTIONS: Dictionary[TraderLook, String] = {
-	TraderLook.HAT: "帽子をかぶせた見た目",
-	TraderLook.CAT_HOOD: "猫耳のフード",
-	TraderLook.CAT_MASK: "猫の面",
-	TraderLook.PEDDLER: "大帽子の行商人",
-}
 
 ## 買取業者を狙える範囲と足元に毛を置かない範囲の半幅 (m)。
 const TRADER_HALF_SIZE := Vector2(0.28, 0.16)
@@ -105,9 +82,6 @@ var _lights_root: Node3D = null
 var _layout: MansionLayout = null
 ## 裏口に来る買取業者 (物の数・毛の除外範囲に数えないよう、物とは別の親に置く。衝突体は持たない)
 var _trader: Node3D = null
-## 買取業者の見た目 (TraderLook)。保存せず、起動するたびに帽子の見た目から始める (見比べるための開発者向けの
-## 切り替えで、保存データの形を変えないため)。屋敷を作り直しても選んだ見た目のまま置く
-var _trader_look: TraderLook = TraderLook.HAT
 
 ## 床メッシュ用マテリアル (フローリング調)
 var _material_floor: StandardMaterial3D = null
@@ -184,7 +158,7 @@ func get_trader_position() -> Vector3:
 	return _trader.global_position if _trader != null else Vector3.ZERO
 
 
-## 買取業者を歩行の障害物にせず、肩幅と靴から帽子までを含む範囲で照準との交点を返す。外れたら null。
+## 買取業者を歩行の障害物にせず、肩幅と靴からフードまでを含む範囲で照準との交点を返す。外れたら null。
 func intersect_trader(from: Vector3, direction: Vector3) -> Variant:
 	if _trader == null:
 		return null
@@ -234,49 +208,10 @@ func _build_trader(layout: MansionLayout) -> void:
 	# 明るい壁紙の前でも白い字が埋もれない
 	sign_label.font_size = 48
 	sign_label.outline_size = 12
+	# 札は背の高さの 25 cm 上に置く。位置は字の中心で、字の下の端 (字の高さの半分と縁取りで約 9 cm 下) が猫の耳の先より上に来る
+	sign_label.position.y = TRADER_HEIGHT_M + 0.25
 	_trader.add_child(sign_label)
-	_build_trader_body(_trader)
-
-
-## 今の買取業者の見た目 (TraderLook) を返す
-func get_trader_look() -> TraderLook:
-	return _trader_look
-
-
-## 買取業者の見た目を look にし、買取業者が屋敷にいればその場で体を置き換える
-func set_trader_look(look: TraderLook) -> void:
-	if _trader_look == look:
-		return
-	_trader_look = look
-	if _trader == null:
-		return
-	var old_body: Node = _trader.get_node("Body")
-	_trader.remove_child(old_body)
-	old_body.free()
-	_build_trader_body(_trader)
-
-
-## 選んだモデルを足元に置き、顔を部屋の中へ向け、かぶり物の上に札を置く。
-func _build_trader_body(trader: Node3D) -> void:
-	var body: Node3D = Node3D.new()
-	body.name = "Body"
-	trader.add_child(body)
-	var model: Node3D = TRADER_SCENES[_trader_look].instantiate() as Node3D
-	body.add_child(model)
-	body.rotation.y = PI
-	var top: float = TRADER_HEIGHT_M
-	if _trader_look == TraderLook.HAT:
-		var bounds: AABB = FurnitureModels.merged_mesh_aabb(model, TRADER_HAT_NODE)
-		model.position = -FurnitureModels.bottom_center(bounds)
-		body.scale = Vector3.ONE * (TRADER_HEIGHT_M / bounds.size.y)
-	else:
-		# 新しい候補は実寸で足の間を原点にしてある。耳やつばの高さも含めて札を離す。
-		top = FurnitureModels.merged_mesh_aabb(model).end.y
-	var sign_label: Label3D = trader.get_node("Sign")
-	# 札は頭の上 25 cm に置き、体と重ならない。位置は字の中心で、下の端は字の高さの半分 (約 6 cm) と縁取り (約 3 cm) の
-	# 分だけ下にある。top は帽子の姿では帽子を除いた身長 (帽子の上端は TRADER_AIM_HEIGHT_M の 1 cm 下)、ほかの姿では
-	# かぶり物を含む上端のため、かぶり物との間は帽子の姿で約 14 cm、ほかの姿で約 16 cm 空く
-	sign_label.position.y = top + 0.25
+	_trader.add_child(TraderShape.build())
 
 
 ## 構築済みの部屋ノード数を返す

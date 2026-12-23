@@ -48,17 +48,20 @@ func lathe(
 	_append_tool(material, tool, Transform3D(basis, origin))
 
 
-## 球 (radii で縦横の半径を変えられる) を足す
-func ball(material: Material, center: Vector3, radii: Vector3) -> void:
+## 球 (radii で縦横の半径を変えられる) を足す。rings は上下の分割の数で、大きく見せる球は増やす
+func ball(material: Material, center: Vector3, radii: Vector3, rings: int = 8) -> void:
 	var profile: Array[Vector2] = []
-	for step: int in range(9):
-		var angle: float = PI * (float(step) / 8.0 - 0.5)
+	for step: int in range(rings + 1):
+		var angle: float = PI * (float(step) / float(rings) - 0.5)
 		profile.append(Vector2(sin(angle), cos(angle)))
 	lathe(material, center, profile, Basis.from_scale(radii))
 
 
 ## 点の並び points を通る太さ radius の筒を足す。両端は丸く閉じる
-func tube(material: Material, points: Array[Vector3], radius: float) -> void:
+## reference は断面の向きの基準 (SweptMesh.sweep)。横へ曲がる線は、途中でねじれないよう線の通る面に垂直な向きを渡す
+func tube(
+	material: Material, points: Array[Vector3], radius: float, reference: Vector3 = Vector3.RIGHT
+) -> void:
 	var tool: SurfaceTool = SweptMesh.begin()
 	var centers: Array[Vector3] = points.duplicate()
 	var radii: Array[Vector2] = []
@@ -70,7 +73,7 @@ func tube(material: Material, points: Array[Vector3], radius: float) -> void:
 	centers.append(points[-1] + tail)
 	radii.push_front(Vector2.ZERO)
 	radii.append(Vector2.ZERO)
-	SweptMesh.sweep(tool, centers, radii, _no_paint)
+	SweptMesh.sweep(tool, centers, radii, _no_paint, reference)
 	_append_tool(material, tool, Transform3D.IDENTITY)
 
 

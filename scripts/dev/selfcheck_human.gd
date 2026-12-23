@@ -1,5 +1,5 @@
 extends RefCounted
-## 買取業者の体・家具・掃除ロボットのモデルの検証 (scripts/dev/selfcheck.gd から呼ぶ)。
+## 買取業者の体・猫の毛並みの長さ・家具・掃除ロボットのモデルの検証 (scripts/dev/selfcheck.gd から呼ぶ)。
 ## 描画は確かめず (CI の撮影で目視する)、置いたモデルの範囲と向きと材質を確かめる。
 
 ## 屋敷ビルダーロジックスクリプト
@@ -25,26 +25,15 @@ const FACE_GAP_LIMIT_M: float = 0.05
 const TRADER_BODY_CENTER_TOLERANCE_M: float = 0.1
 ## 自動化で走る掃除ロボットを作るスクリプト
 const AutomationControllerScript := preload("res://scripts/automation/automation_controller.gd")
-## 買取業者のモデル (顔・頭・耳・口・目の材質に写真のテクスチャが残っていないかを確かめる)
-const TRADER_SCENE: PackedScene = preload("res://assets/models/buyer.glb")
 ## 買取業者に話しかけられる距離 (TRADER_RANGE_M) を持つメインシーンのスクリプト
 const MainScript := preload("res://scripts/main.gd")
 ## 遊ぶ人の目の高さ (EYE_HEIGHT_M) を持つスクリプト
 const FirstPersonPlayerScript := preload("res://scripts/player/first_person_player.gd")
-## 買取業者の目の穴と唇の材質の名前 (scripts/assets/convert_models.py の BUYER_FLAT_COLORS・FACE_PART_COLORS の鍵)
-const TRADER_EYE_MATERIAL_NAME: String = "eye.000"
-const TRADER_LIP_MATERIAL_NAME: String = "lip"
-## 目元が帽子に隠れるかを確かめる、立つ位置から見る所までの水平距離 (m)。顔の寄りの撮影 (0.55 m。
+## 目元がフードに隠れるかを確かめる、立つ位置から見る所までの水平距離 (m)。顔の寄りの撮影 (0.55 m。
 ## screenshot_props.gd の TRADER_FACE_DISTANCE_M)・斜めの撮影 (1.0 m)・話しかけられる距離の端・全身の撮影 (3 m)
 const TRADER_VIEW_DISTANCES_M: Array[float] = [0.55, 1.0, MainScript.TRADER_RANGE_M, 3.0]
-## 目元が帽子に隠れるかを確かめる、正面からの向きの角度 (度)。正面と左右の斜め前 (撮影と同じ 45 度)
+## 目元がフードに隠れるかを確かめる、正面からの向きの角度 (度)。正面と左右の斜め前 (撮影と同じ 45 度)
 const TRADER_VIEW_ANGLES_DEG: Array[float] = [0.0, 45.0, -45.0]
-## 写真から作られていた顔・頭・耳・口・目の材質の名前 (scripts/assets/convert_models.py の BUYER_FLAT_COLORS の鍵と同じ
-## 名前を、実装の定数を読まずにここに書く。変換で名前が変わると見つからず落ちる)
-const TRADER_PHOTO_MATERIAL_NAMES: Array[String] = [
-	"headHDmale.000", "ear", "mouth2.000", "eye.000"
-]
-
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null
 
@@ -54,9 +43,8 @@ static func run_all(checker: SceneTree) -> void:
 	var suite: RefCounted = load("res://scripts/dev/selfcheck_human.gd").new()
 	suite._checker = checker
 	suite._check_trader_body()
-	suite._check_trader_face_is_not_photo()
-	suite._check_trader_looks_placement()
-	suite._check_trader_eyes_hidden_by_hat()
+	suite._check_trader_eyes_hidden_by_hood()
+	suite._check_cat_fur_length()
 	suite._check_furniture_models_fit_box()
 	suite._check_furniture_faces_touch_model()
 	suite._check_robot_bumper_faces_forward()
@@ -67,152 +55,33 @@ func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
 
 
-## 買取業者のモデルの顔・頭・耳・口・目の材質に、写真のテクスチャが残っていないか (Steam で売る物に実在の人の顔を
-## 出さないため単色に差し替えた。issue #15)
-func _check_trader_face_is_not_photo() -> void:
-	var model: Node3D = TRADER_SCENE.instantiate() as Node3D
-	var found: Dictionary = {}
-	var textured: Array[String] = []
-	for mesh_node: Node in model.find_children("*", "MeshInstance3D", true, false):
-		var mesh: Mesh = (mesh_node as MeshInstance3D).mesh
-		for surface: int in range(mesh.get_surface_count()):
-			var material: StandardMaterial3D = mesh.surface_get_material(surface) as StandardMaterial3D
-			if material == null or not TRADER_PHOTO_MATERIAL_NAMES.has(material.resource_name):
-				continue
-			found[material.resource_name] = true
-			if material.albedo_texture != null:
-				textured.append(material.resource_name)
+## 買取業者の目があるはずの位置を、遊ぶ人が見る距離・向き・高さのどれからもフードが遮り、正面からは口を遮らないか
+## (issue #154)。高さは目元と同じ高さ (顔の寄りの撮影) から遊ぶ人の目の高さまでを見る
+func _check_trader_eyes_hidden_by_hood() -> void:
+	var body: Node3D = TraderShape.build()
+	var hood: MeshInstance3D = body.get_node("Hood")
+	var hood_faces: PackedVector3Array = body.transform * hood.mesh.get_faces()
+	var seen: PackedStringArray = []
+	var mouth_blocked: PackedStringArray = []
+	for height: float in [TraderShape.HIDDEN_EYE.y, FirstPersonPlayerScript.EYE_HEIGHT_M]:
+		for distance: float in TRADER_VIEW_DISTANCES_M:
+			for angle: float in TRADER_VIEW_ANGLES_DEG:
+				var view: Vector3 = (
+					Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(angle)) * distance + Vector3.UP * height
+				)
+				for side: float in [-1.0, 1.0]:
+					var eye: Vector3 = TraderShape.HIDDEN_EYE * Vector3(side, 1.0, 1.0)
+					if not _segment_hits(view, body.transform * eye, hood_faces):
+						seen.append("高さ %.2f・距離 %.2f・角度 %d" % [height, distance, int(angle)])
+				var mouth: Vector3 = TraderShape._on_face(0.0, TraderShape.MOUTH_Y_M, 0.0)
+				if angle == 0.0 and _segment_hits(view, body.transform * mouth, hood_faces):
+					mouth_blocked.append("高さ %.2f・距離 %.2f" % [height, distance])
+	_check(seen.is_empty(), "買取業者の目元は、どの距離・向き・高さから見てもフードに隠れる (見える所: %s)" % ", ".join(seen))
 	_check(
-		found.size() == TRADER_PHOTO_MATERIAL_NAMES.size() and textured.is_empty(),
-		"買取業者の顔・頭・耳・口・目の材質 (%d / %d 個) に写真のテクスチャが無い (残っている: %s)"
-		% [found.size(), TRADER_PHOTO_MATERIAL_NAMES.size(), ", ".join(textured)],
+		mouth_blocked.is_empty(),
+		"買取業者の口は、正面から見てフードに隠れない (隠れる所: %s)" % ", ".join(mouth_blocked),
 	)
-	model.free()
-
-
-## 各候補に切り替えても帽子姿と同じ床に立ち、名札の字とかぶり物の間に隙間があるか。別の見た目から選ぶと体を作り直し、
-## 同じ見た目を選び直しても作り直さないか。
-func _check_trader_looks_placement() -> void:
-	var tuning: MansionTuning = MansionTuningScript.new()
-	tuning.room_count = 1
-	tuning.object_count = 0
-	var world: MansionWorld = MansionWorldScript.new()
-	world.rebuild(MansionBuilderScript.build_layout(tuning), null)
-	var trader: Node3D = world.get_node("Trader")
-	var spot: Vector3 = trader.position
-	_check(
-		MansionWorld.TRADER_LOOK_CAPTIONS.keys() == MansionWorld.TraderLook.values()
-		and MansionWorld.TRADER_SCENES.keys() == MansionWorld.TraderLook.values(),
-		"買取業者の見た目ごとに、選ぶ欄の名前とモデルが 1 つずつあり、選ぶ欄の先頭は既定の帽子の見た目",
-	)
-	for look: MansionWorld.TraderLook in MansionWorld.TraderLook.values():
-		var previous_body_id: int = trader.get_node("Body").get_instance_id()
-		world.set_trader_look(look)
-		var body: Node3D = trader.get_node("Body")
-		var selected_body_id: int = body.get_instance_id()
-		world.set_trader_look(look)
-		_check(
-			trader.get_node("Body").get_instance_id() == selected_body_id
-			and (look == MansionWorld.TraderLook.HAT) == (selected_body_id == previous_body_id),
-			"%s は、別の見た目から選ぶと体を作り直し、同じ見た目を選び直しても作り直さない"
-			% MansionWorld.TRADER_LOOK_CAPTIONS[look],
-		)
-		var bounds: AABB = body.transform * FurnitureModels.merged_mesh_aabb(body)
-		var sign_label: Label3D = trader.get_node("Sign")
-		var sign_bottom: float = sign_label.position.y - sign_label.pixel_size * (
-			sign_label.font_size * 0.5 + sign_label.outline_size
-		)
-		_check(
-			trader.position.is_equal_approx(spot) and absf(bounds.position.y) < POSITION_TOLERANCE_M
-			and bounds.size.y > 0.0 and bounds.end.y < sign_bottom and sign_label.text == "買取業者 (裏口)",
-			"%s の足元は床にあり、体の上端 %.3f m より札の下端 %.3f m が高い (足元 %.4f m)"
-			% [MansionWorld.TRADER_LOOK_CAPTIONS[look], bounds.end.y, sign_bottom, bounds.position.y],
-		)
-	world.free()
-
-
-## 買取業者の帽子が、頭の上 (背の高さ 1.6 m) から札の字の下の端までの間に収まり、目の穴 (白目・黒目・眉は無い) を、
-## 遊ぶ人が見る距離・向き・高さのどれからも遮り、正面からは唇を遮らないか (issue #154)。高さは目の穴の上の端と
-## 同じ高さ (顔の寄りの撮影) から遊ぶ人の目の高さまでを見る (買取業者は踏まれた毛の層の上に立ち、遊ぶ人の目は
-## 床から EYE_HEIGHT_M にあるため、遊ぶ人の目は買取業者の目より少し上から目の高さまでの間に来る)
-func _check_trader_eyes_hidden_by_hat() -> void:
-	var tuning: MansionTuning = MansionTuningScript.new()
-	tuning.room_count = 1
-	tuning.object_count = 0
-	var world: MansionWorld = MansionWorldScript.new()
-	world.rebuild(MansionBuilderScript.build_layout(tuning), null)
-	var trader: Node3D = world.get_node_or_null("Trader")
-	var hat: MeshInstance3D = (
-		null if trader == null
-		else trader.find_child(MansionWorldScript.TRADER_HAT_NODE, true, false) as MeshInstance3D
-	)
-	_check(hat != null, "買取業者は帽子 (%s) をかぶる" % MansionWorldScript.TRADER_HAT_NODE)
-	if hat == null:
-		world.free()
-		return
-	var hat_to_trader: Transform3D = FurnitureModels.transform_to_ancestor(hat, trader)
-	var hat_faces: PackedVector3Array = hat_to_trader * hat.mesh.get_faces()
-	var hat_bounds: AABB = hat_to_trader * hat.mesh.get_aabb()
-	var sign_label: Label3D = trader.get_node("Sign") as Label3D
-	var sign_bottom: float = sign_label.position.y - sign_label.font_size * sign_label.pixel_size * 0.5
-	_check(
-		hat_bounds.end.y > MansionWorldScript.TRADER_HEIGHT_M and hat_bounds.end.y < sign_bottom,
-		"買取業者の帽子のてっぺん (%.3f m) は頭の上 (%.2f m) より高く、札の字の下の端 (%.3f m) より低い"
-		% [hat_bounds.end.y, MansionWorldScript.TRADER_HEIGHT_M, sign_bottom],
-	)
-	_check(
-		absf(MansionWorld.TRADER_AIM_HEIGHT_M - hat_bounds.end.y - 0.01) < POSITION_TOLERANCE_M,
-		"どの姿にも使う照準の上端は、既定の帽子の上端より 1 cm 高い",
-	)
-	var eyes: Array[AABB] = _trader_part_bounds(trader, TRADER_EYE_MATERIAL_NAME)
-	var lips: Array[AABB] = _trader_part_bounds(trader, TRADER_LIP_MATERIAL_NAME)
-	_check(
-		eyes.size() == 2 and lips.size() > 0,
-		"買取業者に目の穴が 2 つと唇がある (目 %d・唇 %d)" % [eyes.size(), lips.size()],
-	)
-	if eyes.size() == 2 and lips.size() > 0:
-		var eye_top: float = maxf(eyes[0].end.y, eyes[1].end.y)
-		var seen: PackedStringArray = []
-		var lip_blocked: PackedStringArray = []
-		for height: float in [eye_top, (eye_top + FirstPersonPlayerScript.EYE_HEIGHT_M) * 0.5,
-				FirstPersonPlayerScript.EYE_HEIGHT_M]:
-			for distance: float in TRADER_VIEW_DISTANCES_M:
-				for angle: float in TRADER_VIEW_ANGLES_DEG:
-					var view: Vector3 = (
-						Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(angle)) * distance + Vector3.UP * height
-					)
-					for eye: AABB in eyes:
-						# 目の穴の前の面 (局所の -Z の側) の中心と上下左右の端
-						for offset: Vector2 in [Vector2.ZERO, Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-							var target: Vector3 = Vector3(
-								eye.get_center().x + eye.size.x * 0.5 * offset.x,
-								eye.get_center().y + eye.size.y * 0.5 * offset.y,
-								eye.position.z,
-							)
-							if not _segment_hits(view, target, hat_faces):
-								seen.append("高さ %.2f・距離 %.2f・角度 %d" % [height, distance, int(angle)])
-					if angle == 0.0:
-						var lip_front: Vector3 = Vector3(
-							lips[0].get_center().x, lips[0].get_center().y, lips[0].position.z
-						)
-						if _segment_hits(view, lip_front, hat_faces):
-							lip_blocked.append("高さ %.2f・距離 %.2f" % [height, distance])
-		_check(seen.is_empty(), "買取業者の目の穴は、どの距離・向き・高さから見ても帽子に隠れる (見える所: %s)" % ", ".join(seen))
-		_check(lip_blocked.is_empty(), "買取業者の唇は、正面から見て帽子に隠れない (隠れる所: %s)" % ", ".join(lip_blocked))
-	world.free()
-
-
-## 買取業者 trader の下の、面の材質の名前が material_name のメッシュごとの範囲 (trader の局所座標) を返す
-func _trader_part_bounds(trader: Node3D, material_name: String) -> Array[AABB]:
-	var parts: Array[AABB] = []
-	for mesh_node: Node in trader.find_children("*", "MeshInstance3D", true, false):
-		var mesh_instance: MeshInstance3D = mesh_node as MeshInstance3D
-		var material: Material = mesh_instance.mesh.surface_get_material(0)
-		if material != null and material.resource_name == material_name:
-			parts.append(
-				FurnitureModels.transform_to_ancestor(mesh_instance, trader) * mesh_instance.mesh.get_aabb()
-			)
-	return parts
+	body.free()
 
 
 ## from から to までの線分が、三角形の並び faces (3 頂点ずつ) のどれかに当たるか
@@ -221,6 +90,37 @@ static func _segment_hits(from: Vector3, to: Vector3, faces: PackedVector3Array)
 		if Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2]) != null:
 			return true
 	return false
+
+
+## 猫の毛の長さの割合 (頂点の色の不透明度) が、胴の中ほどでは 1、顔の前の端では胴の半分より短く、頭の面が外を向くか
+func _check_cat_fur_length() -> void:
+	var arrays: Array = CatShape.body_mesh(SurfaceHair.COLOR_BLACK).surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var head_points: int = 0
+	var head_inward: int = 0
+	var body_fur: float = 1.0
+	var face_fur: float = 0.0
+	for index: int in range(vertices.size()):
+		# 頭の球の面に乗る頂点だけを、球の中心から離れる向きと比べる (口まわりの球の頂点を除く)
+		var from_head: Vector3 = vertices[index] - CatShape.HEAD_CENTER
+		if absf((from_head / CatShape.HEAD_RADII_M).length() - 1.0) < 0.001:
+			head_points += 1
+			if normals[index].dot(from_head) <= 0.0:
+				head_inward += 1
+		if vertices[index].z > -0.05 and vertices[index].z < 0.1:
+			body_fur = minf(body_fur, colors[index].a)
+		elif vertices[index].z < CatShape.HEAD_CENTER.z - CatShape.HEAD_RADII_M.z * 0.9:
+			face_fur = maxf(face_fur, colors[index].a)
+	_check(
+		body_fur > 0.99 and face_fur > 0.0 and face_fur < 0.5,
+		"猫の毛並みは胴で長く、顔の前で短い (胴の最短 %.2f、顔の最長 %.2f)" % [body_fur, face_fur],
+	)
+	_check(
+		head_points > 100 and head_inward == 0,
+		"猫の頭の面の法線が外を向く (内向き %d / %d)" % [head_inward, head_points],
+	)
 
 
 ## 家具の毛の面 (座面・背もたれ・肘掛け・天板等) に垂直な線を当て、家具の表面が毛の面の位置にあるか (毛が宙に浮いたり
@@ -376,46 +276,66 @@ func _check_robot_bumper_faces_forward() -> void:
 	controller.free()
 
 
-## 買取業者がモデルで描かれ、足元が床 (立つ位置の原点) にあり、背の高さが 1.6 m で、影を落とすか
+## 買取業者の足元が床 (立つ位置の原点) にあり、猫の耳を除いた背の高さが 1.6 m で、札の字が耳の上にあり、
+## 顔が部屋の中を向き、影を落とすか
 func _check_trader_body() -> void:
 	var tuning: MansionTuning = MansionTuningScript.new()
 	tuning.room_count = 1
 	tuning.object_count = 0
 	var world: MansionWorld = MansionWorldScript.new()
 	# 毛は買取業者の形に関わらないため、進行状態を渡さず毛 0 本で組み立てる
-	world.rebuild(MansionBuilderScript.build_layout(tuning), null)
-	var body: Node3D = world.get_node_or_null("Trader/Body")
-	var meshes: Array[Node] = (
-		[] if body == null else body.find_children("*", "MeshInstance3D", true, false)
+	var layout: MansionLayout = MansionBuilderScript.build_layout(tuning)
+	world.rebuild(layout, null)
+	var trader: Node3D = world.get_node("Trader")
+	var room: MansionLayout.RoomDef = layout.rooms[0]
+	_check(
+		trader.position.is_equal_approx(
+			room.center + Vector3(-room.size.x * 0.5 + 0.8, 0.0, room.size.z * 0.5 - 0.22)
+		),
+		"買取業者は最初の部屋の南西の隅 (西の壁から 0.8 m・南の壁から 0.22 m) に立つ (%s)" % trader.position,
 	)
-	_check(meshes.size() > 0, "買取業者は体のモデルで描く")
-	if meshes.size() > 0:
-		# 立つ位置 (Trader) の局所座標での体の範囲。Trader の札は体の外のため含めない
-		var bounds: AABB = (
-			body.transform
-			* FurnitureModels.merged_mesh_aabb(body, MansionWorldScript.TRADER_HAT_NODE)
-		)
-		_check(
-			absf(bounds.position.y) < POSITION_TOLERANCE_M
-			and absf(bounds.end.y - 1.6) < POSITION_TOLERANCE_M
-			and is_equal_approx(MansionWorldScript.TRADER_HEIGHT_M, 1.6),
-			"買取業者の足元は立つ位置の原点 (床の高さ) にあり、帽子を除いた頭の上端は背の高さ 1.6 m にある (下端 %.4f・上端 %.4f)"
-			% [bounds.position.y, bounds.end.y],
-		)
-		_check(
-			absf(bounds.get_center().x) < TRADER_BODY_CENTER_TOLERANCE_M
-			and absf(bounds.get_center().z) < TRADER_BODY_CENTER_TOLERANCE_M,
-			"買取業者の体の中心は、立つ位置の真上にある",
-		)
-		# モデルは glTF の +Z に顔を向ける。体の +Z が立つ位置の局所の -Z (部屋の中・札と同じ向き) を向いているか。
-		# -0.5 は向きの単位ベクトルが -Z から 60 度以内にあることで、横 (90 度) や後ろを向いた時と見分けられる値
-		_check(
-			(body.basis * Vector3.BACK).normalized().z < -0.5,
-			"買取業者のモデルの顔 (glTF の +Z) は、部屋の中 (立つ位置の局所の -Z) を向く",
-		)
-		var shadows_on: bool = true
-		for mesh_node: Node in meshes:
-			if (mesh_node as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-				shadows_on = false
-		_check(shadows_on, "買取業者の体は影を落とす")
+	var body: Node3D = trader.get_node("Body")
+	var bounds: AABB = body.transform * FurnitureModels.merged_mesh_aabb(body)
+	_check(
+		absf(bounds.position.y) < POSITION_TOLERANCE_M and is_equal_approx(
+			MansionWorldScript.TRADER_HEIGHT_M, 1.6
+		),
+		"買取業者の足元は立つ位置の原点 (床の高さ) にある (下端 %.4f)" % bounds.position.y,
+	)
+	_check(
+		bounds.end.z < MansionWorldScript.TRADER_SOUTH_OFFSET_M,
+		"買取業者の背中は南の壁の裏へ抜けない (背中 %.3f m)" % bounds.end.z,
+	)
+	var hood_top: float = (body.get_node("Hood") as MeshInstance3D).mesh.get_aabb().end.y
+	_check(
+		absf(hood_top - 1.6) < POSITION_TOLERANCE_M,
+		"買取業者のフードの上端は背の高さ 1.6 m にある (%.4f)" % hood_top,
+	)
+	_check(
+		MansionWorldScript.TRADER_AIM_HEIGHT_M > hood_top
+		and MansionWorldScript.TRADER_AIM_HEIGHT_M < bounds.end.y,
+		"買取業者を狙える範囲の上端は、フードの上端より上で猫の耳の先より下にある",
+	)
+	var sign_label: Label3D = trader.get_node("Sign")
+	var sign_bottom: float = sign_label.position.y - sign_label.pixel_size * (
+		sign_label.font_size * 0.5 + sign_label.outline_size
+	)
+	_check(
+		bounds.end.y > hood_top and bounds.end.y < sign_bottom and sign_label.text == "買取業者 (裏口)",
+		"買取業者の猫の耳の先 %.3f m は、フードより高く札の下端 %.3f m より低い" % [bounds.end.y, sign_bottom],
+	)
+	_check(
+		absf(bounds.get_center().x) < TRADER_BODY_CENTER_TOLERANCE_M
+		and absf(bounds.get_center().z) < TRADER_BODY_CENTER_TOLERANCE_M,
+		"買取業者の体の中心は、立つ位置の真上にある (%s)" % bounds.get_center(),
+	)
+	_check(
+		(body.transform * (body.get_node("Face") as MeshInstance3D).mesh.get_aabb()).get_center().z < 0.0,
+		"買取業者の顔は、部屋の中 (立つ位置の局所の -Z) を向く",
+	)
+	var shadows_on: bool = true
+	for mesh_node: Node in body.get_children():
+		if (mesh_node as MeshInstance3D).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			shadows_on = false
+	_check(shadows_on, "買取業者の体は影を落とす")
 	world.free()

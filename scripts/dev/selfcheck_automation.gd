@@ -107,8 +107,9 @@ func _check_cat_shape() -> void:
 	var calico_colors: PackedColorArray = (
 		CatShape.body_mesh(SurfaceHairScript.COLOR_CALICO).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	)
-	var expected_colors: Array[Color] = [CatShape.BODY_COLORS[SurfaceHairScript.COLOR_CALICO]]
-	expected_colors.append_array(CatShape.CALICO_PATCH_COLORS)
+	var expected_colors: Array[Color] = [CatShape.body_color(SurfaceHairScript.COLOR_CALICO)]
+	for color_name: StringName in CatShape.CALICO_PATCH_NAMES:
+		expected_colors.append(ModelMaterials.PALETTE[color_name])
 	var missing_colors: Array[Color] = []
 	for expected: Color in expected_colors:
 		# 頂点の色は 8 bit で持つため、1 / 255 の丸めを許して比べる
