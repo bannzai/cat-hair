@@ -52,6 +52,9 @@ const NAP_SURFACE_TYPES: Array[StringName] = [
 ]
 ## 面が上を向いているとみなす、面の法線と真上の向きの内積の下限 (約 25 度までの傾き。ソファの座面は通し、背もたれ・側面を外す)
 const UPWARD_DOT_MIN: float = 0.9
+## 昼寝に使う面の、短い方の辺の下限 (m)。猫の胴 (足元から尻まで 0.212 m。CatShape.SPINE) が、どちらを向いても載る幅。
+## ソファの座面 (奥行き約 0.53 m) は通し、肘掛け (幅約 0.19 m) を外す
+const NAP_SURFACE_MIN_SIDE_M: float = 0.43
 ## 立ち止まる所を家具から離す余白 (m)。猫の体が家具にめり込まない幅
 const FURNITURE_MARGIN_M: float = 0.3
 ## 1 つの面に溜まる毛の上限の下限 (本)。面の最初の本数がこれより少なくても、ここまでは落ちる。最初の毛が少ない屋敷 (開発者画面で本数を下げた時) でも、猫が 1 か所に立ち止まる 8
@@ -80,6 +83,7 @@ static func build_routes(layout: MansionLayout) -> Array[Dictionary]:
 	var cats: Array[Dictionary] = CATS.duplicate()
 	if LOCAL_CATS.has(layout.building_id):
 		cats.append(LOCAL_CATS[layout.building_id])
+	var taken_nap_surface_ids: Array[StringName] = []
 	for cat_index: int in range(cats.size()):
 		var cat_def: Dictionary = cats[cat_index]
 		var start_room: int = cat_index % layout.rooms.size()
@@ -97,8 +101,11 @@ static func build_routes(layout: MansionLayout) -> Array[Dictionary]:
 				"room_id": room.room_id,
 				"nap": false,
 			})
-		var nap_surface: MansionLayout.SurfaceDef = nap_surface_for(layout, start_room)
+		var nap_surface: MansionLayout.SurfaceDef = nap_surface_for(
+			layout, start_room, taken_nap_surface_ids
+		)
 		if nap_surface != null:
+			taken_nap_surface_ids.append(nap_surface.surface_id)
 			stops.append({
 				"point": nap_surface.center,
 				"seconds": NAP_SECONDS,
@@ -200,9 +207,11 @@ static func surface_under(
 	return floor_surface
 
 
-## 猫が昼寝する面。NAP_SURFACE_TYPES の順に、start_room の部屋から順に探し、最初に見つかった上を向いた面を返す
-## (どの部屋にも無ければ null)
-static func nap_surface_for(layout: MansionLayout, start_room: int) -> MansionLayout.SurfaceDef:
+## 猫が昼寝する面。NAP_SURFACE_TYPES の順に、start_room の部屋から順に探し、最初に見つかった、上を向いて猫の胴が載る広さの面を返す。
+## どの猫も同じ時刻に昼寝するため、ほかの猫が昼寝する面 (taken_surface_ids) は選ばない (空いた面がどの部屋にも無ければ null)
+static func nap_surface_for(
+	layout: MansionLayout, start_room: int, taken_surface_ids: Array[StringName]
+) -> MansionLayout.SurfaceDef:
 	var room_count: int = layout.rooms.size()
 	for nap_type: StringName in NAP_SURFACE_TYPES:
 		for step: int in range(room_count):
@@ -211,7 +220,9 @@ static func nap_surface_for(layout: MansionLayout, start_room: int) -> MansionLa
 				if (
 					surface.room_id == room_id
 					and surface.surface_type == nap_type
+					and not taken_surface_ids.has(surface.surface_id)
 					and surface.basis.y.normalized().dot(Vector3.UP) >= UPWARD_DOT_MIN
+					and minf(surface.extents.x, surface.extents.y) >= NAP_SURFACE_MIN_SIDE_M
 				):
 					return surface
 	return null

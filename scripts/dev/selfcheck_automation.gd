@@ -50,11 +50,11 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_automation_reset()
 	suite._check_hair_field_add()
 	suite._check_capped_order()
-	suite._check_surface_choice()
 	suite._check_empty_inputs()
 	suite._check_picks_only_notify()
 	suite._check_view_point()
 	suite._check_door_path()
+	preload("res://scripts/dev/selfcheck_cat_surfaces.gd").run_all(checker)
 
 
 ## 判定を selfcheck 本体に記録する
@@ -805,68 +805,6 @@ func _check_capped_order() -> void:
 	)
 
 
-## 猫の足元の面 (カーペットの上ならカーペット、外と片方の軸だけ入る所は床) と、昼寝の面 (上を向いたソファを
-## カーペットより先に選び、上を向いていないソファの面は選ばず、どちらも無ければ null) を、座標の決まった屋敷で確かめる。
-## 回転した家具が向きどおりの範囲を塞ぐことも確かめる
-func _check_surface_choice() -> void:
-	var layout: MansionLayout = MansionLayout.new()
-	var room: MansionLayout.RoomDef = MansionLayout.RoomDef.new()
-	room.room_id = &"r"
-	room.size = Vector3(6.0, 3.0, 6.0)
-	layout.rooms.append(room)
-	var floor_surface: MansionLayout.SurfaceDef = _surface(&"floor", MansionLayoutScript.SURFACE_FLOOR)
-	floor_surface.extents = Vector2(6.0, 6.0)
-	var carpet: MansionLayout.SurfaceDef = _surface(&"carpet", MansionLayoutScript.SURFACE_CARPET)
-	carpet.center = Vector3(1.0, 0.02, 1.0)
-	carpet.extents = Vector2(2.0, 1.0)
-	layout.surfaces.append(floor_surface)
-	layout.surfaces.append(carpet)
-	var under: Array[StringName] = []
-	for point: Vector3 in [
-		Vector3(1.5, 0.0, 1.2), Vector3(-1.0, 0.0, -1.0), Vector3(1.5, 0.0, 2.0), Vector3(2.5, 0.0, 1.2)
-	]:
-		under.append(CatRulesScript.surface_under(layout, &"r", point).surface_id)
-	_check(
-		under == [&"carpet", &"floor", &"floor", &"floor"],
-		"猫の足元はカーペットの中ならカーペット、外・X だけ入る所・Z だけ入る所は床 (実際: %s)" % str(under),
-	)
-	_check(
-		CatRulesScript.nap_surface_for(layout, 0) == carpet,
-		"ソファが無い屋敷では、上を向いたカーペットで昼寝する",
-	)
-	var sofa_back: MansionLayout.SurfaceDef = _surface(&"sofa_back", MansionLayoutScript.SURFACE_SOFA)
-	sofa_back.basis = Basis(Vector3.RIGHT, PI * 0.5)
-	layout.surfaces.append(sofa_back)
-	_check(
-		CatRulesScript.nap_surface_for(layout, 0) == carpet,
-		"上を向いていないソファの面 (背もたれ) では昼寝せず、カーペットを選ぶ",
-	)
-	var sofa_seat: MansionLayout.SurfaceDef = _surface(&"sofa_seat", MansionLayoutScript.SURFACE_SOFA)
-	layout.surfaces.append(sofa_seat)
-	_check(
-		CatRulesScript.nap_surface_for(layout, 0) == sofa_seat,
-		"上を向いたソファの座面があれば、カーペットより先にソファで昼寝する",
-	)
-	var bare: MansionLayout = MansionLayout.new()
-	bare.rooms.append(room)
-	bare.surfaces.append(floor_surface)
-	_check(
-		CatRulesScript.nap_surface_for(bare, 0) == null,
-		"ソファもカーペットも無い屋敷では昼寝の面が無い (null)",
-	)
-	var turned: MansionLayout.ObjectDef = MansionLayout.ObjectDef.new()
-	turned.room_id = &"r"
-	turned.object_kind = MansionLayoutScript.OBJECT_TABLE
-	turned.size = Vector3(2.0, 1.0, 0.2)
-	turned.rotation_y = PI * 0.5
-	layout.objects.append(turned)
-	_check(
-		CatRulesScript.is_blocked(layout, &"r", Vector3(0.0, 0.0, 0.9))
-		and not CatRulesScript.is_blocked(layout, &"r", Vector3(0.9, 0.0, 0.0)),
-		"90 度回した細長い家具は、回した向き (Z) の範囲を塞ぎ、回す前の向き (X) の範囲は塞がない",
-	)
-
-
 ## 部屋が 0 の屋敷・留まる秒数の合計が 0 の道のりでは、通り道も留まる所も出来事も無いか
 func _check_empty_inputs() -> void:
 	var zero_route: Dictionary = RouteClockScript.make_route([
@@ -899,15 +837,6 @@ func _check_picks_only_notify() -> void:
 		"猫が全員休んでいて掃除ロボットだけが毛を取った時も、通知が 1 回ずつ出る (通知: %s)" % str(notified),
 	)
 	state.free()
-
-
-## 部屋 r の、中心が原点で上を向いた幅 1 m の面 (検証用)
-static func _surface(surface_id: StringName, surface_type: StringName) -> MansionLayout.SurfaceDef:
-	var surface: MansionLayout.SurfaceDef = MansionLayout.SurfaceDef.new()
-	surface.surface_id = surface_id
-	surface.room_id = &"r"
-	surface.surface_type = surface_type
-	return surface
 
 
 ## 撮影で立つ所が、望む向きが塞がれていれば次の向きへ回り、望む向きが水平に決まらない時は後ろ (+Z) を使い、
