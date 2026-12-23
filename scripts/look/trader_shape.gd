@@ -10,8 +10,8 @@ const FACE_CENTER: Vector3 = Vector3(0.0, 1.285, -0.125)
 const FACE_RADII_M: Vector3 = Vector3(0.115, 0.085, 0.120)
 ## 口の中央の高さ (m)
 const MOUTH_Y_M: float = 1.262
-## 目があるはずの位置 (片側)。目は作らず、どこから見てもフードに隠れることの検証に使う
-const HIDDEN_EYE: Vector3 = Vector3(0.055, 1.385, -0.18)
+## 目があるはずの位置 (片側)。フードの奥の陰の面のすぐ前で、折り返しだけが遮る。目は作らず、フードに隠れることの検証に使う
+const HIDDEN_EYE: Vector3 = Vector3(0.055, 1.385, -0.207)
 ## 服の前後の幅の、左右の幅に対する比率。南の壁の前に立てるよう薄くする
 const BODY_DEPTH_RATIO: float = 0.72
 

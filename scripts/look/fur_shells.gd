@@ -74,6 +74,7 @@ static func build(mesh: ArrayMesh) -> MultiMeshInstance3D:
 	return fur
 
 
+## 毛並みの材質。最初に使う時に 1 回だけ作り、毛の束の画像もここで焼く
 static func _fur_material() -> ShaderMaterial:
 	if _material == null:
 		var noise: FastNoiseLite = FastNoiseLite.new()

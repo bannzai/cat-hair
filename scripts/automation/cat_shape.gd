@@ -2,6 +2,7 @@ class_name CatShape
 extends RefCounted
 ## 頭が大きく丸い模型調の猫の、体 (頭・胴・耳・尻尾)・脚・顔のメッシュを作る。足元が原点で、-Z が顔の向き。
 ## 色は頂点の色に焼き込み、頂点の色の不透明度に毛並みの長さの割合 (FurShells) を入れる。毛の色ごとに 1 回だけ作って使い回す。
+## 顔・耳・脚の寸法は、猫の寄りの撮影 (make screenshot) を見て、丸い顔の猫の絵 (MansionDecor) に近づくように決めた値。
 
 ## 面ごとの毛の型 (毛の色の id)
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")

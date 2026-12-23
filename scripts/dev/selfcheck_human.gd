@@ -1,5 +1,5 @@
 extends RefCounted
-## 買取業者の体・家具・掃除ロボットのモデルの検証 (scripts/dev/selfcheck.gd から呼ぶ)。
+## 買取業者の体・猫の毛並みの長さ・家具・掃除ロボットのモデルの検証 (scripts/dev/selfcheck.gd から呼ぶ)。
 ## 描画は確かめず (CI の撮影で目視する)、置いたモデルの範囲と向きと材質を確かめる。
 
 ## 屋敷ビルダーロジックスクリプト
@@ -44,6 +44,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_trader_body()
 	suite._check_trader_eyes_hidden_by_hood()
+	suite._check_cat_fur_length()
 	suite._check_furniture_models_fit_box()
 	suite._check_furniture_faces_touch_model()
 	suite._check_robot_bumper_faces_forward()
@@ -89,6 +90,24 @@ static func _segment_hits(from: Vector3, to: Vector3, faces: PackedVector3Array)
 		if Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i + 1], faces[i + 2]) != null:
 			return true
 	return false
+
+
+## 猫の毛の長さの割合 (頂点の色の不透明度) が、胴の中ほどでは 1、顔の前の端では胴の半分より短いか
+func _check_cat_fur_length() -> void:
+	var arrays: Array = CatShape.body_mesh(SurfaceHair.COLOR_BLACK).surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var body_fur: float = 1.0
+	var face_fur: float = 0.0
+	for index: int in range(vertices.size()):
+		if vertices[index].z > -0.05 and vertices[index].z < 0.1:
+			body_fur = minf(body_fur, colors[index].a)
+		elif vertices[index].z < CatShape.HEAD_CENTER.z - CatShape.HEAD_RADII_M.z * 0.9:
+			face_fur = maxf(face_fur, colors[index].a)
+	_check(
+		body_fur > 0.99 and face_fur > 0.0 and face_fur < 0.5,
+		"猫の毛並みは胴で長く、顔の前で短い (胴の最短 %.2f、顔の最長 %.2f)" % [body_fur, face_fur],
+	)
 
 
 ## 家具の毛の面 (座面・背もたれ・肘掛け・天板等) に垂直な線を当て、家具の表面が毛の面の位置にあるか (毛が宙に浮いたり
@@ -274,6 +293,11 @@ func _check_trader_body() -> void:
 	_check(
 		absf(hood_top - 1.6) < POSITION_TOLERANCE_M,
 		"買取業者のフードの上端は背の高さ 1.6 m にある (%.4f)" % hood_top,
+	)
+	_check(
+		MansionWorldScript.TRADER_AIM_HEIGHT_M > hood_top
+		and MansionWorldScript.TRADER_AIM_HEIGHT_M < bounds.end.y,
+		"買取業者を狙える範囲の上端は、フードの上端より上で猫の耳の先より下にある",
 	)
 	var sign_label: Label3D = trader.get_node("Sign")
 	var sign_bottom: float = sign_label.position.y - sign_label.pixel_size * (

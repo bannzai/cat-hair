@@ -326,7 +326,7 @@ func _build_robot(robot_index: int) -> Node3D:
 	tag.outline_size = 10
 	tag.pixel_size = 0.002
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	# 番号の札は本体の上 12 cm に浮かせ、猫の名札 (胴の上 32 cm) より低くして、どちらの札か見分けられる高さにする
+	# 番号の札は本体の上 12 cm に浮かせ、猫の名札より低くして、どちらの札か見分けられる高さにする
 	tag.position = Vector3(0.0, ROBOT_HEIGHT_M + 0.12, 0.0)
 	robot.add_child(tag)
 	return robot
@@ -340,7 +340,7 @@ func _add_part(
 	part.mesh = mesh
 	var material: StandardMaterial3D = StandardMaterial3D.new()
 	material.albedo_color = color
-	# 毛並みと樹脂の艶の無さに合わせた粗さ
+	# 掃除ロボットの樹脂の艶の無さに合わせた粗さ
 	material.roughness = 0.85
 	part.material_override = material
 	part.position = part_position
