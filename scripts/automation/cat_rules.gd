@@ -80,6 +80,7 @@ static func build_routes(layout: MansionLayout) -> Array[Dictionary]:
 	var cats: Array[Dictionary] = CATS.duplicate()
 	if LOCAL_CATS.has(layout.building_id):
 		cats.append(LOCAL_CATS[layout.building_id])
+	var taken_nap_surface_ids: Array[StringName] = []
 	for cat_index: int in range(cats.size()):
 		var cat_def: Dictionary = cats[cat_index]
 		var start_room: int = cat_index % layout.rooms.size()
@@ -97,8 +98,11 @@ static func build_routes(layout: MansionLayout) -> Array[Dictionary]:
 				"room_id": room.room_id,
 				"nap": false,
 			})
-		var nap_surface: MansionLayout.SurfaceDef = nap_surface_for(layout, start_room)
+		var nap_surface: MansionLayout.SurfaceDef = nap_surface_for(
+			layout, start_room, taken_nap_surface_ids
+		)
 		if nap_surface != null:
+			taken_nap_surface_ids.append(nap_surface.surface_id)
 			stops.append({
 				"point": nap_surface.center,
 				"seconds": NAP_SECONDS,
@@ -200,9 +204,11 @@ static func surface_under(
 	return floor_surface
 
 
-## 猫が昼寝する面。NAP_SURFACE_TYPES の順に、start_room の部屋から順に探し、最初に見つかった上を向いた面を返す
-## (どの部屋にも無ければ null)
-static func nap_surface_for(layout: MansionLayout, start_room: int) -> MansionLayout.SurfaceDef:
+## 猫が昼寝する面。NAP_SURFACE_TYPES の順に、start_room の部屋から順に探し、最初に見つかった上を向いた面を返す。
+## どの猫も同じ時刻に昼寝するため、ほかの猫が昼寝する面 (taken_surface_ids) は選ばない (空いた面がどの部屋にも無ければ null)
+static func nap_surface_for(
+	layout: MansionLayout, start_room: int, taken_surface_ids: Array[StringName]
+) -> MansionLayout.SurfaceDef:
 	var room_count: int = layout.rooms.size()
 	for nap_type: StringName in NAP_SURFACE_TYPES:
 		for step: int in range(room_count):
@@ -211,6 +217,7 @@ static func nap_surface_for(layout: MansionLayout, start_room: int) -> MansionLa
 				if (
 					surface.room_id == room_id
 					and surface.surface_type == nap_type
+					and not taken_surface_ids.has(surface.surface_id)
 					and surface.basis.y.normalized().dot(Vector3.UP) >= UPWARD_DOT_MIN
 				):
 					return surface
