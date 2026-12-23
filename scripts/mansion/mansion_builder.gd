@@ -7,7 +7,7 @@ extends RefCounted
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
 ## 屋敷レイアウト型スクリプト
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
-## 物の毛の面の決まり (上を向いた面か・壁に向いた面か・既製のモデルの実測の位置)
+## 物の毛の面の決まり (上を向いた面か・壁に向いた面か・家具の形に合わせた位置)
 const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
 ## 降らせた毛を各面が受け止める割合の計算
 const HairFall := preload("res://scripts/mansion/hair_fall.gd")
@@ -28,18 +28,16 @@ const JACKET_WALL_LIFT_M: float = 0.30
 ## 住人の初期機嫌 (0.0 不機嫌 〜 1.0 ご機嫌の中間値。開始時点で増減の余地を残す)
 const INITIAL_RESIDENT_MOOD: float = 0.5
 ## ソファ表面 (座面) の高さ比率。MansionWorld の座面の衝突体の高さの単一情報源。
-## ソファのモデル (Poly Haven の Sofa_01) の座面のクッションの上面 (0.37〜0.38 m) を、モデルの高さ 0.80 m で割った値
-## (glTF の三角形に、上から下ろした縦の線が最初に当たる高さを、モデルの範囲の 10x10 の格子で測った。
-## 以下の家具の比率も同じ測り方)
+## FurnitureModels のソファの座面のクッションの上面。以下の家具の比率も FurnitureModels の形の表面の位置
 const SOFA_SEAT_HEIGHT_RATIO: float = 0.47
 ## ソファの肘掛けの幅 (物の幅に対する比率)。座面の表面の左右の端 (肘掛けの内側) の単一情報源
 const SOFA_ARM_WIDTH_RATIO: float = 0.12
-## ソファの肘掛けの中心の X 位置 (物の幅に対する比率)。Sofa_01 の座面の高さが続く左右の端 (中心から幅の 0.395 倍) が、
+## ソファの肘掛けの中心の X 位置 (物の幅に対する比率)。座面の高さが続く左右の端 (中心から幅の 0.395 倍) が、
 ## 肘掛けの内側 (この値から幅の半分を引いた位置) になる値
 const SOFA_ARM_OFFSET_RATIO: float = 0.455
 ## ソファの背もたれの中心の Z 位置 (物の奥行に対する比率。後ろが負)。MansionWorld の背もたれの衝突体の単一情報源
 const SOFA_BACKREST_OFFSET_RATIO: float = -0.38
-## ソファの背もたれの奥行 (物の奥行に対する比率)。Sofa_01 の背もたれの前端 (中心から奥行の 0.30 倍後ろ) が、
+## ソファの背もたれの奥行 (物の奥行に対する比率)。背もたれの前端 (中心から奥行の 0.30 倍後ろ) が、
 ## 中心の位置にこの値の半分を足した位置になる値
 const SOFA_BACKREST_DEPTH_RATIO: float = 0.16
 ## スーツの上着の中心位置 (物の幅・高さ・奥行に対する比率)。MansionWorld の SuitJacket と前身頃の表面の単一情報源
@@ -47,18 +45,18 @@ const SUIT_JACKET_CENTER_RATIO: Vector3 = Vector3(0.0, 0.66, 0.0)
 ## スーツの上着の大きさ (物の幅・高さ・奥行に対する比率)
 const SUIT_JACKET_SIZE_RATIO: Vector3 = Vector3(0.72, 0.46, 0.55)
 ## 椅子に掛けたニットの中心位置 (物の幅・高さ・奥行に対する比率)。MansionWorld の KnitThrow と表面の単一情報源。
-## 椅子のモデル (Poly Haven の GreenChair_01。高さ 1.06 m) の座面の上面 (0.44〜0.47 m) に厚み 2 cm の掛け布を乗せ、
+## 椅子の座面の上面 (高さの 0.4395 倍) に厚み 2 cm の掛け布を乗せ、
 ## 背もたれの前端から座面の前の縁の手前までに広げる位置
 const KNIT_THROW_CENTER_RATIO: Vector3 = Vector3(0.0, 0.449, 0.06)
-## 椅子に掛けたニットの大きさ (物の幅・高さ・奥行に対する比率)。幅は GreenChair_01 の左右の肘掛けの内側
+## 椅子に掛けたニットの大きさ (物の幅・高さ・奥行に対する比率)。幅は左右の肘掛けの内側
 ## (中心から幅の 0.40 倍) に収まる幅、高さは厚み 2 cm
 const KNIT_THROW_SIZE_RATIO: Vector3 = Vector3(0.70, 0.019, 0.72)
 ## ニット椅子の背もたれの中心位置 (物の幅・高さ・奥行に対する比率)。ニットの表面はこの前端より手前に置く。
-## GreenChair_01 の背もたれ (座面から上、前端は中心から奥行の 0.30 倍後ろ) を覆う位置
+## 椅子の背もたれ (座面から上、前端は中心から奥行の 0.30 倍後ろ) を覆う位置
 const CHAIR_BACK_CENTER_RATIO: Vector3 = Vector3(0.0, 0.72, -0.38)
 ## ニット椅子の背もたれの大きさ (物の幅・高さ・奥行に対する比率)。高さ 0.56 は中心 0.72 から上下に広げて、
-## 座面の上面 (0.44) から椅子の上端 (1.0) までを覆う値。奥行 0.16 は、中心 -0.38 から前端が -0.30 (GreenChair_01 の
-## 背もたれの前端を上から下ろした線で測った位置) に来る値
+## 座面の上面 (0.44) から椅子の上端 (1.0) までを覆う値。奥行 0.16 は、中心 -0.38 から前端が -0.30 (椅子の
+## 背もたれのクッションの前の面) に来る値
 const CHAIR_BACK_SIZE_RATIO: Vector3 = Vector3(1.0, 0.56, 0.16)
 ## 縦の面 (スーツの前身頃) の向き。局所 +Y (法線) を物の前 (+Z) に、局所 Z を下向きにする
 const FRONT_FACING_BASIS: Basis = Basis(
@@ -66,15 +64,15 @@ const FRONT_FACING_BASIS: Basis = Basis(
 )
 ## 毛の面の下端の高さ (物の高さに対する比率)。サイドボードの脚の部分 (床から高さの 1 割ほど) に縦の面の毛を浮かせない
 const SOLID_FACE_BOTTOM_RATIO: float = 0.12
-## 中まで詰まった物 (天板の下が箱の物) の、衝突体と縦の面に使う箱 (最小の角・最大の角。物の幅・高さ・奥行に対する比率で、
-## 底面の中心が原点)。サイドボード (ClassicConsole_01) は天板と前の幕板 (高さ 0.80〜0.96、前の面は奥行の 0.33 倍、
-## 側面は幅の 0.40 倍) だけで脚の間が空いている (glTF の三角形に横から当てた線が最初に当たる位置を 8x8 の格子で測った。PR #125)
+## 天板の下が箱の物の、縦の面に使う箱 (最小の角・最大の角。物の幅・高さ・奥行に対する比率で、底面の中心が原点)。
+## サイドボードは引き出しの箱 (高さ 0.76〜0.945 で天板の下面まで、前の面は奥行の 0.33 倍、側面は幅の 0.40 倍) だけで
+## 脚の間が空いている。天板が張り出すため、箱を天板の中まで伸ばすと毛が天板に埋まる
 const SOLID_BOX_RATIOS: Dictionary = {
-	MansionLayoutScript.OBJECT_SIDEBOARD: [Vector3(-0.40, 0.78, -0.33), Vector3(0.40, 1.0, 0.33)],
+	MansionLayoutScript.OBJECT_SIDEBOARD: [Vector3(-0.40, 0.78, -0.33), Vector3(0.40, 0.94, 0.33)],
 }
 ## 脚の間が開いていて、立った目の高さから下の床を狙える物の種類 (机は天板だけ、サイドボードは高さの 0.78 より上だけが
-## 衝突体)。下の床にも毛の層を薄く積もらせ、横に流れた毛 (FloorDrift.scatter) を入れる (issue #140)。椅子 (GreenChair_01) は
-## 座面の枠の下端が床から 0.21 m で、脚の間から下を狙えないため含めない (glTF の頂点を高さ 0.1 ごとに数えて測った)
+## 衝突体)。下の床にも毛の層を薄く積もらせ、横に流れた毛 (FloorDrift.scatter) を入れる (issue #140)。椅子は
+## 座面の枠の下端が床から 0.23 m で、脚の間から下を狙えないため含めない
 const OPEN_UNDER_KINDS: Array[StringName] = [
 	MansionLayoutScript.OBJECT_TABLE, MansionLayoutScript.OBJECT_SIDEBOARD,
 ]
@@ -168,7 +166,7 @@ const ROOM_PRESETS: Array[Dictionary] = [
 ]
 
 ## 配置する物のプリセット。
-## size は寸法 (m)。既製のモデルで描く物 (MansionWorld が FurnitureModels で置く物) はモデルの実寸、
+## size は寸法 (m)。FurnitureModels で描く家具は 2 人掛けのソファ・机・椅子の実物の寸法、
 ## それ以外は一般的な標準寸法。weight は面積と布の毛の付きやすさによる分配相対比。
 ## 床・カーペット・ソファ・家具・住人のスーツ・ニットの全表面種別が揃う順で定義する。
 const OBJECT_PRESETS: Array[Dictionary] = [
@@ -865,7 +863,7 @@ static func object_surface_local_face(object_kind: StringName, object_size: Vect
 
 
 ## 物の主な面以外の面 (背もたれ・肘掛けの上・側面・前の面・背面) の、_face_from_corners が読む形の一覧。
-## 既製のモデルの面は ObjectFaceRules.measured_extra_specs、箱の物は SOLID_BOX_RATIOS、
+## 家具の面は ObjectFaceRules.measured_extra_specs、箱の物は SOLID_BOX_RATIOS、
 ## MansionWorld が描く自作の形 (ニットの垂れ・上着の袖と背・テーブルの天板) に合わせる面は形の比率の定数から作る
 static func _extra_face_specs(object_kind: StringName, object_size: Vector3) -> Array[Dictionary]:
 	var specs: Array[Dictionary] = []

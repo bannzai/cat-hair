@@ -10,8 +10,16 @@ const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
 ## 物の種別ごとのモデルと、モデルの範囲を測る関数
 const FurnitureModels := preload("res://scripts/mansion/furniture_models.gd")
+## 家具の毛の面の比率
+const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
 ## 長さを同じとみなす誤差 (m)。モデルを合わせる寸法 (cm 単位) より十分小さく、浮動小数の丸めより大きい値
 const POSITION_TOLERANCE_M: float = 0.001
+## 毛の面と家具の表面のずれの許容 (m)。寝た毛の重なりの厚みに隠れ、毛が浮いて見えない差
+const FACE_GAP_TOLERANCE_M: float = 0.025
+## 毛の面のうち、家具の表面にそろっていなければならない点の割合。残りは丸い角と、引き出しの継ぎ目・取っ手の分
+const FACE_TOUCH_RATIO: float = 0.85
+## 角と継ぎ目の点でも超えてはならない、毛の面と家具の表面のずれ (m)
+const FACE_GAP_LIMIT_M: float = 0.05
 ## 買取業者の体の中心と立つ位置の水平のずれの許容 (m)。立った人の体は腕や靴で左右前後に非対称なため、
 ## 人の肩幅の 1/4 ほどの 0.1 m まで許す
 const TRADER_BODY_CENTER_TOLERANCE_M: float = 0.1
@@ -50,6 +58,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_trader_looks_placement()
 	suite._check_trader_eyes_hidden_by_hat()
 	suite._check_furniture_models_fit_box()
+	suite._check_furniture_faces_touch_model()
 	suite._check_robot_bumper_faces_forward()
 
 
@@ -214,13 +223,77 @@ static func _segment_hits(from: Vector3, to: Vector3, faces: PackedVector3Array)
 	return false
 
 
-## 既製のモデルで描く家具を、物の箱に合わせて置いた時、モデルの範囲が箱とそろい (大きさが同じ・底が 0・中心が原点)、
+## 家具の毛の面 (座面・背もたれ・肘掛け・天板等) に垂直な線を当て、家具の表面が毛の面の位置にあるか (毛が宙に浮いたり
+## 家具に埋まったりしないか) を、面ごとに 9x9 の点で確かめる。椅子の掛け布の面は家具の形ではないため除く
+func _check_furniture_faces_touch_model() -> void:
+	for preset: Dictionary in MansionBuilderScript.OBJECT_PRESETS:
+		var kind: StringName = preset["kind"]
+		if not FurnitureModels.has_model(kind):
+			continue
+		var model: Node3D = FurnitureModels.instantiate_fitted(kind, preset["size"])
+		var triangles: Array[Dictionary] = []
+		for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+			var to_model: Transform3D = Transform3D.IDENTITY
+			var current: Node = node
+			while current != null:
+				to_model = (current as Node3D).transform * to_model
+				current = current.get_parent()
+			triangles.append({
+				"mesh": (node as MeshInstance3D).mesh.generate_triangle_mesh(),
+				"to_mesh": to_model.affine_inverse(), "to_model": to_model,
+			})
+		var measured: Array[StringName] = []
+		for spec: Dictionary in ObjectFaceRules.measured_extra_specs(kind):
+			measured.append(spec["name"])
+		for face: Dictionary in MansionBuilderScript.object_local_faces(kind, preset["size"]):
+			if kind == MansionLayout.OBJECT_KNIT_CHAIR and not measured.has(face["name"]):
+				continue
+			var touching: int = 0
+			var worst: float = 0.0
+			for step: int in range(81):
+				var gap: float = _face_gap(
+					face, Vector2(float(step % 9) / 8.0 - 0.5, float(step / 9) / 8.0 - 0.5) * 0.92, triangles
+				)
+				worst = maxf(worst, absf(gap))
+				if absf(gap) <= FACE_GAP_TOLERANCE_M:
+					touching += 1
+			_check(
+				float(touching) / 81.0 >= FACE_TOUCH_RATIO and worst <= FACE_GAP_LIMIT_M,
+				"%s の毛の面 '%s' は家具の表面にそろう (そろう点 %d / 81、最大のずれ %.3f m)"
+				% [kind, face["name"], touching, worst],
+			)
+		model.free()
+
+
+## 毛の面 face の、中心からの比率 at の点から家具の表面までの、面の外向きのずれ (m)。表面が無ければ 1
+static func _face_gap(face: Dictionary, at: Vector2, triangles: Array[Dictionary]) -> float:
+	# 外側から当て始める距離 (m)。隣の部品 (座面の上の背もたれ等) に先に当たらない短さ
+	var start: float = 0.06
+	var basis: Basis = face["basis"]
+	var size: Vector2 = face["size"]
+	var normal: Vector3 = basis.y.normalized()
+	var point: Vector3 = face["center"] + basis * Vector3(at.x * size.x, 0.0, at.y * size.y)
+	var gap: float = 1.0
+	for entry: Dictionary in triangles:
+		var to_mesh: Transform3D = entry["to_mesh"]
+		var hit: Dictionary = (entry["mesh"] as TriangleMesh).intersect_ray(
+			to_mesh * (point + normal * start), (to_mesh.basis * -normal).normalized()
+		)
+		if not hit.is_empty():
+			var reached: Vector3 = (entry["to_model"] as Transform3D) * (hit["position"] as Vector3)
+			var distance: float = (reached - point).dot(normal)
+			if absf(distance) < absf(gap):
+				gap = distance
+	return gap
+
+
+## 模型調の家具を、物の箱に合わせて置いた時、モデルの範囲が箱とそろい (大きさが同じ・底が 0・中心が原点)、
 ## モデルの無い種別では作らないか
 func _check_furniture_models_fit_box() -> void:
 	var box: Vector3 = Vector3(1.2, 0.7, 0.5)
 	var fits_ok: bool = true
 	var detail: PackedStringArray = []
-	for kind: StringName in FurnitureModels.SCENES.keys():
+	for kind: StringName in FurnitureModels.KINDS:
 		var fitted: Node3D = FurnitureModels.instantiate_fitted(kind, box)
 		var bounds: AABB = fitted.transform * FurnitureModels.merged_mesh_aabb(fitted)
 		var center: Vector3 = bounds.get_center()
@@ -234,7 +307,7 @@ func _check_furniture_models_fit_box() -> void:
 			detail.append("%s: %s" % [kind, bounds])
 		fitted.free()
 	_check(
-		FurnitureModels.SCENES.size() == 4 and fits_ok,
+		FurnitureModels.KINDS.size() == 4 and fits_ok,
 		"家具のモデル 4 種は、物の箱にちょうど収まり、底が床で中心が原点にそろう (ずれ: %s)" % ", ".join(detail),
 	)
 	# 範囲の合わせ方を、手で求めた範囲と比べる: 位置 (1, 0, 0)・倍率 2 の 1 m の箱 (範囲 x 0..2, y -1..1, z -1..1) と、

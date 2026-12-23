@@ -64,31 +64,7 @@
 
 ホテル・猫島・街全体に置く物は、既存の毛の面に合わせて `scripts/building/local_objects.gd` で断面と板から組み立てた自作モデル。外部のモデルや画像は使っていない。
 
-屋敷に置く物の種別とモデルの対応は `scripts/mansion/furniture_models.gd` を正とする。Poly Haven の素材の利用条件は https://polyhaven.com/license (CC0 1.0)。
-
-- ファイル: `models/Sofa_01/` (`Sofa_01_1k.gltf`・`Sofa_01.bin`・`textures/`)
-- 素材名・作者: Sofa 01 / Kirill Sannikov (Poly Haven)
-- 入手 URL: https://polyhaven.com/a/Sofa_01 (glTF の 1k の版を `https://api.polyhaven.com/files/Sofa_01` の URL から取得)
-- ライセンス: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)。クレジット表記は不要
-- 改変: なし (ゲームが物の大きさに合わせて伸縮して置く)
-
-- ファイル: `models/wooden_table_02/`
-- 素材名・作者: Wooden Table 02 / Serhii Khromov (Poly Haven)
-- 入手 URL: https://polyhaven.com/a/wooden_table_02 (glTF の 1k の版)
-- ライセンス: CC0 1.0。クレジット表記は不要
-- 改変: なし
-
-- ファイル: `models/ClassicConsole_01/`
-- 素材名・作者: Classic Console 01 / Kirill Sannikov (Poly Haven)
-- 入手 URL: https://polyhaven.com/a/ClassicConsole_01 (glTF の 1k の版)
-- ライセンス: CC0 1.0。クレジット表記は不要
-- 改変: なし (サイドボードとして置く)
-
-- ファイル: `models/GreenChair_01/`
-- 素材名・作者: Green Chair 01 / Kirill Sannikov (Poly Haven)
-- 入手 URL: https://polyhaven.com/a/GreenChair_01 (glTF の 1k の版)
-- ライセンス: CC0 1.0。クレジット表記は不要
-- 改変: なし (ニットを掛ける椅子として置く。ニットの掛け布はゲームが箱と自作の形 (`scripts/mansion/object_shapes.gd`) で足す)
+屋敷の家具・飾り・窓の外の景色は、`scripts/mansion/furniture_models.gd` と `scripts/look/` のコードで組み立てた自作の形と絵。
 
 - ファイル: `models/buyer.glb`
 - 素材名・作者: NPC male Steve / supersteve (OpenGameArt)
@@ -102,13 +78,13 @@
 
 ## 布の素材 (テクスチャ)
 
-どの物に貼るかは `scripts/look/look_prototype_room.gd` を正とする。
+表面の凹凸 (OpenGL の向きの法線) を使い、色はゲームが付ける。色の写真を使うのは、手に持つ道具の袖 (`scripts/tools/hand_tool_models.gd`) だけ。どの物に貼るかは `ModelMaterials.fabric` (`scripts/look/model_materials.gd`) の呼び出し元を正とする。Poly Haven の素材の利用条件は https://polyhaven.com/license (CC0 1.0)。
 
-- ファイル: `textures/dirty_carpet/` (`dirty_carpet_diff_1k.jpg`・`dirty_carpet_nor_gl_1k.jpg`)
+- ファイル: `textures/dirty_carpet/` (`dirty_carpet_nor_gl_1k.jpg`)
 - 素材名・作者: Dirty Carpet / Rohit Seervi (Poly Haven)
-- 入手 URL: https://polyhaven.com/a/dirty_carpet (色 (Diffuse) と OpenGL の向きの法線 (nor_gl) の 1k の jpg)
+- 入手 URL: https://polyhaven.com/a/dirty_carpet (nor_gl の 1k の jpg)
 - ライセンス: CC0 1.0。クレジット表記は不要
-- 改変: なし (ゲームが色を掛けて臙脂に寄せる)
+- 改変: なし
 
 - ファイル: `textures/knitted_fleece/`
 - 素材名・作者: Knitted Fleece / colormass・Rico Cilliers (Poly Haven)

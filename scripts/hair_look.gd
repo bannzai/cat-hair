@@ -3,7 +3,7 @@ extends RefCounted
 ## 並べ、床の山にはごく細い毛をぼかして重ねた絵を貼る (ふわっとした毛束。owner の決定 2026-12-05)。
 ## 屋敷の毛 (HairField)・床の毛の山 (FloorFur)・描き方の比較 (ComparisonField)・拾った毛の表示 (HandController) が使う。
 
-## 1 本の毛の基準長 (m。猫の一般的な抜け毛 4〜5 cm を写実寄りスケールで再現)
+## 1 本の毛の基準長 (m。猫の一般的な抜け毛 4〜5 cm を実物の長さで再現)
 const HAIR_LENGTH_M: float = 0.048
 ## 毛束の根元の z (m)。毛束の板の根元をわずかに先から始める
 const CARD_START_Z: float = 0.0006

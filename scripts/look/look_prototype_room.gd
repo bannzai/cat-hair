@@ -1,10 +1,11 @@
 class_name LookPrototypeRoom
 extends Node3D
 ## 見た目の方向 (issue #19 の試作を、issue #15 で屋敷の全部の部屋に広げた) を、屋敷に重ねるノード。
-## 写実寄りの材質・窓から差す光と影を全部の部屋に付け、光・影・色の環境は屋敷のどこかの部屋の中にいる間だけ切り替える。
+## 模型調の材質・窓から差す光と影を全部の部屋に付け、光・影・色の環境は屋敷のどこかの部屋の中にいる間だけ切り替える。
+## 屋敷の部屋には、部屋ごとの壁の色・窓の外の景色・飾り (MansionDecor) も付ける。絵柄の決まりは documents/ART_STYLE.md。
 ## 毛と画面の手は MansionWorld と手で毛を取る操作 (#9) が描く物をそのまま使い、ここでは描かない。
 ## MansionWorld の子は作り直しのたびに解放されるため、自分の物は自分の子に置き、
-## MansionWorld のノードには材質と影の設定だけを上書きする。既製のモデルで描く物 (FurnitureModels) の材質はモデルの物を使う。
+## MansionWorld のノードには材質と影の設定だけを上書きする。家具 (FurnitureModels) の材質は家具の物を使う。
 
 ## 屋敷の 3D ノード (壁の厚みの単一の正)
 const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
@@ -12,39 +13,6 @@ const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
 ## 掃除ロボットの置き物を置く部屋の番号。0 はプレイヤーが最初に立つ部屋 (MansionBuilder の初期位置) で、
 ## 撮影の初期位置から見えるため
 const ROBOT_ROOM_INDEX: int = 0
-## 布の写実の素材 (Poly Haven の CC0。出典は assets/CREDITS.md)。どれも色 (Diffuse) と凹凸 (OpenGL の向きの法線) の 1k の写真
-## カーペットの色の写真
-const CARPET_ALBEDO: Texture2D = preload(
-	"res://assets/textures/dirty_carpet/dirty_carpet_diff_1k.jpg"
-)
-## カーペットの凹凸の写真
-const CARPET_NORMAL: Texture2D = preload(
-	"res://assets/textures/dirty_carpet/dirty_carpet_nor_gl_1k.jpg"
-)
-## ニットの掛け布の色の写真
-const KNIT_ALBEDO: Texture2D = preload(
-	"res://assets/textures/knitted_fleece/knitted_fleece_diff_1k.jpg"
-)
-## ニットの掛け布の凹凸の写真
-const KNIT_NORMAL: Texture2D = preload(
-	"res://assets/textures/knitted_fleece/knitted_fleece_nor_gl_1k.jpg"
-)
-## スーツの生地の色の写真
-const SUIT_ALBEDO: Texture2D = preload(
-	"res://assets/textures/poly_wool_herringbone/poly_wool_herringbone_diff_1k.jpg"
-)
-## スーツの生地の凹凸の写真
-const SUIT_NORMAL: Texture2D = preload(
-	"res://assets/textures/poly_wool_herringbone/poly_wool_herringbone_nor_gl_1k.jpg"
-)
-## 写真の布の素材が 1 回繰り返す長さ (m)。素材の写真 1 枚が写す実物の大きさで繰り返すと、編み目と毛足が実物の
-## 大きさになる。大きさは Poly Haven の API (https://api.polyhaven.com/assets?t=textures) の dimensions (mm。
-## 2026-11-27 に取得)。カーペット (dirty_carpet) は 600x600 mm
-const CARPET_REPEAT_M: float = 0.6
-## ニット (knitted_fleece) の写真の繰り返しの長さ (m)。写真は 266x270 mm
-const KNIT_REPEAT_M: float = 0.27
-## スーツの生地 (poly_wool_herringbone) の写真の繰り返しの長さ (m)。写真は 270x276 mm
-const SUIT_REPEAT_M: float = 0.27
 ## 自動化の構図で掃除ロボットが毛を取った帯の毛を消す高さの上限 (m)。床 (0.01) とカーペット (0.04) の毛だけを消し、
 ## 家具の上の毛を残す高さ
 const ROBOT_CLEAR_MAX_Y_M: float = 0.1
@@ -92,8 +60,8 @@ const PROTOTYPE_SSAO_INTENSITY: float = 1.6
 const GENERATED_TEXTURE_SIZE: int = 128
 ## 1 枚の板の幅 (画素)。テクスチャ 1 枚に 4 枚の板を並べる
 const WOOD_PLANK_PX: int = 32
-## 床のテクスチャが 1 回繰り返す長さ (m)。1 枚の板の幅を 15 cm (洋館の床板の標準) にする長さ
-const FLOOR_TEXTURE_REPEAT_M: float = 0.6
+## 床のテクスチャが 1 回繰り返す長さ (m)。1 枚の板の幅を、模型の部屋らしく広めの 20 cm にする長さ
+const FLOOR_TEXTURE_REPEAT_M: float = 0.8
 ## 布・ニット・カーペットのテクスチャが 1 回繰り返す長さ (m)。毛足の凹凸が 1 cm 前後に見える長さ
 const FABRIC_TEXTURE_REPEAT_M: float = 0.25
 ## 壁紙のテクスチャが 1 回繰り返す長さ (m)。縦の縞が 8 cm 間隔に見える長さ
@@ -155,8 +123,8 @@ var _content_root: Node3D = null
 var _robots_root: Node3D = null
 ## 材質の種類 (NODE_MATERIAL_KINDS の値) から試作の材質への対応 (テクスチャの生成は 1 回だけにする)
 var _materials: Dictionary = {}
-## 窓の外の景色の絵 (_ensure_materials で 1 回だけ作り、全部の部屋の窓で使い回す)
-var _outdoor_texture: ImageTexture = null
+## 部屋の並び順の、窓の外の景色の絵 (_ensure_materials で 1 回だけ作る)
+var _outdoor_textures: Array[ImageTexture] = []
 
 
 ## 部屋の中にいるかに合わせて、環境を切り替える
@@ -210,7 +178,9 @@ func apply(layout: MansionLayout, world: MansionWorld) -> void:
 		var room_content: Node3D = Node3D.new()
 		room_content.name = String(layout.rooms[room_index].room_id)
 		_content_root.add_child(room_content)
-		_add_window_and_daylight(layout.rooms[room_index], room_content)
+		_add_window_and_daylight(layout.rooms[room_index], room_index, room_content)
+		if layout.building_id == BuildingProgress.BUILDING_MANSION:
+			_dress_mansion_room(layout.rooms[room_index], room_index, room_content, world)
 		_enable_room_light_shadow(world, room_index)
 	_refresh_active()
 
@@ -327,7 +297,7 @@ static func build_prototype_environment(base: Environment) -> Environment:
 	environment.ambient_light_energy = PROTOTYPE_AMBIENT_ENERGY
 	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	environment.tonemap_exposure = PROTOTYPE_EXPOSURE
-	# 日なたの猫とソファの白に階調を残す。写実寄りの照明向けに推奨される下限を使う。
+	# 日なたの猫とソファの白に階調を残す。照明のある 3D の場面向けに推奨される下限を使う。
 	# https://docs.godotengine.org/en/stable/classes/class_environment.html
 	environment.tonemap_white = 6.0
 	environment.ssao_enabled = true
@@ -379,7 +349,7 @@ func _override_room_materials(layout: MansionLayout, world: MansionWorld) -> voi
 
 
 ## node の下の MeshInstance3D のうち、NODE_MATERIAL_KINDS にある名前のものに試作の材質を付ける。
-## 既製のモデル (FurnitureModels が置く "Model") の中はモデルの材質のまま残す
+## 家具 (FurnitureModels が置く "Model") の中は家具の材質のまま残す
 func _override_meshes_under(node: Node) -> void:
 	for child: Node in node.get_children():
 		if String(child.name) == "Model":
@@ -395,8 +365,29 @@ func _override_meshes_under(node: Node) -> void:
 		_override_meshes_under(child)
 
 
-## 部屋 room のドアの無い壁に、外の光で明るい窓と、窓から部屋へ差す影付きの光を、room_content の子に置く
-func _add_window_and_daylight(room: MansionLayout.RoomDef, room_content: Node3D) -> void:
+## 屋敷の room_index 番目の部屋に、部屋ごとの壁の色と飾りを付け、MansionWorld の仮の天井の灯りの箱を隠す
+func _dress_mansion_room(
+	room: MansionLayout.RoomDef, room_index: int, room_content: Node3D, world: MansionWorld
+) -> void:
+	MansionDecor.add(room, room_index, window_wall_side(room), room_content)
+	if world == null:
+		return
+	var room_node: Node = world.get_node("RoomsRoot/%s" % String(room.room_id))
+	(room_node.get_node("CeilingLamp") as Node3D).visible = false
+	var wall_color: Color = ModelMaterials.PALETTE[MansionDecor.theme(room_index)["wall"]]
+	var paint: Material = ModelMaterials.paint(wall_color, 0.92)
+	for wall: Node in room_node.get_children():
+		for panel: Node in wall.get_children():
+			if NODE_MATERIAL_KINDS.get(String(panel.name), &"") == &"wall":
+				for mesh: Node in panel.get_children():
+					if mesh is MeshInstance3D:
+						(mesh as MeshInstance3D).material_override = paint
+
+
+## room_index 番目の部屋 room のドアの無い壁に、外の光で明るい窓と、窓から部屋へ差す影付きの光を、room_content の子に置く
+func _add_window_and_daylight(
+	room: MansionLayout.RoomDef, room_index: int, room_content: Node3D
+) -> void:
 	var side: StringName = window_wall_side(room)
 	if side.is_empty():
 		return
@@ -419,7 +410,7 @@ func _add_window_and_daylight(room: MansionLayout.RoomDef, room_content: Node3D)
 	window_root.name = "Window"
 	window_root.transform = Transform3D(Basis.looking_at(inward), wall_face)
 	room_content.add_child(window_root)
-	_build_window(window_root)
+	_build_window(window_root, room_index)
 
 	var daylight: SpotLight3D = SpotLight3D.new()
 	daylight.name = "Daylight"
@@ -436,8 +427,8 @@ func _add_window_and_daylight(room: MansionLayout.RoomDef, room_content: Node3D)
 	room_content.add_child(daylight)
 
 
-## 窓ガラス (外の光で光る面) と木の窓枠・桟をローカルの XY 面に組み立てる
-func _build_window(window_root: Node3D) -> void:
+## 窓ガラス (外の光で光る面) と丸い木の窓枠をローカルの XY 面に組み立てる。屋敷の窓にはカーテンと窓台の花も付ける
+func _build_window(window_root: Node3D, room_index: int) -> void:
 	# ガラスは外の景色 (空・木立・芝生) の絵だけを光らせ、部屋の灯りを照り返さない (albedo を黒にする)
 	var glass: StandardMaterial3D = make_material(Color.BLACK, 1.0)
 	glass.emission_enabled = true
@@ -445,10 +436,9 @@ func _build_window(window_root: Node3D) -> void:
 	# (Godot 4.7.2 の scene/resources/material.cpp: ADD は (emission + 絵)・MULTIPLY は (emission * 絵))
 	glass.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	glass.emission = Color.WHITE
-	glass.emission_texture = _outdoor_texture
+	glass.emission_texture = _outdoor_textures[room_index % _outdoor_textures.size()]
 	glass.emission_energy_multiplier = WINDOW_VIEW_ENERGY
-	# 窓の部品は壁の内側の面 (z = 0) から部屋の内側 (-z) へ少し出して置く。ガラスを 5 mm、枠と桟を 1.5〜3 cm 出し、
-	# 壁の面と重なってちらつかない最小の差にする。窓の下の枠は窓台として幅を 20 cm 広く・奥行を 9 cm にした。
+	# ガラスは壁の内側の面 (z = 0) から部屋の内側 (-z) へ、壁の面と重なってちらつかない最小の差の 5 mm 出して置く。
 	# ガラスは絵を 1 枚そのまま貼るため、面ごとに絵を分ける箱でなく板 (QuadMesh) にする。QuadMesh は +Z を向くため、
 	# Y 軸で 180 度回して部屋の内側 (-Z) へ向ける
 	var quad: QuadMesh = QuadMesh.new()
@@ -460,25 +450,12 @@ func _build_window(window_root: Node3D) -> void:
 	glass_instance.position = Vector3(0.0, 0.0, -0.005)
 	glass_instance.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	window_root.add_child(glass_instance)
-	var frame_material: StandardMaterial3D = _materials[&"dark_wood"]
-	# 窓枠の太さ 7 cm・桟の太さ 4 cm (洋館の木製の窓の標準)
-	var frame_width: float = 0.07
-	var bar_width: float = 0.04
-	var half: Vector2 = WINDOW_SIZE_M * 0.5
-	for frame_def: Array in [
-		[
-			"FrameTop",
-			Vector3(0.0, half.y, -0.02),
-			Vector3(WINDOW_SIZE_M.x + frame_width, frame_width, 0.05),
-		],
-		["FrameBottom", Vector3(0.0, -half.y, -0.03), Vector3(WINDOW_SIZE_M.x + 0.2, frame_width, 0.09)],
-		["FrameLeft", Vector3(-half.x, 0.0, -0.02), Vector3(frame_width, WINDOW_SIZE_M.y, 0.05)],
-		["FrameRight", Vector3(half.x, 0.0, -0.02), Vector3(frame_width, WINDOW_SIZE_M.y, 0.05)],
-		["BarVertical", Vector3(0.0, 0.0, -0.015), Vector3(bar_width, WINDOW_SIZE_M.y, 0.03)],
-		# 横の桟は窓の中心より 1 割上 (上下の窓の高さが 4:6 の、洋館の上げ下げ窓の比率)
-		["BarHorizontal", Vector3(0.0, half.y * 0.2, -0.015), Vector3(WINDOW_SIZE_M.x, bar_width, 0.03)],
-	]:
-		_add_box(window_root, frame_def[0], frame_def[1], frame_def[2], frame_material)
+	var trim: MeshInstance3D = MansionDecor.build_window_trim(
+		WINDOW_SIZE_M, MansionDecor.theme(room_index)["curtain"],
+		_layout.building_id == BuildingProgress.BUILDING_MANSION,
+	)
+	trim.rotation.y = PI
+	window_root.add_child(trim)
 
 
 ## MansionWorld が置いた room_index 番目の部屋の天井の灯りに影を付ける (光の当たり方だけを変え、灯りの数と位置は変えない)
@@ -532,8 +509,8 @@ func _add_robot(parent_node: Node3D, robot_name: String, floor_position: Vector3
 
 ## 円盤型の掃除ロボットの体 (本体・上蓋・前の緩衝材・後ろのセンサー・床との隙間の黒い縁) を、底の中心を原点に、
 ## 前 (緩衝材の側) を +X に向けて robot の子に置く。置き物の掃除ロボットと、自動化で走る掃除ロボット
-## (AutomationController) の両方の形の単一情報源。既製の CC0 のモデルが無いため形は自作し (issue #15 で決めた)、
-## 材質を写実に寄せる。各部の比率は、家庭用の円盤型の掃除ロボットの一般的な形 (本体の上に一回り小さい蓋、後ろ寄りの
+## (AutomationController) の両方の形の単一情報源。形は自作 (issue #15 で決めた)。
+## 各部の比率は、家庭用の円盤型の掃除ロボットの一般的な形 (本体の上に一回り小さい蓋、後ろ寄りの
 ## 小さなセンサーの突起、前の縁の緩衝材) を本体の半径と高さに対する割合で置いたもの。実在の製品の配色と意匠を避けた無地
 static func add_robot_body(robot: Node3D) -> void:
 	# 本体: 艶のある濃い灰色の樹脂。上塗り (clearcoat) で窓の光の映り込みを出す
@@ -683,51 +660,26 @@ func _ensure_materials() -> void:
 	var wood_height: Image = _make_wood_height_image()
 	var fine_noise: Image = _make_noise_image(0.32, 7)
 
-	# 粗さ (roughness) は物の表面の艶で決めた。塗装した木の床 0.62・濃い木 0.55 は窓の光を鈍く返す艶、
-	# 壁紙 0.9・スーツ 0.9 は光を返さない紙と布、毛足のある物 (カーペット 0.98・縁 0.95・ニット 0.97) は
-	# ほぼ光を返さない値
-	# 凹凸の強さ (bump_map_to_normal_map の倍率) は、CI の撮影で凹凸が見え、照明で白く飛ばない範囲から材質ごとに選んだ
-	# 床: 中くらいの茶の木の床板。板ごとの明るさの差・木目・板の継ぎ目の溝
+	# 床: 蜂蜜色の木の床板。粗さ 0.55 は、塗装した木が窓の光を鈍く返す艶
 	_materials[&"floor"] = _make_textured_material(
-		Color(0.50, 0.33, 0.20), 0.62, wood_height, wood_height, 1.2, FLOOR_TEXTURE_REPEAT_M
+		Color(0.74, 0.43, 0.23), 0.55, wood_height, wood_height, 1.0, FLOOR_TEXTURE_REPEAT_M
 	)
-	# 濃い木 (巾木・窓枠・ドア枠): 床より暗くして、床と壁の境目と枠の輪郭が見える色
-	_materials[&"dark_wood"] = make_material(Color(0.22, 0.14, 0.09), 0.55)
-	# 壁: くすんだ緑灰の壁紙 (縦の細い縞)。窓の光の色を受けて写実寄りに見える彩度の低い色
+	_materials[&"dark_wood"] = ModelMaterials.wood(&"walnut")
+	# 壁: ホテルの、くすんだ緑灰の壁紙 (縦の細い縞)。屋敷の壁は部屋ごとの色を _dress_mansion_room が付ける
 	_materials[&"wall"] = _make_textured_material(
 		Color(0.52, 0.56, 0.50), 0.9, _make_wallpaper_image(), null, 0.0, WALLPAPER_TEXTURE_REPEAT_M
 	)
-	# 天井: 漆喰のわずかに暖かい白。灯りを照り返さないよう粗さを高くする
-	_materials[&"ceiling"] = make_material(Color(0.82, 0.81, 0.78), 0.95)
-	# カーペット・ニット・スーツは写真の布の素材 (形は既製のモデルが無いため基本の形)。色の掛け合わせは写真の色を
-	# 部屋の色に寄せる割合で、カーペットは臙脂、ニットはからし色、スーツは紺に寄せる (猫の毛が付くと目立つ色を保つ)。
-	# 写真の平均の色 (sRGB の値。測り方は
-	# `magick <diff の jpg> -resize 1x1! -format "%[fx:r] %[fx:g] %[fx:b]" info:`) は
-	# カーペット (0.21, 0.18, 0.14)・ニット (0.33, 0.30, 0.25)・スーツ (0.47, 0.46, 0.44) で、どれも赤・緑・青の差が
-	# 小さい茶灰のため、寄せる色の成分を残し、ほかの成分を下げる。スーツは写真がほかより明るいため、全体も下げる。
-	# 粗さは布が光をほぼ散らす値で、毛足の長いカーペットとニットより、織りの詰まったスーツの生地をわずかに低くして
-	# 生地の照りを残す
-	_materials[&"carpet"] = _make_photo_material(
-		CARPET_ALBEDO, CARPET_NORMAL, Color(0.95, 0.55, 0.55), 0.98, CARPET_REPEAT_M
-	)
-	_materials[&"knit"] = _make_photo_material(
-		KNIT_ALBEDO, KNIT_NORMAL, Color(1.0, 0.78, 0.45), 0.97, KNIT_REPEAT_M
-	)
-	_materials[&"suit"] = _make_photo_material(
-		SUIT_ALBEDO, SUIT_NORMAL, Color(0.35, 0.38, 0.5), 0.9, SUIT_REPEAT_M
-	)
-	# カーペットの縁: くすんだ金茶の房。臙脂の本体との明暗差でカーペットの輪郭が見える色
+	_materials[&"ceiling"] = ModelMaterials.paint(Color(0.95, 0.89, 0.78), 0.95)
+	_materials[&"carpet"] = ModelMaterials.fabric(&"berry", ModelMaterials.WEAVE_CARPET)
+	_materials[&"knit"] = ModelMaterials.fabric(&"mustard", ModelMaterials.WEAVE_KNIT)
+	_materials[&"suit"] = ModelMaterials.fabric(&"navy", ModelMaterials.WEAVE_WOOL)
+	# カーペットの縁: 金茶の房。本体との明暗差でカーペットの輪郭が見える色
 	_materials[&"carpet_trim"] = _make_textured_material(
-		Color(0.58, 0.46, 0.24), 0.95, fine_noise, fine_noise, 1.5, FABRIC_TEXTURE_REPEAT_M
+		ModelMaterials.PALETTE[&"mustard"], 0.95, fine_noise, fine_noise, 1.5, FABRIC_TEXTURE_REPEAT_M
 	)
-	# 金属: ハンガーラックの柱。鏡面の艶は避け、つや消しの鉄にする
-	var metal: StandardMaterial3D = make_material(Color(0.40, 0.40, 0.42), 0.6)
-	# 0.6 は鉄の色が出て、鏡のように部屋を映さない金属らしさ
-	metal.metallic = 0.6
-	_materials[&"metal"] = metal
-	var outdoor: Image = make_outdoor_image()
-	outdoor.generate_mipmaps()
-	_outdoor_texture = ImageTexture.create_from_image(outdoor)
+	_materials[&"metal"] = ModelMaterials.brass()
+	for view_index: int in range(WindowViews.SCENES.size()):
+		_outdoor_textures.append(ModelMaterials.to_texture(WindowViews.make_view(view_index)))
 
 
 ## 木の床板の高さの画像 (明るいほど高い)。4 枚の板・板ごとの明るさの差・木目の縞・継ぎ目の溝を描く
@@ -763,40 +715,6 @@ static func _make_wood_height_image() -> Image:
 			if y % WOOD_PLANK_PX == 0 or x == joint_x:
 				shade *= 0.35
 			image.set_pixel(x, y, Color(shade, shade, shade))
-	return image
-
-
-## 窓の外の景色の絵 (上から空・木立・芝生)。空は上ほど濃い青から地平の白っぽい青へ、木立は上端をノイズで波打たせた
-## 暗い緑、芝生は木立より明るい緑にし、窓の外に明るい所と暗い所があると分かるようにする
-static func make_outdoor_image() -> Image:
-	# 木立の上端の波打ち。0.05 は 1 枚の中に木の頭が 6〜7 個並ぶ周波数。種は任意
-	var treeline: Image = _make_noise_image(0.05, 11)
-	var image: Image = Image.create(
-		GENERATED_TEXTURE_SIZE, GENERATED_TEXTURE_SIZE, false, TEXTURE_IMAGE_FORMAT
-	)
-	var image_size: float = float(GENERATED_TEXTURE_SIZE)
-	# 地平 (木立の根元) と芝生の始まりの高さ (絵の上からの割合)。窓の下端が床から 0.8 m・目の高さが 1.6 m のため、
-	# 地平を窓の中ほどより少し下にして、立って見た時に空が窓の半分以上を占める
-	var horizon: float = 0.58
-	var lawn_top: float = 0.74
-	for x: int in range(GENERATED_TEXTURE_SIZE):
-		# 木の頭の高さは地平から絵の高さの 12〜26% 上
-		var tree_top: float = horizon - 0.12 - 0.14 * treeline.get_pixel(x, 0).r
-		for y: int in range(GENERATED_TEXTURE_SIZE):
-			var v: float = float(y) / image_size
-			var color: Color
-			if v < tree_top:
-				# 空: 上の濃い青から地平の白っぽい青へ
-				color = Color(0.52, 0.68, 0.88).lerp(Color(0.82, 0.87, 0.93), v / horizon)
-			elif v < lawn_top:
-				# 木立: 暗い緑。葉のむらを縦横のノイズで明るさの 25% まで付ける
-				var leaf: float = 0.75 + 0.25 * treeline.get_pixel(x, y).r
-				color = Color(0.17, 0.27, 0.15) * leaf
-			else:
-				# 芝生: 木立より明るい緑。手前 (下) ほどわずかに明るい
-				color = Color(0.33, 0.47, 0.24).lerp(Color(0.40, 0.55, 0.29), (v - lawn_top) / (1.0 - lawn_top))
-			color.a = 1.0
-			image.set_pixel(x, y, color)
 	return image
 
 
@@ -856,22 +774,6 @@ static func _make_textured_material(
 		normal.generate_mipmaps()
 		surface_material.normal_enabled = true
 		surface_material.normal_texture = ImageTexture.create_from_image(normal)
-	return surface_material
-
-
-## 写真の素材 (色 albedo と OpenGL の向きの法線 normal) に色 tint を掛け、粗さ roughness_value の材質を作る。
-## テクスチャはワールド座標の 3 方向から投影し (triplanar)、repeat_m (m) ごとに繰り返す
-static func _make_photo_material(
-	albedo: Texture2D, normal: Texture2D, tint: Color, roughness_value: float, repeat_m: float
-) -> StandardMaterial3D:
-	var surface_material: StandardMaterial3D = make_material(tint, roughness_value)
-	surface_material.albedo_texture = albedo
-	surface_material.normal_enabled = true
-	surface_material.normal_texture = normal
-	surface_material.uv1_triplanar = true
-	surface_material.uv1_world_triplanar = true
-	surface_material.uv1_scale = Vector3.ONE / repeat_m
-	surface_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return surface_material
 
 
