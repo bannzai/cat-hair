@@ -21,8 +21,8 @@ const PROP_KINDS: Array[StringName] = [
 const CAT_CAMERA_DISTANCE_M: float = 0.75
 ## 買取業者の顔を撮るカメラの、顔からの距離 (m)。頭と肩が画面に収まる距離
 const TRADER_FACE_DISTANCE_M: float = 0.55
-## 買取業者の顔の高さ (背の高さに対する比率。目の高さの見当)
-const TRADER_FACE_HEIGHT_RATIO: float = 0.93
+## 買取業者の顔の高さ (背の高さに対する比率。口元と目元の間)
+const TRADER_FACE_HEIGHT_RATIO: float = 0.83
 ## 買取業者を左右の斜め前から撮るカメラの、立つ位置からの水平距離 (m)。西の壁 (立つ位置から 0.8 m) の内側に
 ## カメラが収まり、話しかける距離 (main.TRADER_RANGE_M) の内側の距離
 const TRADER_SIDE_DISTANCE_M: float = 1.0
@@ -70,17 +70,11 @@ static func _capture_cats(
 		if not await snapshot.call(main, "tmp/screenshot-prop-cat-%s.png" % String(route["cat_id"])):
 			return "猫 %s を撮れない" % String(route["cat_id"])
 	var first: Node3D = main.automation.get_cat_node(routes[0]["cat_id"])
-	var body: Node3D = first.get_node("Body")
-	var legs: Node3D = first.get_node("Legs")
-	var body_y: float = body.position.y
-	var legs_visible: bool = legs.visible
 	# 撮影は屋敷の処理を止めてから撮るため、フレームを進めずに撮る (進めると猫の処理が立った形に戻す)
-	body.position.y = -AutomationControllerScript.NAP_LOWER_M
-	legs.visible = false
+	AutomationControllerScript.set_nap_pose(first, true)
 	_aim_at_cat(camera, first)
 	var ok: bool = await snapshot.call(main, "tmp/screenshot-prop-cat-nap.png")
-	body.position.y = body_y
-	legs.visible = legs_visible
+	AutomationControllerScript.set_nap_pose(first, false)
 	return "" if ok else "昼寝の形の猫を撮れない"
 
 
@@ -96,25 +90,8 @@ static func _aim_at_cat(camera: Camera3D, cat: Node3D) -> void:
 	camera.look_at(center)
 
 
-## 買取業者の全ての見た目を同じ 4 つの視点から撮り、次の撮影のため帽子の見た目に戻す
+## 買取業者を、顔の寄り・左右の斜め前・全身の 4 つの視点から撮る
 static func _capture_trader(main: Node3D, camera: Camera3D, snapshot: Callable) -> String:
-	var error: String = ""
-	for look: MansionWorld.TraderLook in MansionWorld.TraderLook.values():
-		main.mansion_world.set_trader_look(look)
-		var suffix: String = ""
-		if look != MansionWorld.TraderLook.HAT:
-			suffix = "-" + String(MansionWorld.TraderLook.find_key(look)).to_kebab_case()
-		error = await _capture_trader_look(main, camera, snapshot, suffix)
-		if not error.is_empty():
-			break
-	main.mansion_world.set_trader_look(MansionWorld.TraderLook.HAT)
-	return error
-
-
-## 今の見た目の買取業者を撮り、絵の名前の向きの後ろに suffix を付ける
-static func _capture_trader_look(
-	main: Node3D, camera: Camera3D, snapshot: Callable, suffix: String
-) -> String:
 	var face: Vector3 = (
 		main.mansion_world.get_trader_position()
 		+ Vector3.UP * MansionWorld.TRADER_HEIGHT_M * TRADER_FACE_HEIGHT_RATIO
@@ -122,23 +99,23 @@ static func _capture_trader_look(
 	# 買取業者は部屋の中 (北。-Z) を向いて立つ
 	camera.global_position = face + Vector3(0.18, 0.0, -TRADER_FACE_DISTANCE_M)
 	camera.look_at(face)
-	if not await snapshot.call(main, "tmp/screenshot-prop-trader-face%s.png" % suffix):
+	if not await snapshot.call(main, "tmp/screenshot-prop-trader-face.png"):
 		return "買取業者の顔を撮れない"
 	var trader: Vector3 = main.mansion_world.get_trader_position()
 	var eye: Vector3 = Vector3.UP * FirstPersonPlayerScript.EYE_HEIGHT_M
-	# 左右の斜め前から、遊ぶ人の目の高さで顔を狙う (目元が帽子に隠れるかを向きを変えて見るため。issue #154)
+	# 左右の斜め前から、遊ぶ人の目の高さで顔を狙う (目元がフードに隠れるかを向きを変えて見るため。issue #154)
 	for side: String in ["left", "right"]:
 		var angle: float = deg_to_rad(TRADER_SIDE_ANGLE_DEG) * (1.0 if side == "left" else -1.0)
 		camera.global_position = (
 			trader + eye + Vector3.FORWARD.rotated(Vector3.UP, angle) * TRADER_SIDE_DISTANCE_M
 		)
 		camera.look_at(face)
-		if not await snapshot.call(main, "tmp/screenshot-prop-trader-%s%s.png" % [side, suffix]):
+		if not await snapshot.call(main, "tmp/screenshot-prop-trader-%s.png" % side):
 			return "買取業者を %s の斜め前から撮れない" % side
 	# 正面の離れた所から、遊ぶ人の目の高さで全身を撮る
 	camera.global_position = trader + eye + Vector3.FORWARD * TRADER_STAND_DISTANCE_M
 	camera.look_at(trader + Vector3.UP * MansionWorld.TRADER_HEIGHT_M * 0.5)
-	if not await snapshot.call(main, "tmp/screenshot-prop-trader-stand%s.png" % suffix):
+	if not await snapshot.call(main, "tmp/screenshot-prop-trader-stand.png"):
 		return "買取業者の全身を撮れない"
 	return ""
 

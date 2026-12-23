@@ -49,6 +49,7 @@ const PALETTE: Dictionary = {
 	&"gray_fur": Color(0.36, 0.36, 0.40),
 	&"white_fur": Color(0.92, 0.86, 0.76),
 	&"black_fur": Color(0.20, 0.17, 0.18),
+	&"skin": Color(0.88, 0.62, 0.46),
 	&"lamp_glow": Color(1.0, 0.80, 0.50),
 }
 
