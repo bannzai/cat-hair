@@ -20,9 +20,9 @@ const RequestRulesScript := preload("res://scripts/requests/request_rules.gd")
 const FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
 ## 猫が落とした毛を、立ち止まった所から面に沿って散らす半径 (m)。猫の体の大きさほどの範囲
 const DROP_SPREAD_M: float = 0.35
-## 昼寝している猫の胴を下げる高さ (m。脚をたたんで伏せた形)。CatShape の胴の腹の下端 (床から約 0.13 m) を、
-## 床から 2〜3 cm の高さまで下げる量
-const NAP_LOWER_M: float = 0.105
+## 昼寝している猫の胴を下げる高さ (m。脚をたたんで伏せた形)。CatShape の胴の腹の下端 (床から約 0.08 m) を、
+## 毛並みの長さだけ残して床に着ける量
+const NAP_LOWER_M: float = 0.075
 ## 掃除ロボットの半径 (m。見た目の試作の置き物と同じ大きさ)
 const ROBOT_RADIUS_M: float = LookPrototypeRoom.ROBOT_RADIUS_M
 ## 掃除ロボットの高さ (m。見た目の試作の置き物と同じ大きさ)
@@ -142,8 +142,7 @@ func update_positions() -> void:
 			and bool(route["stops"][stop_index]["nap"])
 			and RouteClockScript.seconds_in_stop(route, now) >= RouteClockScript.MOVE_SECONDS
 		)
-		(cat.get_node("Body") as Node3D).position.y = -NAP_LOWER_M if napping else 0.0
-		(cat.get_node("Legs") as Node3D).visible = not napping
+		set_nap_pose(cat, napping)
 	var robots: Array[OwnedTool] = _game_state.automation.get_robots()
 	while _robots_root.get_child_count() < robots.size():
 		_robots_root.add_child(_build_robot(_robots_root.get_child_count()))
@@ -160,6 +159,14 @@ func update_positions() -> void:
 			route, RobotRulesScript.robot_time(robot_index, now), room_sizes
 		)
 		robot_node.position = _on_floor_fur(route_position)
+
+
+## 猫のノード cat を、昼寝の姿 (胴を床まで下げて脚を隠し、目を閉じる) か立った姿にする
+static func set_nap_pose(cat: Node3D, napping: bool) -> void:
+	(cat.get_node("Body") as Node3D).position.y = -NAP_LOWER_M if napping else 0.0
+	(cat.get_node("Legs") as Node3D).visible = not napping
+	(cat.get_node("Body/Eyes") as Node3D).visible = not napping
+	(cat.get_node("Body/ClosedEyes") as Node3D).visible = napping
 
 
 ## 通り道の水平位置は保ち、家具か山肌の高い方に足元を置く。
@@ -255,7 +262,7 @@ static func remove_picked_hairs(
 		hair_field.remove_hair(hair_id)
 
 
-## 猫 1 匹の形 (頭から尻までつながった体・耳・尻尾・目・鼻・脚と、頭の上の名札) を作る。足元が原点で、-Z が顔の向き
+## 猫 1 匹の形 (体・毛並み・顔・脚と、頭の上の名札) を作る。足元が原点で、-Z が顔の向き
 func _build_cat(route: Dictionary) -> Node3D:
 	var cat: Node3D = Node3D.new()
 	cat.name = "Cat_%s" % String(route["cat_id"])
@@ -267,29 +274,16 @@ func _build_cat(route: Dictionary) -> Node3D:
 	body_part.name = "Shape"
 	body_part.mesh = CatShape.body_mesh(color)
 	body.add_child(body_part)
-	var eye_color: Color = CatShape.EYE_COLORS.get(color, Color.BLACK)
-	for side: float in [-1.0, 1.0]:
-		var eye_x: float = side * CatShape.EYE_HALF_SPAN_M
-		_add_part(
-			body, _sphere(CatShape.EYE_RADIUS_M),
-			Vector3(
-				eye_x, CatShape.EYE_Y_M,
-				CatShape.face_surface_z(eye_x, CatShape.EYE_Y_M) + CatShape.EYE_DEPTH_M,
-			),
-			Vector3.ZERO, eye_color,
-		)
-	_add_part(
-		body, _sphere(CatShape.NOSE_RADIUS_M),
-		Vector3(
-			0.0, CatShape.NOSE_Y_M,
-			CatShape.face_surface_z(0.0, CatShape.NOSE_Y_M) + CatShape.NOSE_DEPTH_M,
-		),
-		Vector3.ZERO, CatShape.INNER_EAR_COLOR.darkened(0.15),
-	)
+	body.add_child(FurShells.build(CatShape.body_mesh(color)))
+	body.add_child(CatShape.build_face(color))
+	body.add_child(CatShape.build_eyes(color))
+	body.add_child(CatShape.build_closed_eyes(color))
 	var legs: MeshInstance3D = MeshInstance3D.new()
 	legs.name = "Legs"
 	legs.mesh = CatShape.leg_mesh(color)
+	legs.add_child(FurShells.build(CatShape.leg_mesh(color)))
 	cat.add_child(legs)
+	set_nap_pose(cat, false)
 	var name_label: Label3D = Label3D.new()
 	name_label.name = "NameTag"
 	name_label.text = str(route["name"])
@@ -299,8 +293,8 @@ func _build_cat(route: Dictionary) -> Node3D:
 	name_label.outline_size = 10
 	name_label.pixel_size = 0.0022
 	name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	# 名札は耳の先 (床から 0.43 m ほど) より上の 0.54 m に浮かせ、頭と重ならない高さにする
-	name_label.position = Vector3(0.0, 0.54, 0.0)
+	# 名札は耳の先 (床から 0.45 m ほど) より上の 0.56 m に浮かせ、頭と重ならない高さにする
+	name_label.position = Vector3(0.0, 0.56, 0.0)
 	body.add_child(name_label)
 	return cat
 
@@ -336,14 +330,6 @@ func _build_robot(robot_index: int) -> Node3D:
 	tag.position = Vector3(0.0, ROBOT_HEIGHT_M + 0.12, 0.0)
 	robot.add_child(tag)
 	return robot
-
-
-## 半径 radius の球のメッシュ
-static func _sphere(radius: float) -> SphereMesh:
-	var sphere: SphereMesh = SphereMesh.new()
-	sphere.radius = radius
-	sphere.height = radius * 2.0
-	return sphere
 
 
 ## 形を 1 つ足す (衝突体は付けない。歩く邪魔をしないため)。rotation_deg は度

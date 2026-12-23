@@ -121,11 +121,15 @@ func _verify_nap_posture(main: Node3D, game_state: Node) -> void:
 		var body: Node3D = cat.get_node("Body")
 		var legs: Node3D = cat.get_node("Legs")
 		postures.append(
-			"%s/%s" % ["伏せ" if body.position.y < 0.0 else "立ち", "脚あり" if legs.visible else "脚なし"]
+			"%s/%s/%s" % [
+				"伏せ" if body.position.y < 0.0 else "立ち", "脚あり" if legs.visible else "脚なし",
+				"閉じた目" if body.get_node("ClosedEyes").visible and not body.get_node("Eyes").visible
+				else "開いた目",
+			]
 		)
 	_check(
-		postures == ["立ち/脚あり", "立ち/脚あり", "伏せ/脚なし"],
-		"猫は昼寝の所に着いてから伏せて脚を隠し、立ち止まっている間と昼寝の所へ歩く途中は立つ (実際: %s)"
+		postures == ["立ち/脚あり/開いた目", "立ち/脚あり/開いた目", "伏せ/脚なし/閉じた目"],
+		"猫は昼寝の所に着いてから伏せて脚を隠して目を閉じ、立ち止まっている間と昼寝の所へ歩く途中は立つ (実際: %s)"
 		% str(postures),
 	)
 
