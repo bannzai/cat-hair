@@ -424,13 +424,24 @@ func _check_mansion_decor() -> void:
 	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
 	look_room.apply(layout, world)
 	var wall_colors: Dictionary = {}
+	var feature_shapes: Dictionary = {}
+	var lamp_shapes: Dictionary = {}
+	var window_pictures: Dictionary = {}
 	_check(
 		look_room.find_children("WallLamp", "MeshInstance3D", true, false).size() == 1,
 		"入った時に正面に見える最初の部屋の壁だけに、壁の灯りが付く",
 	)
 	for room: MansionLayout.RoomDef in layout.rooms:
 		var content: Node = look_room.get_node("PrototypeContent/%s" % String(room.room_id))
-		var features: int = content.find_children("Feature", "MeshInstance3D", true, false).size()
+		var features: int = 0
+		for feature: Node in content.find_children("Feature", "MeshInstance3D", true, false):
+			features += 1
+			feature_shapes[(feature as MeshInstance3D).get_aabb().size.snappedf(0.001)] = true
+		var ceiling_lamp: MeshInstance3D = content.get_node("CeilingLamp")
+		lamp_shapes[ceiling_lamp.mesh.get_faces().size()] = true
+		for glass: Node in content.find_children("Glass", "MeshInstance3D", true, false):
+			var picture: StandardMaterial3D = (glass as MeshInstance3D).material_override
+			window_pictures[picture.emission_texture] = true
 		var small: int = (
 			content.find_children("CatPortrait*", "MeshInstance3D", true, false).size()
 			+ content.find_children("PlantShelf*", "MeshInstance3D", true, false).size()
@@ -440,8 +451,8 @@ func _check_mansion_decor() -> void:
 			for mesh: Node in content.get_node("Wall_%s" % side).get_children():
 				deepest = maxf(deepest, (mesh as MeshInstance3D).get_aabb().end.z)
 		_check(
-			content.has_node("CeilingLamp") and features == 1 and small >= 1 and deepest <= 0.25,
-			"%s に、天井の灯り・主役の物 1 つ・壁の飾りがあり、壁から 25 cm 以内に収まる (主役 %d・飾り %d・%.2f m)"
+			features == 1 and small >= 1 and deepest <= 0.25,
+			"%s に、主役の物 1 つ・壁の飾りがあり、壁から 25 cm 以内に収まる (主役 %d・飾り %d・%.2f m)"
 			% [room.display_name, features, small, deepest],
 		)
 		var room_node: Node = world.get_node("RoomsRoot/%s" % String(room.room_id))
@@ -454,7 +465,16 @@ func _check_mansion_decor() -> void:
 				if mesh is MeshInstance3D:
 					var paint: StandardMaterial3D = (mesh as MeshInstance3D).material_override
 					wall_colors[paint.albedo_color] = true
-	_check(wall_colors.size() == 4, "4 つの部屋の壁の色は、どれも違う (%d 色)" % wall_colors.size())
+	_check(
+		(
+			wall_colors.size() == 4
+			and feature_shapes.size() == 4
+			and lamp_shapes.size() == 4
+			and window_pictures.size() == 4
+		),
+		"4 つの部屋の壁の色・主役の物・天井の灯り・窓の外の景色は、どれも違う (%d・%d・%d・%d 種)"
+		% [wall_colors.size(), feature_shapes.size(), lamp_shapes.size(), window_pictures.size()],
+	)
 	var hotel: MansionLayout = MansionBuilderScript.build_layout(tuning, &"hotel")
 	look_room.apply(hotel, null)
 	_check(

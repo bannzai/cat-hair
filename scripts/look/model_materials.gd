@@ -33,6 +33,15 @@ const PALETTE: Dictionary = {
 	&"brass": Color(0.83, 0.58, 0.22),
 	&"ink": Color(0.07, 0.06, 0.07),
 	&"rose": Color(0.85, 0.42, 0.40),
+	&"sage_wall": Color(0.40, 0.55, 0.42),
+	&"honey_wall": Color(0.86, 0.62, 0.34),
+	&"blue_wall": Color(0.24, 0.36, 0.50),
+	&"terracotta_wall": Color(0.76, 0.38, 0.31),
+	&"ginger_fur": Color(0.86, 0.50, 0.20),
+	&"gray_fur": Color(0.36, 0.36, 0.40),
+	&"white_fur": Color(0.92, 0.86, 0.76),
+	&"black_fur": Color(0.20, 0.17, 0.18),
+	&"lamp_glow": Color(1.0, 0.80, 0.50),
 }
 
 ## 生成する画像の 1 辺の画素数。木目 (0.8 m で繰り返す) が 1280x720 の撮影で潰れない最小の解像度

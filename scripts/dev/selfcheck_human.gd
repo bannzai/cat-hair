@@ -18,6 +18,8 @@ const POSITION_TOLERANCE_M: float = 0.001
 const FACE_GAP_TOLERANCE_M: float = 0.025
 ## 毛の面のうち、家具の表面にそろっていなければならない点の割合。残りは丸い角と、引き出しの継ぎ目・取っ手の分
 const FACE_TOUCH_RATIO: float = 0.85
+## 角と継ぎ目の点でも超えてはならない、毛の面と家具の表面のずれ (m)
+const FACE_GAP_LIMIT_M: float = 0.05
 ## 買取業者の体の中心と立つ位置の水平のずれの許容 (m)。立った人の体は腕や靴で左右前後に非対称なため、
 ## 人の肩幅の 1/4 ほどの 0.1 m まで許す
 const TRADER_BODY_CENTER_TOLERANCE_M: float = 0.1
@@ -256,7 +258,7 @@ func _check_furniture_faces_touch_model() -> void:
 				if absf(gap) <= FACE_GAP_TOLERANCE_M:
 					touching += 1
 			_check(
-				float(touching) / 81.0 >= FACE_TOUCH_RATIO,
+				float(touching) / 81.0 >= FACE_TOUCH_RATIO and worst <= FACE_GAP_LIMIT_M,
 				"%s の毛の面 '%s' は家具の表面にそろう (そろう点 %d / 81、最大のずれ %.3f m)"
 				% [kind, face["name"], touching, worst],
 			)

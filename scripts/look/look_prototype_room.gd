@@ -374,7 +374,8 @@ func _dress_mansion_room(
 		return
 	var room_node: Node = world.get_node("RoomsRoot/%s" % String(room.room_id))
 	(room_node.get_node("CeilingLamp") as Node3D).visible = false
-	var paint: Material = ModelMaterials.paint(MansionDecor.theme(room_index)["wall"], 0.92)
+	var wall_color: Color = ModelMaterials.PALETTE[MansionDecor.theme(room_index)["wall"]]
+	var paint: Material = ModelMaterials.paint(wall_color, 0.92)
 	for wall: Node in room_node.get_children():
 		for panel: Node in wall.get_children():
 			if NODE_MATERIAL_KINDS.get(String(panel.name), &"") == &"wall":

@@ -7,31 +7,32 @@ extends RefCounted
 ## 屋敷の 3D ノード (壁の厚みと扉の幅の単一の正)
 const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
 
-## 部屋の並び順の配色と主役の物。wall は壁、panel は腰板の木か塗装、curtain はカーテンの布、arms は天井の灯りの腕の数
+## 部屋の並び順の配色 (ModelMaterials.PALETTE の色の名前) と主役の物。
+## wall は壁、panel は腰板の木か塗装、curtain はカーテンの布、arms は天井の灯りの腕の数
 const THEMES: Array[Dictionary] = [
 	{
-		"wall": Color(0.40, 0.55, 0.42),
+		"wall": &"sage_wall",
 		"panel": &"walnut",
 		"curtain": &"mustard",
 		"arms": 5,
 		"feature": &"clock"
 	},
 	{
-		"wall": Color(0.86, 0.62, 0.34),
+		"wall": &"honey_wall",
 		"panel": &"cream",
 		"curtain": &"teal",
 		"arms": 6,
 		"feature": &"cat_shelf"
 	},
 	{
-		"wall": Color(0.24, 0.36, 0.50),
+		"wall": &"blue_wall",
 		"panel": &"walnut",
 		"curtain": &"berry",
 		"arms": 4,
 		"feature": &"books"
 	},
 	{
-		"wall": Color(0.76, 0.38, 0.31),
+		"wall": &"terracotta_wall",
 		"panel": &"cream",
 		"curtain": &"navy",
 		"arms": 8,
@@ -47,6 +48,8 @@ const SMALL_WIDTH_M: float = 0.9
 ## 壁の灯りの中心の、床からの高さと、壁の端からの距離 (m)。壁掛けのスーツと部屋の角の間に収まる
 const WALL_LAMP_HEIGHT_M: float = 1.5
 const WALL_LAMP_CORNER_M: float = 0.25
+## 灯りの球の光る強さ。部屋の光を受けた明るさに足しても、球が白く飛ばず暖かい色が見える値
+const LAMP_GLOW_ENERGY: float = 0.8
 ## 腰板の上端の高さ (m)。窓の下端 (LookPrototypeRoom の窓の中心の高さと大きさで決まる 0.8 m) より下
 const WAINSCOT_TOP_M: float = 0.74
 ## 本の色の名前
@@ -198,7 +201,7 @@ static func _add_trim(
 static func _add_ceiling_lamp(room: MansionLayout.RoomDef, arms: int, content: Node3D) -> void:
 	var builder: ModelBuilder = ModelBuilder.new()
 	var brass: Material = ModelMaterials.brass()
-	var globe: Material = ModelMaterials.glow(Color(1.0, 0.80, 0.50), 1.5)
+	var globe: Material = ModelMaterials.glow(ModelMaterials.PALETTE[&"lamp_glow"], LAMP_GLOW_ENERGY)
 	(
 		builder
 		. lathe(
@@ -278,7 +281,7 @@ static func _build_wall_lamp() -> MeshInstance3D:
 		)
 	)
 	builder.ball(
-		ModelMaterials.glow(Color(1.0, 0.80, 0.50), 1.5),
+		ModelMaterials.glow(ModelMaterials.PALETTE[&"lamp_glow"], LAMP_GLOW_ENERGY),
 		center + Vector3(0.0, 0.0, 0.13),
 		Vector3(0.085, 0.085, 0.085)
 	)
@@ -428,10 +431,10 @@ static func _add_cat_face(
 static func _build_cat_portrait(variant: int) -> Node3D:
 	var builder: ModelBuilder = ModelBuilder.new()
 	var furs: Array[Color] = [
-		Color(0.86, 0.50, 0.20),
-		Color(0.36, 0.36, 0.40),
-		Color(0.92, 0.86, 0.76),
-		Color(0.20, 0.17, 0.18),
+		ModelMaterials.PALETTE[&"ginger_fur"],
+		ModelMaterials.PALETTE[&"gray_fur"],
+		ModelMaterials.PALETTE[&"white_fur"],
+		ModelMaterials.PALETTE[&"black_fur"],
 	]
 	var backs: Array[StringName] = [&"teal", &"mustard", &"berry", &"rose"]
 	var cloths: Array[StringName] = [&"mustard", &"berry", &"navy", &"teal"]
@@ -775,7 +778,7 @@ static func _build_bookshelf(builder: ModelBuilder) -> void:
 			if cat_bay:
 				var ornament: Vector3 = Vector3(left + 0.53, floor_y, 0.12)
 				var fur: Color = (
-					ModelMaterials.PALETTE[&"cream"] if bay == 1 else Color(0.86, 0.50, 0.20)
+					ModelMaterials.PALETTE[&"cream"] if bay == 1 else ModelMaterials.PALETTE[&"ginger_fur"]
 				)
 				(
 					builder
