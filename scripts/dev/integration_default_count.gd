@@ -64,7 +64,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await checker.process_frame
 
 
-## 部屋 room に出した粘着シートが、床の毛の層に埋もれず、どの頂点でも層の面より上にあるか
+## 部屋 room に出した粘着シートが、床の毛の層に埋もれず、頂点の間も含めて層の面より上にあるか
 func _verify_sheet_on_layer(main: Node3D, room: MansionLayout.RoomDef) -> void:
 	main.tools._show_sheet_trace(room)
 	await _checker.process_frame
@@ -73,11 +73,21 @@ func _verify_sheet_on_layer(main: Node3D, room: MansionLayout.RoomDef) -> void:
 	var field: Node3D = main.mansion_world.get_hair_field()
 	var lowest_gap: float = INF
 	var highest_layer: float = 0.0
-	for vertex: Vector3 in film.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		var point: Vector3 = film.global_transform * vertex
-		var layer: float = field.floor_height_at(point)
-		lowest_gap = minf(lowest_gap, point.y - layer)
-		highest_layer = maxf(highest_layer, layer)
+	var surface: TriangleMesh = film.mesh.generate_triangle_mesh()
+	# 層の格子 (FloorFur.SPACING) の半分の間隔で、シートの頂点の間と層の頂点の近くも調べる
+	var step: float = FloorFur.SPACING * 0.5
+	for column: int in range(1, floori(room.size.x / step)):
+		for row: int in range(1, floori(room.size.z / step)):
+			var above: Vector3 = Vector3(
+				column * step - room.size.x * 0.5, room.size.y, row * step - room.size.z * 0.5
+			)
+			var point: Vector3 = (
+				film.global_transform
+				* (surface.intersect_ray(above, Vector3.DOWN)["position"] as Vector3)
+			)
+			var layer: float = field.floor_height_at(point)
+			lowest_gap = minf(lowest_gap, point.y - layer)
+			highest_layer = maxf(highest_layer, layer)
 	_check(
 		highest_layer > 0.0 and lowest_gap > 0.0,
 		"粘着シートが床の毛の層 (最高 %.3f m) の上に乗る (層との隙間の最小 %.3f m)" % [highest_layer, lowest_gap],

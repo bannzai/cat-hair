@@ -12,6 +12,8 @@ const SHEET_EDGE_WIDTH_M: float = 0.08
 const SHEET_STRIP_WIDTH_M: float = 1.2
 ## 粘着シートを毛の層と床から浮かせる高さ (m)。カーペットの上面から 2 mm 離し、重なる部分の縞を防ぐ
 const SHEET_LIFT_M: float = 0.032
+## アンドロイドのエプロンの面を横に分ける数。幅 0.32 m を 4 cm ごとに曲げ、丸い胴が面の間から出ない細かさ
+const APRON_SPANS: int = 8
 ## 粘着シートを毛の山に沿わせる格子の間隔 (m)。毛の層の起伏がシートを突き抜けて見えない細かさ
 const SHEET_GRID_M: float = 0.2
 ## シートのロールの半径と長さ (m)
@@ -70,10 +72,12 @@ static func build_dump_truck() -> Node3D:
 
 
 ## 部屋 room の床一面を覆う、半透明の粘着シートを、部屋の床の中心を原点にして組み立てる。
-## height_at (ワールド座標の位置 -> 床からの高さ) は毛の層の上面で、シートはその起伏に沿って毛の上に乗る。
+## height_at (ワールド座標の位置 -> 床からの高さ) は、シートの格子の頂点を置く高さ。頂点の間の毛の層が突き抜けないよう、
+## その頂点に接する四角 (縦横 SHEET_GRID_M 以内) でいちばん高い所を渡す。
 ## 四辺の縁、SHEET_STRIP_WIDTH_M ごとの継ぎ目、南東の角に残したロールを子に持ち、床との境とシートの重なりが見える
 static func build_floor_sheet(room: MansionLayout.RoomDef, height_at: Callable) -> MeshInstance3D:
 	var half: Vector2 = Vector2(room.size.x, room.size.z) * 0.5
+	var floor_area: Rect2 = Rect2(-half, half * 2.0)
 	var surface: Callable = func(point: Vector2) -> Vector3:
 		var world: Vector3 = room.center + Vector3(point.x, 0.0, point.y)
 		return Vector3(point.x, float(height_at.call(world)), point.y)
@@ -83,8 +87,10 @@ static func build_floor_sheet(room: MansionLayout.RoomDef, height_at: Callable) 
 	film.roughness = 0.45
 	film.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	film.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var sheet: MeshInstance3D = _draped("Film", Rect2(-half, half * 2.0), surface, film)
+	var sheet: MeshInstance3D = _draped("Film", floor_area, surface, film)
 	sheet.position.y = SHEET_LIFT_M
+	var heights: PackedVector3Array = sheet.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var on_film: Callable = _on_drape.bind(floor_area, heights)
 	var tape: Material = _paint(&"mustard")
 	var width: float = SHEET_EDGE_WIDTH_M
 	var strips: Dictionary = {
@@ -102,14 +108,14 @@ static func build_floor_sheet(room: MansionLayout.RoomDef, height_at: Callable) 
 			room.size.z
 		)
 	for strip_name: String in strips:
-		var strip: MeshInstance3D = _draped(strip_name, strips[strip_name], surface, tape)
+		var strip: MeshInstance3D = _draped(strip_name, strips[strip_name], on_film, tape)
 		# シートの面と重なってちらつかないよう、わずかに上に置く
 		strip.position.y = 0.006
 		sheet.add_child(strip)
 	# ロールは斜めに置き、端が壁へ入らないだけ角から離す
 	var roll: MeshInstance3D = _model("SheetRoll", _build_sheet_roll)
 	var corner: Vector2 = half - Vector2.ONE * (SHEET_ROLL_LENGTH_M * 0.5 + 0.2)
-	roll.position = surface.call(corner) + Vector3.UP * SHEET_ROLL_RADIUS_M
+	roll.position = on_film.call(corner) + Vector3.UP * SHEET_ROLL_RADIUS_M
 	roll.rotation.y = PI * 0.25
 	roll.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sheet.add_child(roll)
@@ -141,6 +147,29 @@ static func _draped(
 	instance.material_override = material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return instance
+
+
+## _draped が範囲 rect に作った面 (頂点の並び vertices) の上の、上から見て point にある位置
+static func _on_drape(point: Vector2, rect: Rect2, vertices: PackedVector3Array) -> Vector3:
+	var columns: int = ceili(rect.size.x / SHEET_GRID_M)
+	var rows: int = ceili(rect.size.y / SHEET_GRID_M)
+	var cell: Vector2 = (point - rect.position) / rect.size * Vector2(columns, rows)
+	var corner: Vector2i = Vector2i(cell).clamp(Vector2i.ZERO, Vector2i(columns - 1, rows - 1))
+	var part: Vector2 = cell - Vector2(corner)
+	var a: int = corner.y * (columns + 1) + corner.x
+	var b: int = a + columns + 1
+	# _draped と同じ対角線 (a + 1 と b) で四角を 2 つの三角形に分ける
+	if part.x + part.y <= 1.0:
+		return (
+			vertices[a]
+			+ (vertices[a + 1] - vertices[a]) * part.x
+			+ (vertices[b] - vertices[a]) * part.y
+		)
+	return (
+		vertices[b + 1]
+		+ (vertices[b] - vertices[b + 1]) * (1.0 - part.x)
+		+ (vertices[a + 1] - vertices[b + 1]) * (1.0 - part.y)
+	)
 
 
 ## 紙の芯に巻いた粘着シートの残り。芯の向きは X 軸、中心が原点
@@ -313,7 +342,8 @@ static func _build_android_body(builder: ModelBuilder) -> void:
 		0.016,
 		Basis.IDENTITY,
 		6,
-		wrap
+		wrap,
+		APRON_SPANS
 	)
 	builder.box(
 		coral,
@@ -322,10 +352,18 @@ static func _build_android_body(builder: ModelBuilder) -> void:
 		0.016,
 		Basis(Vector3.RIGHT, -0.12),
 		6,
-		wrap
+		wrap,
+		APRON_SPANS
 	)
 	builder.box(
-		shell, Vector3(0.0, 0.67, -0.255), Vector3(0.15, 0.09, 0.02), 0.01, Basis.IDENTITY, 2
+		shell,
+		Vector3(0.0, 0.67, -0.255),
+		Vector3(0.15, 0.09, 0.02),
+		0.01,
+		Basis.IDENTITY,
+		2,
+		wrap,
+		APRON_SPANS
 	)
 	builder.ring(coral, Vector3(0.0, 0.81, 0.0), 0.215, 0.018)
 	builder.disc(joint, Vector3(0.0, 1.06, 0.0), 0.075, 0.08, 0.02)

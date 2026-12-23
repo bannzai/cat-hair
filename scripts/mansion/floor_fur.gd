@@ -427,6 +427,21 @@ func height_at(point: Vector3) -> float:
 	return _surface_height(Vector2(point.x, point.z), _surface)
 
 
+## point から縦横 reach (m) 以内にある層の面の、いちばん高い所の高さ (m)。層の無い所・床に埋まった所は 0。
+## 範囲の縁にかかる格子は頂点ごと含めるため、範囲の外の格子 1 つ分までの高い所を返すことがある
+func highest_within(point: Vector3, reach: float) -> float:
+	var center: Vector2 = (Vector2(point.x, point.z) - _bounds.position) / _bounds.size
+	var spread: Vector2 = Vector2.ONE * reach / _bounds.size
+	var cells: Vector2 = Vector2(_grid - Vector2i.ONE)
+	var first: Vector2i = Vector2i(((center - spread) * cells).floor()).maxi(0)
+	var last: Vector2i = Vector2i(((center + spread) * cells).ceil()).min(_grid - Vector2i.ONE)
+	var height: float = 0.0
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			height = maxf(height, _surface[z * _grid.x + x])
+	return height
+
+
 ## 1 本ずつの毛の根元と照準が乗る、p の真上の高さ。層の面 (頂点の高さ surface) と、層に埋もれた低い物の上面の高い方
 func _rest_height(p: Vector2, surface: PackedFloat64Array) -> float:
 	var object_top: float = LooseHairPiles.covered_height(Vector3(p.x, 0.0, p.y), _low_objects)

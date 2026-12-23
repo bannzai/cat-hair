@@ -980,11 +980,12 @@ func _show_sheet_trace(room: MansionLayout.RoomDef) -> void:
 	trace.add_child(BigToolModelsScript.build_floor_sheet(room, _highest_layer.bind(layers)))
 
 
-## 床の毛の層 layers のうち、point (ワールド座標) の真上でいちばん高い面の高さ (m)。どの層も無い所は 0
+## 粘着シートの格子の頂点 point (ワールド座標) に接する四角の中で、床の毛の層 layers がいちばん高い所の高さ (m)。
+## どの層も無い所は 0
 static func _highest_layer(point: Vector3, layers: Array[FloorFur]) -> float:
 	var height: float = 0.0
 	for layer: FloorFur in layers:
-		height = maxf(height, layer.height_at(point))
+		height = maxf(height, layer.highest_within(point, BigToolModelsScript.SHEET_GRID_M))
 	return height
 
 

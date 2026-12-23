@@ -56,6 +56,23 @@ func _check_cockpits() -> void:
 	cockpits.free()
 
 
+## 正面 (-Z の側) から見て、mesh の色 color の面が point (X と高さ) でいちばん手前になる Z。面が無ければ INF
+func _front_z(mesh: Mesh, color: Color, point: Vector2) -> float:
+	var front: float = INF
+	for index: int in range(mesh.get_surface_count()):
+		var material: StandardMaterial3D = mesh.surface_get_material(index)
+		if not material.albedo_color.is_equal_approx(color):
+			continue
+		var part: ArrayMesh = ArrayMesh.new()
+		part.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(index))
+		var hit: Dictionary = part.generate_triangle_mesh().intersect_ray(
+			Vector3(point.x, point.y, -2.0), Vector3.BACK
+		)
+		if not hit.is_empty():
+			front = minf(front, (hit["position"] as Vector3).z)
+	return front
+
+
 ## カメラの原点から -Z を見た時に、mesh の三角形のどれかが中央から AIM_CLEAR_SLOPE の正方形に掛かるか。
 ## 三角形を囲む長方形で比べるため、掛かっていない斜めの三角形も掛かる側に数えることがある
 func _covers_aim(mesh: Mesh) -> bool:
@@ -163,6 +180,17 @@ func _check_machines() -> void:
 		absf(android_mesh.get_aabb().end.y - BigToolModelsScript.ANDROID_HEIGHT_M) < 0.02,
 		"アンドロイドの耳の先が背の高さにそろう (%.3f m)" % android_mesh.get_aabb().end.y,
 	)
+	# エプロンの下・腰・胸当て。ポケット (胴と同じ色) の高さは外す
+	for point: Vector2 in [
+		Vector2(-0.12, 0.6), Vector2(0.0, 0.6), Vector2(0.12, 0.6),
+		Vector2(-0.12, 0.76), Vector2(0.0, 0.76), Vector2(0.12, 0.76), Vector2(0.0, 0.9),
+	]:
+		var apron_z: float = _front_z(android_mesh, ModelMaterials.PALETTE[&"coral"], point)
+		var body_z: float = _front_z(android_mesh, ModelMaterials.PALETTE[&"cream"], point)
+		_check(
+			apron_z < body_z,
+			"アンドロイドのエプロンが胴の前にある (%s: エプロン %.3f m、胴 %.3f m)" % [point, apron_z, body_z],
+		)
 	var again: Node3D = BigToolModelsScript.build_android()
 	_check(
 		(again.get_child(0) as MeshInstance3D).mesh == android_mesh,

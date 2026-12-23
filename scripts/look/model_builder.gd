@@ -13,7 +13,8 @@ var _parts: Dictionary = {}
 
 
 ## 角を半径 radius で丸めた箱を足す。center は箱の中心、basis は箱の向き。steps は角を分ける数 (本のように小さく数の多い物は 1)。
-## warp (箱の中の位置 -> 位置) を渡すと、丸めた箱の頂点を動かす (先の細い座面など)
+## warp (箱の中の位置 -> 位置) を渡すと、丸めた箱の頂点を動かす (先の細い座面など)。
+## spans は面の平らな所を分ける数。1 では頂点が角にしか無いため、warp で面の中ほどを曲げる時に増やす
 func box(
 	material: Material,
 	center: Vector3,
@@ -22,6 +23,7 @@ func box(
 	basis: Basis = Basis.IDENTITY,
 	steps: int = CORNER_STEPS,
 	warp: Callable = Callable(),
+	spans: int = 1,
 ) -> void:
 	var half: Vector3 = size * 0.5
 	var r: float = minf(radius, minf(half.x, minf(half.y, half.z)))
@@ -29,7 +31,7 @@ func box(
 	var part: Dictionary = _part(material)
 	for axis: int in range(3):
 		for side: float in [-1.0, 1.0]:
-			_box_face(part, axis, side, inner, r, Transform3D(basis, center), steps, warp)
+			_box_face(part, axis, side, inner, r, Transform3D(basis, center), steps, warp, spans)
 
 
 ## 下から上への [高さ, 半径] の並び profile を、origin を通る basis の Y 軸のまわりに回した形を足す。両端は閉じる
@@ -180,6 +182,7 @@ func _box_face(
 	frame: Transform3D,
 	steps: int,
 	warp: Callable,
+	spans: int,
 ) -> void:
 	var u_axis: int = (axis + 1) % 3
 	var v_axis: int = (axis + 2) % 3
@@ -187,7 +190,7 @@ func _box_face(
 	var normals: PackedVector3Array = part["normals"]
 	var indices: PackedInt32Array = part["indices"]
 	var first: int = vertices.size()
-	var count: int = (steps + 1) * 2
+	var count: int = steps * 2 + spans + 1
 	for i: int in range(count):
 		for j: int in range(count):
 			var core: Vector3 = Vector3.ZERO
@@ -196,13 +199,11 @@ func _box_face(
 			direction[axis] = side
 			for pair: Array in [[u_axis, i], [v_axis, j]]:
 				var index: int = pair[1]
-				var sign_value: float = -1.0 if index <= steps else 1.0
 				# 角の側は 45 度まで開き、隣の面の端と同じ点で終わる
-				var turn: float = (
-					float(steps - index) if index <= steps else float(index - steps - 1)
-				)
-				core[pair[0]] = sign_value * inner[pair[0]]
-				direction[pair[0]] = sign_value * tan(PI * 0.25 * turn / float(steps))
+				var turn: float = float(mini(index - steps, 0) + maxi(index - steps - spans, 0))
+				var across: float = float(clampi(index - steps, 0, spans)) / float(spans)
+				core[pair[0]] = lerpf(-inner[pair[0]], inner[pair[0]], across)
+				direction[pair[0]] = tan(PI * 0.25 * turn / float(steps))
 			direction = direction.normalized()
 			var point: Vector3 = core + direction * r
 			if warp.is_valid():
