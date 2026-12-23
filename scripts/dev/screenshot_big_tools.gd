@@ -125,14 +125,9 @@ static func _capture_processing(shooter: SceneTree, main: Node3D, game_state: No
 ## 街の最初の区画の中から、低い壁の向こうに停まる毛を運ぶダンプカーの列を撮る。屋敷とホテルは窓の外が絵で、停めた車は
 ## 遊ぶ人から見えないため、外が見える街で撮る。撮れたら空文字、失敗したら理由を返す
 static func capture_dump_trucks(shooter: SceneTree, main: Node3D) -> String:
-	if not main.get_game_state().purchase(
-		GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_CONVOY
-	):
-		return "ダンプカーの列を買えない"
-	await shooter.process_frame
 	var truck: Node3D = main.big_tools.get_models_root().get_node_or_null("DumpTruck")
 	if truck == null:
-		return "ダンプカーの姿が無い"
+		return "ダンプカーの列を持っているのに姿が無い"
 	main.tools.select_tool(ToolCatalogScript.TOOL_HAND)
 	main.player.set_spawn(
 		main.mansion_world.get_trader_position() * Vector3(1.0, 0.0, 1.0) + Vector3(1.0, 0.0, -2.0), 0.0

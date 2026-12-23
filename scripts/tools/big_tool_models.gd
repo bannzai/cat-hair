@@ -5,7 +5,7 @@ extends RefCounted
 ## ゲームの計算には使わない
 
 ## 粘着シートの色 (薄い黄色の半透明。下の毛と、捕まった毛が透けて見える)
-const SHEET_COLOR: Color = Color(1.0, 0.86, 0.45, 0.42)
+const SHEET_COLOR: Color = Color(1.0, 0.86, 0.45, 0.24)
 ## 粘着シートの縁の幅 (m)。部屋の入口に立って 3〜5 m 先の端が 1 画素より太く見える幅
 const SHEET_EDGE_WIDTH_M: float = 0.08
 ## 粘着シート 1 枚の幅 (m)。この幅ごとに継ぎ目を入れ、ロール状のシートを並べて床を覆った見た目にする
