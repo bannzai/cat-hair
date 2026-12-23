@@ -27,8 +27,8 @@ const ROOM_SIZE_ARROW_STEP: float = 0.5
 ## 部屋幅 (m) SpinBox の内部刻み (0.0 で連続値とし、コマンドライン引数や手入力の小数を丸めない)
 const ROOM_SIZE_VALUE_STEP: float = 0.0
 ## 所持金を足すボタンの額 (円)。少ない額は掃除ロボット (1,500 円) や安い道具を数個買える額、多い額は一番高い道具
-## (scripts/tools/tool_catalog.gd の 100,000 円) を 1 回で買える額。ボタンの文字を「+N 万円」で出すため 1 万円の倍数にする
-const MONEY_GRANT_AMOUNTS: Array[int] = [10000, 100000]
+## (scripts/tools/tool_catalog.gd の 7,500,000 円) を 1 回で買える額。ボタンの文字を「+N 万円」で出すため 1 万円の倍数にする
+const MONEY_GRANT_AMOUNTS: Array[int] = [10000, 10000000]
 
 ## 毛の本数の入力欄
 var hair_count_spin: SpinBox = null

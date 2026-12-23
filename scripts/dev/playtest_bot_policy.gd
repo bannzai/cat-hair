@@ -123,6 +123,8 @@ static func choose_action(snapshot: Dictionary) -> Dictionary:
 	if not ToolRulesScript.can_use(
 		tool_id, int(_owned_entry(snapshot, tool_id).get("consumable_count", 0))
 	):
+		if int(snapshot["money"]) < int(ToolCatalogScript.find_tool(tool_id)["refill_price"]):
+			return {"kind": _sell_kind(snapshot)}
 		return {
 			"kind": ACTION_BUY,
 			"purchase_kind": GameStateScript.PURCHASE_CONSUMABLE,
@@ -306,7 +308,7 @@ static func cleaning_tool_ids(snapshot: Dictionary) -> Array[StringName]:
 	return ids
 
 
-## 部屋 room で使う、いちばん速い道具の id。消耗品が尽きていて買い足すお金も無い道具は除く
+## 部屋 room で使う、いちばん速い道具の id。消耗品が尽きていて、在庫の毛を売っても買い足せない道具は除く
 static func best_cleaning_tool(snapshot: Dictionary, room: Dictionary) -> StringName:
 	var best_id: StringName = ToolCatalogScript.TOOL_HAND
 	var best_rate: float = tool_rate(snapshot, best_id, room)
@@ -316,7 +318,8 @@ static func best_cleaning_tool(snapshot: Dictionary, room: Dictionary) -> String
 			and not ToolRulesScript.can_use(
 				tool_id, int(_owned_entry(snapshot, tool_id).get("consumable_count", 0))
 			)
-			and int(snapshot["money"]) < int(ToolCatalogScript.find_tool(tool_id)["refill_price"])
+			and int(snapshot["money"]) + int(snapshot["stock_value"])
+			< int(ToolCatalogScript.find_tool(tool_id)["refill_price"])
 		):
 			continue
 		var rate: float = tool_rate(snapshot, tool_id, room)

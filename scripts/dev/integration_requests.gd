@@ -251,7 +251,7 @@ func _verify_room_tool_damages(main: Node3D, game_state: Node) -> void:
 	)
 	var truck: StringName = ToolCatalogScript.TOOL_SUCTION_TRUCK
 	# 吸引車 (ToolCatalog の値段) を買っても足りなくならない額
-	game_state.save_data.building_progress.money = 1000000
+	game_state.save_data.building_progress.money = 20000000
 	game_state.purchase(GameStateScript.PURCHASE_TOOL, truck)
 	await _stand_in_room(main, target.room_id)
 	main.tools.select_tool(truck)

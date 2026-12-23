@@ -27,7 +27,7 @@ const ROOM_AREA_M2: float = 36.0
 ## 元を取るまでの秒を比べる時に、浮動小数の誤差で同じ値の候補を「もっと短い」と数えない幅 (秒)
 const SCORE_TOLERANCE: float = 0.001
 ## お金が足りないことで選び方が変わらないよう持たせる所持金。いちばん高いアンドロイドの値段より十分多い
-const PLENTY_OF_MONEY: int = 1000000
+const PLENTY_OF_MONEY: int = 20000000
 ## 速さの伸びる物を買い続ける検証の回数の上限。買える物 (道具・レベル上げ・手の強化・掃除ロボット) の総数より
 ## 十分多く、買い終えずに止まった時もループを終える
 const MAX_PURCHASE_ROUNDS: int = 200
@@ -252,7 +252,16 @@ func _check_refills_empty_tool() -> void:
 		and broke.get("tool_id") == ToolCatalogScript.TOOL_TWEEZERS,
 		"掃除機のパックが尽きて買い足すお金も無い時はピンセットで取る (実際: %s)" % str(broke)
 	)
-	snapshot["money"] = int(ToolCatalogScript.find_tool(ToolCatalogScript.TOOL_VACUUM)["refill_price"])
+	snapshot["stock_value"] = int(
+		ToolCatalogScript.find_tool(ToolCatalogScript.TOOL_VACUUM)["refill_price"]
+	)
+	var sells: Dictionary = PolicyScript.choose_action(snapshot)
+	_checker._check(
+		sells.get("kind") == PolicyScript.ACTION_SELL,
+		"掃除機のパックが尽き、在庫の毛を売れば買い足せる時は売りに行く (実際: %s)" % str(sells)
+	)
+	snapshot["money"] = snapshot["stock_value"]
+	snapshot["stock_value"] = 0
 	var refill: Dictionary = PolicyScript.choose_action(snapshot)
 	_checker._check(
 		refill.get("kind") == PolicyScript.ACTION_BUY
@@ -505,7 +514,7 @@ func _check_total_rate_parts() -> void:
 			PolicyScript.total_rate(android) - base_rate,
 			20.0 / BigToolSiteScript.ANDROID_INTERVAL_SECONDS
 		),
-		"アンドロイドは部屋の平均でかかる 20 本 (上限 30 本 × 2 面より少ない) ÷ %.0f 秒の速さを足す (実際: %.3f)"
+		"アンドロイドは部屋の平均でかかる 20 本 (上限 × 2 面より少ない) ÷ %.0f 秒の速さを足す (実際: %.3f)"
 		% [BigToolSiteScript.ANDROID_INTERVAL_SECONDS, PolicyScript.total_rate(android) - base_rate]
 	)
 
@@ -518,7 +527,7 @@ func _check_room_tool_cap() -> void:
 	var max_hairs: float = float(ToolCatalogScript.find_tool(sheet)["max_hairs"])
 	var rates: Array[float] = []
 	for covered: Dictionary in [
-		{"hairs": ROOM_HAIRS, "surfaces": 1},
+		{"hairs": max_hairs + 1.0, "surfaces": 1},
 		{"hairs": 10, "surfaces": 1},
 		{"hairs": ROOM_HAIRS, "surfaces": 0},
 	]:
@@ -528,7 +537,7 @@ func _check_room_tool_cap() -> void:
 	var per_hair: float = rates[1] / 10.0
 	_checker._check(
 		is_equal_approx(rates[0], per_hair * max_hairs) and rates[2] == 0.0 and per_hair > 0.0,
-		"粘着シートの本数は毛 3000 本・1 面なら上限 %.0f 本、毛 10 本なら 10 本、0 面なら 0 本 (実際の速さ: %s)"
+		"粘着シートの本数は 1 面の毛が上限より多ければ上限 %.0f 本、毛 10 本なら 10 本、0 面なら 0 本 (実際の速さ: %s)"
 		% [max_hairs, str(rates)]
 	)
 

@@ -1,6 +1,6 @@
 """猫の毛の見た目 (scripts/hair_look.gd) が使う画像を、乱数の種を固定して描き直すスクリプト。
 床に積もった毛の山の絵 1 枚 (端をまたぐ毛は反対側にも描き、並べてもつなぎ目が出ない) と、
-毛束の 1 本に貼る、透明な地に細い毛を扇形に並べた絵 1 枚を assets/textures/ に書き出す (issue #121)。
+毛束の 1 本に貼る、透明な地に弓なりの細い毛を束ねた絵 1 枚を assets/textures/ に書き出す (issue #121・#201)。
 ゲームはこのスクリプトを実行しない。描き直した時は、Godot が作る .import を CI の artifact cat-hair-generated から取り出す。
 
 使い方: python3 scripts/assets/generate_fur_textures.py (Pillow と NumPy が要る)
@@ -42,13 +42,19 @@ def pick_color(rng: random.Random) -> tuple:
     return tuple(min(255, int(channel * shade)) for channel in color)
 
 
-def draw_strand(draw: ImageDraw.ImageDraw, points: list, base_width: float, color: tuple, wrap: int) -> None:
+def draw_strand(
+    draw: ImageDraw.ImageDraw, points: list, base_width: float, color: tuple, wrap: int, root_taper: float = 0.0
+) -> None:
     """points (縮める前の座標) を通る、根元 base_width から先端へ細くなる毛を描く。
-    wrap が 0 でなければ、上下左右と斜めに wrap ずらした位置にも描き、絵を並べた時に端の毛がつながるようにする。"""
+    wrap が 0 でなければ、上下左右と斜めに wrap ずらした位置にも描き、絵を並べた時に端の毛がつながるようにする。
+    root_taper が 0 でなければ、根元から毛の長さのその割合までは太さを 3 割から増やし、根元も細く見せる。"""
     last = len(points) - 1
     for ox, oy in [(dx * wrap, dy * wrap) for dx in (-1, 0, 1) for dy in (-1, 0, 1)] if wrap else [(0, 0)]:
         for i in range(last):
-            width = max(1, round(base_width * (1.0 - 0.85 * i / last)))
+            width = base_width * (1.0 - 0.85 * i / last)
+            if root_taper > 0.0:
+                width *= min(1.0, 0.3 + 0.7 * i / (last * root_taper))
+            width = max(1, round(width))
             b = (points[i + 1][0] + ox, points[i + 1][1] + oy)
             draw.line([(points[i][0] + ox, points[i][1] + oy), b], fill=color, width=width)
             # 線の継ぎ目に丸を置き、太い所で折れ目に隙間が出ないようにする
@@ -102,28 +108,50 @@ def floor_texture(
 
 
 def wisp_card() -> Image.Image:
-    """毛束の 1 本 (hair_look.gd の build_mesh の板) に貼る絵。下端の中央 (根元) から上端へ細い毛を扇形に広げ、
+    """毛束の 1 本 (hair_look.gd の build_mesh の板) に貼る絵。下端 (根元) から上端へ、同じ向きに弓なりに曲がる毛を束ね、
+    毛先をばらけさせる。長さ・太さ・曲がりを毛ごとに変え、下に綿毛をぼかして敷いて、直線の交差に見せない (issue #201)。
     毛の無い所は透明にする。色は白で描き、毛の色は MultiMesh の 1 本ごとの色を掛けて付ける。"""
-    rng = random.Random(121004)
-    width, height = 128, 512
+    rng = random.Random(201)
+    width, height = 256, 512
     big_w, big_h = width * SUPERSAMPLE, height * SUPERSAMPLE
-    image = Image.new("RGBA", (big_w, big_h), (255, 255, 255, 0))
-    draw = ImageDraw.Draw(image)
-    # 14 本は、1 本の毛束を 1 m 先から見た時に数本の毛に見分けられ、隙間が透けて塊に見えない本数の見当
-    for _ in range(14):
-        root_x = big_w * rng.uniform(0.42, 0.58)
-        tip_x = big_w * rng.uniform(0.08, 0.92)
-        sway = big_w * rng.uniform(-0.12, 0.12)
-        points = []
-        for i in range(33):
-            t = i / 32
-            x = root_x + (tip_x - root_x) * t + sway * math.sin(math.pi * t)
-            points.append((x, big_h * (1.0 - t)))
-        shade = int(255 * rng.uniform(0.78, 1.0))
-        # 根元の太さ 2.5〜4 px (縮めた後)。幅 128 px の絵を 1 本の板 (幅 8 mm) に貼った時、1 本の毛が
-        # 0.16〜0.25 mm になり、床の山の絵の細い毛と同じ程度の細さに見える
-        draw_strand(draw, points, rng.uniform(5.0, 8.0) * SUPERSAMPLE / 2, (shade, shade, shade, 255), 0)
-    return image.resize((width, height), Image.LANCZOS)
+
+    def layer(count: int, lengths: tuple, widths: tuple, shades: tuple, spread: float) -> Image.Image:
+        """count 本の毛を描いた透明な絵。lengths は板の長さに対する割合、widths は根元の太さ (縮めた後の px)、
+        spread は毛先のばらける幅 (板の幅に対する割合)"""
+        image = Image.new("RGBA", (big_w, big_h), (255, 255, 255, 0))
+        draw = ImageDraw.Draw(image)
+        for _ in range(count):
+            length = rng.uniform(*lengths)
+            start = rng.uniform(0.02, 0.30)
+            root = rng.gauss(0.30, 0.06)
+            bow = rng.uniform(0.34, 0.52)
+            fan = rng.uniform(-spread, spread)
+            curl = rng.uniform(-0.10, 0.10)
+            phase = rng.uniform(0, math.tau)
+            points = []
+            for i in range(41):
+                t = i / 40
+                y = start + (0.97 - start) * length * t
+                # 弓なりの曲がり (束で共通の向き) に、毛先へ行くほど大きいばらけと縮れを足す
+                x = root + bow * math.sin(math.pi * 0.95 * y) + fan * t**1.8
+                x += curl * t * math.sin(phase + math.tau * 0.9 * t)
+                points.append((big_w * min(0.97, max(0.03, x)), big_h * (1.0 - y)))
+            shade = int(255 * rng.uniform(*shades))
+            draw_strand(draw, points, rng.uniform(*widths) * SUPERSAMPLE, (shade, shade, shade, 255), 0, 0.25)
+        return image
+
+    # 綿毛: 短く細い毛をぼかし、束の中ほどに薄い厚みを作る
+    under = layer(40, (0.35, 0.8), (3.0, 5.0), (0.80, 0.95), 0.20)
+    under = under.resize((width, height), Image.LANCZOS).filter(ImageFilter.GaussianBlur(5))
+    under.putalpha(under.getchannel("A").point(lambda value: int(value * 0.45)))
+    # 見分けられる毛: 細い毛を多めに、太い毛を数本重ねて太さの違いを出す
+    card = np.asarray(Image.alpha_composite(under, Image.alpha_composite(
+        layer(17, (0.5, 0.95), (1.6, 2.6), (0.82, 0.98), 0.26),
+        layer(5, (0.8, 1.0), (3.4, 4.8), (0.92, 1.0), 0.18),
+    ).resize((width, height), Image.LANCZOS))).copy()
+    # 透明な画素の色を白にそろえ、縮小した絵の毛の縁に暗い色がにじまないようにする
+    card[card[..., 3] == 0, :3] = 255
+    return Image.fromarray(card, "RGBA")
 
 
 def main() -> None:
