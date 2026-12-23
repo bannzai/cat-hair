@@ -446,7 +446,7 @@ func _build_room_node(room: MansionLayout.RoomDef, room_idx: int) -> void:
 		room.open_east,
 	)
 	if _layout.building_id == &"hotel":
-		Scenery.hotel(room_node, 101 + room_idx)
+		Scenery.hotel(room_node, room, 101 + room_idx)
 
 
 ## 長さ wall_span の壁に開ける扉の開口の幅 (m)。両脇の壁の幅を残せる範囲で DOOR_WIDTH_M にする。

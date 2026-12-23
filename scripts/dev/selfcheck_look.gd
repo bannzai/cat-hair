@@ -475,15 +475,51 @@ func _check_mansion_decor() -> void:
 		"4 つの部屋の壁の色・主役の物・天井の灯り・窓の外の景色は、どれも違う (%d・%d・%d・%d 種)"
 		% [wall_colors.size(), feature_shapes.size(), lamp_shapes.size(), window_pictures.size()],
 	)
-	var hotel: MansionLayout = MansionBuilderScript.build_layout(tuning, &"hotel")
-	look_room.apply(hotel, null)
-	_check(
-		look_room.find_children("Feature", "", true, false).is_empty()
-		and look_room.get_window_node() != null,
-		"ホテルには屋敷の飾りを付けず、窓は付く",
-	)
+	_check_hotel_decor(look_room, world, tuning, wall_colors)
 	look_room.free()
 	world.free()
+
+
+## ホテルの客室にも、屋敷のどの部屋とも違う壁の色・主役の物・天井の灯り・部屋番号が付き、飾りが壁から 25 cm 以内に収まるか
+func _check_hotel_decor(
+	look_room: LookPrototypeRoom,
+	world: MansionWorld,
+	tuning: MansionTuning,
+	mansion_colors: Dictionary,
+) -> void:
+	var hotel: MansionLayout = MansionBuilderScript.build_layout(tuning, &"hotel")
+	world.rebuild(hotel, MansionBuilderScript.build_initial_progress(hotel, tuning))
+	look_room.apply(hotel, world)
+	var colors: Dictionary = {}
+	for room: MansionLayout.RoomDef in hotel.rooms:
+		var content: Node = look_room.get_node("PrototypeContent/%s" % String(room.room_id))
+		var room_node: Node = world.get_node("RoomsRoot/%s" % String(room.room_id))
+		var deepest: float = 0.0
+		for side: StringName in MansionDecor.INWARD:
+			for mesh: Node in content.get_node("Wall_%s" % side).get_children():
+				deepest = maxf(deepest, (mesh as MeshInstance3D).get_aabb().end.z)
+		_check(
+			(
+				content.find_children("Feature", "MeshInstance3D", true, false).size() == 1
+				and content.has_node("CeilingLamp")
+				and room_node.find_children("RoomPlate", "MeshInstance3D", true, false).size() == 1
+				and deepest <= 0.25
+			),
+			"ホテルの %s に主役の物・灯り・部屋番号があり、壁から 25 cm 以内に収まる (%.2f m)"
+			% [room.display_name, deepest],
+		)
+		for panel: Node in room_node.find_children("*Panel", "StaticBody3D", true, false):
+			for mesh: Node in panel.get_children():
+				if mesh is MeshInstance3D:
+					colors[((mesh as MeshInstance3D).material_override as StandardMaterial3D).albedo_color] = true
+	var shared: int = 0
+	for color: Color in colors:
+		if mansion_colors.has(color):
+			shared += 1
+	_check(
+		colors.size() == mini(hotel.rooms.size(), HotelDecor.themes.size()) and shared == 0,
+		"ホテルの客室の壁は %d 色で、屋敷の壁の色を使わない" % colors.size(),
+	)
 
 
 ## 部屋の無いレイアウト・屋敷の無い時・プレイヤーの無い時・窓を付ける壁が無い時と 4 面の壁に付ける時の重ね方を検証する
