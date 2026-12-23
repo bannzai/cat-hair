@@ -24,7 +24,7 @@ static func build() -> Node3D:
 	body.add_child(_build_face())
 	body.add_child(_build_hood())
 	body.add_child(_build_ears())
-	# 南の壁までの隙間 (約 8 cm) に背中が収まるよう、前後を薄くして前へ寄せる
+	# 壁の前に立つ時に背中が場所を取らないよう、前後を薄くして前へ寄せる
 	body.scale.z = 0.9
 	body.position.z = -0.06
 	return body

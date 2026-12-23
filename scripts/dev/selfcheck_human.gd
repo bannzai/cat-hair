@@ -92,14 +92,23 @@ static func _segment_hits(from: Vector3, to: Vector3, faces: PackedVector3Array)
 	return false
 
 
-## 猫の毛の長さの割合 (頂点の色の不透明度) が、胴の中ほどでは 1、顔の前の端では胴の半分より短いか
+## 猫の毛の長さの割合 (頂点の色の不透明度) が、胴の中ほどでは 1、顔の前の端では胴の半分より短く、頭の面が外を向くか
 func _check_cat_fur_length() -> void:
 	var arrays: Array = CatShape.body_mesh(SurfaceHair.COLOR_BLACK).surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var head_points: int = 0
+	var head_inward: int = 0
 	var body_fur: float = 1.0
 	var face_fur: float = 0.0
 	for index: int in range(vertices.size()):
+		# 頭の球の面に乗る頂点だけを、球の中心から離れる向きと比べる (口まわりの球の頂点を除く)
+		var from_head: Vector3 = vertices[index] - CatShape.HEAD_CENTER
+		if absf((from_head / CatShape.HEAD_RADII_M).length() - 1.0) < 0.001:
+			head_points += 1
+			if normals[index].dot(from_head) <= 0.0:
+				head_inward += 1
 		if vertices[index].z > -0.05 and vertices[index].z < 0.1:
 			body_fur = minf(body_fur, colors[index].a)
 		elif vertices[index].z < CatShape.HEAD_CENTER.z - CatShape.HEAD_RADII_M.z * 0.9:
@@ -107,6 +116,10 @@ func _check_cat_fur_length() -> void:
 	_check(
 		body_fur > 0.99 and face_fur > 0.0 and face_fur < 0.5,
 		"猫の毛並みは胴で長く、顔の前で短い (胴の最短 %.2f、顔の最長 %.2f)" % [body_fur, face_fur],
+	)
+	_check(
+		head_points > 100 and head_inward == 0,
+		"猫の頭の面の法線が外を向く (内向き %d / %d)" % [head_inward, head_points],
 	)
 
 
@@ -277,9 +290,9 @@ func _check_trader_body() -> void:
 	var room: MansionLayout.RoomDef = layout.rooms[0]
 	_check(
 		trader.position.is_equal_approx(
-			room.center + Vector3(-room.size.x * 0.5 + 0.8, 0.0, room.size.z * 0.5 - 0.22)
+			room.center + Vector3(-room.size.x * 0.5 + 0.8, 0.0, room.size.z * 0.5 - 0.32)
 		),
-		"買取業者は最初の部屋の南西の隅 (西の壁から 0.8 m・南の壁から 0.22 m) に立つ (%s)" % trader.position,
+		"買取業者は最初の部屋の南西の隅 (西の壁から 0.8 m・南の壁から 0.32 m) に立つ (%s)" % trader.position,
 	)
 	var body: Node3D = trader.get_node("Body")
 	var bounds: AABB = body.transform * FurnitureModels.merged_mesh_aabb(body)
@@ -288,6 +301,14 @@ func _check_trader_body() -> void:
 			MansionWorldScript.TRADER_HEIGHT_M, 1.6
 		),
 		"買取業者の足元は立つ位置の原点 (床の高さ) にある (下端 %.4f)" % bounds.position.y,
+	)
+	var wall_gap: float = (
+		MansionWorldScript.TRADER_SOUTH_OFFSET_M - MansionWorldScript.WALL_THICKNESS_M
+		- MansionWorldScript.BASEBOARD_DEPTH_EXTRA_M * 0.5
+	)
+	_check(
+		bounds.end.z < wall_gap,
+		"買取業者の背中は南の壁と幅木に埋まらない (背中 %.3f m、壁までの隙間 %.3f m)" % [bounds.end.z, wall_gap],
 	)
 	var hood_top: float = (body.get_node("Hood") as MeshInstance3D).mesh.get_aabb().end.y
 	_check(

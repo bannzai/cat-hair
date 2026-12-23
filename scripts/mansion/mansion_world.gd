@@ -57,8 +57,8 @@ const SUIT_CORNER_RADIUS_M: float = 0.035
 const SIGN_FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
 ## 買取業者を立たせる所の、最初の部屋の西の壁からの距離 (m)
 const TRADER_WEST_OFFSET_M: float = 0.8
-## 買取業者を立たせる所の、最初の部屋の南の壁 (屋敷の外に面した裏口の側) からの距離 (m)。
-const TRADER_SOUTH_OFFSET_M: float = 0.22
+## 買取業者を立たせる所の、最初の部屋の南の壁 (屋敷の外に面した裏口の側) からの距離 (m)。ケープの背中 (約 15 cm) が壁と幅木に埋まらない距離
+const TRADER_SOUTH_OFFSET_M: float = 0.32
 ## 買取業者の背の高さ (m。フードの上端まで。猫の耳は含めない)。人の背の高さの見当で、札がプレイヤーの目線より少し上に来る高さ
 const TRADER_HEIGHT_M: float = 1.6
 ## 買取業者を狙える範囲の上端の、足元からの高さ (m)。フードの上端より少し上で、猫の耳の先は含めない
