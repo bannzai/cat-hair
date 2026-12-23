@@ -341,7 +341,7 @@ func _linen() -> void:
 ## 横板を張った箱と板の蓋。箱の前と後ろに魚の印を付ける
 func _fish_crate() -> void:
 	var wood: Material = ModelMaterials.wood(&"honey_wood")
-	_builder.box(wood, Vector3(0, 0.76, 0), Vector3(1.115, 0.07, 0.69), 0.01)
+	_builder.box(wood, Vector3(0, 0.76, 0), Vector3(1.115, 0.078, 0.69), 0.01)
 	for i: int in range(7):
 		_builder.box(wood, Vector3(0, 0.76, (i - 3) * 0.102), Vector3(1.13, 0.08, 0.098), 0.02)
 	for s: int in [-1, 1]:
