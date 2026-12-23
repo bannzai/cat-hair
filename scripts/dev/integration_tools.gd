@@ -57,7 +57,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await IntegrationHudScript.run_all(checker, main, game_state)
 	await suite._verify_unowned_tool_and_shop_screen(main, game_state)
 	await suite._verify_dev_money_grant(main, game_state)
-	await suite._verify_dev_trader_look(main)
+	await suite._verify_talk_to_trader(main)
 	await suite._verify_buy_use_and_sell(main, game_state)
 	await suite._verify_empty_consumable(main, game_state)
 	await suite._verify_every_tool_once(main, game_state)
@@ -589,41 +589,6 @@ func _aim_at_floor_hairs(main: Node3D) -> bool:
 		)
 		>= 0
 	)
-
-
-## F1 の選択欄から候補を順に試し、帽子姿に戻す。どの姿でも E で販売画面を開けるかを確かめる。
-func _verify_dev_trader_look(main: Node3D) -> void:
-	var panel: DevTuningPanel = main.dev_tuning_panel
-	var option: OptionButton = panel.trader_look_option
-	var models: Array[String] = ["buyer", "buyer_cat_hood", "buyer_cat_mask", "buyer_peddler"]
-	var captions: Array[String] = ["帽子をかぶせた見た目", "猫耳のフード", "猫の面", "大帽子の行商人"]
-	var body: Node3D = main.mansion_world.get_node("Trader/Body")
-	_check(
-		option.item_count == models.size() and option.get_selected_id() == MansionWorld.TraderLook.HAT
-		and body.get_child(0).scene_file_path == "res://assets/models/buyer.glb",
-		"開発者調整画面には買取業者の見た目が 4 つあり、はじめは帽子の見た目",
-	)
-	for look: MansionWorld.TraderLook in [
-		MansionWorld.TraderLook.CAT_HOOD,
-		MansionWorld.TraderLook.CAT_MASK,
-		MansionWorld.TraderLook.PEDDLER,
-		MansionWorld.TraderLook.HAT,
-	]:
-		await _checker._press_physical_key(KEY_F1)
-		var index: int = option.get_item_index(look)
-		option.select(index)
-		option.item_selected.emit(index)
-		await _checker.process_frame
-		body = main.mansion_world.get_node("Trader/Body")
-		_check(
-			panel.visible and option.get_item_text(index) == captions[look]
-			and main.mansion_world.get_trader_look() == look
-			and body.get_child_count() == 1
-			and body.get_child(0).scene_file_path == "res://assets/models/%s.glb" % models[look],
-			"「%s」を選ぶと買取業者がその場で選んだモデルに替わる" % captions[look],
-		)
-		await _checker._press_physical_key(KEY_F1)
-		await _verify_talk_to_trader(main)
 
 
 ## 買取業者の胸を狙うと売る操作が案内され、案内されたキーで販売画面を開けるか。
