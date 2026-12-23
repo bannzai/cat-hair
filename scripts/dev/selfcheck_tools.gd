@@ -49,6 +49,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_tool_catalog()
 	suite._check_miss_ratio()
+	suite._check_bulk_rolls()
 	suite._check_tweezers_yield()
 	suite._check_usage_and_rolling()
 	suite._check_prices_and_consumables()
@@ -63,6 +64,47 @@ static func run_all(checker: SceneTree) -> void:
 ## 検証結果を selfcheck 本体へ記録する
 func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
+
+
+## 多くの本数をまとめて抽選しても、平均が 1 本ずつの抽選とそろい、系統ごとの本数が持っている本数を超えず合計が合うか (issue #201)
+func _check_bulk_rolls() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 201
+	for count: int in [ToolRulesScript.EXACT_ROLL_LIMIT, ToolRulesScript.EXACT_ROLL_LIMIT * 100]:
+		var sum: int = 0
+		for _i: int in range(200):
+			sum += ToolRulesScript.roll_count(count, 0.7, rng)
+		_check(absf(sum / (200.0 * count) - 0.7) < 0.01,
+			"%d 本を確率 0.7 で抽選した平均が 0.7 (実際: %.4f)" % [count, sum / (200.0 * count)])
+		_check(
+			ToolRulesScript.roll_count(count, 0.0, rng) == 0
+			and ToolRulesScript.roll_count(count, 1.0, rng) == count,
+			"%d 本を確率 0 と 1 で抽選すると 0 本と全部" % count)
+	var available := PackedInt32Array([50000, 0, 3, 20000])
+	for count: int in [0, 1, 300, 30000, 70002, 70003, 90000]:
+		var taken: PackedInt32Array = ToolRulesScript.split_by_group(available, count, rng)
+		var total: int = 0
+		var within: bool = taken.size() == available.size()
+		for group: int in range(taken.size()):
+			total += taken[group]
+			within = within and taken[group] >= 0 and taken[group] <= available[group]
+		_check(within and total == mini(count, 70003),
+			"4 系統から %d 本取ると、持っている本数を超えず合計が合う (実際: %s)" % [count, taken])
+	# 3 本から戻さずに 2 本取ると、1 本だけの系統の毛は 2/3 の確率で入る (1 本ずつ戻す抽選では 5/9 になる)
+	var picked: int = 0
+	for _i: int in range(20000):
+		picked += ToolRulesScript.split_by_group(PackedInt32Array([1, 0, 2]), 2, rng)[0]
+	_check(absf(picked / 20000.0 - 2.0 / 3.0) < 0.02,
+		"3 本から 2 本取る時に 1 本だけの系統が選ばれる割合が 2/3 (実際: %.4f)" % (picked / 20000.0))
+	# 正規分布で決める本数でも、平均が系統の本数に比例する
+	var bulk_sum: int = 0
+	for _i: int in range(200):
+		bulk_sum += ToolRulesScript.split_by_group(available, 30000, rng)[0]
+	var bulk_mean: float = 30000.0 * 50000.0 / 70003.0
+	_check(absf(bulk_sum / 200.0 / bulk_mean - 1.0) < 0.01,
+		"4 系統から 30000 本取る時の 1 つ目の系統の平均が %.0f 本 (実際: %.0f)" % [
+			bulk_mean, bulk_sum / 200.0
+		])
 
 
 ## 道具が手を含めて 20 (共通 13 と専用 7) あり、id が重ならず、消耗品と探し物を傷める道具が想定どおりか

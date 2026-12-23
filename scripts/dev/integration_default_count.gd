@@ -1,5 +1,5 @@
 extends RefCounted
-## 既定の屋敷で 1 本ずつ描く毛と、開発者設定で描画上限を超えた床の検証。
+## 既定の屋敷の残数と床の毛の層、全部の毛を 1 本ずつ描ける本数の屋敷、開発者設定の上限の本数の屋敷の検証。
 
 ## 一度につまめる本数の強化。
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
@@ -13,6 +13,8 @@ const IntegrationHeldToolsScript := preload("res://scripts/dev/integration_held_
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 掃除ロボットの色別の回収処理を再生する。
 const PilePick := preload("res://scripts/dev/floor_pile_pick.gd")
+## 全部の毛を 1 本ずつ描く屋敷の本数。前の既定の本数 (issue #97) で、保存データから続ける屋敷に残る
+const LOOSE_HAIR_COUNT: int = 99999
 ## 道具を床にかける時の、粘着ローラーの半径の中に要る毛の本数 (取れる毛が出るだけの本数)
 const MIN_HAIRS_IN_RANGE: int = 2
 ## 取りこぼしの抽選の乱数のシード (結果を固定する)
@@ -39,17 +41,16 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	main.tools.allow_uncaptured_use = true
 	main.tools.set_rng_seed(TOOL_RNG_SEED)
 	await checker.process_frame
-	suite._verify_fresh_counts(main, game_state)
+	suite._verify_default_counts(main, game_state)
+	await suite._rebuild(game_state, LOOSE_HAIR_COUNT)
+	suite._verify_loose_counts(main, game_state)
 	suite._verify_individual_piles(main)
 	await suite._verify_individual_pluck(main, game_state)
 	await suite._verify_fabric_tap(main)
 	await suite._verify_roller_sweep(main, game_state)
 	await suite._verify_grab_upgrade(main, game_state)
 	suite._verify_empty_mansion(main, game_state)
-	var tuning := MansionTuning.new()
-	tuning.hair_count = MansionTuning.MAX_HAIR_COUNT
-	game_state.apply_tuning_and_rebuild(tuning, false)
-	await checker.process_frame
+	await suite._rebuild(game_state, MansionTuning.MAX_HAIR_COUNT)
 	suite._verify_floor_piles(main, game_state.current_layout)
 	await suite._verify_layer_pluck(main, game_state)
 	await suite._verify_bulk_pick(main, game_state)
@@ -100,14 +101,35 @@ func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
 
 
-## 残数・HUD・各面の描画本数は同じか。期待値は issue #97 の初期本数。
-func _verify_fresh_counts(main: Node3D, game_state: Node) -> void:
+## 毛の本数だけを hair_count に変えた屋敷に作り直す (保存はしない)
+func _rebuild(game_state: Node, hair_count: int) -> void:
+	var tuning := MansionTuning.new()
+	tuning.hair_count = hair_count
+	game_state.apply_tuning_and_rebuild(tuning, false)
+	await _checker.process_frame
+
+
+## 新しく始めた屋敷の残数と HUD が既定の 9,999,999 本で、部屋の床がどれも毛の層で覆われて見えるか (issue #201)
+func _verify_default_counts(main: Node3D, game_state: Node) -> void:
+	var field: Node3D = main.mansion_world.get_hair_field()
+	_check(game_state.get_total_remaining_hairs() == 9999999
+		and field.get_remaining_count() == 9999999
+		and main.remaining_hair_label.text.contains("9,999,999"),
+		"新しく始めた屋敷の残数と HUD が 9,999,999 本で一致する")
+	for room: MansionLayout.RoomDef in game_state.current_layout.rooms:
+		var layer: FloorFur = field.get_node("HairSurface_%s_floor" % room.room_id).get_child(0)
+		_check(layer.is_visible_in_tree() and layer.get_aabb().size.y > 0.0,
+			"%s の床が毛の層で覆われて見える" % room.display_name)
+
+
+## 残数・HUD・各面の描画本数は同じか。期待値は issue #97 の本数 (LOOSE_HAIR_COUNT)。
+func _verify_loose_counts(main: Node3D, game_state: Node) -> void:
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
 	var drawn: int = HairFieldScript.count_drawn_hairs(hair_field)
 	_check(game_state.get_total_remaining_hairs() == 99999 and drawn == 99999
 		and hair_field.get_remaining_count() == 99999
 		and main.remaining_hair_label.text.contains("99,999"),
-		"既定の屋敷の残数・描画本数・HUD が 99,999 本で一致する (描画 %d 本)" % drawn)
+		"全部の毛を 1 本ずつ描く屋敷の残数・描画本数・HUD が 99,999 本で一致する (描画 %d 本)" % drawn)
 	for layer: MeshInstance3D in hair_field.find_children("*", "MeshInstance3D", true, false):
 		_check(not (layer is FloorFur and layer.is_visible_in_tree()), "床に山の面が見えない")
 
@@ -234,7 +256,7 @@ func _verify_individual_pluck(main: Node3D, game_state: Node) -> void:
 	_check(unchanged, "つまんだ毛以外の全 ID が同じ場所と向きのまま残る")
 
 
-## 既定の屋敷を最後まで掃除すると、どの面にも描画中の毛が残らないか。
+## 全部の毛を 1 本ずつ描く屋敷を最後まで掃除すると、どの面にも描画中の毛が残らないか。
 func _verify_empty_mansion(main: Node3D, state: Node) -> void:
 	var field: Node3D = main.mansion_world.get_hair_field()
 	for index: int in range(field.get_surface_count()):
@@ -487,7 +509,7 @@ func _verify_roller_sweep(main: Node3D, game_state: Node) -> void:
 		)
 		< 0
 	):
-		_check(false, "既定の本数の屋敷で粘着ローラーをかける床の毛を狙える")
+		_check(false, "99,999 本の屋敷で粘着ローラーをかける床の毛を狙える")
 		return
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
 	var total_before: int = game_state.get_total_remaining_hairs()
@@ -501,7 +523,7 @@ func _verify_roller_sweep(main: Node3D, game_state: Node) -> void:
 	var removed: int = int(captured[0]["removed"]) if not captured.is_empty() else 0
 	# 届く半径の中の本数と 1 回に触れる上限を比べられるように、既定の本数での実測をログに残す
 	print(
-		"integration: 既定の本数の床で粘着ローラーを押した所の毛 %d 本 (1 回に触れる上限 %d 本)"
+		"integration: 99,999 本の床で粘着ローラーを押した所の毛 %d 本 (1 回に触れる上限 %d 本)"
 		% [
 			int(captured[0]["in_range"]) if not captured.is_empty() else -1,
 			int(ToolCatalogScript.find_tool(roller)["max_hairs"]),
@@ -512,7 +534,7 @@ func _verify_roller_sweep(main: Node3D, game_state: Node) -> void:
 		and total_before - game_state.get_total_remaining_hairs() == removed
 		and field_before - hair_field.get_remaining_count() == removed
 		and HairFieldScript.count_drawn_hairs(hair_field) == drawn_before - removed,
-		"既定の本数の屋敷で粘着ローラーを床にかけると、取れた %d 本だけ残数と描画本数が減る (描画は元 %d 本、残り %d → %d 本)"
+		"99,999 本の屋敷で粘着ローラーを床にかけると、取れた %d 本だけ残数と描画本数が減る (描画は元 %d 本、残り %d → %d 本)"
 		% [removed, drawn_before, total_before, game_state.get_total_remaining_hairs()],
 	)
 

@@ -14,6 +14,9 @@ const SelfcheckNextBuildingScript := preload("res://scripts/dev/selfcheck_next_b
 
 ## 接触中と採取後で床の毛を見比べられるよう、初めの範囲に残す最低本数。
 const MIN_HAIRS: int = 5
+## 往復中に道具の先と照準が離れてよい距離 (m)。毛の層の床では、先を当てた後に毛が取れて層が下がり、同じフレームの照準が
+## その分だけ低くなる (CI run 51301566756 で最大 0.0018 m)。見た目で離れて見えない 5 mm までを許す
+const MAX_CONTACT_GAP_M: float = 0.005
 ## 床に先を当て、接触中と採取後を撮る道具
 const TOOL_IDS: Array[StringName] = [
 	ToolCatalogScript.TOOL_PACKING_TAPE, ToolCatalogScript.TOOL_RUBBER_GLOVE,
@@ -94,10 +97,16 @@ static func capture_contact(
 	var start: Vector3 = main.hand.aim_target()["point"]
 	var state: Node = main.get_game_state()
 	var before: int = state.get_total_remaining_hairs()
+	var across: Vector3 = Vector3.ZERO
+	if ToolRulesScript.sweeps_along_path(tool_id):
+		across = await _side_on_floor(tree, main, start)
+		if across == Vector3.ZERO:
+			push_error("%s を左右どちらに振っても床を外れる" % tool_id)
+			return false
 	mouse_button.call(true)
 	var during_ok: bool
 	if ToolRulesScript.sweeps_along_path(tool_id):
-		during_ok = await _wipe_floor(tree, main, start, capture_stage)
+		during_ok = await _wipe_floor(tree, main, start, across, capture_stage)
 	else:
 		await tree.create_timer(0.25 if tool_id == ToolCatalogScript.TOOL_TWEEZERS else 0.23).timeout
 		during_ok = await capture_stage.call("during")
@@ -111,23 +120,39 @@ static func capture_contact(
 	return during_ok and after_ok
 
 
-## スポンジと粘着ローラーを押し当て、手前に引きながら速く往復する。
-## 左右のうち床の中心へ近づく側に振り、壁を越えずに同じ面をこする。
+## 往復の travel (0〜1) で狙う点。start から手前に引きながら、across の側へ 5 往復する
+static func _wipe_point(main: Node3D, start: Vector3, across: Vector3, travel: float) -> Vector3:
+	var toward: Vector3 = (main.player.global_position - start).slide(Vector3.UP).normalized()
+	return start + toward * 0.30 * travel + across * 0.32 * absf(sin(5.0 * PI * travel))
+
+
+## 画面の左右のうち、往復で振り切る点のどれでも照準が start と同じ面に留まる側の向き。どちらも外れるなら Vector3.ZERO。
+## 道具を使う前に呼ぶ (視点を動かして確かめ、終わったら start を狙い直す)
+static func _side_on_floor(tree: SceneTree, main: Node3D, start: Vector3) -> Vector3:
+	var surface_index: int = main.hand.aim_target()["surface_index"]
+	var right: Vector3 = main.player.get_camera().global_basis.x.slide(Vector3.UP).normalized()
+	var found: Vector3 = Vector3.ZERO
+	for side: Vector3 in [right, -right]:
+		var stays: bool = true
+		for swing: int in range(5):
+			main.player.look_at_point(_wipe_point(main, start, side, 0.1 + 0.2 * swing))
+			await tree.process_frame
+			await tree.process_frame
+			var aim: Dictionary = main.hand.aim_target()
+			stays = stays and not aim.is_empty() and aim["surface_index"] == surface_index
+		if stays:
+			found = side
+			break
+	main.player.look_at_point(start)
+	await tree.process_frame
+	await tree.process_frame
+	return found
+
+
+## スポンジと粘着ローラーを押し当て、手前に引きながら across の側へ速く往復する
 static func _wipe_floor(
-	tree: SceneTree, main: Node3D, start: Vector3, capture_stage: Callable
+	tree: SceneTree, main: Node3D, start: Vector3, across: Vector3, capture_stage: Callable
 ) -> bool:
-	var forward: Vector3 = main.player.global_position - start
-	forward.y = 0.0
-	forward = forward.normalized()
-	var across: Vector3 = main.player.get_camera().global_basis.x.slide(Vector3.UP).normalized()
-	if (
-		across.dot(
-			main.mansion_world.get_surface_def(main.hand.aim_target()["surface_index"]).center
-			- start
-		)
-		< 0.0
-	):
-		across = -across
 	await tree.create_timer(0.25).timeout
 	await tree.process_frame
 	# 30 fps で 2 秒間に 5 往復し、採取の上限より速く視点を振る。
@@ -135,10 +160,7 @@ static func _wipe_floor(
 	var contact: Node3D = main.tools.held_view.get_model().get_node("Contact")
 	var max_gap: float = 0.0
 	for step: int in range(1, 61):
-		var travel: float = float(step) / 60.0
-		main.player.look_at_point(
-			start + forward * 0.30 * travel + across * 0.32 * absf(sin(5.0 * PI * travel))
-		)
+		main.player.look_at_point(_wipe_point(main, start, across, step / 60.0))
 		await tree.process_frame
 		var aim: Dictionary = main.hand.aim_target()
 		if aim.is_empty():
@@ -148,7 +170,7 @@ static func _wipe_floor(
 		if step == 30:
 			ok = await capture_stage.call("during")
 	print("%s 往復中の60フレームで照準との最大距離 %.6f m" % [main.tools.get_selected_tool_id(), max_gap])
-	return ok and max_gap < 0.001
+	return ok and max_gap < MAX_CONTACT_GAP_M
 
 
 ## 直前に描いたフレームを静止画の保存対象にする

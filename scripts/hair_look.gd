@@ -7,15 +7,15 @@ extends RefCounted
 const HAIR_LENGTH_M: float = 0.048
 ## 毛束の根元の z (m)。毛束の板の根元をわずかに先から始める
 const CARD_START_Z: float = 0.0006
-## 毛束の 1 枚の板の半幅 (m)
-const CARD_HALF_WIDTH_M: float = 0.004
+## 毛束の 1 枚の板の半幅 (m)。長さの 3 分の 1 の幅で、弓なりに曲がった毛束の絵が収まり、まっすぐな線に見えない幅 (issue #201)
+const CARD_HALF_WIDTH_M: float = 0.008
 ## 毛束の板の中心の x (m)
 const CARD_CENTER_X: float = 0.0031
 ## 毛束の先端の高さ (m)。根元を床に付け、先を少し浮かせて空気を含んで見せる
 const CARD_TIP_HEIGHT_M: float = 0.004
 
 
-## 1 本の毛束: 細い毛を扇形に描いた絵 (hair_wisp_card.png) を貼る 4 頂点・2 三角形の板。
+## 1 本の毛束: 弓なりの細い毛を束ねた絵 (hair_wisp_card.png) を貼る 4 頂点・2 三角形の板。
 ## 絵の下端 (根元) を床に付け、上端 (先端) を CARD_TIP_HEIGHT_M 浮かせる。法線はすべて真上にし、
 ## どの向きから見ても同じ明るさに見せる
 static func build_mesh() -> ArrayMesh:

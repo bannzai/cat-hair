@@ -45,6 +45,9 @@ const NEXT_TOOL_KEY: Key = KEY_Q
 const TRACE_COLOR: Color = Color(0.94, 0.84, 0.68, 0.084)
 ## 手元の毛を見せる道具の跡。床の色と取りこぼした毛を透かし、吸い口や手元の動きを見やすくする
 const CONTACT_TRACE_COLOR: Color = Color(0.85, 0.78, 0.66, 0.042)
+## 部屋ごとにかける道具が 1 回に、表面 1 つで 1 本ずつ消す描いている毛の上限。描いている毛は 1 本消すたびに下の毛を
+## 描き足す処理が要るため、毛の本数を 9,999,999 本にする前の吸引車が触れていた本数に留める (issue #201)
+const MAX_DRAWN_PER_SURFACE: int = 400
 ## 跡の円盤を表面から浮かせる距離 (m。表面と重なってちらつかないように)
 const TRACE_LIFT_M: float = 0.004
 ## 毛を光らせるライトの色。部屋の暖かい明かりの中で照らした所が見分けられ、白・黒・三毛の毛の色を変えすぎない薄い青白
@@ -798,7 +801,7 @@ func current_room() -> MansionLayout.RoomDef:
 
 ## 部屋ごとにかける道具 (吸引車・粘着シート・アンドロイド) を部屋 room_id に 1 回かけた時に取る毛を、HairField から抽選する。
 ## 道具がかかる表面 (ToolRules.covers_surface) ごとに、ToolRules.touchable_count の本数 (表面 1 つあたり max_hairs まで、
-## 最後の 1 本は残す) を取りこぼしの割合で抽選する。描いている毛から先に取り、描いている毛より多く触れる時は
+## 最後の 1 本は残す) を取りこぼしの割合で抽選する。描いている毛から先に MAX_DRAWN_PER_SURFACE 本まで取り、
 ## 残りを埋もれた毛 (系統は埋もれた毛の本数に比例した抽選) から取る。HairField と GameState は変えない。
 ## 戻り値は {"counts_by_surface": surface_id -> {color -> 本数}, "removed_ids": 取る描いている毛 ID,
 ## "buried_by_surface": 表面の添字 -> 取る埋もれた毛の HairColorGroup ごとの本数, "in_range": かかった表面の本数}。
@@ -838,22 +841,28 @@ static func plan_room_removal(
 		var counts_by_color: Dictionary = {}
 		var surface_drawn_count: int = hair_field.get_surface_visible_instance_count(surface_index)
 		var buried_left: PackedInt32Array = HairFieldScript.buried_group_counts(hair_field, surface_index)
-		var buried_taken: PackedInt32Array = PackedInt32Array()
-		buried_taken.resize(HairFieldScript.HairColorGroup.size())
-		for slot: int in range(ToolRulesScript.touchable_count(on_surface, int(tool_def["max_hairs"]))):
+		var touched: int = ToolRulesScript.touchable_count(on_surface, int(tool_def["max_hairs"]))
+		# 1 本ずつ消す描いている毛は MAX_DRAWN_PER_SURFACE 本までにし、残りは埋もれた毛から取る。埋もれた毛で足りない分は
+		# 描いている毛から取る
+		var drawn_touched: int = mini(touched, maxi(
+			mini(surface_drawn_count, MAX_DRAWN_PER_SURFACE), touched - (on_surface - surface_drawn_count)
+		))
+		for slot: int in range(drawn_touched):
 			if ToolRulesScript.is_missed(rng.randf(), ratio):
 				continue
-			if slot < surface_drawn_count:
-				var hair_id: int = hair_field.get_hair_id_at_slot(surface_index, slot)
-				var color_id: StringName = world.get_hair_color_id(hair_id)
-				counts_by_color[color_id] = int(counts_by_color.get(color_id, 0)) + 1
-				removed_ids.append(hair_id)
-				continue
-			var group: int = HairFieldScript.pick_buried_group(buried_left, rng)
-			buried_left[group] -= 1
-			buried_taken[group] += 1
-			var buried_color: StringName = SurfaceHairScript.STANDARD_COLORS[group]
-			counts_by_color[buried_color] = int(counts_by_color.get(buried_color, 0)) + 1
+			var hair_id: int = hair_field.get_hair_id_at_slot(surface_index, slot)
+			var color_id: StringName = world.get_hair_color_id(hair_id)
+			counts_by_color[color_id] = int(counts_by_color.get(color_id, 0)) + 1
+			removed_ids.append(hair_id)
+		var buried_taken: PackedInt32Array = ToolRulesScript.split_by_group(
+			buried_left, ToolRulesScript.roll_count(touched - drawn_touched, 1.0 - ratio, rng), rng
+		)
+		for group: int in range(buried_taken.size()):
+			if buried_taken[group] > 0:
+				var buried_color: StringName = SurfaceHairScript.STANDARD_COLORS[group]
+				counts_by_color[buried_color] = (
+					int(counts_by_color.get(buried_color, 0)) + buried_taken[group]
+				)
 		counts_by_surface[surface_def.surface_id] = counts_by_color
 		buried_by_surface[surface_index] = buried_taken
 	return {

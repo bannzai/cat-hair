@@ -6,6 +6,8 @@ extends RefCounted
 const RequestRulesScript := preload("res://scripts/requests/request_rules.gd")
 ## 住人の依頼の入力統合テスト (探し物が出てくるまで毛をつまむ手順)
 const IntegrationRequestsScript := preload("res://scripts/dev/integration_requests.gd")
+## 全部の毛を 1 本ずつ描く屋敷の本数 (LOOSE_HAIR_COUNT) を使う
+const IntegrationDefaultCountScript := preload("res://scripts/dev/integration_default_count.gd")
 ## 掃除ロボットの決まり (部屋の id から部屋を引く)
 const RobotRulesScript := preload("res://scripts/automation/robot_rules.gd")
 ## 猫と掃除ロボットを描くノード (GameState で減らした毛を描いている毛からも消す手順)
@@ -25,7 +27,11 @@ const STAND_DISTANCE_M: float = 1.1
 static func capture_all(shooter: SceneTree, main: Node3D) -> String:
 	var game_state: Node = main.get_game_state()
 	var original_tuning: MansionTuning = game_state.get_tuning()
-	game_state.apply_tuning_and_rebuild(original_tuning, false)
+	# 探し物は毛を 1 本ずつ取って出すため、1 面の毛が少ない本数で撮る。既定の本数では 1 フレームに数十万回取ることになり、
+	# Godot のメッセージキューが溢れて落ちる。毛の層のある屋敷での見え方は _capture_on_layer が撮る
+	var loose_tuning := MansionTuning.new()
+	loose_tuning.hair_count = IntegrationDefaultCountScript.LOOSE_HAIR_COUNT
+	game_state.apply_tuning_and_rebuild(loose_tuning, false)
 	await shooter.process_frame
 	var layout: MansionLayout = game_state.current_layout
 	if layout.found_item_spots.size() < RequestRulesScript.ITEM_KINDS.size():

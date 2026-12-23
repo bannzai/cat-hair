@@ -32,7 +32,7 @@ const TEST_HAIR_COUNT: int = 400
 ## 検証の屋敷の部屋の数。2 にしたのは、住人が 2 人以上いて「1 人でもご機嫌でなければ進めない」を確かめられる最小の数のため
 const TEST_ROOM_COUNT: int = 2
 ## 道具を買えるよう持たせる所持金 (integration からも使う)
-const PLENTY_OF_MONEY: int = 1000000
+const PLENTY_OF_MONEY: int = 20000000
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null

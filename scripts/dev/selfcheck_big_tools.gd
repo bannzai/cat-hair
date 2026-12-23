@@ -466,11 +466,11 @@ func _check_game_state_haul() -> void:
 ## 1 回では取り切らない本数を取り、取った毛は HairField からも同じだけ消えるか
 func _check_game_state_room_tools() -> void:
 	var state: Node = GameStateScript.new()
-	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=6000"]))
+	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=60000"]))
 	var progress: BuildingProgress = state.save_data.building_progress
 	var world: MansionWorld = MansionWorldScript.new()
 	world.rebuild(state.current_layout, progress)
-	progress.money = 1000000
+	progress.money = 20000000
 	for tool_id: StringName in ROOM_TOOLS:
 		state.purchase(GameStateScript.PURCHASE_TOOL, tool_id)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -551,7 +551,7 @@ func _check_game_state_room_tools() -> void:
 	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
 
 
-## アンドロイドの 1 回の計画 plan (部屋 room_id) が、表面ごとに max_hairs (30 本) までしか取らず、表面ごとに 1 本以上残すか
+## アンドロイドの 1 回の計画 plan (部屋 room_id) が、表面ごとに max_hairs までしか取らず、表面ごとに 1 本以上残すか
 func _check_room_plan_per_surface(
 	world: MansionWorld, plan: Dictionary, room_id: StringName
 ) -> void:
@@ -652,7 +652,7 @@ func _check_android_timing(state: Node, world: MansionWorld) -> void:
 func _check_select_only_keyed_tools(state: Node) -> void:
 	var controller: ToolController = ToolController.new()
 	controller._game_state = state
-	state.save_data.building_progress.money = 100000
+	state.save_data.building_progress.money = 20000000
 	for tool_id: StringName in [
 		ToolCatalogScript.TOOL_HAIR_PROCESSOR, ToolCatalogScript.TOOL_DUMP_TRUCK
 	]:
@@ -811,7 +811,9 @@ func _check_vacuum_pack_in_game_state() -> void:
 		and owned.consumable_count == 25 and state.get_money() == 970,
 		"空きが満タン (25 回) のパックは交換できず、お金が減らない",
 	)
-	progress.money = 100000 + 1000
+	progress.money = int(
+		ToolCatalogScript.find_tool(ToolCatalogScript.TOOL_ANDROID)["price"]
+	) + 1000
 	state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_ANDROID)
 	owned.consumable_count = 3
 	_check(
