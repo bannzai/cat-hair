@@ -153,19 +153,28 @@ static func _add_trim(
 		if width <= 0.1:
 			continue
 		var middle: float = (segment.x + segment.y) * 0.5
+		# 板の継ぎ目から奥の巾木が見えないように塞ぐ板
+		builder.box(
+			panel,
+			Vector3(middle, WAINSCOT_TOP_M * 0.5, 0.01),
+			Vector3(width, WAINSCOT_TOP_M, 0.028),
+			0.001,
+			Basis.IDENTITY,
+			1
+		)
 		# 幅 25 cm 前後の縦の板を、角の丸みで継ぎ目が見えるように並べる
 		var boards: int = maxi(1, roundi(width / 0.25))
 		for board: int in range(boards):
 			var x: float = segment.x + width * (float(board) + 0.5) / float(boards)
 			builder.box(
 				panel,
-				Vector3(x, WAINSCOT_TOP_M * 0.5, 0.008),
+				Vector3(x, WAINSCOT_TOP_M * 0.5, 0.018),
 				Vector3(width / float(boards), WAINSCOT_TOP_M, 0.024),
 				0.008,
 				Basis.IDENTITY,
 				2
 			)
-		builder.box(rail, Vector3(middle, WAINSCOT_TOP_M, 0.018), Vector3(width, 0.05, 0.05), 0.018)
+		builder.box(rail, Vector3(middle, WAINSCOT_TOP_M, 0.025), Vector3(width, 0.05, 0.05), 0.018)
 	var ceiling: float = MansionLayout.CEILING_HEIGHT_M
 	builder.box(
 		rail,

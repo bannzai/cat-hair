@@ -151,65 +151,57 @@ static func _build_sofa(builder: ModelBuilder, size: Vector3) -> void:
 static func _build_chair(builder: ModelBuilder, size: Vector3) -> void:
 	var cloth: Material = ModelMaterials.fabric(&"coral", ModelMaterials.WEAVE_WOOL)
 	var wood: Material = ModelMaterials.wood(&"honey_wood", true)
-	# 座面の横は、奥行 -0.25 で幅の 0.37、0.35 で 0.49 へまっすぐ広がる
+	# 座面の横は、奥行 -0.25 で幅の 0.37、0.35 で 0.49 へまっすぐ広がる。0.03 は座面の箱の中心の奥行
 	var spread: Callable = func(point: Vector3) -> Vector3:
-		var half_ratio: float = 0.42 + 0.2 * (point.z / size.z + 0.01)
+		var half_ratio: float = 0.42 + 0.2 * (point.z / size.z + 0.03)
 		return Vector3(point.x * half_ratio / 0.49, point.y, point.z)
+	# 座面の前の端は、前に垂らした掛け布 (MansionWorld の KnitDrape) のすぐ後ろ
+	for cushion: Array in [
+		[cloth, Vector3(-0.49, 0.29, -0.36), Vector3(0.49, 0.4395, 0.42), 0.03],
+		[wood, Vector3(-0.47, 0.22, -0.35), Vector3(0.47, 0.30, 0.41), 0.02],
+	]:
+		_ratio_box(
+			builder, cushion[0], size, cushion[1], cushion[2], cushion[3], Basis.IDENTITY, spread
+		)
+	# 背もたれの後ろの面 (高さ 0.68 で奥行 -0.41、0.90 で -0.47) に合わせて約 9.6 度倒す
+	var lean: float = 0.168
+	_ratio_box(
+		builder,
+		wood,
+		size,
+		Vector3(-0.43, 0.42, -0.418),
+		Vector3(0.43, 1.0, -0.37),
+		0.02,
+		Basis(Vector3.RIGHT, -lean)
+	)
+	# 背もたれのクッションは前の面が縦で、後ろの面だけを木枠に沿って倒す
+	var follow: Callable = func(point: Vector3) -> Vector3:
+		return point - Vector3(0.0, 0.0, point.y * lean if point.z < 0.0 else 0.0)
 	_ratio_box(
 		builder,
 		cloth,
 		size,
-		Vector3(-0.49, 0.29, -0.36),
-		Vector3(0.49, 0.4395, 0.40),
-		0.03,
+		Vector3(-0.36, 0.45, -0.385),
+		Vector3(0.36, 0.88, -0.295),
+		0.025,
 		Basis.IDENTITY,
-		spread
-	)
-	_ratio_box(
-		builder,
-		wood,
-		size,
-		Vector3(-0.47, 0.22, -0.36),
-		Vector3(0.47, 0.30, 0.38),
-		0.02,
-		Basis.IDENTITY,
-		spread
-	)
-	# 背もたれの後ろの面 (高さ 0.68 で奥行 -0.41、0.90 で -0.47) に合わせて約 9.6 度倒す
-	_ratio_box(
-		builder,
-		wood,
-		size,
-		Vector3(-0.43, 0.42, -0.455),
-		Vector3(0.43, 0.99, -0.36),
-		0.03,
-		Basis(Vector3.RIGHT, -0.168)
-	)
-	_ratio_box(
-		builder, cloth, size, Vector3(-0.36, 0.45, -0.42), Vector3(0.36, 0.86, -0.295), 0.035
+		follow
 	)
 	for side: float in [-1.0, 1.0]:
 		_ratio_box(
 			builder,
 			wood,
 			size,
-			Vector3(0.45 * side - 0.05, 0.575, -0.36),
-			Vector3(0.45 * side + 0.05, 0.635, 0.33),
+			Vector3(0.45 * side - 0.05, 0.575, -0.40),
+			Vector3(0.45 * side + 0.05, 0.635, 0.45),
 			0.022
 		)
-		(
-			builder
-			. lathe(
-				wood,
-				Vector3(0.45 * side, 0.27, 0.24) * size,
-				[
-					Vector2(0.0, 0.022),
-					Vector2(size.y * 0.15, 0.03),
-					Vector2(size.y * 0.32, 0.02),
-				]
-			)
+		builder.lathe(
+			wood,
+			Vector3(0.45 * side, 0.27, 0.38) * size,
+			[Vector2(0.0, 0.022), Vector2(size.y * 0.15, 0.03), Vector2(size.y * 0.32, 0.02)]
 		)
-		_leg(builder, wood, Vector3(0.41 * side, 0.0, 0.33) * size, size.y * 0.24, 0.032)
+		_leg(builder, wood, Vector3(0.43 * side, 0.0, 0.44) * size, size.y * 0.27, 0.03)
 		_leg(builder, wood, Vector3(0.33 * side, 0.0, -0.31) * size, size.y * 0.24, 0.032)
 
 

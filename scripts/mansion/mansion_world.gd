@@ -61,6 +61,8 @@ const DOOR_FRAME_WIDTH_M: float = 0.08
 const DOOR_FRAME_DEPTH_EXTRA_M: float = 0.04
 ## スーツのラックの柱の太さ (m)。家庭用の金属のハンガーラックの柱 (径 2.5〜3 cm) の見当
 const SUIT_RACK_POLE_WIDTH_M: float = 0.03
+## 上着の身頃と袖の角の丸みの半径 (m)。角の近くの毛が 1 cm より浮かない上限
+const SUIT_CORNER_RADIUS_M: float = 0.035
 ## 買取業者の札の字 (Label3D は UI の theme のフォントを引かないため、日本語の字形を持つフォントを渡す)
 const SIGN_FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
 ## 買取業者を立たせる所の、最初の部屋の西の壁からの距離 (m)
@@ -579,6 +581,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 			Vector3(object_width, object_height * 0.8, object_depth),
 			_material_carpet_trim,
 			false,
+			0.01,
 		)
 		_add_static_box(
 			object_root,
@@ -587,6 +590,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 			Vector3(object_width * 0.92, object_height * 0.7, object_depth * 0.90),
 			_material_carpet,
 			false,
+			0.01,
 		)
 		_add_shape(
 			object_root, "CarpetFringe", ObjectShapes.SHAPE_CARPET_FRINGE, obj.size,
@@ -653,6 +657,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 				),
 				_material_metal,
 				true,
+				0.02,
 			)
 			_add_static_box(
 				object_root,
@@ -661,6 +666,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 				Vector3(SUIT_RACK_POLE_WIDTH_M, object_height, SUIT_RACK_POLE_WIDTH_M),
 				_material_metal,
 				true,
+				SUIT_RACK_POLE_WIDTH_M * 0.5,
 			)
 			_add_shape(object_root, "RackBar", ObjectShapes.SHAPE_RACK_BAR, obj.size, _material_metal)
 		_add_static_box(
@@ -670,6 +676,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 			MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size,
 			_material_suit,
 			true,
+			SUIT_CORNER_RADIUS_M,
 		)
 		# 肩の丸み・襟の縁と前の合わせとボタン (濃い色の縁取り)・シャツの襟 (白)・ハンガーは、前身頃と袖 (毛の面) の外か、
 		# 毛の根元を隠さない浅さに足す
@@ -704,6 +711,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 				),
 				_material_suit,
 				false,
+				SUIT_CORNER_RADIUS_M,
 			)
 	elif obj.object_kind == MansionLayoutScript.OBJECT_KNIT_CHAIR:
 		var throw_center: Vector3 = MansionBuilderScript.KNIT_THROW_CENTER_RATIO * obj.size
@@ -726,7 +734,7 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 		)
 		if local:
 			return
-		_add_static_box(object_root, "KnitThrow", throw_center, throw_size, _material_knit, false)
+		_add_static_box(object_root, "KnitThrow", throw_center, throw_size, _material_knit, false, 0.01)
 		# 座面の前の縁から下へ垂らした掛け布の端
 		var drape_length: float = object_height * MansionBuilderScript.KNIT_DRAPE_LENGTH_RATIO
 		_add_static_box(
@@ -747,10 +755,11 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 			object_root, "KnitTassels", ObjectShapes.SHAPE_KNIT_TASSELS, obj.size, _material_fringe
 		)
 	elif MansionBuilderScript.SOLID_BOX_RATIOS.has(obj.object_kind):
-		# 衝突体は縦の毛の面と同じ箱にし、面の毛を衝突体が遮らない
+		# 衝突体は縦の毛の面と同じ箱を天板の上面まで伸ばし、面の毛を衝突体が遮らない
 		var box: Array = MansionBuilderScript.SOLID_BOX_RATIOS[obj.object_kind]
 		var box_min: Vector3 = (box[0] as Vector3) * obj.size
 		var box_max: Vector3 = (box[1] as Vector3) * obj.size
+		box_max.y = object_height
 		_add_collision_box(object_root, "Cabinet", (box_min + box_max) * 0.5, box_max - box_min)
 	else:
 		_add_collision_box(
@@ -789,7 +798,7 @@ func _add_collision_box(
 	parent_node.add_child(static_body)
 
 
-## 直方体メッシュ (必要に応じて StaticBody3D 衝突体付き) を親ノードへ追加する
+## 直方体メッシュ (必要に応じて StaticBody3D 衝突体付き) を親ノードへ追加する。corner_radius_m は見た目の角の丸みの半径 (m)
 func _add_static_box(
 	parent_node: Node3D,
 	node_name: String,
@@ -797,11 +806,18 @@ func _add_static_box(
 	box_size: Vector3,
 	surface_material: Material,
 	with_collision: bool,
+	corner_radius_m: float = 0.0,
 ) -> void:
-	var box_mesh: BoxMesh = BoxMesh.new()
-	box_mesh.size = box_size
-	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
-	mesh_instance.mesh = box_mesh
+	var mesh_instance: MeshInstance3D
+	if corner_radius_m > 0.0:
+		var builder: ModelBuilder = ModelBuilder.new()
+		builder.box(surface_material, Vector3.ZERO, box_size, corner_radius_m)
+		mesh_instance = builder.build(node_name)
+	else:
+		var box_mesh: BoxMesh = BoxMesh.new()
+		box_mesh.size = box_size
+		mesh_instance = MeshInstance3D.new()
+		mesh_instance.mesh = box_mesh
 	mesh_instance.material_override = surface_material
 
 	if with_collision:

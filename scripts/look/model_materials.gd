@@ -25,10 +25,10 @@ const PALETTE: Dictionary = {
 	&"honey_wood": Color(0.72, 0.42, 0.21),
 	&"walnut": Color(0.40, 0.20, 0.11),
 	&"teal": Color(0.08, 0.38, 0.36),
-	&"coral": Color(0.80, 0.27, 0.17),
+	&"coral": Color(0.70, 0.24, 0.14),
 	&"mustard": Color(0.86, 0.57, 0.14),
-	&"berry": Color(0.62, 0.11, 0.16),
-	&"navy": Color(0.11, 0.16, 0.33),
+	&"berry": Color(0.46, 0.09, 0.12),
+	&"navy": Color(0.10, 0.13, 0.23),
 	&"leaf": Color(0.23, 0.43, 0.17),
 	&"brass": Color(0.83, 0.58, 0.22),
 	&"ink": Color(0.07, 0.06, 0.07),
@@ -74,9 +74,9 @@ static func fabric(color_name: StringName, weave: Texture2D) -> StandardMaterial
 		material.albedo_texture = _mottle_texture()
 		material.normal_enabled = true
 		material.normal_texture = weave
-		# 起毛した布の縁が光を拾って明るく見える分。0.35 は縁が白く浮かず、丸みの輪郭が見える強さ
+		# 起毛した布の縁が光を拾って明るく見える分。0.15 は縁が白く浮かず、丸みの輪郭が見える強さ
 		material.rim_enabled = true
-		material.rim = 0.35
+		material.rim = 0.15
 		material.rim_tint = 0.7
 		_cache[key] = material
 	return _cache[key]
@@ -144,7 +144,7 @@ static func _ensure_wood_textures() -> void:
 				+ (
 					0.5
 					* sin(
-						TAU * (float(y) / float(IMAGE_SIZE) * 9.0 + waves.get_pixel(x, y).r * 2.2)
+						TAU * (float(y) / float(IMAGE_SIZE) * 9.0 + waves.get_pixel(x, y).r * 0.7)
 					)
 				)
 			)
