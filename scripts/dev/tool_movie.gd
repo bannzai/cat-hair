@@ -14,6 +14,9 @@ const SelfcheckNextBuildingScript := preload("res://scripts/dev/selfcheck_next_b
 
 ## 接触中と採取後で床の毛を見比べられるよう、初めの範囲に残す最低本数。
 const MIN_HAIRS: int = 5
+## 往復中に道具の先と照準が離れてよい距離 (m)。毛の層の床では、先を当てた後に毛が取れて層が下がり、同じフレームの照準が
+## その分だけ低くなる (CI run 51301566756 で最大 0.0018 m)。見た目で離れて見えない 5 mm までを許す
+const MAX_CONTACT_GAP_M: float = 0.005
 ## 床に先を当て、接触中と採取後を撮る道具
 const TOOL_IDS: Array[StringName] = [
 	ToolCatalogScript.TOOL_PACKING_TAPE, ToolCatalogScript.TOOL_RUBBER_GLOVE,
@@ -148,7 +151,7 @@ static func _wipe_floor(
 		if step == 30:
 			ok = await capture_stage.call("during")
 	print("%s 往復中の60フレームで照準との最大距離 %.6f m" % [main.tools.get_selected_tool_id(), max_gap])
-	return ok and max_gap < 0.001
+	return ok and max_gap < MAX_CONTACT_GAP_M
 
 
 ## 直前に描いたフレームを静止画の保存対象にする

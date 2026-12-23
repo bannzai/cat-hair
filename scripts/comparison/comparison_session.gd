@@ -6,6 +6,8 @@ const MODE_NAMES: Array[String] = [
 	"99,999 本・個別描画", "9,999,999,999 本・区画ごとの個別描画",
 	"9,999,999,999 本・山と表面の毛", "9,999,999,999 本・距離で切り替え",
 ]
+## 個別描画の方式 (MODE_NAMES の先頭) の毛の本数
+const LOOSE_HAIR_COUNT: int = 99999
 const Builder := preload("res://scripts/mansion/mansion_builder.gd")
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
@@ -69,8 +71,7 @@ func start(new_mode: int) -> void:
 	_using_tool = false
 	save_path = "user://hair-comparison-%d.save" % mode
 	var tuning := MansionTuning.new()
-	if mode != 0:
-		tuning.hair_count = 0
+	tuning.hair_count = LOOSE_HAIR_COUNT if mode == 0 else 0
 	var layout: MansionLayout = Builder.build_layout(tuning)
 	world = MansionWorld.new()
 	world.set_trader_look(_host.mansion_world.get_trader_look())
