@@ -658,24 +658,6 @@ func _add_dock(parent_node: Node3D) -> void:
 	parent_node.add_child(dock)
 
 
-## 直方体メッシュのノードを parent_node の子に置く
-static func _add_box(
-	parent_node: Node3D,
-	node_name: String,
-	box_position: Vector3,
-	box_size: Vector3,
-	surface_material: Material,
-) -> void:
-	var box: BoxMesh = BoxMesh.new()
-	box.size = box_size
-	var mesh_instance: MeshInstance3D = MeshInstance3D.new()
-	mesh_instance.name = node_name
-	mesh_instance.mesh = box
-	mesh_instance.material_override = surface_material
-	mesh_instance.position = box_position
-	parent_node.add_child(mesh_instance)
-
-
 ## 試作の材質を 1 回だけ作る (テクスチャの画素を GDScript で埋めるため、作り直しのたびには作らない)
 func _ensure_materials() -> void:
 	if not _materials.is_empty():

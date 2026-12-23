@@ -608,38 +608,3 @@ static func _model(node_name: String, build_body: Callable) -> MeshInstance3D:
 	instance.name = node_name
 	instance.mesh = _meshes[node_name]
 	return instance
-
-
-## 色と粗さから不透明なマテリアルを作る
-static func _material(albedo: Color, roughness_value: float) -> StandardMaterial3D:
-	var material: StandardMaterial3D = StandardMaterial3D.new()
-	material.albedo_color = albedo
-	material.roughness = roughness_value
-	return material
-
-
-## 親に箱を足す
-static func _add_box(
-	parent: Node3D,
-	node_name: String,
-	local_position: Vector3,
-	box_size: Vector3,
-	material: Material
-) -> MeshInstance3D:
-	var box: BoxMesh = BoxMesh.new()
-	box.size = box_size
-	return _add_mesh(parent, node_name, box, local_position, material)
-
-
-## 親にメッシュを足す (影は落とさない。大型の道具の影が部屋の毛を隠さないため)
-static func _add_mesh(
-	parent: Node3D, node_name: String, mesh: Mesh, local_position: Vector3, material: Material
-) -> MeshInstance3D:
-	var instance: MeshInstance3D = MeshInstance3D.new()
-	instance.name = node_name
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	instance.position = local_position
-	parent.add_child(instance)
-	return instance
