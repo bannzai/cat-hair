@@ -117,14 +117,17 @@ static func draw_count(
 	total: int, group_count: int, count: int, rng: RandomNumberGenerator
 ) -> int:
 	var fewer: int = mini(group_count, count)
-	# 取り切れない分がほかの系統に無い時に、必ずこの系統から取る本数
-	var least: int = maxi(0, count - (total - group_count))
 	if fewer > EXACT_ROLL_LIMIT:
 		var chance: float = float(group_count) / total
-		var spread: float = sqrt(
-			count * chance * (1.0 - chance) * float(total - count) / (total - 1)
+		# 下限は、ほかの系統の毛を全部取っても count 本に足りない分
+		return clampi(
+			roundi(rng.randfn(
+				count * chance,
+				sqrt(count * chance * (1.0 - chance) * float(total - count) / (total - 1)),
+			)),
+			maxi(0, count - (total - group_count)),
+			fewer,
 		)
-		return clampi(roundi(rng.randfn(count * chance, spread)), least, fewer)
 	var more: int = maxi(group_count, count)
 	var hits: int = 0
 	for i: int in range(fewer):
