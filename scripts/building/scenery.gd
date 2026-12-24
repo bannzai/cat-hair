@@ -74,13 +74,11 @@ static func outdoors(world: Node3D, parent: Node3D, layout: MansionLayout, room_
 				Vector3(x, height * 0.5, 0),
 				Vector3(width, height, thickness)
 			)
-			# 通り道に面した端の向き。通り道が無い辺では 0
-			var gate_end: int = -sign_x if openings[side] else 0
 			_place(
 				edge,
-				"Fence" if island else "Planter%d" % gate_end,
+				"%s%d%s" % ["Fence" if island else "Planter", -sign_x, openings[side]],
 				width,
-				_fence if island else _planter.bind(gate_end),
+				(_fence if island else _planter).bind(-sign_x, openings[side]),
 				Vector3(x, 0, 0)
 			)
 		if not openings[side]:
@@ -200,12 +198,19 @@ static func _road(builder: ModelBuilder, span: float) -> void:
 
 
 ## 桟橋の柵。丸い杭の間に 2 枚の板とたるんだロープを渡す。
-## 端の杭は門の柱と同じ位置に立つため、板の端も杭の頭も門の柱 (PIER_POST_RADIUS_M) の中に収める
-static func _fence(builder: ModelBuilder, width: float) -> void:
+## middle (-1 か 1) は辺の中央の側の端。gate の時は端の杭が門の柱と同じ位置に立つため、板の端も杭の頭も
+## 門の柱 (PIER_POST_RADIUS_M) の中に収める。gate でない時は、突き合わせるもう片方の柵まで板を伸ばす
+static func _fence(builder: ModelBuilder, width: float, middle: int, gate: bool) -> void:
 	var wood: Material = ModelMaterials.wood(&"honey_wood")
 	var length: float = width - GATE_POST_INSET_M * 2.0
+	var joint: float = 0.0 if gate else GATE_POST_INSET_M
 	for i: int in range(2):
-		builder.box(wood, Vector3(0, 0.15 + i * 0.25, 0), Vector3(length, 0.2, 0.07), 0.03)
+		builder.box(
+			wood,
+			Vector3(middle * joint * 0.5, 0.15 + i * 0.25, 0),
+			Vector3(length + joint, 0.2, 0.07),
+			0.03
+		)
 	var bays: int = maxi(1, roundi(width / 1.3))
 	for i: int in range(bays + 1):
 		var x: float = (float(i) / bays - 0.5) * length
@@ -227,14 +232,16 @@ static func _fence(builder: ModelBuilder, width: float) -> void:
 
 
 ## 通りの花壇。クリーム色の縁の上に、丸い植え込みと花を並べる。
-## gate_end (-1 か 1) の端では、植え込みを信号の柱の手前で止める。0 の時は両端まで植える
-static func _planter(builder: ModelBuilder, width: float, gate_end: int) -> void:
+## middle (-1 か 1) は辺の中央の側の端。gate の時は、その端の植え込みを信号の柱の手前で止める。
+## gate でない時は両端まで植え、突き合わせるもう片方の花壇まで縁を伸ばす
+static func _planter(builder: ModelBuilder, width: float, middle: int, gate: bool) -> void:
 	# 緑の帯を縁より四方に 4 mm ずつ出し、角の丸みの中心をそろえて、角でも帯の幅を変えない
 	var lip: float = 0.004
+	var joint: float = 0.0 if gate else lip
 	builder.box(
 		BuildingMotifs.paint(&"cream"),
-		Vector3(0, 0.21, 0),
-		Vector3(width - lip * 2.0, 0.42, 0.13),
+		Vector3(middle * joint * 0.5, 0.21, 0),
+		Vector3(width - lip * 2.0 + joint, 0.42, 0.13),
 		0.04
 	)
 	builder.box(
@@ -246,9 +253,9 @@ static func _planter(builder: ModelBuilder, width: float, gate_end: int) -> void
 	var bush_radius: float = 0.125
 	# 植え込みの両端の球の中心
 	var ends: Array[float] = [-width * 0.5 + 0.15, width * 0.5 - 0.15]
-	if gate_end != 0:
+	if gate:
 		var post_side: float = width * 0.5 - GATE_POST_INSET_M - SIGNAL_POST_RADIUS_M
-		ends[maxi(gate_end, 0)] = gate_end * (post_side - bush_radius - 0.005)
+		ends[maxi(middle, 0)] = middle * (post_side - bush_radius - 0.005)
 	var steps: int = maxi(1, roundi((ends[1] - ends[0]) / 0.2))
 	for i: int in range(steps + 1):
 		var x: float = lerpf(ends[0], ends[1], float(i) / steps)
