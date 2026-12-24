@@ -145,7 +145,7 @@ func _check_closed_side_middles() -> void:
 								left = maxf(left, model.position.x + vertex.x)
 							else:
 								right = minf(right, model.position.x + vertex.x)
-				joined = joined and is_finite(left) and is_finite(right) and right - left < 0.0005
+				joined = joined and is_finite(left) and is_finite(right) and absf(right - left) < 0.0005
 			parent.free()
 		_check(sides > 0 and joined, "%s の通り道の無い辺の中央で、柵の板と花壇の縁が途切れない" % id)
 	world.free()
