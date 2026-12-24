@@ -25,6 +25,8 @@ const HandRulesScript := preload("res://scripts/hand/hand_rules.gd")
 const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 屋外の建物の柵・花壇・門の形
+const SceneryScript := preload("res://scripts/building/scenery.gd")
 ## この検証だけが使う一時セーブのパス
 const TEST_SAVE_PATH: String = "user://selfcheck_next_building_save_data.json"
 ## 検証の屋敷の毛の本数 (組み立てを軽くする本数)
@@ -44,6 +46,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._checker = checker
 	suite._check_building_order()
 	suite._check_local_content()
+	suite._check_passage_posts()
 	suite._check_building_tuning()
 	suite._check_advance_condition()
 	suite._check_record()
@@ -58,6 +61,48 @@ static func run_all(checker: SceneTree) -> void:
 ## 検証結果を selfcheck 本体へ記録する
 func _check(condition: bool, label: String) -> void:
 	_checker._check(condition, label)
+
+
+## 通り道の門の柱から柵と植え込みが突き出さず、花壇の角で緑の帯が白い縁の外側にある
+func _check_passage_posts() -> void:
+	# 柱は多角形の筒のため、面の真ん中では半径がこの倍率まで縮む
+	var facet: float = cos(PI / SweptMesh.RING_SEGMENTS)
+	for id: StringName in [&"cat_island", &"city"]:
+		var island: bool = id == &"cat_island"
+		var layout := MansionBuilderScript.build_layout(MansionTuningScript.new(), id)
+		var clean: bool = true
+		for room: MansionLayout.RoomDef in layout.rooms:
+			var width: float = (room.size.x - MansionWorld.door_opening_width(room.size.x)) * 0.5
+			var axis := Vector2(width * 0.5 - SceneryScript.GATE_POST_INSET_M, 0)
+			for gate_end: int in [-1, 1]:
+				var builder := ModelBuilder.new()
+				if island:
+					SceneryScript._fence(builder, width)
+				else:
+					SceneryScript._planter(builder, width, gate_end)
+				# 真横から正面までの各向きで、いちばん外の頂点までの長さ (材質ごと)
+				var reach: Dictionary[Material, PackedFloat32Array] = {}
+				for material: Material in builder._parts:
+					reach[material] = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
+					for vertex: Vector3 in builder._parts[material]["vertices"]:
+						var at := Vector2(vertex.x * gate_end, vertex.z)
+						for i: int in range(5):
+							reach[material][i] = maxf(
+								reach[material][i], at.dot(Vector2.from_angle(i * PI / 8.0))
+							)
+						if island and at.x > axis.x:
+							clean = clean and (
+								at.distance_to(axis) < SceneryScript.PIER_POST_RADIUS_M * facet
+							)
+						elif material == BuildingMotifs.paint(&"leaf"):
+							clean = clean and at.x < axis.x - SceneryScript.SIGNAL_POST_RADIUS_M
+				if not island:
+					var band: PackedFloat32Array = reach[BuildingMotifs.paint(&"teal")]
+					var rim: PackedFloat32Array = reach[BuildingMotifs.paint(&"cream")]
+					for i: int in range(5):
+						clean = clean and band[i] - rim[i] > 0.003
+					clean = clean and is_equal_approx(band[0], width * 0.5)
+		_check(clean, "%s の門の柱と花壇の角から、柵・植え込み・下地が突き出さない" % id)
 
 
 ## 共通の屋敷に専用の道具を混ぜず、どの建物にもその場所の毛の面と猫がいる

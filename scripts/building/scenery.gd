@@ -6,6 +6,12 @@ extends RefCounted
 const RAIL_HEIGHT_M: Dictionary = {&"cat_island": 0.75, &"city": 0.48}
 ## 通り道の上に架ける門の梁の高さ (m)。屋敷の扉 (MansionLayout.DOOR_HEIGHT_M) より上を空ける
 const GATE_HEIGHT_M: float = 2.75
+## 通り道の縁から門の柱の中心までの長さ (m)。柵の端の杭も同じ位置に立つ
+const GATE_POST_INSET_M: float = 0.07
+## 猫島の門の柱の半径 (m)
+const PIER_POST_RADIUS_M: float = 0.068
+## 街の信号の柱の半径 (m)
+const SIGNAL_POST_RADIUS_M: float = 0.05
 ## 街のビルの壁の色と階数。先頭は北に立つ、猫の耳と肉球の看板の付いた主役のビルで、
 ## 看板が入口からの視界に収まる高さにする
 const TOWERS: Array[Array] = [
@@ -68,11 +74,13 @@ static func outdoors(world: Node3D, parent: Node3D, layout: MansionLayout, room_
 				Vector3(x, height * 0.5, 0),
 				Vector3(width, height, thickness)
 			)
+			# 通り道に面した端の向き。通り道が無い辺では 0
+			var gate_end: int = -sign_x if openings[side] else 0
 			_place(
 				edge,
-				"Fence" if island else "Planter",
+				"Fence" if island else "Planter%d" % gate_end,
 				width,
-				_fence if island else _planter,
+				_fence if island else _planter.bind(gate_end),
 				Vector3(x, 0, 0)
 			)
 		if not openings[side]:
@@ -191,19 +199,21 @@ static func _road(builder: ModelBuilder, span: float) -> void:
 			)
 
 
-## 桟橋の柵。丸い杭の間に 2 枚の板とたるんだロープを渡す
+## 桟橋の柵。丸い杭の間に 2 枚の板とたるんだロープを渡す。
+## 端の杭は門の柱と同じ位置に立つため、板の端も杭の頭も門の柱 (PIER_POST_RADIUS_M) の中に収める
 static func _fence(builder: ModelBuilder, width: float) -> void:
 	var wood: Material = ModelMaterials.wood(&"honey_wood")
+	var length: float = width - GATE_POST_INSET_M * 2.0
 	for i: int in range(2):
-		builder.box(wood, Vector3(0, 0.15 + i * 0.25, 0), Vector3(width, 0.2, 0.07), 0.03)
+		builder.box(wood, Vector3(0, 0.15 + i * 0.25, 0), Vector3(length, 0.2, 0.07), 0.03)
 	var bays: int = maxi(1, roundi(width / 1.3))
 	for i: int in range(bays + 1):
-		var x: float = (float(i) / bays - 0.5) * (width - 0.14)
+		var x: float = (float(i) / bays - 0.5) * length
 		builder.tube(
 			ModelMaterials.wood(&"walnut", true), [Vector3(x, 0, 0), Vector3(x, 0.88, 0)], 0.064
 		)
 		builder.ball(
-			BuildingMotifs.paint(&"cream"), Vector3(x, 0.92, 0), Vector3(0.069, 0.05, 0.069)
+			BuildingMotifs.paint(&"cream"), Vector3(x, 0.92, 0), Vector3(0.066, 0.05, 0.066)
 		)
 		if i == bays:
 			continue
@@ -211,26 +221,41 @@ static func _fence(builder: ModelBuilder, width: float) -> void:
 		for step: int in range(7):
 			var along: float = step / 6.0
 			rope.append(
-				Vector3(x + along * (width - 0.14) / bays, 0.76 - 0.13 * sin(PI * along), 0)
+				Vector3(x + along * length / bays, 0.76 - 0.13 * sin(PI * along), 0)
 			)
 		builder.tube(BuildingMotifs.paint(&"cream", 0.95), rope, 0.024)
 
 
-## 通りの花壇。クリーム色の縁の上に、丸い植え込みと花を並べる
-static func _planter(builder: ModelBuilder, width: float) -> void:
+## 通りの花壇。クリーム色の縁の上に、丸い植え込みと花を並べる。
+## gate_end (-1 か 1) の端では、植え込みを信号の柱の手前で止める。0 の時は両端まで植える
+static func _planter(builder: ModelBuilder, width: float, gate_end: int) -> void:
+	# 緑の帯を縁より四方に 4 mm ずつ出し、角の丸みの中心をそろえて、角でも帯の幅を変えない
+	var lip: float = 0.004
 	builder.box(
-		BuildingMotifs.paint(&"cream"), Vector3(0, 0.21, 0), Vector3(width, 0.42, 0.13), 0.04
+		BuildingMotifs.paint(&"cream"),
+		Vector3(0, 0.21, 0),
+		Vector3(width - lip * 2.0, 0.42, 0.13),
+		0.04
 	)
 	builder.box(
-		BuildingMotifs.paint(&"teal"), Vector3(0, 0.07, 0), Vector3(width, 0.1, 0.138), 0.03
+		BuildingMotifs.paint(&"teal"),
+		Vector3(0, 0.07, 0),
+		Vector3(width, 0.12, 0.13 + lip * 2.0),
+		0.04 + lip
 	)
-	var bushes: int = maxi(1, roundi(width / 0.2))
-	for i: int in range(bushes):
-		var x: float = ((i + 0.5) / bushes - 0.5) * (width - 0.1)
+	var bush_radius: float = 0.125
+	# 植え込みの両端の球の中心
+	var ends: Array[float] = [-width * 0.5 + 0.15, width * 0.5 - 0.15]
+	if gate_end != 0:
+		var post_side: float = width * 0.5 - GATE_POST_INSET_M - SIGNAL_POST_RADIUS_M
+		ends[maxi(gate_end, 0)] = gate_end * (post_side - bush_radius - 0.005)
+	var steps: int = maxi(1, roundi((ends[1] - ends[0]) / 0.2))
+	for i: int in range(steps + 1):
+		var x: float = lerpf(ends[0], ends[1], float(i) / steps)
 		builder.ball(
 			BuildingMotifs.paint(&"leaf"),
 			Vector3(x, 0.46, 0),
-			Vector3(0.125, 0.12 + 0.03 * (i % 3), 0.068)
+			Vector3(bush_radius, 0.12 + 0.03 * (i % 3), 0.068)
 		)
 		if i % 3 == 1:
 			builder.ball(
@@ -303,8 +328,10 @@ static func _string_of(builder: ModelBuilder, reach: float, height: float, hang:
 static func _pier_gate(builder: ModelBuilder, gap: float) -> void:
 	var wood: Material = ModelMaterials.wood(&"walnut", true)
 	for side: int in [-1, 1]:
-		var x: float = side * (gap * 0.5 + 0.07)
-		builder.tube(wood, [Vector3(x, 0, 0), Vector3(x, GATE_HEIGHT_M + 0.1, 0)], 0.068)
+		var x: float = side * (gap * 0.5 + GATE_POST_INSET_M)
+		builder.tube(
+			wood, [Vector3(x, 0, 0), Vector3(x, GATE_HEIGHT_M + 0.1, 0)], PIER_POST_RADIUS_M
+		)
 		builder.ball(
 			BuildingMotifs.paint(&"cream"),
 			Vector3(x, GATE_HEIGHT_M + 0.16, 0),
@@ -329,8 +356,8 @@ static func _pier_gate(builder: ModelBuilder, gap: float) -> void:
 static func _signal(builder: ModelBuilder, gap: float) -> void:
 	var navy: Material = BuildingMotifs.paint(&"navy")
 	for side: int in [-1, 1]:
-		var x: float = side * (gap * 0.5 + 0.07)
-		builder.tube(navy, [Vector3(x, 0, 0), Vector3(x, GATE_HEIGHT_M, 0)], 0.05)
+		var x: float = side * (gap * 0.5 + GATE_POST_INSET_M)
+		builder.tube(navy, [Vector3(x, 0, 0), Vector3(x, GATE_HEIGHT_M, 0)], SIGNAL_POST_RADIUS_M)
 	builder.box(navy, Vector3(0, GATE_HEIGHT_M, 0), Vector3(gap + 0.3, 0.1, 0.1), 0.045)
 	builder.box(
 		BuildingMotifs.paint(&"mustard"),
