@@ -141,7 +141,6 @@ func _capture_scenes() -> bool:
 	if ok:
 		ok = await _capture_next_building(main, game_state)
 	if ok:
-		game_state.apply_tuning_and_rebuild(MansionTuningScript.new(), false)
 		ok = await preload("res://scripts/dev/screenshot_floor_piles.gd").capture(self, main, _capture)
 	if ok:
 		var error: String = await preload("res://scripts/dev/hair_comparison_check.gd").run(
