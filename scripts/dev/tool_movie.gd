@@ -122,8 +122,11 @@ static func capture_contact(
 
 ## 往復の travel (0〜1) で狙う点。start から手前に引きながら、across の側へ 5 往復する
 static func _wipe_point(main: Node3D, start: Vector3, across: Vector3, travel: float) -> Vector3:
-	var toward: Vector3 = (main.player.global_position - start).slide(Vector3.UP).normalized()
-	return start + toward * 0.30 * travel + across * 0.32 * absf(sin(5.0 * PI * travel))
+	return (
+		start
+		+ (main.player.global_position - start).slide(Vector3.UP).normalized() * 0.30 * travel
+		+ across * 0.32 * absf(sin(5.0 * PI * travel))
+	)
 
 
 ## 画面の左右のうち、往復で振り切る点のどれでも照準が start と同じ面に留まる側の向き。どちらも外れるなら Vector3.ZERO。

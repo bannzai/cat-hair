@@ -1,12 +1,14 @@
 extends RefCounted
 ## 床に積もった毛を撮る: 部屋に入った時の見渡し・ソファの前・扉の開口・床置きのスーツ掛けの台 (issue #133)、
 ## 机の下を横から・ソファを上から (issue #140)。
-## 既定の本数 (1 本ずつ描く毛の層) と、描く上限を超える本数 (層の面) の両方で同じ画角を撮る。owner が
+## 全部の毛を 1 本ずつ描く本数と、描く上限を超える本数 (層の面) の両方で同じ画角を撮る。owner が
 ## https://github.com/bannzai/cat-hair/issues/133 に貼った 3 枚 (下に物の無い盛り上がり・扉の開口・スーツ掛けの台) と並べて見比べる。
 ## 上限を超える本数では、わざと置いた毛の山 (issue #146) も撮る。
 
 ## 家具に遮られないカメラ位置を探す。
 const ViewPoint := preload("res://scripts/dev/view_point.gd")
+## 全部の毛を 1 本ずつ描く屋敷の本数 (LOOSE_HAIR_COUNT) を使う
+const IntegrationDefaultCountScript := preload("res://scripts/dev/integration_default_count.gd")
 ## 描く上限を超える屋敷の毛の本数 (開発者設定で選べる上限に近い本数。owner が遊んだ画面と同じ層の面になる)
 const LAYER_HAIR_COUNT: int = 9999999
 ## 扉の開口・スーツ掛けを撮る時に立つ距離 (m)。開口の両側の床と、スーツ掛けの台から上着までが 1 枚に入る距離
@@ -19,13 +21,16 @@ const SOFA_TOP_VIEW_DISTANCE_M: float = 1.0
 const CORNER_VIEW_DISTANCE_M: float = 2.0
 
 
-## 既定の本数の屋敷で撮った後に、描く上限を超える本数で作り直して同じ画角を撮り、既定の本数に戻す。撮れたら true
+## 全部の毛を 1 本ずつ描く本数の屋敷で撮った後に、描く上限を超える本数で作り直して同じ画角を撮り、既定の本数に戻す。撮れたら true
 static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 	main.pluck_popup_label.hide()
-	if not await _capture_views(tree, main, snapshot, ""):
-		return false
 	var game_state: Node = main.get_game_state()
 	var tuning := MansionTuning.new()
+	tuning.hair_count = IntegrationDefaultCountScript.LOOSE_HAIR_COUNT
+	game_state.apply_tuning_and_rebuild(tuning, false)
+	await tree.process_frame
+	if not await _capture_views(tree, main, snapshot, ""):
+		return false
 	tuning.hair_count = LAYER_HAIR_COUNT
 	game_state.apply_tuning_and_rebuild(tuning, false)
 	await tree.process_frame
