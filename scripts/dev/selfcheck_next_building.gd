@@ -47,6 +47,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_building_order()
 	suite._check_local_content()
 	suite._check_passage_posts()
+	suite._check_closed_side_middles()
 	suite._check_building_tuning()
 	suite._check_advance_condition()
 	suite._check_record()
@@ -77,9 +78,9 @@ func _check_passage_posts() -> void:
 			for gate_end: int in [-1, 1]:
 				var builder := ModelBuilder.new()
 				if island:
-					SceneryScript._fence(builder, width)
+					SceneryScript._fence(builder, width, gate_end, true)
 				else:
-					SceneryScript._planter(builder, width, gate_end)
+					SceneryScript._planter(builder, width, gate_end, true)
 				# 真横から正面までの各向きで、いちばん外の頂点までの長さ (材質ごと)
 				var reach: Dictionary[Material, PackedFloat32Array] = {}
 				for material: Material in builder._parts:
@@ -103,6 +104,67 @@ func _check_passage_posts() -> void:
 						clean = clean and band[i] - rim[i] > 0.003
 					clean = clean and is_equal_approx(band[0], width * 0.5)
 		_check(clean, "%s の門の柱と花壇の角から、柵・植え込み・下地が突き出さない" % id)
+
+
+## 通り道の無い辺の中央で、左右から突き合わせた柵の板と花壇の白い縁が途切れない
+func _check_closed_side_middles() -> void:
+	var world := MansionWorld.new()
+	for id: StringName in [&"cat_island", &"city"]:
+		var layout := MansionBuilderScript.build_layout(MansionTuningScript.new(), id)
+		var material: Material = (
+			ModelMaterials.wood(&"honey_wood")
+			if id == &"cat_island"
+			else BuildingMotifs.paint(&"cream")
+		)
+		var sides: int = 0
+		var joined: bool = true
+		for room_idx: int in range(layout.rooms.size()):
+			var room: MansionLayout.RoomDef = layout.rooms[room_idx]
+			var openings: Array[bool] = [
+				room.open_north, room.open_west, room.open_south, room.open_east
+			]
+			var parent := Node3D.new()
+			SceneryScript.outdoors(world, parent, layout, room_idx)
+			for side: int in range(4):
+				if openings[side]:
+					continue
+				sides += 1
+				# 辺の中央の側へいちばん伸びた頂点の、辺の中央からの位置 (左の部品と右の部品)
+				var left: float = -INF
+				var right: float = INF
+				for model: MeshInstance3D in _edge_models(parent, side):
+					for surface: int in range(model.mesh.get_surface_count()):
+						if model.mesh.surface_get_material(surface) != material:
+							continue
+						var arrays: Array = model.mesh.surface_get_arrays(surface)
+						for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+							# 花壇の縁より上の花にも同じ色があるため、縁の高さまでを見る
+							if vertex.y > 0.43:
+								continue
+							if model.position.x < 0.0:
+								left = maxf(left, model.position.x + vertex.x)
+							else:
+								right = minf(right, model.position.x + vertex.x)
+				joined = joined and is_finite(left) and is_finite(right) and right - left < 0.0005
+			parent.free()
+		_check(sides > 0 and joined, "%s の通り道の無い辺の中央で、柵の板と花壇の縁が途切れない" % id)
+	world.free()
+
+
+## 屋外の区画 parent の、向き side の辺に置いた柵か花壇 (左右の 2 つ)
+func _edge_models(parent: Node3D, side: int) -> Array[MeshInstance3D]:
+	var models: Array[MeshInstance3D] = []
+	for edge: Node in parent.get_children():
+		if edge is not Node3D or not edge.has_node("Rail1"):
+			continue
+		if not is_equal_approx(wrapf(edge.rotation.y - side * PI / 2, -PI, PI), 0.0):
+			continue
+		for child: Node in edge.get_children():
+			if child is MeshInstance3D and child.name.begins_with("Fence"):
+				models.append(child)
+			elif child is MeshInstance3D and child.name.begins_with("Planter"):
+				models.append(child)
+	return models
 
 
 ## 共通の屋敷に専用の道具を混ぜず、どの建物にもその場所の毛の面と猫がいる
