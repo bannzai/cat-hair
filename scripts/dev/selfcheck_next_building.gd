@@ -80,21 +80,28 @@ func _check_passage_posts() -> void:
 					SceneryScript._fence(builder, width)
 				else:
 					SceneryScript._planter(builder, width, gate_end)
+				# 真横から正面までの各向きで、いちばん外の頂点までの長さ (材質ごと)
+				var reach: Dictionary[Material, PackedFloat32Array] = {}
 				for material: Material in builder._parts:
-					var reach: float = 0.0
+					reach[material] = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
 					for vertex: Vector3 in builder._parts[material]["vertices"]:
 						var at := Vector2(vertex.x * gate_end, vertex.z)
-						reach = maxf(reach, at.x)
+						for i: int in range(5):
+							reach[material][i] = maxf(
+								reach[material][i], at.dot(Vector2.from_angle(i * PI / 8.0))
+							)
 						if island and at.x > axis.x:
 							clean = clean and (
 								at.distance_to(axis) < SceneryScript.PIER_POST_RADIUS_M * facet
 							)
 						elif material == BuildingMotifs.paint(&"leaf"):
 							clean = clean and at.x < axis.x - SceneryScript.SIGNAL_POST_RADIUS_M
-					if material == BuildingMotifs.paint(&"teal"):
-						clean = clean and is_equal_approx(reach, width * 0.5)
-					elif material == BuildingMotifs.paint(&"cream") and not island:
-						clean = clean and reach < width * 0.5 - 0.003
+				if not island:
+					var band: PackedFloat32Array = reach[BuildingMotifs.paint(&"teal")]
+					var rim: PackedFloat32Array = reach[BuildingMotifs.paint(&"cream")]
+					for i: int in range(5):
+						clean = clean and band[i] - rim[i] > 0.003
+					clean = clean and is_equal_approx(band[0], width * 0.5)
 		_check(clean, "%s の門の柱と花壇の角から、柵・植え込み・下地が突き出さない" % id)
 
 
