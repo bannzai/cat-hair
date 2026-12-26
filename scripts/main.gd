@@ -97,7 +97,7 @@ var robot_route_panel: RobotRoutePanel = null
 var automation: AutomationController = null
 ## 住人の依頼の見た目 (探し物・逃げた猫の毛の跡) と一覧の画面、歩いて起きる操作 (猫を抱える・返す・届ける)
 var requests: RequestController = null
-## 選んでいる道具の様子 (レベル・消耗品の残り) の表示 (画面右下の一番下。LookPrototypeHud が持つ)
+## 選んでいる道具の様子 (名前とレベル) の表示 (画面右下の一番下。LookPrototypeHud が持つ)
 var tool_detail_label: Label = null
 ## 道具の知らせ (持っていない道具を選んだ・道具を使った結果) と、部屋に入った時の住人の様子
 var notices: HudNotices = null
@@ -590,18 +590,17 @@ func _refresh_hud() -> void:
 
 
 ## 画面右下の道具の枠を、持っている道具だけ (キーの番号と絵と名前) で描き直し、
-## 手に持っている道具の絵と様子を一番下の行に出す
+## 手に持っている道具の絵と様子を一番下の行に、消耗品の残りを所持金の上に出す
 func _refresh_tool_slots() -> void:
 	var owned_ids: Array[StringName] = []
 	for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
 		if tools.owns_tool(tool_id):
 			owned_ids.append(tool_id)
 	var selected_id: StringName = tools.get_selected_tool_id()
+	var selected: OwnedTool = _game_state.find_owned_tool(selected_id)
 	look_hud.set_tools(owned_ids, owned_ids, selected_id)
-	look_hud.set_selected_tool(
-		selected_id,
-		ToolShopPanelScript.held_summary(selected_id, _game_state.find_owned_tool(selected_id))
-	)
+	look_hud.set_selected_tool(selected_id, ToolShopPanelScript.held_summary(selected_id, selected))
+	look_hud.consumable_gauge.show_tool(selected_id, selected)
 
 
 ## F3 で確認する計測値・道具の番号枠・今いる部屋の住人の表示を切り替える

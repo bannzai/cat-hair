@@ -267,7 +267,7 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 		and not main.look_hud.get_node("ToolSlots").is_visible_in_tree()
 		and main.look_hud.get_tool_slot_texts() == ["手", "粘着ローラー"]
 		and main.look_hud.get_selected_tool_slot_index() == 1
-		and main.tool_detail_label.text.contains("紙: 20 枚"),
+		and main.look_hud.consumable_gauge.get_text().begins_with("紙 あと 20 枚"),
 		"番号枠を隠したまま Q を押すと、手の次に持っている粘着ローラーに持ち替わって手の操作が止まり、"
 		+ "粘着ローラーの枠が選ばれ、紙の残りが出る (実際: %s)" % str(main.look_hud.get_tool_slot_texts()),
 	)
@@ -276,11 +276,11 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 		tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND and main.hand.enabled,
 		"持っている最後の道具 (粘着ローラー) で Q を押すと手に戻る",
 	)
-	_held.verify_held_view(main, ToolCatalogScript.TOOL_HAND)
+	await _held.verify_held_view(main, ToolCatalogScript.TOOL_HAND)
 	var menu_ids: Array[StringName] = [ToolCatalogScript.TOOL_HAND, roller]
 	await _held.verify_tool_menu(main, menu_ids)
 	_check(tools.get_selected_tool_id() == roller, "道具のメニューで粘着ローラーを選んで閉じる")
-	_held.verify_held_view(main, roller)
+	await _held.verify_held_view(main, roller)
 
 	var result: Dictionary = await _use_on_floor(main, game_state)
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
@@ -295,8 +295,9 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 		int(result["total_before"]) - game_state.get_total_remaining_hairs() == int(result["removed"])
 		and int(result["field_before"]) - hair_field.get_remaining_count() == int(result["removed"])
 		and game_state.get_raw_hair_stock_count() - int(result["stock_before"]) == int(result["removed"])
-		and owned.consumable_count == 19,
-		"取れた本数だけ残り本数・描いている毛が減って在庫が増え、紙を 1 枚使う",
+		and owned.consumable_count == 19
+		and main.look_hud.consumable_gauge.get_text().begins_with("紙 あと 19 枚"),
+		"取れた本数だけ残り本数・描いている毛が減って在庫が増え、紙を 1 枚使って残りの表示も 19 枚になる",
 	)
 	var near_after: PackedInt32Array = hair_field.find_hairs_near(
 		result["surface_index"],
@@ -463,7 +464,7 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 		if not await IntegrationHeldToolsScript.select_with_q(_checker, main, tool_id):
 			_check(false, "%s を Q で選べる" % tool_def["name"])
 			continue
-		_held.verify_held_view(main, tool_id)
+		await _held.verify_held_view(main, tool_id)
 		match tool_def["kind"]:
 			ToolCatalogScript.KIND_HAND:
 				if await _pluck_with_hand(main, game_state):

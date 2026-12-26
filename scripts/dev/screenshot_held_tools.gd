@@ -57,6 +57,11 @@ static func _capture_tool(shooter: SceneTree, main: Node3D, tool_id: StringName)
 	await _settle(shooter)
 	if not await shooter._capture_frozen(main, "tmp/screenshot-held-%s-selected.png" % tool_id):
 		return "%s を選んだ直後を保存できない" % tool_def["name"]
+	if (
+		ToolRulesScript.uses_consumable(tool_id)
+		and not await capture_consumable(shooter, main, tool_id)
+	):
+		return "%s の消耗品の残りの表示を保存できない" % tool_def["name"]
 	if contact:
 		var uncaptured: bool = main.tools.allow_uncaptured_use
 		main.tools.allow_uncaptured_use = true
@@ -90,6 +95,29 @@ static func _capture_tool(shooter: SceneTree, main: Node3D, tool_id: StringName)
 	if tool_id == ToolCatalogScript.TOOL_GLOW_LIGHT and main.tools.is_glow_light_on():
 		main.tools.use_selected_tool()
 	return ""
+
+
+## 選んでいる道具 tool_id の消耗品の残りの表示を、多い時 (買い足し 1 回分)・少なくなった時・尽きた時の順に撮り、残りを
+## 元に戻す。撮れたら true
+static func capture_consumable(
+	shooter: SceneTree, main: Node3D, tool_id: StringName
+) -> bool:
+	var owned: OwnedTool = main.get_game_state().find_owned_tool(tool_id)
+	var count_before: int = owned.consumable_count
+	var refill_count: int = int(ToolCatalogScript.find_tool(tool_id)["refill_count"])
+	var low_count: int = refill_count
+	while not ToolRulesScript.is_consumable_low(tool_id, low_count):
+		low_count -= 1
+	var ok: bool = true
+	for stage: Array in [["full", refill_count], ["low", low_count], ["empty", 0]]:
+		owned.consumable_count = stage[1]
+		main._refresh_hud()
+		ok = ok and await shooter._capture_frozen(
+			main, "tmp/screenshot-consumable-%s-%s.png" % [tool_id, stage[0]]
+		)
+	owned.consumable_count = count_before
+	main._refresh_hud()
+	return ok
 
 
 ## 照準を固定した静止画ではマウスの捕捉を変えず、遊ぶ時と同じ採取アクションを押して離す。

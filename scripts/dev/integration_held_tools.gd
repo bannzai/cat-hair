@@ -194,6 +194,7 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 	var model: Node3D = main.tools.held_view.get_model()
 	var guide: Label = main.look_hud.get_node("GuideLabel")
 	var usage: String = ToolCatalogScript.usage(tool_id)
+	await _verify_consumable_gauge(main, tool_id)
 	if tool_id == ToolCatalogScript.TOOL_HAND:
 		_check(model == null, "手を選んでいる時は手元に道具の姿を出さない")
 		return
@@ -224,6 +225,39 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 		% [ToolCatalogScript.find_tool(tool_id)["name"], usage]
 		+ " (実際: %s / %s)" % [guide.text, main.tool_detail_label.text],
 	)
+
+
+## 消耗品を使う道具を持っている間だけ、残りの数が所持金・道具の知らせに重ならずに画面の中に出るか。
+## 残りを少なくした時の、知らせの行が増えた最も高い形でも確かめる
+func _verify_consumable_gauge(main: Node3D, tool_id: StringName) -> void:
+	var gauge: ConsumableGauge = main.look_hud.consumable_gauge
+	if not ToolRulesScript.uses_consumable(tool_id):
+		_check(not gauge.visible, "%s を持っている間は消耗品の残りを出さない" % tool_id)
+		return
+	var owned: OwnedTool = main.get_game_state().find_owned_tool(tool_id)
+	var count_before: int = owned.consumable_count
+	var shown: bool = gauge.is_visible_in_tree() and gauge.get_text().contains(
+		"あと %d " % count_before
+	)
+	owned.consumable_count = 1
+	main._refresh_hud()
+	main.tool_message_label.text = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 100, 60, 40)
+	# 知らせの行が増えた後の並べ直しを待つ
+	await _checker.process_frame
+	await _checker.process_frame
+	var rect: Rect2 = gauge.get_global_rect()
+	var money_rect: Rect2 = main.look_hud.get_node("MoneyLabel").get_global_rect()
+	_check(
+		shown and gauge.is_low() and not rect.intersects(money_rect)
+		and main.get_viewport().get_visible_rect().encloses(rect)
+		and not rect.intersects(main.tool_message_label.get_global_rect())
+		and rect.size.y <= LookPrototypeHud.CONSUMABLE_MAX_HEIGHT_PX,
+		"%s を持っている間は消耗品の残りが出て、少なくなった形でも所持金・道具の知らせに重ならず空けた高さに収まる (実際: %s / %s)"
+		% [tool_id, gauge.get_text(), rect],
+	)
+	owned.consumable_count = count_before
+	main.tool_message_label.text = ""
+	main._refresh_hud()
 
 
 ## 作ったばかりの輪を、TorusMesh の内側の既定の半径と同じ大きさ・次に置く輪の内側と同じ大きさへ変えても、輪の形を作れるか

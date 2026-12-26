@@ -35,6 +35,10 @@ const ROLL_SPEED_M_S: float = 0.5
 const SCRUB_SPEED_M_S: float = 0.3
 ## パックの容量 1 回分を吸う秒。押したままの吸引を連打と同程度の速さにする
 const VACUUM_INTERVAL_SECONDS: float = 0.5
+## 消耗品の残りが「少なくなった」とする境の、買い足し 1 回分に対する割合 (端数は切り上げ)。掃除機は押し続けると 0.5 秒に
+## 1 回分減り、3 分の 1 の 9 回で約 4.5 秒残る (4 分の 1 では約 3.5 秒)。粘着ローラーは 7 枚で、転がし続けて約 6 秒残る。
+## 粘着シートは最後の 1 枚になった時で、2 分の 1 にすると 1 枚使っただけで少ない扱いになる
+const LOW_CONSUMABLE_RATIO: float = 1.0 / 3.0
 ## 転がす道具の紙 1 枚で取る回数 (押し始めの 1 回を含む)。押すたびに新しい紙を 1 枚使い、転がし続けると
 ## この回数ごとに次の紙を使う。紙 1 枚で 0.6 m ほど転がり、20 枚では 12 m (約 24 秒) で尽きる
 ## (PROJECT.md「道具」の「紙がすごい勢いで減り」)
@@ -232,6 +236,34 @@ static func refill_replaces(tool_id: StringName) -> bool:
 ## 消耗品の残りの数え方 (「枚」「回」。消耗品を使わない道具と表に無い道具も「枚」)
 static func consumable_unit(tool_id: StringName) -> String:
 	return str(ToolCatalogScript.find_tool(tool_id).get("consumable_unit", "枚"))
+
+
+## 消耗品の残りの呼び方 (「紙」「シート」。掃除機は溜まった量と読み違えないよう「パックの空き」)
+static func consumable_label(tool_id: StringName) -> String:
+	return "%s%s" % [
+		ToolCatalogScript.find_tool(tool_id)["consumable_name"],
+		"の空き" if refill_replaces(tool_id) else "",
+	]
+
+
+## 消耗品の残り consumable_count が少なくなったか (尽きた時を含む)。境は買い足し 1 回分の LOW_CONSUMABLE_RATIO
+static func is_consumable_low(tool_id: StringName, consumable_count: int) -> bool:
+	return (
+		uses_consumable(tool_id)
+		and consumable_count <= ceili(
+			float(ToolCatalogScript.find_tool(tool_id)["refill_count"]) * LOW_CONSUMABLE_RATIO
+		)
+	)
+
+
+## 消耗品の残り consumable_count が少ない・尽きた時に、残りの表示に添える知らせ。まだ多い時は空文字
+static func consumable_low_notice(tool_id: StringName, consumable_count: int) -> String:
+	if not is_consumable_low(tool_id, consumable_count):
+		return ""
+	var empty: bool = not can_use(tool_id, consumable_count)
+	if refill_replaces(tool_id):
+		return "%s (T で交換)" % ("一杯で吸えない" if empty else "もうすぐ一杯")
+	return "%s (T で買い足す)" % ("使い切った" if empty else "残りわずか")
 
 
 ## 消耗品の残り consumable_count に、消耗品を 1 回買い足した後の残りを返す
