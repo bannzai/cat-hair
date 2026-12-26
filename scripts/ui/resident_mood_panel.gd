@@ -13,8 +13,6 @@ const MIN_WIDTH_PX: float = 302.0
 
 ## 遊ぶ人が一覧を開いているか (メニューを開いている間は開いたまま隠す)
 var is_open: bool = false
-## ご機嫌の住人の数の見出し
-var _heading: Label = null
 ## 部屋ごとの行 (部屋の名前・状態・あとどれだけ、の 3 列)
 var _grid: GridContainer = null
 ## 今いる部屋のきれいさと機嫌
@@ -46,8 +44,9 @@ func _init(format_count: Callable) -> void:
 	layout.add_theme_constant_override("separation", UiTheme.SPACE_XS)
 	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(layout)
-	_heading = _make_label(UiTheme.SIZE_BODY, _strong)
-	layout.add_child(_heading)
+	var heading: Label = _make_label(UiTheme.SIZE_BODY, _strong)
+	heading.text = "住人の機嫌 (K: 閉じる)"
+	layout.add_child(heading)
 	_grid = GridContainer.new()
 	_grid.columns = 3
 	_grid.add_theme_constant_override("h_separation", UiTheme.SPACE_S)
@@ -66,15 +65,12 @@ func refresh(game_state: Node, current_room: MansionLayout.RoomDef, allowed: boo
 		return
 	var rooms: Array[MansionLayout.RoomDef] = game_state.current_layout.rooms
 	_resize_grid(rooms.size())
-	var happy_count: int = 0
 	for index: int in range(rooms.size()):
 		var status: Dictionary = game_state.get_room_status(rooms[index].room_id)
 		var cells: PackedStringArray = row_cells(status, _format_count)
 		var state: StringName = EconomyRulesScript.resident_state(
 			status["mood"], status["cleanliness"]
 		)
-		if state == EconomyRulesScript.RESIDENT_HAPPY:
-			happy_count += 1
 		var room_label: Label = _grid.get_child(index * _grid.columns)
 		var state_label: Label = _grid.get_child(index * _grid.columns + 1)
 		var amount_label: Label = _grid.get_child(index * _grid.columns + 2)
@@ -85,7 +81,6 @@ func refresh(game_state: Node, current_room: MansionLayout.RoomDef, allowed: boo
 		var needs_cleaning: bool = state == EconomyRulesScript.RESIDENT_NEEDS_CLEANING
 		for label: Label in [room_label, state_label, amount_label]:
 			_emphasize(label, needs_cleaning)
-	_heading.text = "住人の機嫌   ご機嫌 %d / %d 人 (K: 閉じる)" % [happy_count, rooms.size()]
 	_current_room_label.visible = current_room != null
 	if current_room != null:
 		var here: Dictionary = game_state.get_room_status(current_room.room_id)
@@ -94,9 +89,9 @@ func refresh(game_state: Node, current_room: MansionLayout.RoomDef, allowed: boo
 		]
 
 
-## 一覧の文字列を、行ごとに空白でつないで返す (見出し・部屋の行・今いる部屋の行の順。検証用)
+## 一覧の文字列を、行ごとに空白でつないで返す (部屋の行・今いる部屋の行の順。検証用)
 func get_lines() -> PackedStringArray:
-	var lines: PackedStringArray = PackedStringArray([_heading.text])
+	var lines: PackedStringArray = PackedStringArray()
 	for index: int in range(0, _grid.get_child_count(), _grid.columns):
 		var cells: PackedStringArray = PackedStringArray()
 		for column: int in range(_grid.columns):
@@ -121,7 +116,7 @@ static func row_cells(status: Dictionary, format_count: Callable) -> PackedStrin
 				"待てばご機嫌", "約 %d 秒" % EconomyRulesScript.seconds_to_happy(status["mood"])
 			])
 	# 毛がまた溜まった部屋は、今ご機嫌でも機嫌が下がっていく
-	return PackedStringArray(["ご機嫌", ""] if hairs == 0 else ["ご機嫌 (低下中)", hairs_text])
+	return PackedStringArray(["ご機嫌", ""] if hairs == 0 else ["ご機嫌 低下中", hairs_text])
 
 
 ## 次の建物へ進むまでに、片付けと待ちのどちらが要るかの 1 行 (道具を買う画面の進むボタンの下に出す)

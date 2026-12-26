@@ -64,18 +64,19 @@ func _verify_open_and_current_room(main: Node3D, state: Node) -> void:
 	await _checker.process_frame
 	var lines: PackedStringArray = panel.get_lines()
 	_check(
-		panel.is_visible_in_tree() and not main.notices.room_status_label.visible
+		panel.is_visible_in_tree() and main.player.controls_enabled
+		and not main.notices.room_status_label.visible
 		and not main.perf_overlay.visible
 		and lines[-1].contains("きれいさ 100%") and lines[-1].contains("機嫌 50%"),
-		"K キーで開くと、部屋に入った知らせが消えた後も今いる部屋のきれいさと機嫌が見える (実際: %s)" % lines[-1],
+		"K キーで開くと、操作を止めずに、部屋に入った知らせが消えた後も今いる部屋のきれいさと機嫌が見える (実際: %s)" % lines[-1],
 	)
 	_check(
-		lines.size() == state.current_layout.rooms.size() + 2,
-		"見出しと今いる部屋の行の間に、全部の部屋の行がある (実際: %d 行)" % lines.size(),
+		lines.size() == state.current_layout.rooms.size() + 1,
+		"今いる部屋の行の前に、全部の部屋の行がある (実際: %d 行)" % lines.size(),
 	)
 
 
-## 部屋の毛の本数と機嫌を変えると、片付け不足 → 待てばご機嫌 → ご機嫌 → ご機嫌 (低下中) に切り替わる
+## 部屋の毛の本数と機嫌を変えると、片付け不足 → 待てばご機嫌 → ご機嫌 → ご機嫌 低下中 に切り替わる
 func _verify_state_changes(main: Node3D, state: Node) -> void:
 	var room: MansionLayout.RoomDef = state.current_layout.rooms[1]
 	var initial: int = state.get_room_status(room.room_id)["initial_hair_count"]
@@ -90,7 +91,7 @@ func _verify_state_changes(main: Node3D, state: Node) -> void:
 	state.advance_time(21.0)
 	await _check_row(main, "%s ご機嫌" % room.display_name)
 	set_room(state, room.room_id, allowed + 1, 0.9)
-	await _check_row(main, "%s ご機嫌 (低下中) あと 1 本" % room.display_name)
+	await _check_row(main, "%s ご機嫌 低下中 あと 1 本" % room.display_name)
 
 
 ## 道具を買う画面と開発者向けの表示を出している間は隠れて K も効かず、閉じると開いたまま戻る。
