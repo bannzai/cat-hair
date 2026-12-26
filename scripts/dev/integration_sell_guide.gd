@@ -11,7 +11,7 @@ const ProcessingRulesScript := preload("res://scripts/economy/processing_rules.g
 ## 在庫が無くまだ売っていない状態から始め、終わったら所持金を元に戻す
 static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	var progress: BuildingProgress = game_state.save_data.building_progress
-	var guide: SellGuidePanel = main.sell_guide
+	var guide: SellGuidePanel = main.play_guide.sell_guide
 	var layout: MansionLayout = game_state.current_layout
 	var money_before: int = progress.money
 	main.hand.allow_uncaptured_pluck = true

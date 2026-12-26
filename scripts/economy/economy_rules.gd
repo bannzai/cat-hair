@@ -36,6 +36,12 @@ const MOOD_CHANGE_PER_SECOND: float = 0.01
 ## 屋敷に入った時の機嫌 (MansionBuilder.INITIAL_RESIDENT_MOOD の 0.5) より上にし、猫が毛を落とし続けても
 ## 部屋の毛を最初の 2 割以下に保てばご機嫌でいられる線
 const HAPPY_MOOD: float = 0.8
+## 住人の状態: 今ご機嫌
+const RESIDENT_HAPPY: StringName = &"happy"
+## 住人の状態: 片付けは足りていて、待てば機嫌がご機嫌の線まで上がる
+const RESIDENT_WAITING: StringName = &"waiting"
+## 住人の状態: 片付けが足りず、待ってもご機嫌の線まで上がらない
+const RESIDENT_NEEDS_CLEANING: StringName = &"needs_cleaning"
 
 
 ## 毛のままの 1 本の売値 (円) を返す。珍しい毛は種類の値段、ふつうの毛は色の値段
@@ -67,6 +73,29 @@ static func next_mood(mood: float, target: float, delta_seconds: float) -> float
 ## 機嫌 mood の住人がご機嫌か (HAPPY_MOOD 以上)
 static func is_happy(mood: float) -> bool:
 	return mood >= HAPPY_MOOD
+
+
+## 機嫌 mood の住人が、きれいさ room_cleanliness の部屋で RESIDENT_* のどの状態か。
+## 機嫌はきれいさまでしか上がらないため、きれいさがご機嫌の線以上なら待てばご機嫌になる
+static func resident_state(mood: float, room_cleanliness: float) -> StringName:
+	if is_happy(mood):
+		return RESIDENT_HAPPY
+	return RESIDENT_WAITING if is_happy(room_cleanliness) else RESIDENT_NEEDS_CLEANING
+
+
+## 最初に initial 本あった部屋の残り remaining 本から、待てばご機嫌になるきれいさまでに取る最小の本数を返す (足りていれば 0)
+static func hairs_to_clean(remaining: int, initial: int) -> int:
+	# 割り算の丸めで線をわずかに下回る本数を避けるため、1 本多い所から、きれいさの計算が線に届く本数まで下げる
+	var allowed: int = floori(float(maxi(0, initial)) * (1.0 - HAPPY_MOOD)) + 1
+	while allowed > 0 and not is_happy(cleanliness(allowed, initial)):
+		allowed -= 1
+	return maxi(0, remaining - allowed)
+
+
+## 部屋の片付けが足りている時に、機嫌 mood がご機嫌の線へ上がるまでの秒数 (切り上げ。もうご機嫌なら 0) を返す
+static func seconds_to_happy(mood: float) -> int:
+	# 0.8 - 0.5 のような小数の誤差で 1 秒多く切り上げない
+	return maxi(0, ceili((HAPPY_MOOD - mood) / MOOD_CHANGE_PER_SECOND - 0.001))
 
 
 ## 機嫌 mood の住人が 1 回に払う掃除代 (円) を返す

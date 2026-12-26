@@ -50,6 +50,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_closed_side_middles()
 	suite._check_building_tuning()
 	suite._check_advance_condition()
+	suite._check_resident_state()
 	suite._check_record()
 	suite._check_carried_hand_upgrades()
 	suite._check_game_state_advance()
@@ -289,6 +290,52 @@ func _check_advance_condition() -> void:
 		BuildingRulesScript.can_advance(2, [1.0])
 		and not BuildingRulesScript.can_advance(3, [1.0]),
 		"最後の建物 (街全体) では全員がご機嫌でも次へは進まない",
+	)
+
+
+## 住人の状態: ご機嫌・待てばご機嫌・片付け不足の境と、取る本数・待つ秒数が、実際のきれいさと機嫌の計算に合う。
+## 状態を出すために機嫌のルールの値を変えていない
+func _check_resident_state() -> void:
+	_check(
+		EconomyRulesScript.HAPPY_MOOD == 0.8
+		and EconomyRulesScript.MOOD_CHANGE_PER_SECOND == 0.01
+		and MansionBuilderScript.INITIAL_RESIDENT_MOOD == 0.5,
+		"ご機嫌の線は 0.8、機嫌の上がる速さは 1 秒に 0.01、入った時の機嫌は 0.5",
+	)
+	_check(
+		EconomyRulesScript.resident_state(0.8, 0.0) == EconomyRulesScript.RESIDENT_HAPPY
+		and EconomyRulesScript.resident_state(0.799, 0.8) == EconomyRulesScript.RESIDENT_WAITING
+		and EconomyRulesScript.resident_state(0.799, 0.799)
+		== EconomyRulesScript.RESIDENT_NEEDS_CLEANING,
+		"機嫌が線以上ならご機嫌、きれいさだけが線以上なら待てばよく、どちらも下なら片付け不足",
+	)
+	var mismatched: Array[int] = []
+	for initial: int in [1, 3, 5, 7, 10, 333, 99999, 1666667, 2499999]:
+		var needed: int = EconomyRulesScript.hairs_to_clean(initial, initial)
+		var enough: float = EconomyRulesScript.cleanliness(initial - needed, initial)
+		var one_short: float = EconomyRulesScript.cleanliness(initial - needed + 1, initial)
+		if not EconomyRulesScript.is_happy(enough) or EconomyRulesScript.is_happy(one_short):
+			mismatched.append(initial)
+	_check(
+		mismatched.is_empty()
+		and EconomyRulesScript.hairs_to_clean(10, 10) == 8
+		and EconomyRulesScript.hairs_to_clean(2, 10) == 0
+		and EconomyRulesScript.hairs_to_clean(15, 10) == 13
+		and EconomyRulesScript.hairs_to_clean(3, 0) == 3
+		and EconomyRulesScript.hairs_to_clean(0, 0) == 0,
+		"出した本数を取るときれいさが線に届き、1 本少ないと届かない (合わない最初の本数: %s)" % str(mismatched),
+	)
+	_check(
+		EconomyRulesScript.seconds_to_happy(0.5) == 30
+		and EconomyRulesScript.seconds_to_happy(0.795) == 1
+		and EconomyRulesScript.seconds_to_happy(0.0) == 80
+		and EconomyRulesScript.seconds_to_happy(0.8) == 0
+		and EconomyRulesScript.seconds_to_happy(1.0) == 0,
+		"待つ秒数は、線までの差を 1 秒 0.01 で割って切り上げる",
+	)
+	_check(
+		ResidentMoodPanel.percent(0.7999) == 79 and ResidentMoodPanel.percent(0.8) == 80,
+		"百分率は切り捨て、線に届く前に 80% と出さない",
 	)
 
 

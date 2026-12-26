@@ -44,7 +44,7 @@ static func _capture_picking(tree: SceneTree, main: Node3D, snapshot: Callable) 
 
 ## 初めて毛を取った直後の画面を、遊び始めと同じく操作の一覧を開いた状態で撮る (売る案内が一覧や知らせに重ならないことを見る)
 static func _capture_first_stock(main: Node3D, snapshot: Callable) -> bool:
-	if not main.sell_guide.visible:
+	if not main.play_guide.sell_guide.is_visible_in_tree():
 		push_error("初めて毛を取っても売る案内が出ない")
 		return false
 	var was_open: bool = main.play_guide.is_controls_guide_open()

@@ -8,6 +8,8 @@ extends Control
 const SHOP_KEY_TEXT: String = "T: 毛を売る・道具を買う"
 ## 掃除ロボットの画面を開くキーの案内 (main.gd の TOGGLE_ROBOT_KEY のキー。右下の道具の様子の行と操作の一覧で使う)
 const ROBOT_KEY_TEXT: String = "R: 掃除ロボット"
+## 住人の機嫌の一覧を開くキーの案内 (main.gd の TOGGLE_MOOD_KEY のキー)
+const MOOD_KEY_TEXT: String = "K: 住人の機嫌"
 ## 操作の一覧を閉じる・開くキーの案内 (main.gd の TOGGLE_GUIDE_KEY のキー)
 const GUIDE_KEY_TEXT: String = "H: 操作の案内"
 ## マウスを放すキーの案内 (project.godot の入力アクション release_mouse のキー)
@@ -23,7 +25,8 @@ const CONTROLS_LINES: Array[String] = [
 	"左クリック / E: 手以外の道具を使う",
 	SHOP_KEY_TEXT,
 	ROBOT_KEY_TEXT,
-	"B: 図鑑 / J: 住人の依頼 / F5: セーブ",
+	"J: 住人の依頼 / " + MOOD_KEY_TEXT,
+	"B: 図鑑 / F5: セーブ",
 	RELEASE_MOUSE_TEXT + " (クリックで戻す)",
 ]
 ## マウスの案内の行の下端の、画面の下端からの高さ (px)。今やることの案内 (LookPrototypeHud の GuideLabel。左下の
@@ -46,6 +49,8 @@ const LEFT_COLUMN_WIDTH_PX: float = 340.0
 ## 操作の一覧の枠の高さ (px)。15 px の文字と上下の余白が収まる高さ (収まらない時は上へ伸びる)
 const CONTROLS_PANEL_HEIGHT_PX: float = 270.0
 
+## 初めて毛を取ってから 1 度売るまでの案内
+var sell_guide: SellGuidePanel = SellGuidePanel.new()
 ## 操作の一覧の枠
 var _controls_panel: PanelContainer = null
 ## 操作の一覧の文字
@@ -95,6 +100,7 @@ func _init() -> void:
 	_controls_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_controls_panel.add_child(_controls_label)
 	_controls_panel.visible = false
+	add_child(sell_guide)
 
 
 ## 毎フレーム、マウスの捕捉の案内を今のマウスの状態に合わせる (捕捉は FirstPersonPlayer と main が切り替える)

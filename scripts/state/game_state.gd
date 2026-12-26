@@ -459,7 +459,7 @@ func _buy_hand_upgrade(upgrade_id: StringName) -> bool:
 	return true
 
 
-## 部屋の今の様子を返す: {"hair_count": 残りの本数, "cleanliness": きれいさ (0〜1),
+## 部屋の今の様子を返す: {"hair_count": 残りの本数, "initial_hair_count": 最初の本数, "cleanliness": きれいさ (0〜1),
 ## "mood": 住人の機嫌 (0〜1), "cleaning_fee": 住人が次に払う掃除代 (円)}
 func get_room_status(room_id: StringName) -> Dictionary:
 	var hair_count: int = 0
@@ -473,11 +473,11 @@ func get_room_status(room_id: StringName) -> Dictionary:
 				MansionBuilderScript.resident_id_for_room(room_id), 0.0
 			)
 		)
+	var initial_hair_count: int = int(_initial_room_hairs.get(room_id, 0))
 	return {
 		"hair_count": hair_count,
-		"cleanliness": EconomyRulesScript.cleanliness(
-			hair_count, int(_initial_room_hairs.get(room_id, 0))
-		),
+		"initial_hair_count": initial_hair_count,
+		"cleanliness": EconomyRulesScript.cleanliness(hair_count, initial_hair_count),
 		"mood": mood,
 		"cleaning_fee": EconomyRulesScript.cleaning_fee(mood),
 	}

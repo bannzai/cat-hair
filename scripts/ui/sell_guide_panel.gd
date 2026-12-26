@@ -1,11 +1,11 @@
 class_name SellGuidePanel
 extends PanelContainer
 ## 初めて毛を取ってから 1 度売るまでの間だけ、次に売ることと買取業者のいる向き・距離を画面の左に出す案内。
-## 出すかは SaveData.needs_sell_guide が決め、main が毎フレーム向きを渡す。
+## 出すかは SaveData.needs_sell_guide が決め、main が毎フレーム refresh を呼ぶ。
 
 ## 面の上端の、画面の上端からの高さ (px)。左上の部屋の様子の知らせ・開発者向けの住人の枠 (下端 170 px) の下で、
-## 1280x720 の画面で操作の一覧の枠 (上端 約 320 px) の上に収まる高さ
-const TOP_PX: float = 180.0
+## 1280x720 の画面で操作の一覧の枠 (上端 約 294 px) の上に収まる高さ
+const TOP_PX: float = 172.0
 ## 向きの矢印を描く枠の 1 辺 (px)。本文の 1 行の高さに収まる大きさ
 const ARROW_SIZE_PX: float = 24.0
 ## 向きの名前。正面から時計回りに 45 度ずつ
@@ -56,6 +56,18 @@ func _init() -> void:
 		"HowToTalk", "近づいて狙い、E / 左クリックで話す", UiTheme.SIZE_SMALL
 	))
 	visible = false
+
+
+## 案内が要り、allowed (ほかの画面に隠されない) の時だけ、player の立ち位置から見た買取業者の向きに合わせて出す
+func refresh(
+	game_state: Node, player: Node3D, mansion_world: MansionWorld, allowed: bool
+) -> void:
+	visible = game_state.save_data.needs_sell_guide() and allowed
+	if visible:
+		point_at(
+			player.global_transform, mansion_world.get_trader_position(),
+			game_state.current_layout.rooms[0].display_name
+		)
 
 
 ## viewer (プレイヤーの体の位置と向き) から見た target (買取業者の足元) の向きと距離に、矢印と文字を合わせる
