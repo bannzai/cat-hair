@@ -301,7 +301,7 @@ func _capture_local_objects(main: Node3D, layout: MansionLayout) -> bool:
 	return true
 
 
-## 専用の道具の手元や運転席、ホテルでは買取業者のそばの機械とワゴンを撮る
+## 専用の道具の手元や運転席、ホテルでは買取業者のそばの機械とワゴン、街ではヘリで吊る巨大な粘着ローラーを使った直後も撮る
 func _capture_local_tools(main: Node3D, id: StringName) -> bool:
 	if id == &"city":
 		var state: Node = main.get_game_state()
@@ -326,6 +326,12 @@ func _capture_local_tools(main: Node3D, id: StringName) -> bool:
 			main.player.look_at_point(center + Vector3.UP * 0.77)
 		if not await _capture("tmp/screenshot-%s-%s.png" % [id, tool["id"]]):
 			return false
+		if tool["id"] == ToolCatalogScript.TOOL_SKY_ROLLER:
+			main.tools.set_rng_seed(TOOL_TRACE_RNG_SEED)
+			if int(main.tools.use_selected_tool()["removed"]) <= 0:
+				return false
+			if not await _capture("tmp/screenshot-%s-%s-used.png" % [id, tool["id"]]):
+				return false
 	if id == &"city":
 		var failure: String = await ScreenshotBigTools.capture_dump_trucks(self, main)
 		if not failure.is_empty():
