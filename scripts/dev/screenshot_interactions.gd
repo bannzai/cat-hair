@@ -84,7 +84,7 @@ static func _wait_view_fov(tree: SceneTree, player: FirstPersonPlayer, target_de
 ## 買取業者の前で、毛の無い空間への入力と、胸を狙った会話の入力を順に撮る。
 static func _capture_trader(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 	var trader: Vector3 = main.mansion_world.get_trader_position()
-	if not await capture_trader_views(tree, main, snapshot, "tmp/screenshot-trader-from"):
+	if not await _capture_trader_views(tree, main, snapshot):
 		return false
 	main.player.set_spawn(trader + Vector3(1.2, 0.0, -1.3), 0.0)
 	await tree.physics_frame
@@ -105,10 +105,8 @@ static func _capture_trader(tree: SceneTree, main: Node3D, snapshot: Callable) -
 	return ok
 
 
-## 最初の部屋に入った位置・部屋の中央・買取業者の真横から買取業者を見て、札が読めるかを <prefix>-<場所>.png に撮る。
-static func capture_trader_views(
-	tree: SceneTree, main: Node3D, snapshot: Callable, prefix: String
-) -> bool:
+## 最初の部屋に入った位置・部屋の中央・買取業者の真横から買取業者を見て、札が読めるかを tmp/screenshot-trader-from-<場所>.png に撮る。
+static func _capture_trader_views(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 	var trader: Vector3 = main.mansion_world.get_trader_position()
 	var layout: MansionLayout = main.get_game_state().current_layout
 	var stands: Dictionary = {
@@ -126,7 +124,7 @@ static func capture_trader_views(
 		main.player.look_at_point(trader + Vector3.UP * 1.3)
 		await tree.process_frame
 		await tree.process_frame
-		if not await snapshot.call(main, "%s-%s.png" % [prefix, place]):
+		if not await snapshot.call(main, "tmp/screenshot-trader-from-%s.png" % place):
 			return false
 	return true
 

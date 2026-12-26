@@ -17,7 +17,7 @@ var is_open: bool = false
 var _grid: GridContainer = null
 ## 今いる部屋のきれいさと機嫌
 var _current_room_label: Label = null
-## 本数を 3 桁区切りの文字列にする関数 (main.gd の format_hair_count)
+## 本数を 3 桁区切りの文字列にする関数 (NumberText.grouped)
 var _format_count: Callable
 ## 片付けが足りない部屋の行の書体
 var _strong: Font = UiTheme.strong_font()

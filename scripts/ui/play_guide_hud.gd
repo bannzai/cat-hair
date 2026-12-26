@@ -73,7 +73,7 @@ func _init() -> void:
 		"MouseHint", HINT_FONT_SIZE_PX, HORIZONTAL_ALIGNMENT_LEFT
 	)
 	_anchor_bottom_left(_mouse_hint_label, MOUSE_HINT_BOTTOM_PX, MOUSE_HINT_HEIGHT_PX)
-	# 面を付けると、同じ段の中央に出る道具の知らせ (粘着ローラーの結果は約 680 px) に 1280 px の画面で重なるため、縁取りだけにする
+	# 面を付けると、同じ段の中央に出る道具の知らせ (掃除機のパックを交換しなかった知らせは約 690 px) に 1280 px の画面で重なるため、縁取りだけにする
 	UiTheme.make_floating(_mouse_hint_label)
 	add_child(_mouse_hint_label)
 	refresh_mouse_hint(false)

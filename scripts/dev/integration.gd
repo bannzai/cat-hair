@@ -702,7 +702,7 @@ func _verify_enter_movement_and_look(main: Node3D) -> void:
 	await IntroCheck.verify_start(self, main)
 	var hair_label: Label = main.get_node("UILayer/UI/HUD/RemainingHairPanel/RemainingHairLabel")
 	_check(
-		hair_label.text.contains(MainScript.format_hair_count(MansionTuningScript.DEFAULT_HAIR_COUNT)),
+		hair_label.text.contains(NumberText.grouped(MansionTuningScript.DEFAULT_HAIR_COUNT)),
 		"残り毛本数の表示に既定の本数が出ている (実際: %s)" % hair_label.text,
 	)
 

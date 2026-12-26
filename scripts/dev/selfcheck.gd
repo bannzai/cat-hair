@@ -29,8 +29,6 @@ const HairShareScript := preload("res://scripts/hair_share.gd")
 const HairbenchScript := preload("res://scripts/dev/hairbench.gd")
 ## 開発者向け調整値データ型 (既定の毛の本数の検証用)
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
-## メインシーンのスクリプト (残り本数の表示の整形の検証用)
-const MainScript := preload("res://scripts/main.gd")
 ## 屋敷の 1 フレームの時間のベンチマーク (集計の純粋関数の検証用)
 const ScenebenchScript := preload("res://scripts/dev/scenebench.gd")
 ## 音声カタログ (純粋関数)
@@ -167,7 +165,7 @@ func _check_project_settings() -> void:
 	# 既定の毛の本数は issue #201 で決めた 9,999,999 本で、残り本数の表示では桁区切りで出る
 	_check(
 		MansionTuningScript.DEFAULT_HAIR_COUNT == 9999999
-		and MainScript.format_hair_count(MansionTuningScript.DEFAULT_HAIR_COUNT) == "9,999,999",
+		and NumberText.grouped(MansionTuningScript.DEFAULT_HAIR_COUNT) == "9,999,999",
 		"既定の毛の本数が 9,999,999 で、表示が「9,999,999」 (実際: %d)" % MansionTuningScript.DEFAULT_HAIR_COUNT,
 	)
 	var bus_layout: String = ProjectSettings.get_setting("audio/buses/default_bus_layout", "")

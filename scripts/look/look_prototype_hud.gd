@@ -159,7 +159,7 @@ func _init() -> void:
 	add_child(_guide_label)
 
 
-## 所持金の表示を 3 桁区切りの数字の文字列 (main.gd の format_hair_count で整形した物) で更新する
+## 所持金の表示を 3 桁区切りの数字の文字列 (NumberText.grouped で整形した物) で更新する
 func set_money_digits(digits: String) -> void:
 	_money_label.text = "所持金 %s 円" % digits
 
