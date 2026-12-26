@@ -145,10 +145,15 @@ jobs:
   # artifact に残す。PR を開いた agent は artifact をダウンロードして PNG と mp4 を目視してから完了報告する (AGENTS.md「検証方法」)
   screenshot-and-movie:
     runs-on: ubuntu-24.04
-    # 同じ内容でもランナーによって 17 分から 30 分超まで開きがあり (run 49100210180 の撮影は 329 秒、run 49094627776 は 601 秒)、
-    # 30 分では遅いランナーに当たった時に最後のベンチマークの途中で打ち切られるため、その 2 倍にする
-    # (45 分でも run 51326569071 が最後のベンチマークの途中で打ち切られた。撮影は 914 秒)
+    # 1 つの job で順に動かすと、遅いランナーでは 60 分でも打ち切られた (run 51988725414。撮影は 1341 秒) ため、組に分けて同時に
+    # 動かす。組は、その run の時間を足して 1 組 30 分以内になるように分けた。同じ内容でもランナーによって約 2 倍の
+    # 開きがある (撮影が run 49100210180 では 329 秒、run 49094627776 では 601 秒) ため、上限は 30 分の 2 倍にする
     timeout-minutes: 60
+    strategy:
+      # 1 つの組が失敗しても、ほかの組の画像と録画を見られるようにする
+      fail-fast: false
+      matrix:
+        group: [screenshot, movie, playtest-and-scenebench]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - id: godot
@@ -186,28 +191,37 @@ jobs:
           echo "VK_DRIVER_FILES=$lvp_icd" >> "$GITHUB_ENV"
       # ffmpeg が要るため、ffmpeg を入れたこの job で回す
       - name: Test the movie brightness check
+        if: matrix.group == 'movie'
         run: bash scripts/ci/test/test-check-movie-brightness.sh
       - name: Screenshot
+        if: matrix.group == 'screenshot'
         run: make screenshot GODOT="${{ steps.godot.outputs.godot }}"
       - name: Movie
+        if: matrix.group == 'movie'
         run: make movie GODOT="${{ steps.godot.outputs.godot }}"
       - name: 毛を一度押して取る操作の録画
+        if: matrix.group == 'movie'
         run: make movie-pull GODOT="${{ steps.godot.outputs.godot }}"
       - name: 手元の道具で毛を取る操作の録画
+        if: matrix.group == 'movie'
         run: make movie-tools GODOT="${{ steps.godot.outputs.godot }}"
       - name: Movie of the cleaning robots
+        if: matrix.group == 'movie'
         run: make movie-automation GODOT="${{ steps.godot.outputs.godot }}"
       - name: Hair benchmark
+        if: matrix.group == 'movie'
         run: make hairbench GODOT="${{ steps.godot.outputs.godot }}"
       - name: Playtest movie
+        if: matrix.group == 'playtest-and-scenebench'
         run: make playtest GODOT="${{ steps.godot.outputs.godot }}"
       - name: Mansion frame time benchmark
+        if: matrix.group == 'playtest-and-scenebench'
         run: make scenebench GODOT="${{ steps.godot.outputs.godot }}"
       - name: Upload screenshots and movie
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: cat-hair-screenshot-and-movie
+          name: cat-hair-screenshot-and-movie-${{ matrix.group }}
           path: |
             tmp/screenshot-*.png
             tmp/hairbench-*.png
