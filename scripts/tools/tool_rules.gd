@@ -268,6 +268,7 @@ static func consumable_low_notice(tool_id: StringName, consumable_count: int) ->
 
 ## 道具をかけた結果の知らせ message に、その 1 回で消耗品が尽きた (残り consumable_count が 0) ことを 1 行目に足して返す。
 ## 結果だけを出すと、照準の下を見ている人には成功に見え、空でもう一度使うまで尽きたことに気付けないため (issue #226 の観察)。
+## 2 行になって高くなった面が右の残りの表示に重ならないよう、結果の末尾の括弧 (何本のうち何 % が残ったか) はこの回だけ省く。
 ## まだ残っている時と消耗品を使わない道具では message をそのまま返す
 static func with_ran_out_notice(
 	tool_id: StringName, consumable_count: int, message: String
@@ -278,7 +279,7 @@ static func with_ran_out_notice(
 		ToolCatalogScript.find_tool(tool_id)["consumable_name"],
 		"が" if refill_replaces(tool_id) else "を",
 		consumable_low_notice(tool_id, consumable_count),
-		message,
+		message.rsplit(" (", true, 1)[0],
 	]
 
 

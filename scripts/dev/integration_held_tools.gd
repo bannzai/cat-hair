@@ -241,7 +241,13 @@ func _verify_consumable_gauge(main: Node3D, tool_id: StringName) -> void:
 	)
 	owned.consumable_count = 1
 	main._refresh_hud()
-	main.tool_message_label.text = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 100, 60, 40)
+	# 名前のいちばん長い道具が消耗品を使い切った回の、最も高く幅の広い知らせで確かめる
+	main.tool_message_label.text = ToolRulesScript.with_ran_out_notice(
+		ToolCatalogScript.TOOL_ADHESIVE_SHEET, 0, ToolRulesScript.sweep_message(
+			"%s (玄関ホール)" % ToolCatalogScript.find_tool(ToolCatalogScript.TOOL_ADHESIVE_SHEET)["name"],
+			"範囲", 1000000, 800000, 200000
+		)
+	)
 	# 知らせの行が増えた後の並べ直しを待つ
 	await checker.process_frame
 	await checker.process_frame
