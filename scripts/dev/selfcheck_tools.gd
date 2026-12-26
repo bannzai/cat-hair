@@ -737,7 +737,7 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 		and earned >= stock_before + 300 + 5 * ProcessingRulesScript.unit_price(
 			HairStockScript.FORM_FELT, color_id, &""
 		)
-		and state.get_money() == earned
+		and state.get_money() == earned and state.save_data.has_sold_hairs
 		and state.get_raw_hair_stock_count() == 0
 		and state.save_data.building_progress.hair_stocks.is_empty(),
 		"売ると毛のままの物 (珍しい毛 300 円を含む) と加工品 (フェルト 5 枚) が無くなり、売値の合計だけお金が増える (%d 円)"

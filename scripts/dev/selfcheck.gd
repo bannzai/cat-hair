@@ -61,6 +61,8 @@ const SelfcheckPlaytestBot := preload("res://scripts/dev/selfcheck_playtest_bot.
 const SelfcheckHuman := preload("res://scripts/dev/selfcheck_human.gd")
 ## 住人の依頼 (探し物・黒いスーツの服の毛・逃げた猫) の検証スイート
 const SelfcheckRequests := preload("res://scripts/dev/selfcheck_requests.gd")
+## 初めて売るまでの案内の検証スイート
+const SelfcheckSellGuide := preload("res://scripts/dev/selfcheck_sell_guide.gd")
 ## 次の建物へ進む決まりと入口の検証スイート
 const SelfcheckNextBuilding := preload("res://scripts/dev/selfcheck_next_building.gd")
 ## 1 本ずつ描く毛の本数の上限と埋もれた毛の検証スイート
@@ -108,6 +110,7 @@ func _initialize() -> void:
 	SelfcheckPlaytestBot.run_all(self)
 	SelfcheckHuman.run_all(self)
 	SelfcheckRequests.run_all(self)
+	SelfcheckSellGuide.run_all(self)
 	SelfcheckNextBuilding.run_all(self)
 	SelfcheckHairFall.run_all(self)
 	SelfcheckFloorDrift.run_all(self)

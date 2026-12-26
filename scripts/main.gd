@@ -474,6 +474,7 @@ func _process(delta: float) -> void:
 		if _game_state.next_building.reached_ending() and ending.present(self):
 			return
 		_notify_room_change()
+		play_guide.sell_guide.refresh(_game_state, player, mansion_world, _no_panel_open_except(null))
 		var can_talk: bool = _can_talk_to_trader()
 		var can_pluck: bool = not can_talk and hand.can_pluck()
 		look_hud.set_interaction_guide(

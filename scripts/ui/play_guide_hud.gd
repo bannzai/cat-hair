@@ -4,8 +4,8 @@ extends Control
 ## 案内 (取られている間は放すキー) の 1 行を出す。
 ## 操作の一覧は main が遊び始めに開き、H キーで閉じる・開く。画面 (道具を買う画面など) を開いている間は隠す。
 
-## 道具を買う画面を開くキーの案内 (main.gd の TOGGLE_SHOP_KEY のキー。右下の道具の様子の行と操作の一覧で使う)
-const SHOP_KEY_TEXT: String = "T: 道具を買う"
+## 毛を売るのと道具を買うのを兼ねる画面を開くキーの案内 (main.gd の TOGGLE_SHOP_KEY のキー。右下の道具の様子の行と操作の一覧で使う)
+const SHOP_KEY_TEXT: String = "T: 毛を売る・道具を買う"
 ## 掃除ロボットの画面を開くキーの案内 (main.gd の TOGGLE_ROBOT_KEY のキー。右下の道具の様子の行と操作の一覧で使う)
 const ROBOT_KEY_TEXT: String = "R: 掃除ロボット"
 ## 住人の機嫌の一覧を開くキーの案内 (main.gd の TOGGLE_MOOD_KEY のキー)
@@ -49,6 +49,8 @@ const LEFT_COLUMN_WIDTH_PX: float = 340.0
 ## 操作の一覧の枠の高さ (px)。15 px の文字と上下の余白が収まる高さ (収まらない時は上へ伸びる)
 const CONTROLS_PANEL_HEIGHT_PX: float = 270.0
 
+## 初めて毛を取ってから 1 度売るまでの案内
+var sell_guide: SellGuidePanel = SellGuidePanel.new()
 ## 操作の一覧の枠
 var _controls_panel: PanelContainer = null
 ## 操作の一覧の文字
@@ -98,6 +100,7 @@ func _init() -> void:
 	_controls_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_controls_panel.add_child(_controls_label)
 	_controls_panel.visible = false
+	add_child(sell_guide)
 
 
 ## 毎フレーム、マウスの捕捉の案内を今のマウスの状態に合わせる (捕捉は FirstPersonPlayer と main が切り替える)

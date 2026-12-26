@@ -25,12 +25,21 @@ const LAYERED_DEFAULT_HAIR_COUNT: int = 9999999
 @export var hand_upgrade_levels: Dictionary = {}
 ## 図鑑に載った珍しい毛の種類
 @export var found_rare_hair_ids: Array[StringName] = []
+## 毛か加工品を 1 度でも売ったか (初めて売るまでの案内を、売った後と次の建物で出さないために残す)
+@export var has_sold_hairs: bool = false
 ## 終えた建物の成績 (終えた順)
 @export var building_records: Array[BuildingRecord] = []
 ## 今いる建物の進行。次の建物へ進むと新しく作り直す
 @export var building_progress: BuildingProgress = null
 ## 屋敷の組み立てに使う開発者向けの調整値 (最初の屋敷の作り。2 つ目以降の建物の作りはこの値と終えた建物の数から求める)
 @export var tuning: MansionTuning = null
+
+
+## 初めて売るまでの案内を出すか (売る物を持っていて、まだ 1 度も売っていない)
+func needs_sell_guide() -> bool:
+	return not has_sold_hairs and building_progress != null and building_progress.hair_stocks.any(
+		func(stock: HairStock) -> bool: return stock != null and stock.count > 0
+	)
 
 
 ## JSON 保存用の辞書に変換する
@@ -49,6 +58,7 @@ func to_dict() -> Dictionary:
 		"schema_version": schema_version,
 		"hand_upgrade_levels": upgrades_out,
 		"found_rare_hair_ids": rare_out,
+		"has_sold_hairs": has_sold_hairs,
 		"building_records": records_out,
 		"building_progress": (
 			building_progress.to_dict()
@@ -94,6 +104,17 @@ static func from_dict(raw_save_dict: Variant) -> SaveData:
 		return null
 	if not _load_building_records(save_dict.get("building_records"), save_data):
 		return null
+	# この項目を足す前の保存データは、道具・手の強化・終えた建物のどれかがあれば、売ったお金で進めた人とみなす
+	var raw_sold: Variant = save_dict.get(
+		"has_sold_hairs",
+		not (
+			parsed_progress.owned_tools.is_empty() and save_data.hand_upgrade_levels.is_empty()
+			and save_data.building_records.is_empty()
+		)
+	)
+	if not (raw_sold is bool):
+		return null
+	save_data.has_sold_hairs = raw_sold
 	return save_data
 
 
