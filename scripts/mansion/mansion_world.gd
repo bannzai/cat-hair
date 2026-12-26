@@ -64,6 +64,10 @@ const TRADER_HEIGHT_M: float = 1.6
 ## 買取業者を狙える範囲の上端の、足元からの高さ (m)。フードの上端より少し上で、猫の耳の先は含めない
 const TRADER_AIM_HEIGHT_M: float = 1.629
 
+## 買取業者の札を、体の中心から部屋の中 (北) へ出す距離 (m)。札はカメラの方へ回るため、幅 (約 1.1 m) の半分が、
+## どの向きでも南の壁 (体の中心から TRADER_SOUTH_OFFSET_M) と西の壁に届かない距離にする
+const TRADER_SIGN_FORWARD_M: float = 0.4
+
 ## 買取業者を狙える範囲と足元に毛を置かない範囲の半幅 (m)。
 const TRADER_HALF_SIZE := Vector2(0.28, 0.16)
 
@@ -199,17 +203,15 @@ func _build_trader(layout: MansionLayout) -> void:
 	sign_label.name = "Sign"
 	sign_label.text = "買取業者 (裏口)"
 	sign_label.font = SIGN_FONT
-	# 札は南の壁と平行に、部屋の中 (北) へ向けて立てる。カメラへ向ける札は南の壁のすぐ前で斜めになり、
-	# 片側が壁にめり込んで字が欠けたため。幅 (約 1.1 m) の半分は西の壁までの距離に収まる
-	sign_label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	sign_label.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	# 横から見ても字が読めるよう、立てたままカメラの方へ回す
+	sign_label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sign_label.pixel_size = 0.0025
 	# 字の大きさは pixel_size と合わせて字の高さ約 12 cm (部屋の反対側からも読める大きさ)。縁取りは字の 4 分の 1 の太さで、
 	# 明るい壁紙の前でも白い字が埋もれない
 	sign_label.font_size = 48
 	sign_label.outline_size = 12
 	# 札は背の高さの 25 cm 上に置く。位置は字の中心で、字の下の端 (字の高さの半分と縁取りで約 9 cm 下) が猫の耳の先より上に来る
-	sign_label.position.y = TRADER_HEIGHT_M + 0.25
+	sign_label.position = Vector3(0.0, TRADER_HEIGHT_M + 0.25, -TRADER_SIGN_FORWARD_M)
 	_trader.add_child(sign_label)
 	_trader.add_child(TraderShape.build())
 

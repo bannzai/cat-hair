@@ -366,6 +366,18 @@ func _check_trader_body() -> void:
 		bounds.end.y > hood_top and bounds.end.y < sign_bottom and sign_label.text == "買取業者 (裏口)",
 		"買取業者の猫の耳の先 %.3f m は、フードより高く札の下端 %.3f m より低い" % [bounds.end.y, sign_bottom],
 	)
+	# 札はカメラの方へ回るため、幅の半分が南の壁と西の壁に届くと、見る向きによって字が壁にめり込む
+	var sign_half_width: float = sign_label.pixel_size * (
+		MansionWorldScript.SIGN_FONT.get_string_size(
+			sign_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, sign_label.font_size
+		).x * 0.5 + sign_label.outline_size
+	)
+	_check(
+		sign_label.billboard == BaseMaterial3D.BILLBOARD_FIXED_Y
+		and sign_half_width < MansionWorldScript.TRADER_SOUTH_OFFSET_M - sign_label.position.z
+		and sign_half_width < MansionWorldScript.TRADER_WEST_OFFSET_M,
+		"買取業者の札はカメラの方を向き、どの向きでも南と西の壁に届かない (幅の半分 %.3f m)" % sign_half_width,
+	)
 	_check(
 		absf(bounds.get_center().x) < TRADER_BODY_CENTER_TOLERANCE_M
 		and absf(bounds.get_center().z) < TRADER_BODY_CENTER_TOLERANCE_M,
