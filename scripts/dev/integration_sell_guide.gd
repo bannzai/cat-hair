@@ -30,9 +30,9 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await checker.process_frame
 	await checker.process_frame
 	checker._check(
-		guide.get_place_text().contains("買取業者は左後ろ")
+		guide.get_place_text().contains("買取業者は左 ")
 		and guide.get_place_text().contains(layout.rooms[0].display_name),
-		"屋敷に入った位置では、買取業者が左後ろにいることと部屋の名前が出る (実際: %s)" % guide.get_place_text(),
+		"屋敷に入った位置では、買取業者が左にいることと部屋の名前が出る (実際: %s)" % guide.get_place_text(),
 	)
 	var trader: Vector3 = main.mansion_world.get_trader_position()
 	main.player.look_at_point(trader + Vector3.UP)
