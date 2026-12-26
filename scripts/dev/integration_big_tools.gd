@@ -136,9 +136,8 @@ func _verify_suction_truck(main: Node3D, game_state: Node) -> void:
 	_check(
 		removed > 0 and room_after > 0
 		and field_before - main.mansion_world.get_hair_field().get_remaining_count() == removed
-		and main.tool_message_label.text.contains(room.display_name)
-		and main.tool_message_label.text.contains("取りこぼし"),
-		"吸引車を使うと今いる部屋の毛が %d 本減って取り切らず (残り %d 本)、描く毛も同じだけ減り、部屋の名前と取りこぼしが出る (%s)"
+		and main.tool_message_label.text.begins_with("+%s 本 (触れた毛 " % NumberText.grouped(removed)),
+		"吸引車を使うと今いる部屋の毛が %d 本減って取り切らず (残り %d 本)、描く毛も同じだけ減り、減った本数が桁区切りで先頭に出る (%s)"
 		% [removed, room_after, main.tool_message_label.text],
 	)
 	main.open_tool_shop()

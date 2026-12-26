@@ -372,7 +372,7 @@ func _verify_empty_consumable(main: Node3D, game_state: Node) -> void:
 	var notice: Label = main.tool_message_label
 	_check(
 		owned.consumable_count == 0 and main.look_hud.consumable_gauge.get_text().contains("使い切った")
-		and notice.text.begins_with("紙を使い切った (T で買い足す)\n") and notice.text.contains("取りこぼし")
+		and notice.text.begins_with("紙を使い切った (T で買い足す)\n") and notice.text.contains("を取り逃した)")
 		and not notice.get_global_rect().intersects(
 			main.look_hud.consumable_gauge.get_global_rect()
 		),
