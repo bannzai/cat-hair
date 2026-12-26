@@ -197,8 +197,8 @@ func _verify_tap(main: Node3D, game_state: Node) -> void:
 ## 入力で変わった本数と在庫が、画面と保存したデータに反映されるか。
 func _verify_pluck_display_and_save(main: Node3D, game_state: Node, total: int, stock: int) -> void:
 	_check(main.get_pluck_popup_text().begins_with("+1 本")
-		and main.remaining_hair_label.text.contains(MainScript.format_hair_count(total))
-		and main.stock_label.text.contains(MainScript.format_hair_count(stock)),
+		and main.remaining_hair_label.text.contains(NumberText.grouped(total))
+		and main.stock_label.text.contains(NumberText.grouped(stock)),
 		"短押しで +1 本と更新後の残り・在庫が表示される")
 	game_state.save_current_state()
 	var saved: SaveData = SaveStorage.load_from_path(game_state.save_path)

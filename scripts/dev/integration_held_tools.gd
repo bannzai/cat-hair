@@ -10,9 +10,7 @@ const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 const HeldToolViewScript := preload("res://scripts/tools/held_tool_view.gd")
 ## 粘着ローラーが毛を取る間隔 (ROLL_STEP_M)
 const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
-## 毛の描画・管理 (消した毛の ID を使い直すまでの本数と、猫が落とした毛を足す add_hair)
-const HairFieldScript := preload("res://scripts/hair_field.gd")
-## 道具をかける所に要る、粘着ローラーの半径の中の毛の本数 (取れた毛と取りこぼした毛の両方が出るだけの本数)
+## 道具をかける所に要る、粘着ローラーの半径の中の毛の本数 (取れた毛と残る毛の両方が出るだけの本数)
 const MIN_HAIRS_IN_RANGE: int = 8
 ## 粘着ローラーを押したまま、狙いの点を動かす距離 (m)。押した所の後に 4 歩 (0.6 m) 転がって 2 枚目の紙を使い切る前に
 ## 届く長さ (ToolRules.ROLL_STEP_M・ROLL_STEPS_PER_SHEET)
@@ -241,12 +239,9 @@ func _verify_consumable_gauge(main: Node3D, tool_id: StringName) -> void:
 	)
 	owned.consumable_count = 1
 	main._refresh_hud()
-	# 名前のいちばん長い道具が消耗品を使い切った回の、最も高く幅の広い知らせで確かめる
+	# 消耗品を使い切った回の、2 行の知らせで確かめる
 	main.tool_message_label.text = ToolRulesScript.with_ran_out_notice(
-		ToolCatalogScript.TOOL_ADHESIVE_SHEET, 0, ToolRulesScript.sweep_message(
-			"%s (玄関ホール)" % ToolCatalogScript.find_tool(ToolCatalogScript.TOOL_ADHESIVE_SHEET)["name"],
-			"範囲", 1000000, 800000, 200000
-		)
+		ToolCatalogScript.TOOL_ADHESIVE_SHEET, 0, ToolRulesScript.sweep_message(9999999, 9999999)
 	)
 	# 知らせの行が増えた後の並べ直しを待つ
 	await checker.process_frame
@@ -288,7 +283,7 @@ func verify_ring_resizes(main: Node3D) -> void:
 
 
 ## 粘着ローラーを床の毛に押し付け、押したまま視点を動かすと、通った所の毛が減り続けて紙が減り、転がした帯に毛が残り、
-## 知らせが転がした所の毛を同じ毛を重ねずに数えて出し、手元の筒が回るか。離した後に視点を動かしても毛は減らない (issue #171)。
+## 知らせが押してから取れた本数と触れた本数の合計を出し、手元の筒が回るか。離した後に視点を動かしても毛は減らない (issue #171)。
 ## look_step_px は視点を動かすマウスの移動 1 回の量 (px)
 func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) -> void:
 	var tools: ToolController = main.tools
@@ -348,11 +343,11 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 	await checker.process_frame
 	tools.tool_used.disconnect(on_used)
 	var removed: int = 0
-	var in_range: int = 0
+	var touched: int = 0
 	var touched_ids: Dictionary = {}
 	for result: Dictionary in results:
 		removed += int(result["removed"])
-		in_range += int(result["in_range"])
+		touched += int(result["touched"])
 		for hair_id: int in result.get("hair_ids", PackedInt32Array()):
 			touched_ids[hair_id] = true
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
@@ -388,21 +383,12 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 	_check(not first_sheet.is_empty() and paper_hairs.get_children().all(func(hair: Node) -> bool:
 		return not first_sheet.has(hair.get_instance_id())
 	), "紙を替えると前の紙に付いた毛は残らない")
-	print(
-		"integration: 粘着ローラーを %.0f px ずつ転がした所 %d 本 (1 回ずつの範囲の合計 %d 本)・取れた %d 本・残った %d 本"
-		% [look_step_px, touched_ids.size(), in_range, removed, left_in_stroke]
-	)
-	# 押した所の円と最初の帯・隣り合う帯は重なるため、1 回ずつの範囲の本数を足すと残った同じ毛を何度も数える
+	# 割合の分母を道具を買う画面と同じにするため、取り逃した毛に次の 1 歩でまた触れたら、もう 1 回触れたと数える
 	_check(
-		held_message.contains("転がした所の %d 本のうち" % touched_ids.size())
-		and held_message.contains("+%d 本" % removed)
-		and held_message.contains("取りこぼし %d 本" % left_in_stroke)
-		and touched_ids.size() - removed == left_in_stroke,
-		(
-			"知らせは押してから転がした所の毛を同じ毛を重ねずに数え、取りこぼしは今も残っている本数と同じ"
-			+ " (転がした所 %d 本・1 回ずつの範囲の合計 %d 本・取れた %d 本・残った %d 本。実際: %s)"
-		)
-		% [touched_ids.size(), in_range, removed, left_in_stroke, held_message],
+		touched > removed
+		and held_message == ToolRulesScript.sweep_message(removed, touched, "", true),
+		"知らせは押してから取れた本数と触れた本数の合計を出す (取れた %d 本・触れた のべ %d 本。実際: %s)"
+		% [removed, touched, held_message],
 	)
 	_check(
 		trace != null and trace.get_child_count() >= 2 and not is_zero_approx(roll_angle),
@@ -494,109 +480,6 @@ func verify_roller_travel_and_reach(main: Node3D, game_state: Node) -> void:
 		far_steps == 0 and far_paper == paper_before_far,
 		"カメラが届く距離より遠い時に転がしても、取らずに紙も使わない (取った回数 %d・紙 %d → %d 枚)"
 		% [far_steps, paper_before_far, far_paper],
-	)
-
-
-## 粘着ローラーを転がしている間に、押した所で取った毛の ID が別の毛 (猫が落とした毛) に使い直され、その毛が次に転がす帯に
-## かかった時、知らせの「転がした所」の本数がその毛を前に取った毛と別の 1 本として数え、取りこぼしが今も残っている本数と
-## 合うか (issue #173)。消した毛の ID は HairField.ID_REUSE_DELAY 本を消した後に使い直されるため、帯の中の点に毛を足しては
-## 消すことを、足した毛に押した所で取った毛の ID が付くまで繰り返す (足して消すので本数は変わらない)。
-## 押したままの判定 (_process) が次のフレームで転がすのを終えるため、同じフレームの中で ToolController を直接呼ぶ
-func verify_roller_counts_reused_hair_ids(main: Node3D, game_state: Node) -> void:
-	var tools: ToolController = main.tools
-	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
-	var radius: float = float(ToolCatalogScript.find_tool(roller)["radius_m"])
-	game_state.find_owned_tool(roller).consumable_count = 20
-	await select_with_q(checker, main, roller)
-	if await HandAim.aim_at_floor_hairs(checker, main, radius, MIN_HAIRS_IN_RANGE) < 0:
-		_check(false, "粘着ローラーで ID を使い直した毛を転がす床の毛を狙える")
-		return
-	await checker.process_frame
-	var start: Dictionary = main.hand.aim_target()
-	var surface_index: int = start["surface_index"]
-	var origin: Vector3 = start["point"]
-	var normal: Vector3 = main.mansion_world.get_surface_def(surface_index).basis.y.normalized()
-	var to_camera: Vector3 = main.player.get_camera().global_position - origin
-	var side: Vector3 = (to_camera - normal * to_camera.dot(normal)).normalized()
-	var hair_field: Node3D = main.mansion_world.get_hair_field()
-	var pressed: Dictionary = tools.use_selected_tool_at(start)
-	var pressed_ids: Dictionary = {}
-	var taken_on_press: Dictionary = {}
-	for hair_id: int in pressed.get("hair_ids", PackedInt32Array()):
-		pressed_ids[hair_id] = true
-		if not hair_field.has_hair(hair_id):
-			taken_on_press[hair_id] = true
-	# 次に転がす帯 (押した所から ROLL_STEP_M 先まで) の真ん中に足す
-	var band_point: Vector3 = origin + side * (ToolRulesScript.ROLL_STEP_M * 0.5)
-	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	var reused_id: int = HairFieldScript.INVALID_SLOT
-	for _attempt: int in range(HairFieldScript.ID_REUSE_DELAY * 2):
-		var added_id: int = HairFieldScript.add_hair(
-			hair_field, surface_index, band_point, 0.0, HairFieldScript.HairColorGroup.WHITE, rng
-		)
-		if taken_on_press.has(added_id):
-			reused_id = added_id
-			break
-		hair_field.remove_hair(added_id)
-	if reused_id < 0:
-		_check(
-			false,
-			"押した所で取った毛 (%d 本) の ID が、帯に足した毛に使い直される" % taken_on_press.size(),
-		)
-		return
-	# 猫が落とした毛と同じく、GameState の本数にも足して描く毛と合わせる (AutomationState の落とした毛と同じ足し方)
-	var surface: SurfaceHair = game_state.save_data.building_progress.find_surface_hair(
-		main.mansion_world.get_surface_def(surface_index).surface_id
-	)
-	var color_id: StringName = main.mansion_world.get_hair_color_id(reused_id)
-	surface.hair_counts[color_id] = surface.count_for_color(color_id) + 1
-	var picked_elsewhere: bool = false
-	for hair_id: int in pressed_ids:
-		if hair_field.has_hair(hair_id) and not taken_on_press.has(hair_id):
-			var picked_color: StringName = main.mansion_world.get_hair_color_id(hair_id)
-			surface.hair_counts[picked_color] = surface.count_for_color(picked_color) - 1
-			hair_field.remove_hair(hair_id)
-			picked_elsewhere = true
-			break
-	_check(picked_elsewhere, "押したまま、手元以外でも範囲の毛を 1 本回収する")
-	var rolled: Array[Dictionary] = []
-	var on_used: Callable = func(result: Dictionary) -> void: rolled.append(result)
-	tools.tool_used.connect(on_used)
-	tools.stroke_toward(
-		{"surface_index": surface_index, "point": origin + side * ToolRulesScript.ROLL_STEP_M}, INF
-	)
-	tools.tool_used.disconnect(on_used)
-	if rolled.size() != 1 or not (rolled[0]["hair_ids"] as PackedInt32Array).has(reused_id):
-		_check(false, "ID を使い直した毛を足した帯を 1 回転がして取り、その毛が帯にかかる (%d 回)" % rolled.size())
-		return
-	var band_ids: PackedInt32Array = rolled[0]["hair_ids"]
-	# 帯の毛のうち、押した時にも範囲にあって今も同じ毛 (押した時に取らなかった毛) だけが前に数えた毛
-	var new_in_band: int = 0
-	var touched_ids: Dictionary = pressed_ids.duplicate()
-	for hair_id: int in band_ids:
-		touched_ids[hair_id] = true
-		if not pressed_ids.has(hair_id) or taken_on_press.has(hair_id):
-			new_in_band += 1
-	var left_in_stroke: int = 0
-	for hair_id: int in touched_ids:
-		if hair_field.has_hair(hair_id):
-			left_in_stroke += 1
-	var expected_in_range: int = int(pressed["stroke_in_range"]) + new_in_band
-	var in_range: int = int(rolled[0]["stroke_in_range"])
-	var removed: int = int(rolled[0]["stroke_removed"])
-	_check(
-		in_range == expected_in_range,
-		(
-			"押した所で取った毛の ID (%d) を使い直した毛が帯にかかると、転がした所の本数はその毛も別の 1 本と数える"
-			+ " (押した時 %d 本 + 帯の新しい毛 %d 本 = %d 本。実際 %d 本)"
-		)
-		% [reused_id, int(pressed["stroke_in_range"]), new_in_band, expected_in_range, in_range],
-	)
-	_check(
-		rolled[0]["message"] == ToolRulesScript.sweep_message(
-			"粘着ローラー", "転がした所", in_range, removed, left_in_stroke
-		) and in_range - removed == left_in_stroke + 1,
-		"手元以外で回収した 1 本は取りこぼしから除き、手元の採取数にも加えない",
 	)
 
 

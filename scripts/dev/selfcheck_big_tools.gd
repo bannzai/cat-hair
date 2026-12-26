@@ -561,6 +561,8 @@ func _check_room_plan_per_surface(
 	var hair_field: Node3D = world.get_hair_field()
 	var within_cap: bool = true
 	var over_cap_surface_seen: bool = false
+	var touchable: int = 0
+	var removed: int = 0
 	for surface_index: int in range(hair_field.get_surface_count()):
 		var surface_def: MansionLayout.SurfaceDef = world.get_surface_def(surface_index)
 		if surface_def.room_id != room_id:
@@ -571,8 +573,15 @@ func _check_room_plan_per_surface(
 		var counts_by_color: Dictionary = plan["counts_by_surface"].get(surface_def.surface_id, {})
 		for count: Variant in counts_by_color.values():
 			taken += int(count)
+		removed += taken
+		touchable += ToolRulesScript.touchable_count(on_surface, max_hairs)
 		if taken > max_hairs or (on_surface > 0 and taken > on_surface - 1):
 			within_cap = false
+	_check(
+		int(plan["touched"]) == touchable and removed > 0 and removed < touchable,
+		"計画の触れた本数 %d は、表面ごとに触れる上限までの本数の合計 %d と同じで、取る本数 %d はそれより少ない"
+		% [int(plan["touched"]), touchable, removed],
+	)
 	_check(
 		over_cap_surface_seen and within_cap,
 		"アンドロイドは表面 1 つから %d 本までしか取らず、どの表面にも 1 本以上残す (%d 本より多い表面を含む部屋で確かめた)"

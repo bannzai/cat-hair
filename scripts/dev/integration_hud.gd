@@ -1,10 +1,23 @@
 extends RefCounted
 ## 遊んでいる間の画面の表示の入力統合テスト (scripts/dev/integration_tools.gd から呼ぶ)。
 ## 持っていない道具を選んだ時の知らせが照準の周りに重ならず面付きで出ること、道具の枠が持っている道具だけを絵付きで並べること、
-## 部屋に入ると住人の機嫌と掃除代を短く知らせて消えることを確かめる。
+## 部屋に入ると住人の機嫌と掃除代を短く知らせて消えること、道具の結果の知らせが他の表示に重ならないことを確かめる。
 
 ## 手に持って使う道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 道具の結果の知らせの文言
+const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
+## 建物の順
+const BuildingRulesScript := preload("res://scripts/building/building_rules.gd")
+## 建物ごとの部屋の名前を得るための間取りの組み立て
+const MansionBuilderScript := preload("res://scripts/mansion/mansion_builder.gd")
+## 右下の道具の様子の行を出す文言
+const ToolShopPanelScript := preload("res://scripts/ui/tool_shop_panel.gd")
+## 道具の結果の知らせの重なりを確かめる画面の大きさ (project.godot の既定)
+const BASE_SCREEN_SIZE: Vector2 = Vector2(1280.0, 720.0)
+## 道具の結果の知らせの重なりを確かめる 7 桁の本数 (触れた本数と取れた本数。割合が 2 桁になる組)
+const SEVEN_DIGIT_TOUCHED: int = 9999999
+const SEVEN_DIGIT_REMOVED: int = 1111111
 ## 照準 (画面の中央) の周りとして、知らせが重なってはいけない四角の半分の大きさ (px)。毛を狙う照準と、
 ## その周りで手・道具をかける毛の山 (画面の中央の 1/3 ほど) を覆う大きさ
 const CROSSHAIR_CLEAR_HALF_SIZE_PX: Vector2 = Vector2(240.0, 140.0)
@@ -23,6 +36,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	suite._verify_owned_tool_slots(main)
 	await suite._verify_full_tool_slots_clear_guide(main)
 	await suite._verify_room_status(main, game_state)
+	await suite._verify_tool_result_clear(main, game_state)
 
 
 ## 操作の一覧を開いたまま持っていないゴム手袋とスポンジを選ぶと、知らせが面付きで、照準の周り・右下の道具の行・
@@ -157,6 +171,72 @@ func _verify_room_status(main: Node3D, game_state: Node) -> void:
 		hidden_while_open and status_label.visible,
 		"道具を買う画面を開いたまま部屋に入ると住人の様子を出さず、閉じると出す",
 	)
+
+
+## 道具を使った結果の知らせが、7 桁の本数でも、選べるどの道具を持っていても、いちばん長い部屋の名前の住人の様子・
+## 左下の案内 (使い方の 1 行・マウスの案内・開いた操作の一覧)・所持金・道具の行・消耗品の残りに 1280x720 で重ならないか
+func _verify_tool_result_clear(main: Node3D, game_state: Node) -> void:
+	var room_name: String = ""
+	for building_id: StringName in BuildingRulesScript.BUILDING_ORDER:
+		var layout: MansionLayout = MansionBuilderScript.build_layout(
+			game_state.get_tuning(), building_id
+		)
+		for room: MansionLayout.RoomDef in layout.rooms:
+			if room.display_name.length() > room_name.length():
+				room_name = room.display_name
+	var result: String = ToolRulesScript.sweep_message(SEVEN_DIGIT_REMOVED, SEVEN_DIGIT_TOUCHED)
+	var messages: Array[String] = [
+		result,
+		ToolRulesScript.sweep_message(SEVEN_DIGIT_REMOVED, SEVEN_DIGIT_TOUCHED, "全客室"),
+		ToolRulesScript.sweep_message(SEVEN_DIGIT_REMOVED, SEVEN_DIGIT_TOUCHED, "", true),
+		ToolRulesScript.with_ran_out_notice(ToolCatalogScript.TOOL_ADHESIVE_SHEET, 0, result),
+		"アンドロイドがパックを交換した\n%s" % result,
+	]
+	var hud: LookPrototypeHud = main.look_hud
+	# main が毎フレーム今の道具の案内へ戻すのを止めて、道具ごとの案内を出したままにする
+	main.set_process(false)
+	main.play_guide.set_controls_guide_open(true)
+	hud.set_money_digits(NumberText.grouped(999999999))
+	var overlaps: Array[String] = []
+	var checked_count: int = 0
+	for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
+		var owned: OwnedTool = OwnedTool.new()
+		owned.tool_id = tool_id
+		owned.level = 10
+		hud.set_selected_tool(tool_id, ToolShopPanelScript.held_summary(tool_id, owned))
+		hud.consumable_gauge.show_tool(tool_id, owned)
+		hud.set_interaction_guide(false, false, ToolCatalogScript.usage(tool_id))
+		main.notices.show_room_status(room_name, 1.0, 999999, 999999)
+		for message: String in messages:
+			main.tool_message_label.text = message
+			await _checker.process_frame
+			await _checker.process_frame
+			var rect: Rect2 = main.tool_message_label.get_global_rect()
+			var others: Array[Control] = [
+				hud.get_node("MoneyLabel"), hud.get_node("ToolDetailSurface"), hud.get_node("GuideLabel"),
+				hud.consumable_gauge, main.play_guide.get_node("MouseHint"),
+				main.play_guide.get_node("ControlsGuide"), main.notices.room_status_label,
+			]
+			for other: Control in others:
+				if other.is_visible_in_tree() and rect.intersects(other.get_global_rect()):
+					overlaps.append("%s: 「%s」 %s と %s %s" % [
+						tool_id, message, rect, other.name, other.get_global_rect()
+					])
+			if main.tool_message_label.is_visible_in_tree():
+				checked_count += 1
+	_check(
+		main.get_viewport().get_visible_rect().size == BASE_SCREEN_SIZE
+		and checked_count == messages.size() * ToolCatalogScript.selectable_tool_ids().size()
+		and overlaps.is_empty(),
+		"7 桁の本数の道具の結果は、どの道具でも・部屋「%s」でも、1280x720 で他の表示に重ならない (%d 通り。重なり: %s)"
+		% [room_name, checked_count, overlaps],
+	)
+	main.set_process(true)
+	main.notices.hide_room_status()
+	main.play_guide.set_controls_guide_open(false)
+	main.tool_message_label.text = ""
+	main._refresh_hud()
+	await _checker.process_frame
 
 
 ## 検証結果を integration 本体へ記録する

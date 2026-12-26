@@ -340,13 +340,36 @@ func _check_usage_and_rolling() -> void:
 		and ToolRulesScript.ROLL_STEPS_PER_SHEET >= 1,
 		"転がす 1 歩の長さ・速さ・紙 1 枚で転がす歩数が正",
 	)
-	var message: String = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 404, 47, 357)
-	_check(
-		message == "粘着ローラー: +47 本 / 取りこぼし 357 本 (転がした所の 404 本のうち 88% が残った)"
-		and ToolRulesScript.sweep_message("ピンセット", "範囲", 0, 0, 0).ends_with("(範囲の 0 本のうち 0% が残った)"),
-		"知らせは取れた本数・取りこぼした本数・かけた所の本数と残った割合を出し、範囲が 0 本でも割らない (実際: %s)"
-		% message,
-	)
+	_check_sweep_message()
+
+
+## 道具をかけた結果の知らせが、取れた本数を先に桁区切りで出し、道具を買う画面と同じ触れた毛を分母に取り逃した割合を出すか
+func _check_sweep_message() -> void:
+	for example: Array in [
+		[ToolRulesScript.sweep_message(5, 7), "+5 本 (触れた毛 7 本の 29% を取り逃した)"],
+		[
+			ToolRulesScript.sweep_message(229964, 1319393),
+			"+229,964 本 (触れた毛 1,319,393 本の 83% を取り逃した)",
+		],
+		[ToolRulesScript.sweep_message(7, 7), "+7 本 (触れた毛 7 本の 0% を取り逃した)"],
+		[ToolRulesScript.sweep_message(0, 1), "+0 本 (触れた毛 1 本の 100% を取り逃した)"],
+		[ToolRulesScript.sweep_message(0, 0), "+0 本 (触れた毛が無い)"],
+		[
+			ToolRulesScript.sweep_message(1000, 2000, "全客室"),
+			"全客室: +1,000 本 (触れた毛 2,000 本の 50% を取り逃した)",
+		],
+		[
+			ToolRulesScript.sweep_message(47, 94, "", true),
+			"+47 本 (触れた毛 のべ 94 本の 50% を取り逃した)",
+		],
+		[
+			ToolRulesScript.with_ran_out_notice(
+				ToolCatalogScript.TOOL_LINT_ROLLER, 0, ToolRulesScript.sweep_message(5, 7)
+			),
+			"紙を使い切った (T で買い足す)\n+5 本 (触れた毛 7 本の 29% を取り逃した)",
+		],
+	]:
+		_check(example[0] == example[1], "道具の結果の知らせが「%s」になる (実際: %s)" % [example[1], example[0]])
 
 
 ## レベルを上げる値段・消耗品で使えるか・お金で買えるか・手の強化の値段が想定どおりで、上限で買えなくなるか

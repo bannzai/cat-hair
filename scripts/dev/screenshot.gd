@@ -328,9 +328,10 @@ func _capture_local_tools(main: Node3D, id: StringName) -> bool:
 			return false
 		if tool["id"] == ToolCatalogScript.TOOL_SKY_ROLLER:
 			main.tools.set_rng_seed(TOOL_TRACE_RNG_SEED)
-			if int(main.tools.use_selected_tool()["removed"]) <= 0:
-				return false
-			if not await _capture("tmp/screenshot-%s-%s-used.png" % [id, tool["id"]]):
+			if (
+				int(main.tools.use_selected_tool()["removed"]) <= 0
+				or not await _capture("tmp/screenshot-%s-%s-used.png" % [id, tool["id"]])
+			):
 				return false
 	if id == &"city":
 		var failure: String = await ScreenshotBigTools.capture_dump_trucks(self, main)
@@ -693,7 +694,7 @@ func _capture_tools(main: Node3D) -> String:
 	):
 		return "粘着ローラーをかける床の毛を狙える位置が見つからない"
 	var result: Dictionary = main.tools.use_selected_tool()
-	if not bool(result["used"]) or int(result["removed"]) <= 0 or int(result["missed"]) <= 0:
+	if not bool(result["used"]) or int(result["removed"]) <= 0 or int(result["left"]) <= 0:
 		return (
 			"粘着ローラーで取れた毛と取りこぼした毛の両方が出ない (%s)" % str(result)
 		)

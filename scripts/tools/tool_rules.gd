@@ -268,7 +268,6 @@ static func consumable_low_notice(tool_id: StringName, consumable_count: int) ->
 
 ## 道具をかけた結果の知らせ message に、その 1 回で消耗品が尽きた (残り consumable_count が 0) ことを 1 行目に足して返す。
 ## 結果だけを出すと、照準の下を見ている人には成功に見え、空でもう一度使うまで尽きたことに気付けないため (issue #226 の観察)。
-## 2 行になって高くなった面が右の残りの表示に重ならないよう、結果の末尾の括弧 (何本のうち何 % が残ったか) はこの回だけ省く。
 ## まだ残っている時と消耗品を使わない道具では message をそのまま返す
 static func with_ran_out_notice(
 	tool_id: StringName, consumable_count: int, message: String
@@ -279,7 +278,7 @@ static func with_ran_out_notice(
 		ToolCatalogScript.find_tool(tool_id)["consumable_name"],
 		"が" if refill_replaces(tool_id) else "を",
 		consumable_low_notice(tool_id, consumable_count),
-		message.rsplit(" (", true, 1)[0],
+		message,
 	]
 
 
@@ -332,16 +331,21 @@ static func hand_upgrade_price(current_level: int) -> int:
 	return HAND_UPGRADE_BASE_PRICE * (current_level + 1)
 
 
-## 道具をかけた結果の知らせ。取りこぼし (かけた所に残った毛。DIRECTION.md「用語」) を本数で出し、かけた所の本数と
-## そのうち残った割合を添える。place はかけた所の呼び方 (「範囲」「転がした所」)
+## 道具をかけた結果の知らせ。取れた本数を先に出し、触れた毛のうち取り逃した割合を添える。割合の分母を道具を買う画面の
+## 「触れた毛の N% を取り逃す」と同じ触れた毛にして、道具の説明と使った結果を見比べられるようにする (issue #231)。
+## 道具の名前と今いる部屋は書かない (手に持っている道具は右下の行に出ており、書くと行が長くなって左右の表示に重なるため)。
+## place は今いる部屋と違う所にかけた時の、かけた所の呼び方。repeated は同じ毛に何度も触れる使い方 (転がす・こする) の合計か
 static func sweep_message(
-	heading: String, place: String, in_range: int, removed: int, missed: int
+	removed: int, touched: int, place: String = "", repeated: bool = false
 ) -> String:
-	return "%s: +%d 本 / 取りこぼし %d 本 (%sの %d 本のうち %d%% が残った)" % [
-		heading,
-		removed,
-		missed,
-		place,
-		in_range,
-		roundi(100.0 * float(missed) / float(in_range)) if in_range > 0 else 0,
+	var gained: String = "%s+%s 本" % [
+		"" if place.is_empty() else "%s: " % place, NumberText.grouped(removed)
+	]
+	if touched <= 0:
+		return "%s (触れた毛が無い)" % gained
+	return "%s (触れた毛 %s%s 本の %d%% を取り逃した)" % [
+		gained,
+		"のべ " if repeated else "",
+		NumberText.grouped(touched),
+		roundi(100.0 * float(touched - removed) / float(touched)),
 	]

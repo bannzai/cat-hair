@@ -258,8 +258,7 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 		ToolCatalogScript.KIND_TRANSPORT:
 			parts.append(tool_def.get("effect", "在庫を売り先へ運び出す"))
 	if ToolRulesScript.removes_hair(tool_id):
-		# 「取りこぼし」はかけた所に残った毛 (DIRECTION.md「用語」) の呼び方で、知らせが本数で出す。ここは 1 本ごとの
-		# 取り逃す割合なので別の言葉で書き、知らせと同じ語で別の数を出さない (issue #171)
+		# 使った結果の知らせ (ToolRules.sweep_message) と同じ「触れた毛」を分母にした割合で書く (issue #231)
 		# 割合は表面で変わるため、得意でも不得意でもない表面の割合を出し、得意・不得意な表面の割合を添える
 		var level: int = owned.level if owned != null else 1
 		var miss_text: String = "触れた毛の %d%% を取り逃す" % roundi(

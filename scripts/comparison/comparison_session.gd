@@ -191,7 +191,7 @@ func _load() -> bool:
 
 ## 色別在庫と、比較中に使える入力を通常の屋敷と同じ HUD に出す。
 func _refresh(message: String = "") -> void:
-	_host.remaining_hair_label.text = "残り毛本数: %s 本" % _host.format_hair_count(remaining())
+	_host.remaining_hair_label.text = "残り毛本数: %s 本" % NumberText.grouped(remaining())
 	_host.stock_label.text = "在庫　白 %d　黒 %d　三毛 %d" % [
 		inventory.get(SurfaceHair.COLOR_WHITE, 0), inventory.get(SurfaceHair.COLOR_BLACK, 0),
 		inventory.get(SurfaceHair.COLOR_CALICO, 0)]

@@ -18,8 +18,6 @@ const EconomyRulesScript := preload("res://scripts/economy/economy_rules.gd")
 const ProcessingRulesScript := preload("res://scripts/economy/processing_rules.gd")
 ## 状態管理 autoload スクリプト (買う物の種類の定数を使う)
 const GameStateScript := preload("res://scripts/state/game_state.gd")
-## メインシーンのスクリプト (本数の表示の書式を使う)
-const MainScript := preload("res://scripts/main.gd")
 ## 手に持って使う道具のルールの計算 (レベル上げの値段)
 const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 場面名・出来事名のカタログ (効果音の名前)
@@ -67,7 +65,6 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	]:
 		await suite._held.verify_roller_rolls(main, game_state, look_step_px)
 	await suite._held.verify_roller_travel_and_reach(main, game_state)
-	await suite._held.verify_roller_counts_reused_hair_ids(main, game_state)
 	await suite._verify_cleaning_fee(main, game_state)
 	await suite._verify_trader_range_and_room_gauge(main)
 	await suite._verify_edge_inputs(main, game_state)
@@ -200,7 +197,7 @@ func _verify_dev_money_grant(main: Node3D, game_state: Node) -> void:
 		_check(
 			game_state.get_money() == expected_money
 			and main.look_hud.get_money_text()
-			== "所持金 %s 円" % MainScript.format_hair_count(expected_money)
+			== "所持金 %s 円" % NumberText.grouped(expected_money)
 			and panel.visible,
 			"開発者調整画面の「%s」で所持金が %d 円になり、右下の表示が変わり、画面は開いたまま (表示: %s)" % [
 				panel.money_grant_buttons[index].text, expected_money, main.look_hud.get_money_text()
@@ -286,10 +283,10 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 	var hair_field: Node3D = main.mansion_world.get_hair_field()
 	_check(
 		bool(result["used"]) and int(result["in_range"]) >= 2
-		and int(result["removed"]) > 0 and int(result["missed"]) > 0
-		and int(result["removed"]) + int(result["missed"]) == int(result["in_range"]),
+		and int(result["removed"]) > 0 and int(result["left"]) > 0
+		and int(result["removed"]) + int(result["left"]) == int(result["in_range"]),
 		"粘着ローラーを床の毛にかけると範囲の毛が減り、取りこぼしが残る (範囲 %d 本・取れた %d 本・残った %d 本: %s)"
-		% [result["in_range"], result["removed"], result["missed"], result.get("message", "")],
+		% [result["in_range"], result["removed"], result["left"], result.get("message", "")],
 	)
 	_check(
 		int(result["total_before"]) - game_state.get_total_remaining_hairs() == int(result["removed"])
@@ -306,16 +303,18 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 		hair_field.get_surface_visible_instance_count(result["surface_index"]),
 	)
 	_check(
-		near_after.size() >= int(result["missed"]),
+		near_after.size() >= int(result["left"]),
 		"取りこぼした毛はかけた範囲に残っている (範囲に %d 本)" % near_after.size(),
 	)
 	var trace: MeshInstance3D = tools.get_trace()
+	var max_hairs: int = int(ToolCatalogScript.find_tool(roller)["max_hairs"])
 	_check(
 		trace != null and trace.global_position.distance_to(result["point"]) < 0.05
-		and main.tool_message_label.text.contains("取りこぼし %d 本" % int(result["missed"]))
-		and main.tool_message_label.text.contains("の %d 本のうち" % int(result["in_range"]))
+		and main.tool_message_label.text.begins_with("+%d 本 " % int(result["removed"]))
+		and main.tool_message_label.text.contains("触れた毛 のべ %d 本の" % int(result["touched"]))
+		and int(result["touched"]) == mini(int(result["in_range"]) - 1, max_hairs)
 		and not main.tool_message_label.text.contains("使い切った"),
-		"かけた所に跡の円盤が出て、取りこぼした本数とかけた所の本数が出る (実際: %s)"
+		"かけた所に跡の円盤が出て、取れた本数と、上限までの触れた本数が出る (実際: %s)"
 		% main.tool_message_label.text,
 	)
 
@@ -350,7 +349,7 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 		game_state.get_money() == money_before + stock_value
 		and game_state.get_raw_hair_stock_count() == 0
 		and main.look_hud.get_money_text()
-		== "所持金 %s 円" % MainScript.format_hair_count(game_state.get_money())
+		== "所持金 %s 円" % NumberText.grouped(game_state.get_money())
 		and (
 			AudioManagerScript.resolve(_checker) == null
 			or (AudioManagerScript.resolve(_checker) as AudioManagerScript).get_last_sfx_event_name()
@@ -513,11 +512,11 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 						game_state.get_total_remaining_hairs()
 					).size()
 					_check(
-						left_in_range == int(result["missed"])
+						left_in_range == int(result["left"])
 						and left_in_range >= 1
 						and removed <= int(tool_def["max_hairs"]),
-						"%s の取りこぼしの本数 %d が、かけた範囲に実際に残る本数 %d と同じで、取れた本数は 1 回で触れる上限 %d 以下"
-						% [tool_def["name"], int(result["missed"]), left_in_range, int(tool_def["max_hairs"])],
+						"%s の結果の残りの本数 %d が、かけた範囲に実際に残る本数 %d と同じで、取れた本数は 1 回で触れる上限 %d 以下"
+						% [tool_def["name"], int(result["left"]), left_in_range, int(tool_def["max_hairs"])],
 					)
 			ToolCatalogScript.KIND_LIGHT:
 				_check(
@@ -802,7 +801,7 @@ func _use_on_floor(main: Node3D, game_state: Node) -> Dictionary:
 			"used": false,
 			"in_range": 0,
 			"removed": 0,
-			"missed": 0,
+			"left": 0,
 			"message": "床の毛を狙える位置が見つからない",
 			"total_before": game_state.get_total_remaining_hairs(),
 		}
@@ -830,7 +829,7 @@ func _use_on_floor(main: Node3D, game_state: Node) -> Dictionary:
 			"used": false,
 			"in_range": 0,
 			"removed": 0,
-			"missed": 0,
+			"left": 0,
 			"message": "つまむ入力で道具が使われなかった",
 		}
 	)
