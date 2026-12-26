@@ -4,8 +4,8 @@ extends Control
 ## 案内 (取られている間は放すキー) の 1 行を出す。
 ## 操作の一覧は main が遊び始めに開き、H キーで閉じる・開く。画面 (道具を買う画面など) を開いている間は隠す。
 
-## 道具を買う画面を開くキーの案内 (main.gd の TOGGLE_SHOP_KEY のキー。右下の道具の様子の行と操作の一覧で使う)
-const SHOP_KEY_TEXT: String = "T: 道具を買う"
+## 毛を売るのと道具を買うのを兼ねる画面を開くキーの案内 (main.gd の TOGGLE_SHOP_KEY のキー。右下の道具の様子の行と操作の一覧で使う)
+const SHOP_KEY_TEXT: String = "T: 毛を売る・道具を買う"
 ## 掃除ロボットの画面を開くキーの案内 (main.gd の TOGGLE_ROBOT_KEY のキー。右下の道具の様子の行と操作の一覧で使う)
 const ROBOT_KEY_TEXT: String = "R: 掃除ロボット"
 ## 操作の一覧を閉じる・開くキーの案内 (main.gd の TOGGLE_GUIDE_KEY のキー)
