@@ -72,6 +72,8 @@ var _sell_button: Button = null
 var _haul_button: Button = null
 ## 次の建物へ進むボタン (住人全員がご機嫌の時だけ押せる)
 var _advance_button: Button = null
+## 次の建物へ進むまでに、片付けと待ちのどちらが要るかの 1 行 (住人全員がご機嫌の間は隠す)
+var _mood_summary_label: Label = null
 ## 道具の行と手の強化を縦に送って見る枠 (道具の行が画面の高さに収まらないため)
 var _scroll: ScrollContainer = null
 ## 道具ごとの札の上の段の名前とレベル (tool_id -> Label)
@@ -198,6 +200,8 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 
 ## 次の建物へ進むボタンの文言と押せるかを、住人の機嫌と今いる建物で描き直す
 func _refresh_advance_button(game_state: Node) -> void:
+	_mood_summary_label.visible = not game_state.next_building.everyone_happy()
+	_mood_summary_label.text = ResidentMoodPanel.summary_text(game_state)
 	var index: int = game_state.next_building.building_index()
 	if not BuildingRulesScript.has_next_building(index):
 		_advance_button.text = "最後の建物 (%s) にいる" % BuildingRulesScript.building_name(
@@ -355,6 +359,11 @@ func get_advance_button() -> Button:
 	return _advance_button
 
 
+## 片付けと待ちのどちらが要るかの 1 行を返す (検証用)
+func get_mood_summary_label() -> Label:
+	return _mood_summary_label
+
+
 ## 毛を運ぶダンプカーを呼ぶボタンを返す (検証用)
 func get_haul_button() -> Button:
 	return _haul_button
@@ -428,6 +437,11 @@ func _build() -> void:
 	UiTheme.make_action(_advance_button)
 	_advance_button.pressed.connect(func() -> void: advance_requested.emit())
 	layout.add_child(_advance_button)
+	_mood_summary_label = Label.new()
+	_mood_summary_label.name = "MoodSummary"
+	_mood_summary_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_mood_summary_label.add_theme_font_size_override("font_size", UiTheme.SIZE_SMALL)
+	layout.add_child(_mood_summary_label)
 
 	_scroll = ScrollContainer.new()
 	_scroll.name = "Scroll"

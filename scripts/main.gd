@@ -36,6 +36,8 @@ const TOGGLE_SHOP_KEY: Key = KEY_T
 const TOGGLE_ROBOT_KEY: Key = KEY_R
 ## 操作の案内の一覧を閉じる・開くキー (Help の H)
 const TOGGLE_GUIDE_KEY: Key = KEY_H
+## 住人の機嫌の一覧を閉じる・開くキー (機嫌の K)
+const TOGGLE_MOOD_KEY: Key = KEY_K
 ## 操作の案内・マウスの捕捉の案内のスクリプト
 const PlayGuideHudScript := preload("res://scripts/ui/play_guide_hud.gd")
 ## 猫と掃除ロボットを描いて時計を進めるノードのスクリプト
@@ -101,6 +103,8 @@ var requests: RequestController = null
 var tool_detail_label: Label = null
 ## 道具の知らせ (持っていない道具を選んだ・道具を使った結果) と、部屋に入った時の住人の様子
 var notices: HudNotices = null
+## 住人の機嫌の一覧 (K キーで開閉し、開いたまま歩ける)
+var resident_mood_panel: ResidentMoodPanel = null
 ## 最後に道具を使った結果 (取れた本数と、触れた毛のうち取り逃した割合) の表示 (notices の道具の知らせ)
 var tool_message_label: Label = null
 ## 今いる部屋のきれいさ・機嫌・掃除代の表示の親
@@ -238,7 +242,7 @@ func _exit_tree() -> void:
 
 ## 照準を合わせた相手に応じて毛を取るか買取業者の画面を開く。
 ## プレイ中の F1 (開発者調整画面開閉)・B (図鑑開閉)・T (道具を買う画面の開閉)・R (掃除ロボットの回る順の画面の開閉)・
-## F5 (手動セーブ)・F3 (開発者向け表示の出し入れ)・H (操作の案内の開閉。画面を開いていない時だけ) を処理する。
+## F5 (手動セーブ)・F3 (開発者向け表示の出し入れ)・H (操作の案内の開閉)・K (住人の機嫌の一覧の開閉。H と K は画面を開いていない時だけ) を処理する。
 ## 画面は 1 つずつしか開かない (開いている画面と別の画面のキーは何もしない)。F3 は画面を開いていても効く (画面を開いた時の重さも読めるように)
 func _unhandled_input(event: InputEvent) -> void:
 	if comparison != null:
@@ -276,6 +280,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _is_key_press(event, TOGGLE_GUIDE_KEY):
 		if _is_playing and _no_panel_open_except(null):
 			play_guide.toggle_controls_guide()
+	elif _is_key_press(event, TOGGLE_MOOD_KEY):
+		if _is_playing and _no_panel_open_except(null):
+			resident_mood_panel.is_open = not resident_mood_panel.is_open
 	elif event.is_action_pressed("save_game"):
 		if _is_playing and _game_state != null:
 			_game_state.save_current_state()
@@ -459,6 +466,10 @@ func _process(delta: float) -> void:
 		if auto_advance_time:
 			_advance_play_time(delta)
 		_refresh_room_gauge()
+		# 開発者向けの表示は同じ右側に道具の枠を積み、今いる部屋のゲージも出すため、その間は一覧を隠す
+		resident_mood_panel.refresh(
+			_game_state, get_current_room(), _no_panel_open_except(null) and not perf_overlay.visible
+		)
 		requests.interact_at(player.global_position)
 		if _game_state.next_building.reached_ending() and ending.present(self):
 			return
@@ -739,6 +750,8 @@ func _build_tool_ui() -> void:
 
 	notices = HudNotices.new()
 	hud.add_child(notices)
+	resident_mood_panel = ResidentMoodPanel.new(NumberText.grouped)
+	hud.add_child(resident_mood_panel)
 	tool_message_label = notices.message_label
 	tool_detail_label = look_hud.get_tool_detail_label()
 

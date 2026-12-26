@@ -8,6 +8,8 @@ extends Control
 const SHOP_KEY_TEXT: String = "T: 道具を買う"
 ## 掃除ロボットの画面を開くキーの案内 (main.gd の TOGGLE_ROBOT_KEY のキー。右下の道具の様子の行と操作の一覧で使う)
 const ROBOT_KEY_TEXT: String = "R: 掃除ロボット"
+## 住人の機嫌の一覧を開くキーの案内 (main.gd の TOGGLE_MOOD_KEY のキー)
+const MOOD_KEY_TEXT: String = "K: 住人の機嫌"
 ## 操作の一覧を閉じる・開くキーの案内 (main.gd の TOGGLE_GUIDE_KEY のキー)
 const GUIDE_KEY_TEXT: String = "H: 操作の案内"
 ## マウスを放すキーの案内 (project.godot の入力アクション release_mouse のキー)
@@ -23,7 +25,8 @@ const CONTROLS_LINES: Array[String] = [
 	"左クリック / E: 手以外の道具を使う",
 	SHOP_KEY_TEXT,
 	ROBOT_KEY_TEXT,
-	"B: 図鑑 / J: 住人の依頼 / F5: セーブ",
+	"J: 住人の依頼 / " + MOOD_KEY_TEXT,
+	"B: 図鑑 / F5: セーブ",
 	RELEASE_MOUSE_TEXT + " (クリックで戻す)",
 ]
 ## マウスの案内の行の下端の、画面の下端からの高さ (px)。今やることの案内 (LookPrototypeHud の GuideLabel。左下の
