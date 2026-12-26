@@ -29,7 +29,7 @@ static func verify_look_prototype_room(checker: SceneTree, main: Node3D, game_st
 	)
 	checker._check(
 		main.look_hud.get_money_text()
-		== "所持金 %s 円" % main.format_hair_count(game_state.get_money())
+		== "所持金 %s 円" % NumberText.grouped(game_state.get_money())
 		and main.look_hud.get_parent() == main.get_node("UILayer/UI/HUD"),
 		"HUD に GameState の所持金が 3 桁区切りで出る (%s)" % main.look_hud.get_money_text(),
 	)

@@ -117,10 +117,8 @@ var _stroke_travel: float = 0.0
 var _stroke_far: Vector3 = Vector3.ZERO
 ## 使いかけの紙で、あと何回取れるか (0 なら次に取る時に新しい紙を使う)
 var _roll_steps_left: int = 0
-## 同じ押下で触れ、まだ床に残っている毛（ID と世代）。別の道具による回収も表示に反映する。
-var _stroke_remaining: Dictionary[Vector2i, bool] = {}
-## 同じ押下で触れた異なる毛の累計。ID を再利用した毛は新しく数える。
-var _stroke_in_range: int = 0
+## 今の転がし・こすりで触れた本数の合計 (取り逃した毛に次の 1 歩でまた触れたら 2 回と数える)
+var _stroke_touched: int = 0
 ## 今の転がしで取れた本数の合計
 var _stroke_removed: int = 0
 ## 最後に道具を使った結果の文言
@@ -373,9 +371,8 @@ func set_rng_seed(seed_value: int) -> void:
 
 
 ## 選んでいる道具を 1 回使う。戻り値は {"used": 使えたか, "tool_id", "message": 画面に出す文言,
-## "in_range": かけた範囲の本数, "removed": 取れた本数, "missed": 取りこぼした本数}。
-## 毛を範囲で取る道具は "hair_ids" (かけた範囲の毛の id) も入り、転がしている間は "stroke_in_range"
-## (押してから転がした所の毛の本数。同じ毛は 1 本) と "stroke_removed" (押してから取れた本数) も入る
+## "in_range": かけた範囲の本数, "touched": そのうち触れた本数, "removed": 取れた本数, "left": 範囲に残った本数}。
+## 毛を範囲で取る道具は "hair_ids" (かけた範囲の毛の id) も入る
 func use_selected_tool() -> Dictionary:
 	return use_selected_tool_at(_hand.aim_target() if _hand != null else {})
 
@@ -394,8 +391,7 @@ func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	]:
 		_begin_contact(target)
 	_roll_steps_left = 0
-	_stroke_remaining.clear()
-	_stroke_in_range = 0
+	_stroke_touched = 0
 	_stroke_removed = 0
 	var result: Dictionary = _use_at(target, Vector3.INF)
 	_stroking = _stroking and bool(result["used"])
@@ -480,8 +476,9 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 		"tool_id": _selected_tool_id,
 		"message": "",
 		"in_range": 0,
+		"touched": 0,
 		"removed": 0,
-		"missed": 0,
+		"left": 0,
 	}
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(_selected_tool_id)
 	if tool_def.is_empty() or not owns_tool(_selected_tool_id):
@@ -508,15 +505,11 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 	):
 		held_view.jab()
 	if _stroking and bool(result["used"]):
-		# 知らせは 1 回ずつでなく、押してから今までに転がした所の毛 (同じ毛は 1 本) と取れた本数の合計を出す
+		# 知らせは 1 回ずつでなく、押してから今までに触れた本数 (取り逃した毛に次の 1 歩でまた触れたら 2 回と数える) と
+		# 取れた本数の合計を出す
+		_stroke_touched += int(result["touched"])
 		_stroke_removed += int(result["removed"])
-		result["stroke_in_range"] = _stroke_in_range
-		result["stroke_removed"] = _stroke_removed
-		result["message"] = ToolRulesScript.sweep_message(
-			str(tool_def["name"]),
-			"転がした所" if ToolRulesScript.rolls(_selected_tool_id) else "こすった所",
-			_stroke_in_range, _stroke_removed, _stroke_remaining.size()
-		)
+		result["message"] = ToolRulesScript.sweep_message(_stroke_removed, _stroke_touched, "", true)
 	if bool(result["used"]):
 		result["message"] = ToolRulesScript.with_ran_out_notice(_selected_tool_id,
 			_game_state.find_owned_tool(_selected_tool_id).consumable_count, result["message"])
@@ -540,7 +533,7 @@ func brush_cat(cat_id: StringName) -> Dictionary:
 	return {
 		"used": true,
 		"removed": taken,
-		"message": "%s をブラッシングした: 落ちる前の毛 %d 本を在庫に入れた" % [cat_name, taken],
+		"message": "+%s 本 (%s をブラッシングした)" % [NumberText.grouped(taken), cat_name],
 	}
 
 
@@ -608,7 +601,7 @@ func _use_sweep_tool(
 		_add_trace_band(roll_from, target["point"], target["surface_index"], tool_def)
 	if exchanged:
 		result["exchanged"] = true
-		result["message"] = "アンドロイドが%sを交換した。%s" % [
+		result["message"] = "アンドロイドが%sを交換した\n%s" % [
 			tool_def["consumable_name"], result["message"]
 		]
 
@@ -662,8 +655,7 @@ func _pack_not_exchanged_message(tool_def: Dictionary, has_touchable: bool) -> S
 
 ## 毛を取る道具を狙った点 target (HandController.aim_target の戻り値。空でないこと) の周りの毛 hair_ids
 ## (近い順) から、ToolRules.touchable_count の本数 (触れる上限まで、最後の 1 本は残す) を 1 本ずつ抽選して
-## 取りこぼし以外を取る (狙いと消耗品の確認の後に呼ぶ)。触れなかった毛も範囲に残った毛なので、
-## 取りこぼしの表示の分母は範囲の全部の本数にする
+## 取りこぼし以外を取る (狙いと消耗品の確認の後に呼ぶ)
 func _use_sweep_tool_on_target(
 	tool_def: Dictionary,
 	owned: OwnedTool,
@@ -679,9 +671,8 @@ func _use_sweep_tool_on_target(
 	var ratio: float = ToolRulesScript.miss_ratio(tool_id, owned.level, surface_def.surface_type)
 	var counts_by_color: Dictionary = {}
 	var removed_ids: PackedInt32Array = PackedInt32Array()
-	for hair_id: int in hair_ids.slice(
-		0, ToolRulesScript.touchable_count(hair_ids.size(), int(tool_def["max_hairs"]))
-	):
+	var touched: int = ToolRulesScript.touchable_count(hair_ids.size(), int(tool_def["max_hairs"]))
+	for hair_id: int in hair_ids.slice(0, touched):
 		if ToolRulesScript.is_missed(_rng.randf(), ratio):
 			continue
 		var color_id: StringName = _world.get_hair_color_id(hair_id)
@@ -693,12 +684,6 @@ func _use_sweep_tool_on_target(
 	if removed < 0:
 		result["message"] = "%s をかけられない" % tool_def["name"]
 		return
-	if _stroking:
-		for hair_id: int in hair_ids:
-			var key := HairFieldScript.hair_key(hair_field, hair_id)
-			if not _stroke_remaining.has(key):
-				_stroke_remaining[key] = true
-				_stroke_in_range += 1
 	var points: PackedVector3Array = []
 	var colors: PackedColorArray = []
 	var sizes: PackedVector2Array = []
@@ -712,14 +697,10 @@ func _use_sweep_tool_on_target(
 		tool_id,
 		_game_state.requests.items_in_reach(target["point"], float(tool_def["radius_m"])),
 	)
-	if _stroking:
-		for key: Vector2i in _stroke_remaining.keys():
-			if not hair_field.has_hair(key.x) or HairFieldScript.hair_key(hair_field, key.x) != key:
-				_stroke_remaining.erase(key)
 	held_view.collect_hairs(points, colors, new_consumable and ToolRulesScript.rolls(tool_id), sizes)
 	if not rolled_band:
 		_show_trace(target["point"], surface_def, float(tool_def["radius_m"]))
-	_finish_result(tool_def, result, hair_ids.size(), removed, "")
+	_finish_result(tool_def, result, hair_ids.size(), touched, removed)
 	result["hair_ids"] = hair_ids
 
 
@@ -751,29 +732,23 @@ func _use_room_tool(tool_def: Dictionary, result: Dictionary) -> void:
 	)
 	if tool_def["kind"] == ToolCatalogScript.KIND_SHEET:
 		_show_sheet_trace(room)
-	_finish_result(tool_def, result, int(plan["in_range"]), removed,
-		"全客室" if collect_linen else room.display_name)
+	_finish_result(
+		tool_def, result, int(plan["in_range"]), int(plan["touched"]), removed,
+		"全客室" if collect_linen else ""
+	)
 
 
 ## 道具を使えた結果と文言を result に入れる。動作音を持つ道具は空振りでも鳴り、ほかの道具は取れた時だけ鳴る
 func _finish_result(
-	tool_def: Dictionary, result: Dictionary, in_range: int, removed: int, room_name: String
+	tool_def: Dictionary, result: Dictionary, in_range: int, touched: int, removed: int,
+	place: String = "",
 ) -> void:
 	result["used"] = true
 	result["in_range"] = in_range
+	result["touched"] = touched
 	result["removed"] = removed
-	result["missed"] = in_range - removed
-	result["message"] = ToolRulesScript.sweep_message(
-		(
-			"%s (%s)" % [tool_def["name"], room_name]
-			if not room_name.is_empty()
-			else str(tool_def["name"])
-		),
-		"範囲",
-		in_range,
-		removed,
-		in_range - removed,
-	)
+	result["left"] = in_range - removed
+	result["message"] = ToolRulesScript.sweep_message(removed, touched, place)
 	match tool_def["id"]:
 		ToolCatalogScript.TOOL_TWEEZERS:
 			_play_sfx(AudioCatalog.SFX_PINCH)
@@ -809,7 +784,8 @@ func current_room() -> MansionLayout.RoomDef:
 ## 最後の 1 本は残す) を取りこぼしの割合で抽選する。描いている毛から先に MAX_DRAWN_PER_SURFACE 本まで取り、
 ## 残りを埋もれた毛 (系統は埋もれた毛の本数に比例した抽選) から取る。HairField と GameState は変えない。
 ## 戻り値は {"counts_by_surface": surface_id -> {color -> 本数}, "removed_ids": 取る描いている毛 ID,
-## "buried_by_surface": 表面の添字 -> 取る埋もれた毛の HairColorGroup ごとの本数, "in_range": かかった表面の本数}。
+## "buried_by_surface": 表面の添字 -> 取る埋もれた毛の HairColorGroup ごとの本数, "in_range": かかった表面の本数,
+## "touched": そのうち触れた本数}。
 ## HairField へは apply_room_removal で反映する
 static func plan_room_removal(
 	world: MansionWorld,
@@ -823,6 +799,7 @@ static func plan_room_removal(
 	var removed_ids: PackedInt32Array = PackedInt32Array()
 	var buried_by_surface: Dictionary = {}
 	var in_range: int = 0
+	var touched_total: int = 0
 	var hair_field: Node3D = world.get_hair_field()
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
 	if hair_field == null or tool_def.is_empty():
@@ -831,6 +808,7 @@ static func plan_room_removal(
 			"removed_ids": removed_ids,
 			"buried_by_surface": buried_by_surface,
 			"in_range": 0,
+			"touched": 0,
 		}
 	for surface_index: int in range(hair_field.get_surface_count()):
 		var surface_def: MansionLayout.SurfaceDef = world.get_surface_def(surface_index)
@@ -847,6 +825,7 @@ static func plan_room_removal(
 		var surface_drawn_count: int = hair_field.get_surface_visible_instance_count(surface_index)
 		var buried_left: PackedInt32Array = HairFieldScript.buried_group_counts(hair_field, surface_index)
 		var touched: int = ToolRulesScript.touchable_count(on_surface, int(tool_def["max_hairs"]))
+		touched_total += touched
 		# 1 本ずつ消す描いている毛は MAX_DRAWN_PER_SURFACE 本までにし、残りは埋もれた毛から取る。埋もれた毛で足りない分は
 		# 描いている毛から取る
 		var drawn_touched: int = mini(touched, maxi(
@@ -875,6 +854,7 @@ static func plan_room_removal(
 		"removed_ids": removed_ids,
 		"buried_by_surface": buried_by_surface,
 		"in_range": in_range,
+		"touched": touched_total,
 	}
 
 

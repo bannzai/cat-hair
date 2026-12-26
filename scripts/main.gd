@@ -105,7 +105,7 @@ var tool_detail_label: Label = null
 var notices: HudNotices = null
 ## 住人の機嫌の一覧 (K キーで開閉し、開いたまま歩ける)
 var resident_mood_panel: ResidentMoodPanel = null
-## 最後に道具を使った結果 (取れた本数と取りこぼした本数) の表示 (notices の道具の知らせ)
+## 最後に道具を使った結果 (取れた本数と、触れた毛のうち取り逃した割合) の表示 (notices の道具の知らせ)
 var tool_message_label: Label = null
 ## 今いる部屋のきれいさ・機嫌・掃除代の表示の親
 var room_gauge_panel: PanelContainer = null
@@ -516,19 +516,6 @@ func get_game_state() -> Node:
 	return _game_state
 
 
-## 数値を 3 桁区切りで整形する
-static func format_hair_count(count: int) -> String:
-	var raw_digits: String = str(maxi(0, count))
-	var digit_groups: PackedStringArray = PackedStringArray()
-	var cursor: int = raw_digits.length()
-	while cursor > 0:
-		var group_start: int = maxi(0, cursor - 3)
-		digit_groups.append(raw_digits.substr(group_start, cursor - group_start))
-		cursor = group_start
-	digit_groups.reverse()
-	return ",".join(digit_groups)
-
-
 ## autoload の GameState を取得し、未起動環境では自前インスタンスで補う
 func _resolve_game_state() -> Node:
 	var root_node: Window = get_tree().root if get_tree() != null else null
@@ -584,12 +571,12 @@ func _refresh_hud() -> void:
 	if comparison != null or _game_state == null or remaining_hair_label == null:
 		return
 	remaining_hair_label.text = (
-		"残り毛本数: %s 本" % format_hair_count(_game_state.get_total_remaining_hairs())
+		"残り毛本数: %s 本" % NumberText.grouped(_game_state.get_total_remaining_hairs())
 	)
 	if stock_label != null:
-		stock_label.text = "在庫: %s 本" % format_hair_count(_game_state.get_raw_hair_stock_count())
+		stock_label.text = "在庫: %s 本" % NumberText.grouped(_game_state.get_raw_hair_stock_count())
 	if look_hud != null:
-		look_hud.set_money_digits(format_hair_count(_game_state.get_money()))
+		look_hud.set_money_digits(NumberText.grouped(_game_state.get_money()))
 	if look_hud != null and tools != null:
 		_refresh_tool_slots()
 	if big_tools != null:
@@ -763,7 +750,7 @@ func _build_tool_ui() -> void:
 
 	notices = HudNotices.new()
 	hud.add_child(notices)
-	resident_mood_panel = ResidentMoodPanel.new(format_hair_count)
+	resident_mood_panel = ResidentMoodPanel.new(NumberText.grouped)
 	hud.add_child(resident_mood_panel)
 	tool_message_label = notices.message_label
 	tool_detail_label = look_hud.get_tool_detail_label()
@@ -866,7 +853,7 @@ func _play_sfx(event_name: String) -> void:
 		audio_manager.play_sfx(event_name)
 
 
-## 道具を使った時に、結果 (取れた本数と取りこぼした本数) を照準の下に出す
+## 道具を使った時に、結果 (取れた本数と、触れた毛のうち取り逃した割合) を照準の下に出す
 func _on_tool_used(result: Dictionary) -> void:
 	tool_message_label.text = str(result["message"])
 
@@ -919,7 +906,9 @@ func _on_haul_requested() -> void:
 	if int(hauled["earned"]) > 0:
 		_play_sfx(AudioCatalog.SFX_EARN_MONEY)
 		_show_popup(
-			"ダンプカーで %d 本分を運んだ +%d 円" % [int(hauled["hauled_hairs"]), int(hauled["earned"])]
+			"ダンプカーで %s 本分を運んだ +%s 円" % [
+				NumberText.grouped(int(hauled["hauled_hairs"])), NumberText.grouped(int(hauled["earned"]))
+			]
 		)
 	tool_shop_panel.refresh(_game_state, is_near_trader())
 

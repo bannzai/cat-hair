@@ -56,6 +56,9 @@ static func capture_all(shooter: SceneTree, main: Node3D) -> String:
 	var truck_result: Dictionary = main.tools.use_selected_tool()
 	if not bool(truck_result["used"]) or int(truck_result["removed"]) <= 0:
 		return "吸引車で部屋の毛が取れない (%s)" % str(truck_result)
+	# 結果の知らせと使い方の案内を写すため、画面の表示が 1 回更新されるまで待つ
+	await shooter.process_frame
+	await shooter.process_frame
 	if not await shooter._capture_frozen(main, "tmp/screenshot-suction-truck.png"):
 		return "吸引車の運転席を保存できない"
 	if not main.tools.select_tool(ToolCatalogScript.TOOL_ADHESIVE_SHEET):
@@ -68,6 +71,9 @@ static func capture_all(shooter: SceneTree, main: Node3D) -> String:
 	var sheet_result: Dictionary = main.tools.use_selected_tool()
 	if not bool(sheet_result["used"]) or main.tools.get_trace() == null:
 		return "粘着シートを敷けない (%s)" % str(sheet_result)
+	# 結果の知らせと使い方の案内を写すため、画面の表示が 1 回更新されるまで待つ
+	await shooter.process_frame
+	await shooter.process_frame
 	if not await shooter._capture_frozen(main, "tmp/screenshot-adhesive-sheet.png"):
 		return "粘着シートを敷いた部屋を保存できない"
 	main.tools.select_tool(ToolCatalogScript.TOOL_HAND)

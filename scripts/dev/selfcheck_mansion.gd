@@ -1,8 +1,6 @@
 extends RefCounted
 ## 屋敷生成・調整値・セーブデータ・プレイヤー純粋判定の検証スイート (scripts/dev/selfcheck.gd から呼ぶ)。
 
-## メインシーンスクリプト (format_hair_count の検証に使用)
-const MainScript := preload("res://scripts/main.gd")
 ## 開発者向け調整値データ型スクリプト
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
 ## 屋敷レイアウト型スクリプト
@@ -60,7 +58,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_save_missing_corrupted_and_clamping()
 	suite._check_game_state_override_reconcile_and_notifications()
 	suite._check_game_state_and_builder_edge_cases()
-	suite._check_format_hair_count()
+	suite._check_number_text()
 	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
 
 
@@ -936,12 +934,12 @@ func _check_game_state_and_builder_edge_cases() -> void:
 
 
 ## 毛の本数の 3 桁区切り整形を検証する
-func _check_format_hair_count() -> void:
-	_check(MainScript.format_hair_count(0) == "0", "0 の整形が '0'")
-	_check(MainScript.format_hair_count(999) == "999", "999 の整形が '999'")
-	_check(MainScript.format_hair_count(1000) == "1,000", "1000 の整形が '1,000'")
-	_check(MainScript.format_hair_count(1234567) == "1,234,567", "1234567 の整形が '1,234,567'")
-	_check(MainScript.format_hair_count(-5) == "0", "負の値の整形が '0'")
+func _check_number_text() -> void:
+	_check(NumberText.grouped(0) == "0", "0 の整形が '0'")
+	_check(NumberText.grouped(999) == "999", "999 の整形が '999'")
+	_check(NumberText.grouped(1000) == "1,000", "1000 の整形が '1,000'")
+	_check(NumberText.grouped(1234567) == "1,234,567", "1234567 の整形が '1,234,567'")
+	_check(NumberText.grouped(-5) == "0", "負の値の整形が '0'")
 
 
 ## 全フィールドに検証用の値を入れた SaveData のテストフィクスチャを生成する
