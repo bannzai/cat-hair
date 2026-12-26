@@ -3,6 +3,7 @@ extends Control
 ## 遊んでいる間の画面の表示のうち、所持金・手に持っている道具の行・道具の枠・今やることの短い案内。
 ## 屋敷全体の毛の残り本数は main.tscn の RemainingHairPanel (右上) がそのまま出す。
 ## 3D の絵を隠さないよう、どれも画面の下の端に寄せる。右下は下から、手に持っている道具の行 (絵と様子)・所持金・
+## 消耗品の残り (消耗品を使う道具を持っている間だけ。持ち替えても所持金の位置が動かないよう所持金の上に置く)・
 ## 道具の枠 (開発者向けの表示を出した時だけ。issue #95) の順に積む。左下は今やることの案内を一番下に置く。
 ## 所持金と道具は、main が GameState の本物の値 (set_money_digits・set_tools・set_selected_tool) を渡す。
 ## 毛を取る操作と買取業者に話しかける操作の案内は、main が照準と入力の状態に合わせて、面付きで表示する。
@@ -27,6 +28,12 @@ const TOOL_ICON_SIZE_PX: float = 32.0
 const ROW_GAP_PX: float = 8.0
 ## ラベル 1 行の高さ (px)。20 px の文字の行の高さに上下の余白を足し、所持金と案内の両方で使う
 const LABEL_LINE_HEIGHT_PX: float = 34.0
+## 消耗品の残りの面の下端を、画面の下の余白から持ち上げる高さ (px)。道具の行と所持金の上
+const CONSUMABLE_BOTTOM_LIFT_PX: float = (
+	DETAIL_ROW_HEIGHT_PX + ROW_GAP_PX + LABEL_LINE_HEIGHT_PX + ROW_GAP_PX
+)
+## 消耗品の残りの面のために空ける高さ (px)。知らせの行が出た時 (28 px の数字・目盛り・17 px の知らせと上下の余白) が収まる高さ
+const CONSUMABLE_MAX_HEIGHT_PX: float = 92.0
 ## 道具の枠に 15 px の字で 1 行に収まる文字数 (枠の幅 100 px から左右の余白 4 px ずつを引いた幅)
 const TOOL_SLOT_ONE_LINE_CHARS: int = 6
 ## 道具の枠の並びの左端の、画面の左端からの位置 (px)。左下の操作の一覧 (PlayGuideHud。左端 18 px・幅 340 px) の右端から
@@ -43,13 +50,15 @@ const TALK_GUIDE_TEXT: String = "E / 左クリック: 買取業者に話しか�
 ## 照準で選んでいる毛を取る操作の案内
 const PLUCK_GUIDE_TEXT: String = "E / 左クリック: 毛を取る"
 
+## 消耗品の残りの面
+var consumable_gauge: ConsumableGauge = null
 ## 手に持っている道具の行の面 (幅は様子の文字に合わせて変える)
 var _detail_surface: Panel = null
 ## 所持金のラベル
 var _money_label: Label = null
 ## 今やることの案内のラベル
 var _guide_label: Label = null
-## 手に持っている道具の様子 (レベル・消耗品の残り) のラベル
+## 手に持っている道具の様子 (名前とレベル) のラベル
 var _detail_label: Label = null
 ## 手に持っている道具の絵
 var _selected_icon: TextureRect = null
@@ -101,6 +110,13 @@ func _init() -> void:
 	_money_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_money_label)
 
+	# その上: 消耗品の残り。知らせの行が増えた分は上へ伸ばす
+	consumable_gauge = ConsumableGauge.new()
+	_anchor_bottom_right(consumable_gauge, Vector2.ZERO, CONSUMABLE_BOTTOM_LIFT_PX)
+	consumable_gauge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	consumable_gauge.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(consumable_gauge)
+
 	# さらに上: 道具の枠の並び (開発者向けの表示を出した時だけ)。TOOL_BAR_LEFT_PX から右端までの幅に右寄せで並べ、
 	# 入り切らない枠は上の段へ折り返す (持っている道具の数で幅が変わるため)。並びの右上に枠が何かの案内を添える
 	_tool_bar = VBoxContainer.new()
@@ -109,7 +125,7 @@ func _init() -> void:
 	_tool_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_anchor_bottom_right(
 		_tool_bar, TOOL_SLOT_SIZE_PX,
-		DETAIL_ROW_HEIGHT_PX + ROW_GAP_PX + LABEL_LINE_HEIGHT_PX + ROW_GAP_PX,
+		CONSUMABLE_BOTTOM_LIFT_PX + CONSUMABLE_MAX_HEIGHT_PX + ROW_GAP_PX,
 	)
 	_tool_bar.anchor_left = 0.0
 	_tool_bar.offset_left = TOOL_BAR_LEFT_PX

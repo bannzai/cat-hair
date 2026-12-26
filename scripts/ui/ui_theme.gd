@@ -44,6 +44,8 @@ const TEXT_MUTED_COLOR: Color = Color(0.45, 0.30, 0.20)
 const TEXT_DISABLED_COLOR: Color = Color(0.50, 0.39, 0.30)
 ## 失敗の知らせの文字の色
 const TEXT_ERROR_COLOR: Color = Color(0.70, 0.17, 0.10)
+## 尽きる前の知らせの面 (消耗品の残りが少ない時) の下に見せる厚みと、その面の上のゲージの溝の色。面は TEXT_ERROR_COLOR
+const ALERT_DEPTH_COLOR: Color = Color(0.42, 0.08, 0.05)
 ## 強い色 (青緑の布)。品物とお金が動く押せる物の面と、選んでいる物の印 (手に持っている道具の絵と枠、入った状態の線) に使う
 const ACCENT_COLOR: Color = Color(0.05, 0.44, 0.41)
 const ACCENT_HOVER_COLOR: Color = Color(0.07, 0.49, 0.455)
@@ -241,6 +243,16 @@ static func hud_style() -> StyleBoxFlat:
 	style.set_border_width_all(BORDER_WIDTH)
 	_add_depth(style, DEPTH_COLOR, DEPTH)
 	_set_margins(style, SPACE_M, SPACE_XS)
+	return style
+
+
+## 遊んでいる間の画面で、放っておくと道具が使えなくなることを知らせる面。照準を見ていても視界の端で気付けるよう、
+## hud_style と同じ形のまま面の色を変える。上の文字は TEXT_ON_ACCENT_COLOR で出す
+static func hud_alert_style() -> StyleBoxFlat:
+	var style: StyleBoxFlat = hud_style()
+	style.bg_color = TEXT_ERROR_COLOR
+	style.border_color = ALERT_DEPTH_COLOR
+	style.shadow_color = ALERT_DEPTH_COLOR
 	return style
 
 

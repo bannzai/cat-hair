@@ -204,6 +204,18 @@ func _verify_adhesive_sheet(main: Node3D, game_state: Node) -> void:
 		"粘着シートを選んで使うと、部屋の床一面にシートが敷かれ、シートが 3 → %d 枚になり、床とカーペットの毛だけが減る"
 		% owned.consumable_count,
 	)
+	var gauge: ConsumableGauge = main.look_hud.consumable_gauge
+	var plenty: bool = (
+		gauge.is_visible_in_tree() and gauge.get_text().begins_with("シート あと 2 枚")
+		and gauge.get_segments() == Vector2i(2, 3) and not gauge.is_low()
+	)
+	owned.consumable_count = 1
+	main._refresh_hud()
+	_check(
+		plenty and gauge.is_low() and gauge.get_segments() == Vector2i(1, 3)
+		and gauge.get_text().contains("残りわずか"),
+		"シートを敷くと残りの表示が 2 枚に減り、最後の 1 枚で少なくなった知らせが出る (実際: %s)" % gauge.get_text(),
+	)
 	owned.consumable_count = 0
 	var total_empty: int = game_state.get_total_remaining_hairs()
 	await _checker.press_and_release_use()

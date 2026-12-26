@@ -301,13 +301,12 @@ static func describe_tool(tool_id: StringName, owned: OwnedTool, owned_count: in
 	return DESCRIPTION_SEPARATOR.join(parts)
 
 
-## 手元の表示には持ち替えと補充に必要な情報だけを残す。
+## 手元の表示には持ち替えに必要な情報だけを残す。消耗品の残りは ConsumableGauge が別の面で出す。
 static func held_summary(tool_id: StringName, owned: OwnedTool) -> String:
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
 	var parts := PackedStringArray([str(tool_def["name"])])
 	if owned != null and ToolRulesScript.removes_hair(tool_id):
 		parts.append("Lv %d" % owned.level)
-	_append_consumable(parts, tool_def, owned)
 	return "   ".join(parts)
 
 
@@ -319,9 +318,8 @@ static func _append_consumable(
 	if ToolRulesScript.uses_consumable(tool_id):
 		var unit: String = ToolRulesScript.consumable_unit(tool_id)
 		parts.append(
-			"%s%s: %s" % [
-				tool_def["consumable_name"],
-				"の空き" if ToolRulesScript.refill_replaces(tool_id) else "",
+			"%s: %s" % [
+				ToolRulesScript.consumable_label(tool_id),
 				"%d %s" % [owned.consumable_count, unit]
 				if owned != null
 				else "買うと %d %s" % [int(tool_def["initial_consumables"]), unit],

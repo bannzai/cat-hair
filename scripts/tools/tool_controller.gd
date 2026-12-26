@@ -517,6 +517,9 @@ func _use_at(target: Dictionary, roll_from: Vector3) -> Dictionary:
 			"転がした所" if ToolRulesScript.rolls(_selected_tool_id) else "こすった所",
 			_stroke_in_range, _stroke_removed, _stroke_remaining.size()
 		)
+	if bool(result["used"]):
+		result["message"] = ToolRulesScript.with_ran_out_notice(_selected_tool_id,
+			_game_state.find_owned_tool(_selected_tool_id).consumable_count, result["message"])
 	_last_message = str(result["message"])
 	tool_used.emit(result)
 	return result

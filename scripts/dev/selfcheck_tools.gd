@@ -53,6 +53,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_tweezers_yield()
 	suite._check_usage_and_rolling()
 	suite._check_prices_and_consumables()
+	suite._check_consumable_gauge()
 	suite._check_hair_prices()
 	suite._check_cleanliness_mood_and_fee()
 	suite._check_game_state_purchase()
@@ -388,6 +389,68 @@ func _check_prices_and_consumables() -> void:
 	)
 
 
+## 消耗品の数と値段が決めた値のままで、残りの表示が買い足し 1 回分の 3 分の 1 (切り上げ) から少ない見た目になり、
+## 掃除機のパックは溜まった量ではなく残りとして出るか
+func _check_consumable_gauge() -> void:
+	var gauge: ConsumableGauge = ConsumableGauge.new()
+	var state: Node = GameStateScript.new()
+	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300"]))
+	state.save_data.building_progress.money = 1000000
+	# 要素は [道具, 買った時の数, 買い足しの値段, 買い足しの数, 少ない扱いになる最大の残り, 残りの呼び方, 少ない時, 尽きた時]
+	for expected: Array in [
+		[ToolCatalogScript.TOOL_LINT_ROLLER, 20, 10, 20, 7, "紙", "残りわずか", "使い切った"],
+		[ToolCatalogScript.TOOL_VACUUM, 25, 30, 25, 9, "パックの空き", "もうすぐ一杯", "一杯になった"],
+		[ToolCatalogScript.TOOL_ADHESIVE_SHEET, 3, 15000, 3, 1, "シート", "残りわずか", "使い切った"],
+	]:
+		var tool_id: StringName = expected[0]
+		var tool_def: Dictionary = ToolCatalogScript.find_tool(tool_id)
+		state.purchase(GameStateScript.PURCHASE_TOOL, tool_id)
+		var owned: OwnedTool = state.find_owned_tool(tool_id)
+		var bought_count: int = owned.consumable_count
+		owned.consumable_count = 1
+		var money_before: int = state.get_money()
+		var refilled: bool = state.purchase(GameStateScript.PURCHASE_CONSUMABLE, tool_id)
+		# 掃除機のパックは交換なので 1 回分に戻り、紙とシートは残りに足す
+		var after_refill: int = int(expected[3]) + (
+			0 if tool_id == ToolCatalogScript.TOOL_VACUUM else 1
+		)
+		_check(
+			bought_count == expected[1] and tool_def["refill_count"] == expected[3] and refilled
+			and owned.consumable_count == after_refill
+			and money_before - state.get_money() == expected[2],
+			"%s の消耗品は買うと %d、残り 1 から買い足すと %d 円で %d になる (実際: %d)"
+			% [tool_id, expected[1], expected[2], after_refill, owned.consumable_count],
+		)
+		var threshold: int = expected[4]
+		var shown: Array = []
+		for count: int in [threshold + 1, threshold, 0, int(expected[3]) * 2]:
+			owned.consumable_count = count
+			gauge.show_tool(tool_id, owned)
+			shown.append([gauge.is_low(), gauge.get_segments().x, gauge.get_text().strip_edges()])
+		var unit: String = ToolRulesScript.consumable_unit(tool_id)
+		_check(
+			gauge.visible and shown[0] == [
+				false, threshold + 1, "%s あと %d %s" % [expected[5], threshold + 1, unit]
+			]
+			and shown[1][0] and shown[1][1] == threshold and shown[1][2].contains(expected[6])
+			and shown[2][0] and shown[2][1] == 0 and shown[2][2].contains(expected[7])
+			and not shown[3][0] and shown[3][1] == expected[3],
+			"%s の残りの表示は %d から少ない見た目になり、0 で尽きた知らせ、1 回分を超えると満タンの目盛りになる (実際: %s)"
+			% [tool_id, threshold, shown],
+		)
+	gauge.show_tool(ToolCatalogScript.TOOL_LINT_ROLLER, null)
+	var hidden_unowned: bool = not gauge.visible
+	gauge.show_tool(ToolCatalogScript.TOOL_TWEEZERS, OwnedTool.new())
+	_check(
+		hidden_unowned and not gauge.visible
+		and not ToolRulesScript.is_consumable_low(ToolCatalogScript.TOOL_TWEEZERS, 0),
+		"持っていない道具と消耗品を使わない道具では、消耗品の残りを出さない",
+	)
+	gauge.free()
+	state.free()
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+
+
 ## 毛のままの売値が色と珍しい毛で決まり、在庫を売った額は毛のままの物だけを数えるか
 func _check_hair_prices() -> void:
 	_check(
@@ -596,8 +659,8 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 	state.state_changed.connect(func() -> void: notified[0] += 1)
 	_check(
 		ToolShopPanelScript.held_summary(roller, owned).split(" ", false)
-		== PackedStringArray(["粘着ローラー", "Lv", "1", "紙:", "20", "枚"]),
-		"買った直後の手元には道具名、レベル、紙 20 枚が出る",
+		== PackedStringArray(["粘着ローラー", "Lv", "1"]),
+		"手元の行は道具名とレベルだけで、紙の残りは専用の表示に任せる",
 	)
 	_check(
 		state.apply_tool_sweep(roller, {&"no_such_surface": {color_id: 1}}) == -1
@@ -608,10 +671,6 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 		state.apply_tool_sweep(roller, {surface.surface_id: {}}) == 0
 		and owned.consumable_count == 19 and notified[0] == 1,
 		"範囲に毛が無くても粘着ローラーをかけると紙を 1 枚使い、1 回知らせる",
-	)
-	_check(
-		ToolShopPanelScript.held_summary(roller, owned).ends_with("紙: 19 枚"),
-		"粘着ローラーを 1 回かけると手元の紙も 19 枚に減る",
 	)
 	owned.consumable_count = 20
 	var removed: int = state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 2}})
@@ -638,10 +697,6 @@ func _check_game_state_tool_sweep_and_sell() -> void:
 		state.apply_tool_sweep(roller, {surface.surface_id: {color_id: 1}}) == -1
 		and owned.consumable_count == 0 and state.get_raw_hair_stock_count() == stock_before,
 		"紙が 0 枚の粘着ローラーはかけられず、紙・在庫が変わらない",
-	)
-	_check(
-		ToolShopPanelScript.held_summary(roller, owned).ends_with("紙: 0 枚"),
-		"紙を使い切っても手元に 0 枚と出る",
 	)
 	state.pluck_hair(
 		state.save_data.building_progress.surface_hairs[1].surface_id,

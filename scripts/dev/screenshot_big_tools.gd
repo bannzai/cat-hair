@@ -7,6 +7,8 @@ extends RefCounted
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 大型の道具の入力統合テスト (色ごとの在庫の作り方を使う)
 const IntegrationBigToolsScript := preload("res://scripts/dev/integration_big_tools.gd")
+## 消耗品の残りの表示の撮影
+const ScreenshotHeldTools := preload("res://scripts/dev/screenshot_held_tools.gd")
 ## 見た目の試作の部屋 (位置からいる部屋を求める)
 const LookPrototypeRoomScript := preload("res://scripts/look/look_prototype_room.gd")
 ## 道具の定義
@@ -59,6 +61,10 @@ static func capture_all(shooter: SceneTree, main: Node3D) -> String:
 	if not main.tools.select_tool(ToolCatalogScript.TOOL_ADHESIVE_SHEET):
 		return "粘着シートを選べない"
 	shooter.set_pitch(main.player, ROOM_PITCH)
+	if not await ScreenshotHeldTools.capture_consumable(
+		shooter, main, ToolCatalogScript.TOOL_ADHESIVE_SHEET
+	):
+		return "粘着シートの残りの表示を保存できない"
 	var sheet_result: Dictionary = main.tools.use_selected_tool()
 	if not bool(sheet_result["used"]) or main.tools.get_trace() == null:
 		return "粘着シートを敷けない (%s)" % str(sheet_result)
