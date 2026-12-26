@@ -368,7 +368,7 @@ func _check_trader_body() -> void:
 	)
 	# 札はカメラの方へ回るため、幅の半分が南の壁と西の壁に届くと、見る向きによって字が壁にめり込む
 	var sign_half_width: float = sign_label.pixel_size * (
-		MansionWorldScript.SIGN_FONT.get_string_size(
+		sign_label.font.get_string_size(
 			sign_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, sign_label.font_size
 		).x * 0.5 + sign_label.outline_size
 	)

@@ -53,8 +53,6 @@ const DOOR_FRAME_DEPTH_EXTRA_M: float = 0.04
 const SUIT_RACK_POLE_WIDTH_M: float = 0.03
 ## 上着の身頃と袖の角の丸みの半径 (m)。角の近くの毛が 1 cm より浮かない上限
 const SUIT_CORNER_RADIUS_M: float = 0.035
-## 買取業者の札の字 (Label3D は UI の theme のフォントを引かないため、日本語の字形を持つフォントを渡す)
-const SIGN_FONT: Font = preload("res://assets/fonts/NotoSansJP[wght].ttf")
 ## 買取業者を立たせる所の、最初の部屋の西の壁からの距離 (m)
 const TRADER_WEST_OFFSET_M: float = 0.8
 ## 買取業者を立たせる所の、最初の部屋の南の壁 (屋敷の外に面した裏口の側) からの距離 (m)。
@@ -202,7 +200,8 @@ func _build_trader(layout: MansionLayout) -> void:
 	var sign_label: Label3D = Label3D.new()
 	sign_label.name = "Sign"
 	sign_label.text = "買取業者 (裏口)"
-	sign_label.font = SIGN_FONT
+	# 細い字は、街や島の明るい背景に紛れて離れた所から読めない
+	sign_label.font = UiTheme.strong_font()
 	# 横から見ても字が読めるよう、立てたままカメラの方へ回す
 	sign_label.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sign_label.pixel_size = 0.0025

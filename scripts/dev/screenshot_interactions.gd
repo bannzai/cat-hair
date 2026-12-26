@@ -116,6 +116,9 @@ static func capture_trader_views(
 		"center": layout.rooms[0].center,
 		"side": trader + Vector3.RIGHT * TRADER_SIDE_DISTANCE_M,
 	}
+	# 直前に取った毛の「+N 本」が札に重なるため、消えるまで待つ
+	if not main.get_pluck_popup_text().is_empty():
+		await tree.create_timer(main.PLUCK_POPUP_SECONDS).timeout
 	for place: String in stands:
 		main.player.set_spawn(stands[place], 0.0)
 		await tree.physics_frame
