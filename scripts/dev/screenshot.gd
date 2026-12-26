@@ -262,7 +262,12 @@ func _capture_local_objects(main: Node3D, layout: MansionLayout) -> bool:
 	await physics_frame
 	set_pitch(player, -0.15)
 	await process_frame
-	if not await _capture_frozen(main, "tmp/screenshot-%s.png" % layout.building_id):
+	if (
+		not await _capture_frozen(main, "tmp/screenshot-%s.png" % layout.building_id)
+		or not await ScreenshotInteractions.capture_trader_views(
+			self, main, _capture_frozen, "tmp/screenshot-%s-trader-from" % layout.building_id
+		)
+	):
 		return false
 	main.requests.toggle_panel()
 	var ok: bool = main.requests.panel.visible and await _capture_frozen(

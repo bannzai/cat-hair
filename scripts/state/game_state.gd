@@ -350,6 +350,7 @@ func _sell_plan(plan: Dictionary) -> int:
 			kept.append(stock)
 	progress.hair_stocks = kept
 	progress.money += earned
+	save_data.has_sold_hairs = true
 	state_changed.emit()
 	return earned
 

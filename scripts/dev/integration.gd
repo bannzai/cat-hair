@@ -36,6 +36,8 @@ const IntegrationTools := preload("res://scripts/dev/integration_tools.gd")
 const IntegrationAutomation := preload("res://scripts/dev/integration_automation.gd")
 ## 大型の道具の入力統合テスト
 const IntegrationBigTools := preload("res://scripts/dev/integration_big_tools.gd")
+## 初めて売るまでの案内の入力統合テスト
+const IntegrationSellGuide := preload("res://scripts/dev/integration_sell_guide.gd")
 ## 屋敷に入った後の BGM の入力統合テスト
 const IntegrationMansionBGM := preload("res://scripts/dev/integration_mansion_bgm.gd")
 
@@ -108,6 +110,7 @@ func _run() -> void:
 		self, main, TEST_SAVE_PATH)
 	_check(comparison_error.is_empty(), "4 方式の毛の回収・保存・復元 " + comparison_error)
 	await IntegrationHand.run_all(self, main, game_state)
+	await IntegrationSellGuide.run_all(self, main, game_state)
 	await IntegrationTools.run_all(self, main, game_state)
 	await IntegrationAutomation.run_all(self, main, game_state)
 	await IntegrationBigTools.run_all(self, main, game_state)

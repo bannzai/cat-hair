@@ -67,6 +67,8 @@ var look_room: LookPrototypeRoom = null
 var look_hud: LookPrototypeHud = null
 ## 操作の案内・マウスの捕捉の案内 (_ready で HUD の子に作る)
 var play_guide: PlayGuideHud = null
+## 初めて毛を取ってから 1 度売るまでの案内
+var sell_guide: SellGuidePanel = null
 
 ## 開発者画面から開始した比較用の屋敷。通常プレイでは null。
 var comparison: ComparisonSession
@@ -196,6 +198,8 @@ func _ready() -> void:
 	hud.add_child(look_hud)
 	play_guide = PlayGuideHudScript.new()
 	hud.add_child(play_guide)
+	sell_guide = SellGuidePanel.new()
+	hud.add_child(sell_guide)
 	perf_overlay = PerfOverlayScript.new()
 	hud.add_child(perf_overlay)
 
@@ -463,6 +467,7 @@ func _process(delta: float) -> void:
 		if _game_state.next_building.reached_ending() and ending.present(self):
 			return
 		_notify_room_change()
+		_refresh_sell_guide()
 		var can_talk: bool = _can_talk_to_trader()
 		var can_pluck: bool = not can_talk and hand.can_pluck()
 		look_hud.set_interaction_guide(
@@ -475,6 +480,16 @@ func _process(delta: float) -> void:
 	_pluck_popup_remaining -= delta
 	if _pluck_popup_remaining <= 0.0:
 		pluck_popup_label.visible = false
+
+
+## 初めて売るまでの案内を、画面を開いていない間だけ、今の立ち位置から見た買取業者の向きに合わせて出す
+func _refresh_sell_guide() -> void:
+	sell_guide.visible = _game_state.save_data.needs_sell_guide() and _no_panel_open_except(null)
+	if sell_guide.visible:
+		sell_guide.point_at(
+			player.global_transform, mansion_world.get_trader_position(),
+			_game_state.current_layout.rooms[0].display_name
+		)
 
 
 ## 自動テストプレイの bot が、遊んだ時間・アンドロイド・猫と掃除ロボットの時計を delta_seconds 秒まとめて進める
