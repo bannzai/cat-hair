@@ -61,6 +61,8 @@ const PERF_OVERLAY_WAIT_MSEC: int = 1500
 const MansionTuningScript := preload("res://scripts/data/mansion_tuning.gd")
 ## 住人全員をご機嫌にする処理 (次の建物へ進める道具を買う画面を撮る)
 const SelfcheckNextBuildingScript := preload("res://scripts/dev/selfcheck_next_building.gd")
+## 部屋の毛の本数と住人の機嫌を決めた値にする処理 (住人の機嫌の一覧を撮る)
+const IntegrationResidentMoodScript := preload("res://scripts/dev/integration_resident_mood.gd")
 
 ## screenshot 専用のセーブパス
 const TEST_SAVE_PATH: String = "user://screenshot_save_data.json"
@@ -222,7 +224,10 @@ func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 			SelfcheckNextBuildingScript.make_everyone_happy(state)
 			if state.next_building.advance() == null:
 				return false
-		if not await _capture_local_objects(main, state.current_layout):
+		if (
+			not await _capture_local_objects(main, state.current_layout)
+			or id == &"hotel" and not await _capture_resident_moods(main, state)
+		):
 			return false
 		state.save_data.building_progress.money = SelfcheckNextBuildingScript.PLENTY_OF_MONEY
 		main.open_tool_shop()
@@ -254,6 +259,42 @@ func _capture_remaining_buildings(main: Node3D, state: Node) -> bool:
 	Input.parse_input_event(close)
 	await process_frame
 	return not main.ending.visible
+
+
+## ホテルの 6 部屋を、ご機嫌・待てばご機嫌・片付け不足の 3 つの状態に 2 部屋ずつ分け、部屋に入った知らせが消えた後の
+## 住人の機嫌の一覧と、道具を買う画面を撮る。撮った後は毛と機嫌を元に戻す。撮れたら true
+func _capture_resident_moods(main: Node3D, state: Node) -> bool:
+	var progress: BuildingProgress = state.save_data.building_progress
+	var moods_before: Dictionary = progress.resident_moods.duplicate()
+	var hairs_before: Dictionary = {}
+	for surface: SurfaceHair in progress.surface_hairs:
+		hairs_before[surface] = surface.hair_counts.duplicate()
+	var rooms: Array[MansionLayout.RoomDef] = state.current_layout.rooms
+	for index: int in range(rooms.size()):
+		var initial: int = state.get_room_status(rooms[index].room_id)["initial_hair_count"]
+		# 残りの毛の割合と機嫌: 待てばご機嫌・片付け不足・ご機嫌の順に繰り返す
+		IntegrationResidentMoodScript.set_room(
+			state, rooms[index].room_id,
+			roundi(initial * [0.05, 0.6, 0.02][index % 3]), [0.62, 0.45, 0.93][index % 3]
+		)
+	main._rebuild_world_from_state()
+	main.resident_mood_panel.is_open = true
+	await physics_frame
+	set_pitch(main.player, LOOK_OVERVIEW_PITCH)
+	await process_frame
+	await process_frame
+	main.notices._process(HudNotices.ROOM_STATUS_SECONDS)
+	var ok: bool = await _capture_frozen(main, "tmp/screenshot-hotel-resident-mood.png")
+	if ok:
+		main.open_tool_shop()
+		ok = await _capture("tmp/screenshot-hotel-resident-mood-shop.png")
+		main.close_tool_shop()
+	main.resident_mood_panel.is_open = false
+	for surface: SurfaceHair in hairs_before:
+		surface.hair_counts = hairs_before[surface]
+	progress.resident_moods = moods_before
+	main._rebuild_world_from_state()
+	return ok
 
 
 ## 入口で見える三つの物を、毛と輪郭を一緒に見られる斜め前から撮る。
