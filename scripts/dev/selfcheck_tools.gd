@@ -399,7 +399,7 @@ func _check_consumable_gauge() -> void:
 	# 要素は [道具, 買った時の数, 買い足しの値段, 買い足しの数, 少ない扱いになる最大の残り, 残りの呼び方, 少ない時, 尽きた時]
 	for expected: Array in [
 		[ToolCatalogScript.TOOL_LINT_ROLLER, 20, 10, 20, 7, "紙", "残りわずか", "使い切った"],
-		[ToolCatalogScript.TOOL_VACUUM, 25, 30, 25, 9, "パックの空き", "もうすぐ一杯", "一杯で吸えない"],
+		[ToolCatalogScript.TOOL_VACUUM, 25, 30, 25, 9, "パックの空き", "もうすぐ一杯", "一杯になった"],
 		[ToolCatalogScript.TOOL_ADHESIVE_SHEET, 3, 15000, 3, 1, "シート", "残りわずか", "使い切った"],
 	]:
 		var tool_id: StringName = expected[0]

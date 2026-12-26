@@ -313,7 +313,8 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 	_check(
 		trace != null and trace.global_position.distance_to(result["point"]) < 0.05
 		and main.tool_message_label.text.contains("取りこぼし %d 本" % int(result["missed"]))
-		and main.tool_message_label.text.contains("の %d 本のうち" % int(result["in_range"])),
+		and main.tool_message_label.text.contains("の %d 本のうち" % int(result["in_range"]))
+		and not main.tool_message_label.text.contains("使い切った"),
 		"かけた所に跡の円盤が出て、取りこぼした本数とかけた所の本数が出る (実際: %s)"
 		% main.tool_message_label.text,
 	)
@@ -361,11 +362,24 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 	main.close_tool_shop()
 
 
-## 紙が 0 枚の粘着ローラーは使えず毛が変わらず、紙を買い足すとまた使えるか
+## 最後の 1 枚を使った回に紙を使い切ったと出て、紙が 0 枚の粘着ローラーは使えず毛が変わらず、紙を買い足すとまた使えるか
 func _verify_empty_consumable(main: Node3D, game_state: Node) -> void:
 	var roller: StringName = ToolCatalogScript.TOOL_LINT_ROLLER
 	var owned: OwnedTool = game_state.find_owned_tool(roller)
-	owned.consumable_count = 0
+	owned.consumable_count = 1
+	await _aim_at_floor_hairs(main)
+	await _checker.press_and_release_use()
+	await _checker.process_frame
+	var notice: Label = main.tool_message_label
+	_check(
+		owned.consumable_count == 0 and main.look_hud.consumable_gauge.get_text().contains("使い切った")
+		and notice.text.begins_with("紙を使い切った (T で買い足す)\n") and notice.text.contains("取りこぼし")
+		and not notice.get_global_rect().intersects(
+			main.look_hud.consumable_gauge.get_global_rect()
+		),
+		"最後の 1 枚を使った回に、結果と一緒に紙を使い切ったことが照準の下と残りの表示に重ならず出る (実際: %s)"
+		% notice.text,
+	)
 	var aimed: bool = await _aim_at_floor_hairs(main)
 	var before_total: int = game_state.get_total_remaining_hairs()
 	await _checker.press_and_release_use()

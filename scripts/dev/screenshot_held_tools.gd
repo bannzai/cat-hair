@@ -81,7 +81,8 @@ static func _capture_tool(shooter: SceneTree, main: Node3D, tool_id: StringName)
 		main.tools.allow_uncaptured_use = uncaptured
 		return "" if ok else "%s を使っている途中と離した直後を保存できない" % tool_def["name"]
 	if ToolRulesScript.rolls(tool_id):
-		return await _capture_roll(shooter, main, tool_id)
+		var roll_error: String = await _capture_roll(shooter, main, tool_id)
+		return roll_error if not roll_error.is_empty() else await _capture_ran_out(shooter, main, tool_id)
 	if not main.tools.use_selected_tool()["used"]:
 		return "%s を使えない" % tool_def["name"]
 	var view: ToolController.HeldToolViewScript = main.tools.held_view
@@ -118,6 +119,24 @@ static func capture_consumable(
 	owned.consumable_count = count_before
 	main._refresh_hud()
 	return ok
+
+
+## 道具 tool_id の消耗品の最後の 1 回を床の毛に使った直後を撮り、残りを元に戻す。撮れたら空文字、失敗したら理由を返す
+static func _capture_ran_out(shooter: SceneTree, main: Node3D, tool_id: StringName) -> String:
+	var owned: OwnedTool = main.get_game_state().find_owned_tool(tool_id)
+	var count_before: int = owned.consumable_count
+	if await HandAim.aim_at_floor_hairs(shooter, main, 0.3, MIN_HAIRS) < 0:
+		return "消耗品の最後の 1 回を使う床の毛が見つからない"
+	owned.consumable_count = 1
+	var used: bool = main.tools.use_selected_tool()["used"]
+	await _settle(shooter)
+	var ok: bool = used and await shooter._capture_frozen(
+		main, "tmp/screenshot-consumable-%s-ran-out.png" % tool_id
+	)
+	owned.consumable_count = count_before
+	main.tool_message_label.text = ""
+	main._refresh_hud()
+	return "" if ok else "消耗品の最後の 1 回を使った直後を保存できない"
 
 
 ## 照準を固定した静止画ではマウスの捕捉を変えず、遊ぶ時と同じ採取アクションを押して離す。
