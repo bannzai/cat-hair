@@ -44,7 +44,8 @@ func begin(host: Node) -> void:
 	host.notices.hide_request_notice()
 	host.dev_tuning_panel.set_comparing(true)
 	for item: CanvasItem in [host.look_hud, host.play_guide,
-			host.room_gauge_panel, host.tool_detail_label, host.tool_message_label]:
+			host.room_gauge_panel, host.resident_mood_panel,
+			host.tool_detail_label, host.tool_message_label]:
 		if item.visible:
 			_hidden.append(item)
 			item.hide()

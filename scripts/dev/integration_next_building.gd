@@ -41,6 +41,7 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_advance_from_shop(main, game_state, original_tuning)
 	await suite._verify_local_tools(main, game_state)
 	await suite._verify_last_building_button(main)
+	await load("res://scripts/dev/integration_resident_mood.gd").run_all(checker, main, game_state)
 	await suite._reset(game_state, original_tuning, original_levels)
 	main.auto_advance_time = original_auto_advance
 
@@ -382,6 +383,12 @@ func _verify_advance_from_shop(
 		button != null and button.text.contains("ホテル") and button.text.contains("0 / "),
 		"押せない時は、次の建物の名前とご機嫌の住人の数を出す (実際: %s)" % (button.text if button else ""),
 	)
+	var summary: Label = main.tool_shop_panel.get_mood_summary_label()
+	_check(
+		summary.is_visible_in_tree()
+		and summary.text.contains("片付け不足 %d 部屋" % game_state.current_layout.rooms.size()),
+		"押せない時は、片付けが足りない部屋の数を出す (実際: %s)" % summary.text,
+	)
 	button.pressed.emit()
 	await _checker.process_frame
 	_check(
@@ -413,6 +420,7 @@ func _verify_advance_from_shop(
 		not button.disabled,
 		"道具を買う画面を開いたまま住人全員がご機嫌になると「次の建物へ進む」を押せる (実際: %s)" % button.text,
 	)
+	_check(not summary.visible, "住人全員がご機嫌の時は、片付けと待ちの 1 行を隠す")
 	_check(
 		button.text.contains("お金・道具・在庫は置いていく"),
 		"押せる時は、売っていない在庫も置いていくことを押す前に出す (実際: %s)" % button.text,
