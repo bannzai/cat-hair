@@ -243,8 +243,8 @@ func _verify_consumable_gauge(main: Node3D, tool_id: StringName) -> void:
 	main._refresh_hud()
 	main.tool_message_label.text = ToolRulesScript.sweep_message("粘着ローラー", "転がした所", 100, 60, 40)
 	# 知らせの行が増えた後の並べ直しを待つ
-	await _checker.process_frame
-	await _checker.process_frame
+	await checker.process_frame
+	await checker.process_frame
 	var rect: Rect2 = gauge.get_global_rect()
 	var money_rect: Rect2 = main.look_hud.get_node("MoneyLabel").get_global_rect()
 	_check(
