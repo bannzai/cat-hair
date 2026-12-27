@@ -112,6 +112,7 @@ func _run() -> void:
 	await IntegrationHand.run_all(self, main, game_state)
 	await IntegrationSellGuide.run_all(self, main, game_state)
 	await IntegrationTools.run_all(self, main, game_state)
+	await load("res://scripts/dev/integration_menu.gd").run_all(self, main, game_state)
 	await IntegrationAutomation.run_all(self, main, game_state)
 	await IntegrationBigTools.run_all(self, main, game_state)
 	await load("res://scripts/dev/integration_next_building.gd").run_all(self, main, game_state)

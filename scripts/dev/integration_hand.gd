@@ -363,8 +363,8 @@ func _verify_play_guide(main: Node3D) -> void:
 	var text: String = guide.get_controls_guide_text()
 	var listed: bool = true
 	for needle: String in [
-		"歩く", "視点", "毛を取る", "右クリック (押している間): 拡大", "持ち替える",
-		"T: 毛を売る・道具を買う", "R: 掃除ロボット", "Esc: マウスを放す",
+		"歩く", "視点", "毛を取る", "右クリック (押している間): 拡大", "ホイール: 持ち替え",
+		"T: 毛を売る・道具を買う", "R: 掃除ロボット", "Esc: マウスを放す / 画面を閉じる",
 	]:
 		listed = listed and text.contains(needle)
 	_check(
