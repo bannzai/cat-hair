@@ -46,6 +46,15 @@ const EMPTY_EPSILON_HAIRS: float = 0.000001
 ## 描き直さず、溜まってから描く。手で 1 本取った列の変化 (FULL_DENSITY の床で 0.57 mm) より小さくし、取った跡はすぐ見せる。
 ## 毎秒の回収のたびに周りの毛を置き直すと、9,999,999 本の屋敷で画面が 1 秒ごとに止まるため (issue #201)
 const REDRAW_STEP_M: float = 0.0001
+## 1 フレームに層の高さへ反映する、取った所 (_cuts のキー) の数の上限。掘り切った列の多い床では 1 か所の配り直しに約 0.2 ms
+## かかり (毛を 80% 取った既定の本数の玄関ホールで、370 か所に 61〜71 ms。GPU のある Mac の実測)、約 3 ms に収まる数 (issue #243)
+const CUTS_PER_FRAME: int = 15
+## 1 フレームに置き直す、描いている毛の本数の目安。この本数に達した区画で次のフレームへ回す。1 本の置き直しに約 9 μs かかり
+## (同じ Mac で 41,730 本に 369 ms)、約 4 ms に収まる本数 (issue #243)
+const REDRAPES_PER_FRAME: int = 400
+## まとめて描き直す区画の 1 辺の頂点数。大きいと最後の区画で REDRAPES_PER_FRAME を大きく超え、小さいと区画の境目の毛を
+## 何度も置き直す。4 (0.4 m) なら、既定の本数の玄関ホール (1 m2 に約 1,200 本) で 1 区画が約 300 本になる
+const REDRAW_BLOCK: int = 4
 ## 回収位置を持たない、部屋全体にかかる道具を表す格子外の位置。
 const WHOLE_FLOOR := Vector2i(-1, -1)
 ## 層の面の材質。頂点の色の不透明度 = 毛が床を覆う割合で、割合が減るほど絵の暗い所 (毛の間の奥) から抜いて床板を
@@ -96,14 +105,18 @@ var _max_height: float = 0.0
 ## 層が覆う低い物 (敷物・床置きのスーツ掛けの台) の範囲 (HairField の除外範囲の形。人物の足元 "keep_clear" を除く)。
 ## 層がこの上面より薄くなった所では、1 本ずつの毛の根元と照準を物の上面に乗せ、物の中に沈めない (issue #141)
 var _low_objects: Array = []
-## 次の描画までに同じ場所から取った体積。猫が落とした分は負。キーは (列の x, 列の z, 配り始める半径の格子数) で、
-## 部屋全体の道具は格子外の列を使う。
-var _cuts: Dictionary[Vector3i, float] = {}
+## まだ _heights に反映していない、同じ場所から取った体積を、取った順に並べたもの。要素の中は取った分 (正) か猫が落とした分
+## (負) のどちらかだけで、キーは (列の x, 列の z, 配り始める半径の格子数)。部屋全体の道具は格子外の列を使う。
+var _cuts: Array[Dictionary] = []
+## _heights が変わり、まだ描き直しを調べていない区画 (頂点の番号を REDRAW_BLOCK で割った位置) の集合
+var _stale_blocks: Dictionary[Vector2i, bool] = {}
+## この層の床の毛 (HairField の _buckets の要素)。残りの反映を次のフレームの _process で続けるために持ち、change_count が入れる
+var _bucket: Dictionary = {}
 ## 描いている毛を取った列ごとの、取った本数 (列の上から何本目まで出したか)。取った列の分だけ持ち、毛の総本数に比例しない
 var _dug: Dictionary[Vector2i, int] = {}
 ## 下の毛の位置と大きさを決める乱数の種 (屋敷の配置の種。HairField の "layer_seed")
 var _seed: int = 0
-## 回収と補充の順序を保ち、いま描いている高さと可視状態を同時に切り替える。
+## _cuts の最後の要素が、取った分 (true) か猫が落とした分か。回収と補充の順序を保つ。
 var _removing: bool
 var _remaining_after_cuts: int
 ## 頂点番号を高さの格子とそろえ、山肌を変えるときも同じ UV と三角形を使う。
@@ -227,7 +240,8 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	_arrays[Mesh.ARRAY_TEX_UV] = uvs
 	_arrays[Mesh.ARRAY_COLOR] = colors
 	_arrays[Mesh.ARRAY_INDEX] = indices
-	_update_mesh(grid_rect)
+	_update_vertices(grid_rect)
+	_commit_mesh()
 	material_override = _coat_material()
 	visible = remaining > 0 and _volume_per_hair > 0.0
 
@@ -297,11 +311,13 @@ func reveal(
 	return Transform3D(basis, Vector3.INF)
 
 
-## 列 column に、次の描画で引く体積 (_cuts の半径 0 の分) と、取った列 taken_column なら今取った 1 本の体積を引いた後に
-## 残る体積。高さは次の描画まで下がらないため、今取った 1 本で空になる列に真下の毛を出さないよう、引いた後で確かめる
+## 列 column に、これから引く体積 (_cuts の半径 0 の分) と、取った列 taken_column なら今取った 1 本の体積を引いた後に
+## 残る体積。高さは _cuts を反映するまで下がらないため、今取った 1 本で空になる列に真下の毛を出さないよう、引いた後で確かめる
 func _left_after_cuts(column: Vector2i, taken_column: Vector2i) -> float:
 	var i: int = column.y * _grid.x + column.x
-	var left: float = _heights[i] * _areas[i] - _cuts.get(Vector3i(column.x, column.y, 0), 0.0)
+	var left: float = _heights[i] * _areas[i]
+	for cuts: Dictionary in _cuts:
+		left -= cuts.get(Vector3i(column.x, column.y, 0), 0.0)
 	return left - (_volume_per_hair if column == taken_column else 0.0)
 
 
@@ -313,65 +329,117 @@ func change_count(
 	var represented: int = mini(remaining + removed, _initial_count) - mini(remaining, _initial_count)
 	if represented == 0 or _volume_per_hair == 0.0:
 		return
-	if not _cuts.is_empty() and _removing != (represented > 0):
-		_apply_cuts(bucket)
-	if _cuts.is_empty():
-		_apply_cuts.call_deferred(bucket)
+	_bucket = bucket
+	set_process(true)
+	if _cuts.is_empty() or _removing != (represented > 0):
+		_cuts.append({})
 	_removing = represented > 0
 	_remaining_after_cuts = remaining
 	var cell: Vector2i = column_at(point) if point.is_finite() else WHOLE_FLOOR
-	var key := Vector3i(cell.x, cell.y, 0 if dig and represented > 0 else PICK_RADIUS_CELLS)
-	_cuts[key] = _cuts.get(key, 0.0) + represented * _volume_per_hair
+	var key := Vector3i(cell.x, cell.y, 0 if dig and _removing else PICK_RADIUS_CELLS)
+	_cuts[-1][key] = _cuts[-1].get(key, 0.0) + represented * _volume_per_hair
 
 
-## 房が空になったら対象を広げ、他の房へ残りを配る。上限と床の間で体積を過不足なく動かす。
-func _apply_cuts(bucket: Dictionary) -> void:
-	if _cuts.is_empty():
+## 取った分をすべて層の高さに反映し、描いた面と毛をその高さに置き直し終えているか
+func is_settled() -> bool:
+	return _cuts.is_empty() and _stale_blocks.is_empty()
+
+
+## _process を持つノードは tree に入ると毎フレーム動き始めるため、反映する分が無ければ止めておく
+func _ready() -> void:
+	set_process(not is_settled())
+
+
+## 取った分をフレームごとに反映する。残りがある間だけ動く
+func _process(_delta: float) -> void:
+	_apply_cuts()
+
+
+## 取った分を 1 フレーム分だけ層と毛に反映し、残りがあれば次のフレームの _process に続ける。部屋全体の道具が 1 度に
+## 数百か所から取ると、まとめて反映する間に画面が約 0.4 秒止まるため (issue #243)。毛が無くなった床は 1 度に反映する。
+func _apply_cuts() -> void:
+	if is_settled():
 		return
-	var old_surface := _surface.duplicate()
-	var grid_rect := Rect2i(Vector2i.ZERO, _grid)
-	var dirty := Rect2i()
-	for key: Vector3i in _cuts:
-		var volume: float = _cuts[key]
-		var center := Vector2i(key.x, key.y)
-		var radius: int = key.z
-		while absf(volume) > 0.0:
-			var area := grid_rect
-			if center != WHOLE_FLOOR:
-				area = Rect2i(center, Vector2i.ONE).grow(radius).intersection(grid_rect)
-			dirty = area if dirty.size == Vector2i.ZERO else dirty.merge(area)
-			var whole: bool = area == grid_rect
-			volume = _distribute_volume(volume, center, radius, area, whole)
-			if whole:
-				break
-			radius = maxi(1, radius * 2)
-	_cuts.clear()
 	visible = _remaining_after_cuts > 0
-	if not visible:
+	if visible:
+		for _i: int in range(CUTS_PER_FRAME):
+			if _cuts.is_empty():
+				break
+			_apply_next_cut()
+	else:
+		_cuts.clear()
 		_heights.fill(0.0)
-		dirty = grid_rect
-	if dirty.size == Vector2i.ZERO:
-		return
-	# 高さの変わった頂点の周りの毛だけを置き直す。猫の毛を戻す時は、減った所が離れていると範囲が床全体に広がり、
-	# 全部の毛を調べると 9,999,999 本の屋敷で画面が 0.3 秒止まるため (issue #201)
-	var step := _bounds.size / Vector2(_grid - Vector2i.ONE)
-	var moved := PackedVector2Array()
-	var redrawn := Rect2i()
-	for z: int in range(dirty.position.y, dirty.end.y):
-		for x: int in range(dirty.position.x, dirty.end.x):
+		_mark_stale(Rect2i(Vector2i.ZERO, _grid))
+	_redraw_stale()
+	set_process(not is_settled())
+
+
+## いちばん古い 1 か所の体積を層の高さに反映する。房が空になったら対象を広げ、他の房へ残りを配る。上限と床の間で体積を
+## 過不足なく動かす。
+func _apply_next_cut() -> void:
+	var key: Vector3i = _cuts[0].keys()[0]
+	var volume: float = _cuts[0][key]
+	_cuts[0].erase(key)
+	if _cuts[0].is_empty():
+		_cuts.remove_at(0)
+	var grid_rect := Rect2i(Vector2i.ZERO, _grid)
+	var center := Vector2i(key.x, key.y)
+	var radius: int = key.z
+	while absf(volume) > 0.0:
+		var area := grid_rect
+		if center != WHOLE_FLOOR:
+			area = Rect2i(center, Vector2i.ONE).grow(radius).intersection(grid_rect)
+		_mark_stale(area)
+		var whole: bool = area == grid_rect
+		volume = _distribute_volume(volume, center, radius, area, whole)
+		if whole:
+			break
+		radius = maxi(1, radius * 2)
+
+
+## 頂点の範囲 area にかかる区画を、描き直しを調べる区画に加える
+func _mark_stale(area: Rect2i) -> void:
+	var first: Vector2i = area.position / REDRAW_BLOCK
+	var last: Vector2i = (area.end - Vector2i.ONE) / REDRAW_BLOCK
+	for z: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			_stale_blocks[Vector2i(x, z)] = true
+
+
+## _stale_blocks の区画を古い順に描き直し、置き直した毛が REDRAPES_PER_FRAME 本に達したら残りを次に回す。描いた面と、
+## その上の毛・照準は区画ごとに同じ高さで切り替わる
+func _redraw_stale() -> void:
+	var redraped: int = 0
+	var redrawn: bool = false
+	for block: Vector2i in _stale_blocks.keys():
+		if redraped >= REDRAPES_PER_FRAME:
+			break
+		_stale_blocks.erase(block)
+		var old_surface := _surface.duplicate()
+		var changed: Rect2i = _lower_surface(block)
+		if changed.has_area():
+			redrawn = true
+			_update_vertices(changed.grow(1).intersection(Rect2i(Vector2i.ZERO, _grid)))
+			redraped += _redrape(old_surface, changed)
+	if redrawn:
+		_commit_mesh()
+
+
+## 区画 block の頂点のうち、描いた高さが REDRAW_STEP_M 以上ずれたものを今の高さにし、変えた頂点を囲む範囲を返す
+func _lower_surface(block: Vector2i) -> Rect2i:
+	var changed := Rect2i()
+	var area: Rect2i = Rect2i(block * REDRAW_BLOCK, Vector2i.ONE * REDRAW_BLOCK).intersection(
+		Rect2i(Vector2i.ZERO, _grid))
+	for z: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
 			var i: int = z * _grid.x + x
 			var height: float = _drawn_height(i)
 			if absf(height - _surface[i]) < REDRAW_STEP_M:
 				continue
 			_surface[i] = height
-			moved.append(_bounds.position + Vector2(x, z) * step)
 			var vertex := Rect2i(x, z, 1, 1)
-			redrawn = vertex if redrawn.size == Vector2i.ZERO else redrawn.merge(vertex)
-	if moved.is_empty():
-		return
-	_update_mesh(redrawn.grow(1).intersection(grid_rect))
-	var nearby: HairNearby = bucket["nearby"]
-	_redrape(bucket, old_surface, nearby.slots_around(moved, SPACING + SLOPE_SAMPLE_M))
+			changed = changed.merge(vertex) if changed.has_area() else vertex
+	return changed
 
 
 ## 中心ほど大きい重みで体積を配る。取る時は重みに比例する厚みを上から剥がし、戻す時は上限までの空きに比例して積む。
@@ -452,8 +520,8 @@ func _drawn_height(i: int) -> float:
 	return -EMPTY_SINK_M if _full_heights[i] > 0.0 else -0.0001
 
 
-## 格子の変更範囲の頂点と法線を _surface に、覆う割合を残りの厚みに合わせ、UV・面のつながりを保って描き直す。
-func _update_mesh(dirty: Rect2i) -> void:
+## 格子の変更範囲の頂点と法線を _surface に、覆う割合を残りの厚みに合わせる。描く面には _commit_mesh で出す。
+func _update_vertices(dirty: Rect2i) -> void:
 	var step: Vector2 = _bounds.size / Vector2(_grid - Vector2i.ONE)
 	var vertices: PackedVector3Array = _arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = _arrays[Mesh.ARRAY_NORMAL]
@@ -475,20 +543,31 @@ func _update_mesh(dirty: Rect2i) -> void:
 	_arrays[Mesh.ARRAY_VERTEX] = vertices
 	_arrays[Mesh.ARRAY_NORMAL] = normals
 	_arrays[Mesh.ARRAY_COLOR] = colors
+
+
+## _arrays の頂点を、UV・面のつながりを保って描く面に出す
+func _commit_mesh() -> void:
 	var changed := ArrayMesh.new()
 	changed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)
 	mesh = changed
 
 
-## 高さまたは傾きの変わった格子に乗っている根元を、新しい山肌へ移す。
-func _redrape(
-	bucket: Dictionary, old_surface: PackedFloat64Array, slots: PackedInt32Array
-) -> void:
-	var transforms: Array[Transform3D] = bucket["transforms"]
-	var strands: MultiMesh = bucket["multimesh"]
-	for slot: int in slots:
+## 高さの変わった頂点の範囲 changed の周りに乗っている根元を、新しい山肌へ移し、調べた本数を返す。
+func _redrape(old_surface: PackedFloat64Array, changed: Rect2i) -> int:
+	var transforms: Array[Transform3D] = _bucket["transforms"]
+	var strands: MultiMesh = _bucket["multimesh"]
+	var step: Vector2 = _bounds.size / Vector2(_grid - Vector2i.ONE)
+	# 高さの変わる根元は頂点の隣の格子まで。傾きは SLOPE_SAMPLE_M 先の高さで測るため、その分も広げる
+	var area: Rect2 = Rect2(
+		_bounds.position + Vector2(changed.position) * step, Vector2(changed.size - Vector2i.ONE) * step
+	).grow(SPACING + SLOPE_SAMPLE_M)
+	var examined: int = 0
+	for slot: int in (_bucket["nearby"] as HairNearby).slots_in(area):
 		var strand: Transform3D = transforms[slot]
 		var p := Vector2(strand.origin.x, strand.origin.z)
+		if not area.has_point(p):
+			continue
+		examined += 1
 		var old_height: float = _rest_height(p, old_surface)
 		var new_height: float = _rest_height(p, _surface)
 		if old_height == 0.0 and new_height == 0.0:
@@ -501,6 +580,7 @@ func _redrape(
 		strand.origin.y += new_height - old_height
 		transforms[slot] = strand
 		strands.set_instance_transform(slot, strand)
+	return examined
 
 
 ## 上から見た範囲 area (XZ) に、縁が接する所も含めて層が掛かるか

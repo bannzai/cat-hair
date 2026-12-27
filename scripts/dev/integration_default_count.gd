@@ -33,6 +33,9 @@ const THINNING_PERCENTS: PackedInt32Array = [0, 25, 50, 75, 80, 90]
 ## 住人がご機嫌になる頃 (80% を取った時) に、層の覆う割合から見積もった床板の見える広さの下限。過半が見えていれば、
 ## 手付かずの部屋 (0) と一目で見分けられる
 const MIN_BARE_AT_HAPPY: float = 0.5
+## 部屋全体の道具を使った後、1 フレームに床の毛の層へ反映する時間の上限 (ms)。GPU のある Mac で、1 度にまとめて反映した時は
+## 382 ms、分けた後は最長 13 ms だった (issue #243)。遅い CI のランナーでも通るよう、分けた後の最長より大きく取る
+const MAX_LAYER_FRAME_MS: float = 100.0
 
 ## 検証結果を記録する integration の SceneTree 参照
 var _checker: SceneTree = null
@@ -49,7 +52,9 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await checker.process_frame
 	suite._verify_default_counts(main, game_state)
 	await suite._verify_one_hair_drop(main)
-	await suite._verify_layer_thins(main, game_state)
+	suite._verify_layer_thins(main, game_state)
+	await suite._rebuild(game_state, MansionTuning.MAX_HAIR_COUNT)
+	suite._verify_room_tool_frame_time(main, game_state.current_layout.rooms[0].room_id)
 	await suite._rebuild(game_state, LOOSE_HAIR_COUNT)
 	suite._verify_loose_counts(main, game_state)
 	suite._verify_individual_piles(main)
@@ -204,8 +209,7 @@ func _verify_layer_thins(main: Node3D, game_state: Node) -> void:
 	var last_bare: float = -1.0
 	for percent: int in THINNING_PERCENTS:
 		PilePick.clean_room(main, room.room_id, 1.0 - percent / 100.0)
-		await _checker.process_frame
-		await _checker.process_frame
+		PilePick.settle(layer)
 		var volume: float = _mesh_volume(layer)
 		var bare: float = _bare_share(layer)
 		print("部屋の毛を %d%% 取った時の層: 平均の厚み %.4f m、体積 %.1f%%、床板の見える広さの見積もり %.1f%%" % [
@@ -219,6 +223,29 @@ func _verify_layer_thins(main: Node3D, game_state: Node) -> void:
 				"住人がご機嫌になる頃には、床の過半で床板が見える見積もりになる (%.1f%%)" % (100.0 * bare))
 		last_volume = volume
 		last_bare = bare
+
+
+## 吸引車を部屋 room_id に 1 回かけて床の描いている毛を 400 本取った後、床の毛の層への反映が 1 フレームに
+## MAX_LAYER_FRAME_MS を超えて画面を止めないか (issue #243)
+func _verify_room_tool_frame_time(main: Node3D, room_id: StringName) -> void:
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var layer: FloorFur = field.get_node("HairSurface_%s_floor" % room_id).get_child(0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = TOOL_RNG_SEED
+	var plan: Dictionary = ToolController.plan_room_removal(
+		main.mansion_world, room_id, ToolCatalogScript.TOOL_SUCTION_TRUCK, 0, rng)
+	ToolController.apply_room_removal(main.mansion_world, plan)
+	var frames: int = 0
+	var longest_ms: float = 0.0
+	while not layer.is_settled():
+		var started: int = Time.get_ticks_usec()
+		layer._apply_cuts()
+		longest_ms = maxf(longest_ms, (Time.get_ticks_usec() - started) / 1000.0)
+		frames += 1
+	print("吸引車を 1 回かけた後の層の反映: %d フレーム・1 フレームに最長 %.1f ms" % [frames, longest_ms])
+	_check(frames > 0 and longest_ms <= MAX_LAYER_FRAME_MS,
+		"吸引車を 1 回かけた後、層の反映は 1 フレームに %.0f ms を超えない (最長 %.1f ms)"
+		% [MAX_LAYER_FRAME_MS, longest_ms])
 
 
 ## 毛の積もる床のうち、床板の見える広さの割合の見積もり (0〜1)。頂点の色の不透明度 (毛が床を覆う割合) を面積で平均する。
@@ -685,8 +712,7 @@ func _verify_bulk_pick(main: Node3D, state: Node) -> void:
 	var left: int = field.get_surface_remaining_count(0)
 	var half := floori(initial * 0.5)
 	_check(PilePick.robot_pick(main, 0, peak, left - half), "ロボットが床の残りをちょうど半分にする")
-	await _checker.process_frame
-	await _checker.process_frame
+	PilePick.settle(layer)
 	var drop := height_before_pick - layer.height_at(peak)
 	var volume_ratio := _mesh_volume(layer) / volume_before_pick
 	print("ロボット回収後の高低差 %.5f m、残り体積の割合 %.7f" % [drop, volume_ratio])
