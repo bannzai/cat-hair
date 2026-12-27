@@ -30,7 +30,7 @@ const OPEN_UNDER_STAND_M: float = 1.0
 
 ## 層の減り方を測る時の、部屋の毛を最初の本数から取った割合 (%)。80 は住人がご機嫌になる頃 (issue #237)
 const THINNING_PERCENTS: PackedInt32Array = [0, 25, 50, 75, 80, 90]
-## 住人がご機嫌になる頃 (80% を取った時) に、床板が見えていてほしい床の広さの割合の下限。床の過半が見えていれば、
+## 住人がご機嫌になる頃 (80% を取った時) に、層の覆う割合から見積もった床板の見える広さの下限。過半が見えていれば、
 ## 手付かずの部屋 (0) と一目で見分けられる
 const MIN_BARE_AT_HAPPY: float = 0.5
 
@@ -194,7 +194,7 @@ func _verify_one_hair_drop(main: Node3D) -> void:
 		await _checker.process_frame
 
 
-## 最初の部屋の毛を取るほど床の層の体積が減り、床板の見える広さが増え続けるか (issue #237)
+## 最初の部屋の毛を取るほど床の層の体積が減り、床板の見える広さの見積もりが増え続けるか (issue #237)
 func _verify_layer_thins(main: Node3D, game_state: Node) -> void:
 	var room: MansionLayout.RoomDef = game_state.current_layout.rooms[0]
 	var layer: FloorFur = main.mansion_world.get_hair_field().get_node(
@@ -208,20 +208,21 @@ func _verify_layer_thins(main: Node3D, game_state: Node) -> void:
 		await _checker.process_frame
 		var volume: float = _mesh_volume(layer)
 		var bare: float = _bare_share(layer)
-		print("部屋の毛を %d%% 取った時の層: 平均の厚み %.4f m、体積 %.1f%%、床板の見える広さ %.1f%%" % [
+		print("部屋の毛を %d%% 取った時の層: 平均の厚み %.4f m、体積 %.1f%%、床板の見える広さの見積もり %.1f%%" % [
 			percent, volume / layer._bounds.get_area(), 100.0 * volume / full_volume, 100.0 * bare])
 		_check(volume < last_volume and bare > last_bare,
-			"部屋の毛を %d%% 取ると、前の段階より層の体積が減り床板の見える広さが増える" % percent)
+			"部屋の毛を %d%% 取ると、前の段階より層の体積が減り床板の見える広さの見積もりが増える" % percent)
 		if percent == 0:
 			_check(bare == 0.0, "新しく始めた部屋の床は、床板が透けず毛の層で覆われている")
 		if percent == 80:
 			_check(bare >= MIN_BARE_AT_HAPPY,
-				"住人がご機嫌になる頃には、床の過半で床板が見える (%.1f%%)" % (100.0 * bare))
+				"住人がご機嫌になる頃には、床の過半で床板が見える見積もりになる (%.1f%%)" % (100.0 * bare))
 		last_volume = volume
 		last_bare = bare
 
 
-## 毛の積もる床のうち、描いた層が覆わず床板の見える広さの割合 (0〜1)。頂点の色の不透明度 (毛が床を覆う割合) から測る
+## 毛の積もる床のうち、床板の見える広さの割合の見積もり (0〜1)。頂点の色の不透明度 (毛が床を覆う割合) を面積で平均する。
+## 材質は絵の明るさも使って画素を抜くため、描いた画素を数えた割合とは一致しない
 static func _bare_share(layer: FloorFur) -> float:
 	var colors: PackedColorArray = layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var bare: float = 0.0
