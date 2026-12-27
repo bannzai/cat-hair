@@ -47,12 +47,14 @@ func _look_moves(main: Node3D) -> bool:
 	return not is_equal_approx(main.player.rotation.y, yaw_before)
 
 
-## マウスのボタン button を押して離す
-func _click(button: MouseButton) -> void:
+## 画面の position の位置で、マウスのボタン button を押して離す
+func _click(button: MouseButton, position: Vector2 = Vector2.ZERO) -> void:
 	for pressed: bool in [true, false]:
 		var event: InputEventMouseButton = InputEventMouseButton.new()
 		event.button_index = button
 		event.pressed = pressed
+		event.position = position
+		event.global_position = position
 		Input.parse_input_event(event)
 		await _checker.process_frame
 
@@ -158,10 +160,15 @@ func _verify_buying_keeps_rows(main: Node3D, game_state: Node) -> void:
 			% [id, main.tools.get_selected_tool_id()],
 		)
 	var selected: StringName = main.tools.get_selected_tool_id()
-	await _click(MOUSE_BUTTON_WHEEL_DOWN)
+	shop.scroll_to_tool(ids[0])
+	await _wait_layout()
+	var scroll: ScrollContainer = shop.find_child("Scroll", true, false)
+	var scroll_before: int = scroll.scroll_vertical
+	await _click(MOUSE_BUTTON_WHEEL_DOWN, scroll.get_global_rect().get_center())
 	_check(
-		main.tools.get_selected_tool_id() == selected,
-		"道具を買う画面を開いている間のホイールでは道具を持ち替えない",
+		scroll.scroll_vertical > scroll_before and main.tools.get_selected_tool_id() == selected,
+		"道具を買う画面を開いている間のホイールは一覧を送り、道具を持ち替えない (一覧の位置: %d → %d)"
+		% [scroll_before, scroll.scroll_vertical],
 	)
 	main.close_tool_shop()
 

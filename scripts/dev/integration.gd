@@ -82,7 +82,7 @@ func _run() -> void:
 	_check_audio_playback_entry(audio_manager, audio_main)
 	_check_stream_load_errors(audio_manager)
 	_check_sfx_pool_round_robin(audio_manager)
-	_check_settings_screen_toggles(audio_manager, audio_main, settings_path)
+	await _check_settings_screen_toggles(audio_manager, audio_main, settings_path)
 	load("res://scripts/dev/integration_audio_volume.gd").verify(self, audio_main)
 	await _check_reload_persisted_settings(audio_manager, settings_path)
 	_check_focus_pause_resume(audio_manager)
@@ -433,7 +433,11 @@ func _check_settings_screen_toggles(
 		(not bgm_toggle.button_pressed) and sfx_toggle.button_pressed,
 		"閉じた間に変わった AudioManager の値 (false, true) が設定画面を開き直した時に同期される"
 	)
-	close_button.pressed.emit()
+	await _press_physical_key(KEY_ESCAPE)
+	_check(
+		not panel.visible and MouseCapture.get_mode() == Input.MOUSE_MODE_VISIBLE,
+		"タイトルで開いた設定画面は Esc で閉じ、マウスは取られない"
+	)
 
 
 ## 保存済みの非既定値ファイルが _ready() の起動経路および reload_settings で反映されるか確認する
