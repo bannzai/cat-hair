@@ -243,8 +243,15 @@ func _exit_tree() -> void:
 ## 照準を合わせた相手に応じて毛を取るか買取業者の画面を開く。
 ## プレイ中の F1 (開発者調整画面開閉)・B (図鑑開閉)・T (道具を買う画面の開閉)・R (掃除ロボットの回る順の画面の開閉)・
 ## F5 (手動セーブ)・F3 (開発者向け表示の出し入れ)・H (操作の案内の開閉)・K (住人の機嫌の一覧の開閉。H と K は画面を開いていない時だけ) を処理する。
+## 画面を開いている間の Esc は、その画面を閉じる (開いていない時の Esc は FirstPersonPlayer がマウスを放す)。
 ## 画面は 1 つずつしか開かない (開いている画面と別の画面のキーは何もしない)。F3 は画面を開いていても効く (画面を開いた時の重さも読めるように)
 func _unhandled_input(event: InputEvent) -> void:
+	var open_panel: Control = _get_open_panel()
+	if open_panel != null and FirstPersonPlayer.should_release_mouse(event):
+		open_panel.visible = false
+		_sync_controls()
+		get_viewport().set_input_as_handled()
+		return
 	if comparison != null:
 		if event.is_action_pressed("toggle_dev_panel"):
 			toggle_dev_panel()
@@ -297,15 +304,21 @@ static func _is_key_press(event: InputEvent, key: Key) -> bool:
 	)
 
 
-## panel 以外の画面 (開発者調整・図鑑・道具を買う・掃除ロボットの回る順・道具のメニュー・住人の依頼) がどれも開いていないか
-func _no_panel_open_except(panel: Control) -> bool:
-	for other: Control in [
-		dev_tuning_panel, hair_book_panel, tool_shop_panel, robot_route_panel, tool_menu_panel,
-		requests.panel,
+## 開いている画面 (設定・開発者調整・図鑑・道具を買う・掃除ロボットの回る順・道具のメニュー・住人の依頼) を返す。
+## 画面は 1 つずつしか開かない。どれも開いていなければ null
+func _get_open_panel() -> Control:
+	for panel: Control in [
+		settings_panel, dev_tuning_panel, hair_book_panel, tool_shop_panel, robot_route_panel,
+		tool_menu_panel, requests.panel,
 	]:
-		if other != panel and other.visible:
-			return false
-	return true
+		if panel.visible:
+			return panel
+	return null
+
+
+## panel 以外の画面がどれも開いていないか
+func _no_panel_open_except(panel: Control) -> bool:
+	return _get_open_panel() in [null, panel]
 
 
 ## タイトルを閉じて一人称プレイを開始し、操作の案内の一覧を開いて、屋敷 BGM へ切り替える
@@ -347,7 +360,6 @@ func open_dev_panel() -> void:
 		dev_tuning_panel.load_from_tuning(_game_state.get_tuning())
 	dev_tuning_panel.visible = true
 	_sync_controls()
-	_release_mouse()
 
 
 ## 開発者向け調整画面を閉じる
@@ -372,7 +384,6 @@ func open_hair_book() -> void:
 	_pluck_popup_remaining = 0.0
 	hair_book_panel.visible = true
 	_sync_controls()
-	_release_mouse()
 
 
 ## 図鑑を閉じる
@@ -394,7 +405,6 @@ func open_tool_shop() -> void:
 	tool_shop_panel.refresh(_game_state, is_near_trader())
 	tool_shop_panel.visible = true
 	_sync_controls()
-	_release_mouse()
 
 
 ## 道具を買う画面を閉じる
@@ -416,7 +426,6 @@ func open_robot_route() -> void:
 	robot_route_panel.refresh(_game_state)
 	robot_route_panel.visible = true
 	_sync_controls()
-	_release_mouse()
 
 
 ## 掃除ロボットの回る順の画面を閉じる
@@ -459,7 +468,8 @@ func get_pluck_popup_text() -> String:
 ## プレイ中は遊んだ時間を進め (機嫌と掃除代)、今いる部屋のゲージを描き直し、「+N 本」の表示を残り時間に合わせて消す
 func _process(delta: float) -> void:
 	if menu_scrim != null:
-		menu_scrim.visible = not _no_panel_open_except(null)
+		# 設定画面は自分の幕を持つ
+		menu_scrim.visible = not _no_panel_open_except(settings_panel)
 	if comparison != null:
 		return
 	if _is_playing and _game_state != null:
@@ -666,12 +676,7 @@ func _sync_controls() -> void:
 		comparison == null and active and tools.get_selected_tool_id() == ToolCatalogScript.TOOL_HAND
 	)
 	tools.enabled = active and comparison == null
-
-
-## 画面の操作のためにマウスの捕捉を解く (headless ではマウスモードを変えない)
-func _release_mouse() -> void:
-	if DisplayServer.get_name() != "headless":
-		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	MouseCapture.follow_screen(_get_open_panel() != null, _is_playing)
 
 
 ## 一人称カメラから毛を取る操作と、照準・在庫・「+N 本」・図鑑を結ぶ
@@ -822,6 +827,7 @@ func _build_tool_ui() -> void:
 			return comparison == null and _is_playing and _no_panel_open_except(requests.panel)
 	)
 	requests.panel.visibility_changed.connect(_sync_controls)
+	settings_panel.visibility_changed.connect(_sync_controls)
 
 
 ## 毛が抜けた時に「+N 本」と、珍しい毛ならその名前を画面中央に出す
@@ -866,10 +872,13 @@ func _on_tool_selected(_tool_id: StringName) -> void:
 	_refresh_hud()
 
 
-## 道具を買う画面で買う操作をした時 (kind は GameState.PURCHASE_*)。買えた時は効果音 buy_tool を鳴らす
+## 道具を買う画面で買う操作をした時 (kind は GameState.PURCHASE_*)。買えた時は効果音 buy_tool を鳴らし、
+## 買った物が選んで使う道具なら、画面を閉じてすぐ使えるように持ち替える
 func _on_purchase_requested(kind: StringName, item_id: StringName) -> void:
 	if _game_state.purchase(kind, item_id):
 		_play_sfx(AudioCatalog.SFX_BUY_TOOL)
+		if kind == GameStateScript.PURCHASE_TOOL:
+			tools.select_tool(item_id)
 	tool_shop_panel.refresh(_game_state, is_near_trader())
 	_refresh_hud()
 

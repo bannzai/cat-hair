@@ -1,7 +1,7 @@
 class_name ToolController
 extends Node
 ## 選んで使う道具 (手以外の 7 つと、業務用の吸引車・建物を覆う粘着シート) を選んで使う操作。
-## Q で持っている道具を順に持ち替え (道具のメニューからも選べる)、つまむ操作 (左クリック / E) で使う。
+## Q かホイールで持っている道具を順に持ち替え (道具のメニューからも選べる)、つまむ操作 (左クリック / E) で使う。
 ## 毛を取る道具は、画面中央で狙った点の周りの毛を 1 本ずつ抽選し、取りこぼした毛はそのまま残す。
 ## ガムテープは離す時にはがし、手袋と粘着ローラーは押したまま動かした帯を掃除し、掃除機は押したまま吸い続ける。
 ## 手に持つ道具を選んでいる間は、その道具の姿を画面の右下に出し、毛を取る道具は照準の先の表面に届く範囲の輪を出す。
@@ -165,7 +165,7 @@ func setup(game_state: Node, world: MansionWorld, hand: HandController, camera: 
 ## 手元の道具の動きと届く範囲の輪も描き直す
 func _process(delta: float) -> void:
 	var captured: bool = (
-		Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED or allow_uncaptured_use
+		MouseCapture.get_mode() == Input.MOUSE_MODE_CAPTURED or allow_uncaptured_use
 	)
 	var action: StringName = HandController.ACTION_PLUCK
 	var held: bool = Input.is_action_pressed(action)
@@ -252,23 +252,37 @@ func _cancel_use() -> void:
 	held_view.end_contact()
 
 
-## Q キーで、持っている道具を次の道具へ持ち替える
+## Q キーかホイールで、持っている道具を順に持ち替える
 func _unhandled_input(event: InputEvent) -> void:
-	if not enabled or not (event is InputEventKey):
+	var step: int = _tool_step(event)
+	if not enabled or step == 0:
 		return
-	var key_event: InputEventKey = event
-	if key_event.pressed and not key_event.echo and key_event.physical_keycode == NEXT_TOOL_KEY:
-		_select_next_tool()
-		get_viewport().set_input_as_handled()
+	_select_tool_by_step(step)
+	get_viewport().set_input_as_handled()
 
 
-## 持っている選べる道具 (手を含む) のうち、表で今の道具の次の道具に持ち替える (最後の道具の次は手)
-func _select_next_tool() -> void:
+## 持ち替えの入力が進める道具の数 (Q とホイールの下は次、ホイールの上は前)。持ち替えの入力でなければ 0
+static func _tool_step(event: InputEvent) -> int:
+	if not event.is_pressed() or event.is_echo():
+		return 0
+	if event is InputEventKey and event.physical_keycode == NEXT_TOOL_KEY:
+		return 1
+	if event is InputEventMouseButton:
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_DOWN:
+				return 1
+			MOUSE_BUTTON_WHEEL_UP:
+				return -1
+	return 0
+
+
+## 持っている選べる道具 (手を含む) のうち、表で今の道具から step 個先の道具に持ち替える (端で反対の端へ回る)
+func _select_tool_by_step(step: int) -> void:
 	var owned_ids: Array[StringName] = []
 	for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
 		if owns_tool(tool_id):
 			owned_ids.append(tool_id)
-	select_tool(owned_ids[(owned_ids.find(_selected_tool_id) + 1) % owned_ids.size()])
+	select_tool(owned_ids[posmod(owned_ids.find(_selected_tool_id) + step, owned_ids.size())])
 
 
 ## 道具を選ぶ。選ばずに働く道具 (アンドロイド・加工機・ダンプカー) と持っていない道具は選ばずに false

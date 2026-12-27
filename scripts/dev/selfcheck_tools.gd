@@ -878,9 +878,9 @@ func _check_tool_shop_panel() -> void:
 	_check(
 		panel.get_tool_button(roller).disabled
 		and panel.get_tool_button(roller).text == "買う (750 円)"
-		and not panel.get_refill_button(roller).visible
+		and panel.get_refill_button(roller).disabled
 		and panel.get_sell_button().disabled,
-		"0 円では道具を買えず、持っていない粘着ローラーの紙は出さず、買取業者から離れていると売れない",
+		"0 円では道具を買えず、持っていない粘着ローラーの紙は買い足せず、買取業者から離れていると売れない",
 	)
 	state.save_data.building_progress.money = 750
 	state.purchase(GameStateScript.PURCHASE_TOOL, roller)
@@ -891,7 +891,7 @@ func _check_tool_shop_panel() -> void:
 	panel.refresh(state, true)
 	_check(
 		panel.get_tool_button(roller).text == "レベルを上げる (750 円)"
-		and panel.get_refill_button(roller).visible
+		and panel.get_refill_button(roller).text.contains("買い足す (10 円)")
 		and not panel.get_sell_button().disabled,
 		"買った道具はレベルを上げるボタンになり、紙の買い足しが出て、買取業者の近くで在庫があれば売れる",
 	)

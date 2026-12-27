@@ -113,7 +113,7 @@ static func next_view_fov(current_deg: float, target_deg: float, delta: float) -
 func is_zoom_held() -> bool:
 	return (
 		controls_enabled
-		and should_apply_mouse_motion(Input.get_mouse_mode(), allow_uncaptured_look)
+		and should_apply_mouse_motion(MouseCapture.get_mode(), allow_uncaptured_look)
 		and Input.is_action_pressed(ACTION_ZOOM)
 	)
 
@@ -160,16 +160,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not controls_enabled:
 		return
 	if should_capture_mouse(event):
-		if DisplayServer.get_name() != "headless" and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
-			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		if MouseCapture.get_mode() != Input.MOUSE_MODE_CAPTURED:
+			MouseCapture.set_mode(Input.MOUSE_MODE_CAPTURED)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion:
 		var mouse_motion_event: InputEventMouseMotion = event
-		if should_apply_mouse_motion(Input.get_mouse_mode(), allow_uncaptured_look):
+		if should_apply_mouse_motion(MouseCapture.get_mode(), allow_uncaptured_look):
 			apply_look_delta(mouse_motion_event.relative)
 	elif should_release_mouse(event):
-		if DisplayServer.get_name() != "headless":
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		MouseCapture.set_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 ## 拡大の操作の押下に合わせて、視野角を拡大と元の広さの間でなめらかに動かす
