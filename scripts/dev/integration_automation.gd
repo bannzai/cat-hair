@@ -259,7 +259,7 @@ func _verify_robot_panel(main: Node3D, game_state: Node) -> void:
 	)
 	_check(
 		panel.get_buy_button().disabled,
-		"お金が 1500 円に足りない時は掃除ロボットを買うボタンを押せない",
+		"お金が 20000 円に足りない時は掃除ロボットを買うボタンを押せない",
 	)
 	game_state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE
 	panel.refresh(game_state)
@@ -270,7 +270,7 @@ func _verify_robot_panel(main: Node3D, game_state: Node) -> void:
 		robots.size() == 1 and game_state.get_money() == 0 and robots[0].robot_room_ids.size() == 1
 		and main.automation.get_robot_node_count() == 1
 		and panel.get_robot_button(0) != null,
-		"買うボタンで 1500 円払って掃除ロボットを 1 台買い、今いる部屋を回る順にして屋敷に置かれる",
+		"買うボタンで 20000 円払って掃除ロボットを 1 台買い、今いる部屋を回る順にして屋敷に置かれる",
 	)
 	var rooms: Array[MansionLayout.RoomDef] = game_state.current_layout.rooms
 	var first: StringName = robots[0].robot_room_ids[0] if not robots.is_empty() else &""
@@ -478,6 +478,19 @@ func _verify_pick_nearest(main: Node3D, game_state: Node, room: MansionLayout.Ro
 			# 部屋の床 (部屋の最初の床の面)。後に続く扉の開口の床の面は選ばない
 			floor_index = index
 			break
+	# ここまでに掃除ロボットが 1 秒に 200 本ずつ取り、毛の少ない検証の屋敷では部屋の毛が残らないため、掃除ロボットの周りに毛を足す
+	var white: StringName = SurfaceHairScript.COLOR_WHITE
+	var added: SurfaceHair = game_state.save_data.building_progress.find_surface_hair(
+		surfaces[floor_index].surface_id
+	)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 239
+	for _index: int in range(20):
+		HairFieldScript.add_hair(
+			hair_field, floor_index, robot_position, 0.5,
+			SurfaceHairScript.STANDARD_COLORS.find(white), rng
+		)
+	added.hair_counts[white] = added.count_for_color(white) + 20
 	var nearest_id: int = -1
 	var nearest_color: StringName = &""
 	for hair_id: int in hair_field.find_hairs_near(

@@ -1,7 +1,7 @@
 extends RefCounted
 ## 掃除ロボットの値段・回る順・毛を取る量の計算 (純粋な計算。3D の形は AutomationController が描く)。
 ## 掃除ロボットは買った 1 台ずつ (OwnedTool) が回る部屋の順 (OwnedTool.robot_room_ids) を持ち、その順に 1 部屋ずつ
-## 決まった秒数留まって、部屋の床とカーペットの毛を一定の間隔で 1 本ずつ取る。取った毛は在庫 (毛のまま) に入る。
+## 決まった秒数留まって、部屋の床とカーペットの毛を一定の間隔で HAIRS_PER_PICK 本ずつ取る。取った毛は在庫 (毛のまま) に入る。
 
 ## 面ごとの毛の型 (毛の色の並び)
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
@@ -12,18 +12,25 @@ const RouteClockScript := preload("res://scripts/automation/route_clock.gd")
 const ROBOT_TOOL_ID: StringName = &"cleaning_robot"
 ## 表示名
 const ROBOT_NAME: String = "掃除ロボット"
-## 1 台の値段 (円)。手に持つ道具でいちばん高い掃除機より安く、何台か買い足して回る順を組める値段。
-## issue #13 の make simulate の結果で、道具の値段と同じく 5 倍にした (DIRECTION.md「決めたこと」)
-const ROBOT_PRICE: int = 1500
+## 1 台の値段 (円)。建物を覆う粘着シート (22,500 円) の少し手前で買える値段。1 台が 1 秒に HAIRS_PER_PICK 本 (1 本およそ 1 円) を取るため
+## 2 分ほどで元が取れ、次の粘着シートのお金を貯めるのを助ける。前の 1,500 円のままでは、粘着ローラーで取り始めた直後に
+## 4 台そろい、粘着ローラーの段階が無くなる (issue #239)
+const ROBOT_PRICE: int = 20000
 ## 持てる台数の上限。回る順を決める画面に 1 台ずつ並べて選べる数
 const MAX_ROBOTS: int = 4
 ## 回る順の 1 部屋に留まる秒数。移る 2 秒の後に部屋の中の輪を LOOP_COUNT 周する長さ。値は仮で、自動テストプレイ (issue #13) で調整する。
 const ROOM_SECONDS: float = 20.0
-## 部屋に留まっている間に毛を 1 本取る間隔 (秒)。猫 3 匹が落とす量 (1 秒に 1.5 本ほど) より少なく、1 台では追いつかず買い足す理由になる量にした。値は仮で、自動テストプレイ
-## (issue #13) で調整する。
+## 部屋に留まっている間に毛を取る間隔 (秒)。走る所の毛が途切れずに減って見える長さ
 const PICK_INTERVAL_SECONDS: float = 1.0
-## 2 台目以降の掃除ロボットの時刻のずれ (秒)。同じ順で回る 2 台が重ならないようにずらす
-const PHASE_STEP_SECONDS: float = 5.0
+## 1 回に取る毛の本数。既定の 9,999,999 本の屋敷で、1 台が、人が粘着ローラーをかけ続ける速さ (make simulate で 1 秒に 17 本ほど)
+## の 10 倍ほどで片付け、猫 3 匹が落とす量 (1 秒に 1.5 本ほど) を大きく上回る量。上限の 4 台でも、買い進めた先の
+## 業務用の吸引車 (1 秒に 4,800 本ほど) を超えない (issue #239)
+const HAIRS_PER_PICK: int = 200
+## 2 台目以降の掃除ロボットの時刻のずれ (秒)。同じ順で回る 2 台が重ならないようにずらす。
+## 端数の 0.25 は PICK_INTERVAL_SECONDS を上限の 4 台で割った値で、全部の台が同じフレームに毛を取って画面が引っかからないようにする
+const PHASE_STEP_SECONDS: float = 5.25
+## 毛を取る時刻が並ぶ細かさ (秒)。猫が落とす時刻 (整数の秒) も、どの台が取る時刻も、この倍数になる
+const EVENT_STEP_SECONDS: float = 0.25
 ## 部屋の中で走る輪の大きさ (部屋の半幅に対する比率)。壁と家具の手前を回る大きさ
 const LOOP_RATIO: float = 0.55
 ## 1 部屋に留まる間に輪を回る周回数。輪の長さ (部屋の幅 6 m ほどで約 8 m) を、家庭用の掃除ロボットの速さ
@@ -75,7 +82,7 @@ static func picks_between(route: Dictionary, from_seconds: float, to_seconds: fl
 	return result
 
 
-## 次に取る毛を選ぶ。candidates は部屋の毛を取る面の {"surface_id", "counts": SurfaceHair.hair_counts} の並び。
+## 1 回に取る毛の面と色を選ぶ。candidates は部屋の毛を取る面の {"surface_id", "counts": SurfaceHair.hair_counts} の並び。
 ## 残りの本数がいちばん多い面の、いちばん多い色を選ぶ (同じ数なら並びの先)。戻り値は {"surface_id", "color"}、毛が無ければ空
 static func choose_pick(candidates: Array[Dictionary]) -> Dictionary:
 	var best: Dictionary = {}

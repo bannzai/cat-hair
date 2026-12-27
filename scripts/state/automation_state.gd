@@ -53,12 +53,16 @@ func advance(delta_seconds: float) -> Dictionary:
 		robot_routes.append(
 			RobotRulesScript.build_route(_game_state.current_layout, robot.robot_room_ids)
 		)
-	# 猫が落とす時刻と掃除ロボットが取る時刻はどれも整数の秒 (立ち止まる秒数・間隔・台ごとのずれが整数) なので、
-	# 1 秒の境目ごとに区切って起きた順に足し引きする。同じ時刻は猫が落とすのを先にする。
+	# 猫が落とす時刻と掃除ロボットが取る時刻はどれも RobotRules.EVENT_STEP_SECONDS の倍数なので、
+	# その境目ごとに区切って起きた順に足し引きする。同じ時刻は猫が落とすのを先にする。
 	# 区切らないと、上限の面で後の時刻の取る分が先の落とす分の空きを作れず、時間の刻み方で本数が変わる
 	while _seconds < end:
 		var segment_start: float = _seconds
-		_seconds = minf(end, floorf(segment_start) + 1.0)
+		_seconds = minf(
+			end,
+			(floorf(segment_start / RobotRulesScript.EVENT_STEP_SECONDS) + 1.0)
+			* RobotRulesScript.EVENT_STEP_SECONDS
+		)
 		for route: Dictionary in _cat_routes:
 			# 逃げて隠れている・抱えられている猫は通り道を離れているので毛を落とさない
 			if not _game_state.requests.is_cat_away(route["cat_id"]):
@@ -212,7 +216,8 @@ func _pick_robot_hairs(
 					cleanable.append(surface)
 		# 取った本数を面の id -> 色 -> 本数でまとめる
 		var taken: Dictionary = {}
-		for _pick: int in range(int(by_room[room_key])):
+		var left: int = int(by_room[room_key]) * RobotRulesScript.HAIRS_PER_PICK
+		while left > 0:
 			var candidates: Array[Dictionary] = []
 			for surface: SurfaceHair in cleanable:
 				candidates.append({"surface_id": surface.surface_id, "counts": surface.hair_counts})
@@ -220,10 +225,12 @@ func _pick_robot_hairs(
 			if pick.is_empty():
 				break
 			var picked: SurfaceHair = _progress().find_surface_hair(pick["surface_id"])
-			picked.hair_counts[pick["color"]] = picked.count_for_color(pick["color"]) - 1
-			_game_state._add_raw_stock(pick["color"], &"")
+			var count: int = mini(left, picked.count_for_color(pick["color"]))
+			left -= count
+			picked.hair_counts[pick["color"]] = picked.count_for_color(pick["color"]) - count
+			_game_state._add_raw_stock(pick["color"], &"", count)
 			var by_color: Dictionary = taken.get_or_add(pick["surface_id"], {})
-			by_color[pick["color"]] = int(by_color.get(pick["color"], 0)) + 1
+			by_color[pick["color"]] = int(by_color.get(pick["color"], 0)) + count
 		for surface_key: Variant in taken.keys():
 			for color_key: Variant in taken[surface_key].keys():
 				picks.append({
