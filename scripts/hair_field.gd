@@ -383,11 +383,11 @@ func _process(_delta: float) -> void:
 		_remove_queued_hairs()
 
 
-## 取った毛を 1 フレーム分だけ画面から消す
+## 取った毛を 1 フレーム分だけ画面から消す。処理が割り込まれて時間の上限を過ぎていても、残りがあれば 1 本は消す
 func _remove_queued_hairs() -> void:
 	var deadline: int = Time.get_ticks_usec() + HairRemovalQueue.FRAME_BUDGET_USEC
-	for _i: int in range(HairRemovalQueue.HAIRS_PER_FRAME):
-		if _removal_queue.is_empty() or Time.get_ticks_usec() >= deadline:
+	for i: int in range(HairRemovalQueue.HAIRS_PER_FRAME):
+		if _removal_queue.is_empty() or (i > 0 and Time.get_ticks_usec() >= deadline):
 			break
 		remove_hair(_removal_queue.take(_id_to_surface))
 	set_process(not _removal_queue.is_empty())
