@@ -379,13 +379,15 @@ func _ready() -> void:
 
 ## 取った毛をフレームごとに画面から消す。残りがある間だけ動く
 func _process(_delta: float) -> void:
-	_remove_queued_hairs()
+	if _removal_queue.added_frame != Engine.get_process_frames():
+		_remove_queued_hairs()
 
 
 ## 取った毛を 1 フレーム分だけ画面から消す
 func _remove_queued_hairs() -> void:
+	var deadline: int = Time.get_ticks_usec() + HairRemovalQueue.FRAME_BUDGET_USEC
 	for _i: int in range(HairRemovalQueue.HAIRS_PER_FRAME):
-		if _removal_queue.is_empty():
+		if _removal_queue.is_empty() or Time.get_ticks_usec() >= deadline:
 			break
 		remove_hair(_removal_queue.take(_id_to_surface))
 	set_process(not _removal_queue.is_empty())

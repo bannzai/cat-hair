@@ -36,8 +36,8 @@ const MIN_BARE_AT_HAPPY: float = 0.5
 ## 部屋全体の道具を使った後、1 フレームに床の毛の層へ反映する時間の上限 (ms)。GPU のある Mac で、1 度にまとめて反映した時は
 ## 382 ms、分けた後は最長 13 ms だった (issue #243)。遅い CI のランナーでも通るよう、分けた後の最長より大きく取る
 const MAX_LAYER_FRAME_MS: float = 100.0
-## 部屋全体の道具を使った後、1 フレームに画面から消す毛の本数の上限。1 本に約 14 μs かかるため、1 フレーム (17 ms) の半分に
-## 収まる本数。1 度にまとめて消した時は 14,762 本で 202 ms だった (issue #246)
+## 部屋全体の道具を使った後、1 フレームに画面から消す毛の本数の上限。1 本に平均約 14 μs かかるため、平均で 1 フレーム (17 ms) の
+## 半分に収まる本数。1 度にまとめて消した時は 14,762 本で 202 ms だった (issue #246)
 const MAX_REMOVED_PER_FRAME: int = 600
 
 ## 検証結果を記録する integration の SceneTree 参照
@@ -258,7 +258,7 @@ func _verify_room_tool_frame_time(main: Node3D, room_id: StringName) -> void:
 	var longest_ms: float = 0.0
 	while gone < picked_ids.size() or not layer.is_settled():
 		var removal_started: int = Time.get_ticks_usec()
-		field._process(0.0)
+		field._remove_queued_hairs()
 		longest_removal_ms = maxf(
 			longest_removal_ms, (Time.get_ticks_usec() - removal_started) / 1000.0)
 		var gone_now: int = _erased_count(field, picked_ids)
