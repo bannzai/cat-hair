@@ -11,10 +11,14 @@ const Audio := preload("res://scripts/audio/audio_manager.gd")
 const Sounds := preload("res://scripts/audio/audio_catalog.gd")
 ## 床の毛へ照準を合わせる入力テスト用の操作。
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
+## 道具の時計を進める 1 回の秒数 (project.godot の max_fps と同じ 60 fps の 1 フレーム)
+const STEP_SECONDS: float = 1.0 / 60.0
 
 
 ## すべての手持ち道具を買った後に、床の毛を取る道具の接触を確かめる。
+## 動きの途中を決まった時刻で見るため、道具の _process は止めて _advance_tools だけで進める
 static func verify(tree: SceneTree, main: Node3D) -> void:
+	main.tools.set_process(false)
 	for tool_id: StringName in [
 		Catalog.TOOL_PACKING_TAPE, Catalog.TOOL_RUBBER_GLOVE, Catalog.TOOL_VACUUM, Catalog.TOOL_TWEEZERS
 	]:
@@ -36,12 +40,11 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 		var initial_height: float = main.tools.held_view.get_model().position.y
 		var before: int = state.get_total_remaining_hairs()
 		Input.action_press(HandController.ACTION_PLUCK)
-		await tree.process_frame
-		await tree.process_frame
+		_advance_tools(main, 2.0 * STEP_SECONDS)
 		var on_press: int = state.get_total_remaining_hairs()
 		match tool_id:
 			Catalog.TOOL_PACKING_TAPE:
-				await tree.create_timer(0.3).timeout
+				_advance_tools(main, 0.3)
 				tree._check(hairs.global_position.distance_to(start) < 0.02,
 					"押し当てたテープの面が床の照準に届く")
 				tree._check(before == state.get_total_remaining_hairs() and hairs.get_child_count() == 0,
@@ -49,14 +52,17 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 			Catalog.TOOL_RUBBER_GLOVE:
 				await _swipe(tree, main, on_press, radius, hairs)
 			Catalog.TOOL_TWEEZERS:
-				await tree.create_timer(0.24).timeout
+				_advance_tools(main, 0.24)
 				tree._check(hairs.global_position.distance_to(start) < 0.02,
 					"ピンセットの先が床の毛に届き、つまんだ瞬間が見える")
 			Catalog.TOOL_VACUUM:
-				await _vacuum(tree, main, hairs, start, on_press)
+				_vacuum(tree, main, hairs, start, on_press)
 		var on_release: int = state.get_total_remaining_hairs()
+		# Godot は同じフレームの中の押下と離しを is_action_just_pressed と is_action_just_released の両方で true にし、
+		# ToolController はそれを短いクリックとして扱う。進めた回数だけ使い直さないよう、離すのは次のフレームにする
+		await tree.process_frame
 		Input.action_release(HandController.ACTION_PLUCK)
-		await tree.create_timer(0.65).timeout
+		_advance_tools(main, 0.65)
 		tree._check(state.get_total_remaining_hairs() < before, "%s で床の毛が取れた" % tool_id)
 		var sound: String = {
 			Catalog.TOOL_PACKING_TAPE: Sounds.SFX_PEEL, Catalog.TOOL_TWEEZERS: Sounds.SFX_PINCH,
@@ -105,6 +111,13 @@ static func verify(tree: SceneTree, main: Node3D) -> void:
 			tree._check(false, "%s の追従を測る床の毛がある" % tool_id)
 			continue
 		_check_tracking(tree, main, tool_id)
+	main.tools.set_process(true)
+
+
+## 描画のフレームの長さに関わらず、道具の時計を STEP_SECONDS ずつ、合わせて seconds 秒進める。
+static func _advance_tools(main: Node3D, seconds: float) -> void:
+	for _step: int in range(roundi(seconds / STEP_SECONDS)):
+		main.tools._process(STEP_SECONDS)
 
 
 ## 採取が次の帯へ進む前に急に視点を振って戻し、毎回そのフレームの照準と道具の接触面を比べる。
@@ -166,8 +179,8 @@ static func _vacuum(
 	if hairs.get_child_count() > 0:
 		var fur: Node3D = hairs.get_child(0)
 		var from: Vector3 = fur.global_position
-		await tree.create_timer(0.24).timeout
-		tree._check(is_instance_valid(fur) and fur.global_position.y > from.y + 0.05,
+		_advance_tools(main, 0.24)
+		tree._check(fur.get_parent() == hairs and fur.global_position.y > from.y + 0.05,
 			"吸い込む途中の毛が床から浮き上がる")
 		var distance: float = hairs.global_position.distance_to(
 			main.hand.aim_target().get("point", Vector3.INF)
@@ -175,29 +188,29 @@ static func _vacuum(
 		var tilt: float = hairs.global_basis.y.dot(Vector3.UP)
 		tree._check(distance < 0.02 and tilt < 0.95,
 			"掃除機は採取後の表面に先を傾けて当てる (現在の照準との差 %.3f m、法線の内積 %.2f)" % [distance, tilt])
-		if is_instance_valid(fur):
+		if fur.get_parent() == hairs:
 			var middle_distance: float = fur.global_position.distance_to(hairs.global_position)
-			await tree.create_timer(0.18).timeout
-			tree._check(is_instance_valid(fur)
+			_advance_tools(main, 0.18)
+			tree._check(fur.get_parent() == hairs
 				and fur.global_position.distance_to(hairs.global_position) < middle_distance,
 				"床から浮いた毛が、消える前に吸い口へ近づく")
 	var state: Node = main.get_game_state()
-	await tree.create_timer(0.65).timeout
+	_advance_tools(main, 0.65)
 	tree._check(state.get_total_remaining_hairs() < on_press, "押し続ける間に掃除機が再び吸う")
 	main.player.look_at_point(main.player.get_camera().global_position + Vector3.UP)
 	var pack: OwnedTool = state.find_owned_tool(Catalog.TOOL_VACUUM)
 	var pack_before: int = pack.consumable_count
-	await tree.create_timer(0.6).timeout
+	_advance_tools(main, 0.6)
 	tree._check(main.hand.aim_target().is_empty() and pack.consumable_count == pack_before,
 		"表面を外れた掃除機は、押したままでもパックを消費しない")
 	pack.consumable_count = 1
 	main.player.look_at_point(start)
-	await tree.create_timer(0.7).timeout
+	_advance_tools(main, 0.7)
 	tree._check(pack.consumable_count == 0 and main.tools.get_last_message().contains("パック"),
 		"照準を戻すと吸引が再開し、最後の1回を使った後はパックが一杯で止まる")
 	var after_stop: int = state.get_total_remaining_hairs()
 	pack.consumable_count = pack_before
-	await tree.create_timer(0.55).timeout
+	_advance_tools(main, 0.55)
 	tree._check(state.get_total_remaining_hairs() == after_stop
 		and pack.consumable_count == pack_before,
 		"パック切れで停止した後は、押し直すまで再び吸わない")
@@ -214,7 +227,7 @@ static func _cancel_tape(tree: SceneTree, main: Node3D) -> void:
 		var before: int = state.get_total_remaining_hairs()
 		var point: Vector3 = main.hand.aim_target()["point"]
 		Input.action_press(HandController.ACTION_PLUCK)
-		await tree.create_timer(0.22).timeout
+		_advance_tools(main, 0.22)
 		var contact: Node3D = main.tools.held_view.get_model().get_node("Contact")
 		tree._check(contact.global_position.distance_to(point) < 0.02, "%sの前にテープが床に届く" % interruption)
 		match interruption:
@@ -228,8 +241,7 @@ static func _cancel_tape(tree: SceneTree, main: Node3D) -> void:
 				main.player.set_spawn(main.player.global_position + Vector3.RIGHT * 4.0, 0.0)
 		await tree.physics_frame
 		Input.action_release(HandController.ACTION_PLUCK)
-		await tree.process_frame
-		await tree.process_frame
+		_advance_tools(main, 2.0 * STEP_SECONDS)
 		tree._check(before == state.get_total_remaining_hairs(), "テープを貼った後に%sと、離しても採取しない" % interruption)
 
 
@@ -351,7 +363,7 @@ static func _swipe(
 			outside_start.append(hair_id)
 	var tuft: Node3D = hairs.get_child(0) if hairs.get_child_count() > 0 else null
 	var fur_start: Vector3 = tuft.global_position if tuft != null else Vector3.ZERO
-	await tree.create_timer(0.5).timeout
+	_advance_tools(main, 0.5)
 	tree._check(hairs.global_position.distance_to(start["point"]) < 0.02
 		and hairs.global_basis.y.dot(Vector3.UP) > 0.99, "スポンジの面を床に平らに押し当てる")
 	tree._check(tuft != null and tuft.global_position.distance_to(hairs.global_position) < 0.06
@@ -361,6 +373,7 @@ static func _swipe(
 	var moved: float = 0.0
 	for motion: int in range(120):
 		await tree._send_mouse_motion(Vector2(6.0, 0.0))
+		_advance_tools(main, STEP_SECONDS)
 		var target: Dictionary = main.hand.aim_target()
 		if target.get("surface_index", -1) != start["surface_index"]:
 			break
@@ -368,7 +381,7 @@ static func _swipe(
 		if moved >= 0.65:
 			break
 	tree._check(moved >= 0.65, "同じ床の上でスポンジを動かす入力が届く (%.2f m)" % moved)
-	await tree.create_timer(2.5).timeout
+	_advance_tools(main, 2.5)
 	tree._check(state.get_total_remaining_hairs() < on_press, "押したまま横にこすると通った帯の毛が取れる")
 	var removed_beyond_start: bool = outside_start.any(
 		func(id: int) -> bool: return not field.has_hair(id)
@@ -377,15 +390,15 @@ static func _swipe(
 		"こすった帯で、押した円の外の毛も取れる (候補 %d 本、視点の移動 %.2f m)" % [outside_start.size(), moved])
 	var end: Vector3 = main.hand.aim_target()["point"]
 	main.player.look_at_point(main.player.get_camera().global_position + Vector3.UP)
-	await tree.create_timer(0.55).timeout
+	_advance_tools(main, 0.55)
 	tree._check(main.hand.aim_target().is_empty(), "押したままスポンジを表面から離す")
 	main.player.look_at_point(end)
-	await tree.create_timer(0.3).timeout
+	_advance_tools(main, 0.3)
 	tree._check(is_instance_valid(tuft) and tuft.get_parent() == hairs
 		and hairs.global_position.distance_to(end) < 0.02, "床に触れ直したスポンジが集めた毛を持ち続ける")
 	Input.action_release(HandController.ACTION_PLUCK)
 	var released: int = state.get_total_remaining_hairs()
 	await tree._send_mouse_motion(Vector2(-60.0, 0.0))
-	await tree.create_timer(0.3).timeout
+	_advance_tools(main, 0.3)
 	tree._check(state.get_total_remaining_hairs() == released, "スポンジを離して視点を戻しても毛は取れない")
 	main.player.allow_uncaptured_look = false

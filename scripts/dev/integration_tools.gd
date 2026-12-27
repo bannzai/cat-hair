@@ -810,7 +810,7 @@ func _use_on_floor(main: Node3D, game_state: Node) -> Dictionary:
 			"message": "床の毛を狙える位置が見つからない",
 			"total_before": game_state.get_total_remaining_hairs(),
 		}
-	await _checker.process_frame
+	await HandAim.wait_for_ring(_checker)
 	var target: Dictionary = main.hand.aim_target()
 	var ring: MeshInstance3D = main.tools.held_view.get_ring()
 	var before: Dictionary = {

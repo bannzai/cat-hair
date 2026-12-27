@@ -296,7 +296,7 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 	if aimed < 0:
 		_check(false, "粘着ローラーを転がす床の毛を狙える")
 		return
-	await checker.process_frame
+	await HandAim.wait_for_ring(checker)
 	var ring: MeshInstance3D = tools.held_view.get_ring()
 	var start: Dictionary = main.hand.aim_target()
 	_check(
