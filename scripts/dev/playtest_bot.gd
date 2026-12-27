@@ -126,7 +126,7 @@ func step() -> Dictionary:
 
 ## 部屋全体の道具が取った毛を画面から消し終える。人の 1 手は 1 秒ほどかかり、その間のフレームで消え終わるが、
 ## bot は 1 フレームに何手も進めるため、待たずに消さないと取った毛が残ったまま
-## 時計が進んで住人と掃除ロボットが動き、次の狙い先も選ぶ
+## 時計が進んで猫が毛を落とし掃除ロボットが毛を取り、次の狙い先も選ぶ
 func _finish_hair_removal() -> void:
 	var hair_field: Node3D = _main.mansion_world.get_hair_field()
 	while not hair_field._removal_queue.is_empty():
