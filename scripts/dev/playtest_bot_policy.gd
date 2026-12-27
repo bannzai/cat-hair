@@ -260,7 +260,10 @@ static func total_rate(snapshot: Dictionary) -> float:
 		and not (snapshot["ready_cat_ids"] as Array).is_empty()
 	):
 		manual = maxf(manual, brush_rate())
-	var automatic: float = float(snapshot["robots"]) / RobotRulesScript.PICK_INTERVAL_SECONDS
+	var automatic: float = (
+		float(int(snapshot["robots"]) * RobotRulesScript.HAIRS_PER_PICK)
+		/ RobotRulesScript.PICK_INTERVAL_SECONDS
+	)
 	if _owns(snapshot, ToolCatalogScript.TOOL_ANDROID):
 		automatic += (
 			_room_tool_hairs(ToolCatalogScript.TOOL_ANDROID, average)

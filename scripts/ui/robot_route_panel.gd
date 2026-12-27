@@ -45,10 +45,10 @@ func _ready() -> void:
 func refresh(game_state: Node) -> void:
 	if _money_label == null:
 		_build()
-	_hint.text = "%sは回る順の部屋に %d 秒ずつ留まり、%sの毛を %d 秒に 1 本取って在庫に入れる" % [
+	_hint.text = "%sは回る順の部屋に %d 秒ずつ留まり、%sの毛を %d 秒に %d 本取って在庫に入れる" % [
 		RobotRulesScript.ROBOT_NAME, roundi(RobotRulesScript.ROOM_SECONDS),
 		MansionLayout.walkable_names(game_state.current_layout.building_id),
-		roundi(RobotRulesScript.PICK_INTERVAL_SECONDS)]
+		roundi(RobotRulesScript.PICK_INTERVAL_SECONDS), RobotRulesScript.HAIRS_PER_PICK]
 	var robots: Array[OwnedTool] = game_state.automation.get_robots()
 	var money: int = game_state.get_money()
 	_money_label.text = "所持金: %d 円 / %s: %d 台 (上限 %d 台)" % [
