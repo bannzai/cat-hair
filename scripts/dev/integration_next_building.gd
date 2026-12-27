@@ -190,6 +190,7 @@ func _verify_local_tools(main: Node3D, state: Node) -> void:
 				else:
 					_check(not state.purchase(GameStateScript.PURCHASE_TOOL, id), "他の建物の道具は買えない")
 		main.close_tool_shop()
+		main.tools.select_tool(ToolCatalogScript.TOOL_HAND)
 		for id: StringName in group:
 			if id in [&"wagon", &"convoy"]:
 				continue

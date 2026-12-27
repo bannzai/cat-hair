@@ -257,6 +257,11 @@ func _verify_buy_use_and_sell(main: Node3D, game_state: Node) -> void:
 		"買うボタンで粘着ローラー (750 円・紙 20 枚) が持ち物に入り、ボタンがレベルを上げるに変わる",
 	)
 	main.close_tool_shop()
+	_check(
+		tools.get_selected_tool_id() == roller and tools.enabled and not main.hand.enabled,
+		"買った粘着ローラーに持ち替わっていて、画面を閉じるとすぐ使える",
+	)
+	await _checker._press_physical_key(ToolController.NEXT_TOOL_KEY)
 	await _held.verify_number_keys_do_not_switch(main)
 	await _checker._press_physical_key(ToolController.NEXT_TOOL_KEY)
 	_check(
