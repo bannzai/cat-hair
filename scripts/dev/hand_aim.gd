@@ -89,6 +89,14 @@ static func aim_at_first_room_hair(
 	)
 
 
+## 目線を向けた後、届く範囲の輪が今の狙いに置き直されるまで待つ。上の aim_at_* は physics_frame で戻り、同じフレームの
+## process_frame は輪を置く ToolController._process より先に出るため、その次の process_frame まで待つ
+## (遅いフレームでは 1 フレームに physics_frame が何回も出て、目線を向けてから _process が 1 度も動かずに戻る)
+static func wait_for_ring(tree: SceneTree) -> void:
+	await tree.process_frame
+	await tree.process_frame
+
+
 ## 毛を順に試して目線を向ける。min_hairs が 0 の時は狙った表面の手前の 1 本をつまめる所、
 ## 1 以上の時は radius の中に毛が min_hairs 本以上ある所で止め、試した毛の ID を返す (見つからなければ -1)
 static func _aim(
