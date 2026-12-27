@@ -365,8 +365,12 @@ func _check_robot_rules() -> void:
 		and is_equal_approx(
 			RobotRulesScript.robot_time(2, 10.0), 10.0 + RobotRulesScript.PHASE_STEP_SECONDS * 2.0
 		),
-		"2 台目以降の掃除ロボットは 5 秒ずつずらして動く",
+		"2 台目以降の掃除ロボットは決まった秒数ずつずらして動く",
 	)
+	var pick_moments: Dictionary = {}
+	for index: int in range(RobotRulesScript.MAX_ROBOTS):
+		pick_moments[snappedf(fmod(RobotRulesScript.robot_time(index, 0.0), 1.0), 0.01)] = true
+	_check(pick_moments.size() == 4, "掃除ロボット 4 台は 1 秒の中の別々の時に毛を取る")
 	state.free()
 
 
@@ -565,8 +569,6 @@ func _check_robot_takes_last_hairs() -> void:
 ## 既定の本数の屋敷で掃除ロボットを 1 台、全部の部屋を回る順で動かすと、猫が落とす毛を上回って残りの毛が減るか。
 ## 掃除ロボットが無い時は、同じ時間に残りの毛が減らないことと比べる
 func _check_robot_beats_cats() -> void:
-	# 10 部屋を 3 巡する長さ
-	var seconds: float = 600.0
 	var changed: Array[int] = []
 	for robots: int in [0, 1]:
 		var state: Node = GameStateScript.new()
@@ -579,10 +581,10 @@ func _check_robot_beats_cats() -> void:
 			state.automation.buy_robot(room_ids[0])
 			state.automation.set_robot_route(0, room_ids)
 		var before: int = state.get_total_remaining_hairs()
-		state.automation.advance(seconds)
+		state.automation.advance(600.0)
 		changed.append(state.get_total_remaining_hairs() - before)
 		state.free()
-	print("掃除ロボット 0 台 / 1 台で %d 秒の残りの毛の増減: %s 本" % [int(seconds), str(changed)])
+	print("掃除ロボット 0 台 / 1 台で 600 秒の残りの毛の増減: %s 本" % str(changed))
 	_check(
 		changed[0] >= 0 and changed[1] <= -100000,
 		"既定の屋敷の残りの毛は、掃除ロボットが無いと 10 分で減らず、1 台で 10 万本以上減る (増減: %s)"

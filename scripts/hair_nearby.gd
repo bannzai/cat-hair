@@ -76,7 +76,7 @@ func find(
 	# 到達距離のないロボットもまず近傍を探す。要求本数に足りない時だけ範囲を広げ、最後に面全体を探す。
 	# 最初の半径は区画の半分。探す幅が区画 1 つ分になり、どこを中心にしても調べる区画が 2×2 に収まる最大の半径
 	# (次の半径の 2 区画では 5×5 まで増える)
-	if nearest_first and is_inf(radius) and max_count <= INSERTION_LIMIT:
+	if nearest_first and is_inf(radius):
 		for reach: float in [0.5 * CELL_SIZE, 2.0 * CELL_SIZE]:
 			var close: PackedInt32Array = find(
 				bucket, point, reach, max_count, true, group, classify
