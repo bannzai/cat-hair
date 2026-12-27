@@ -285,6 +285,33 @@ func _check_nearest_after_swap() -> void:
 		_check(field.find_hairs_near(0, distant, INF, count, true, white)
 			== expected, "近くに毛が無いときも白い毛 %d 本を距離順に返す" % count)
 	field.free()
+	_check_many_nearest_in_dense_surface()
+
+
+## 毛の多い面で、距離の上限なしに掃除ロボットが 1 回に取るほどの本数を探しても、全件の距離順と同じ毛を返すか
+func _check_many_nearest_in_dense_surface() -> void:
+	var field := HairFieldScript.new()
+	field.add_oriented_surface("floor", Transform3D.IDENTITY, Vector2(4, 4), 1.0)
+	field.populate_with_group_counts(_counts([PackedInt32Array([2000, 100, 100])]), 3)
+	var white: int = HairFieldScript.HairColorGroup.WHITE
+	for point: Vector3 in [Vector3.ZERO, Vector3(1.9, 0.0, -1.9)]:
+		var sorted_white: Array[Vector2] = []
+		for slot: int in range(field.get_surface_visible_instance_count(0)):
+			var hair_id: int = field.get_hair_id_at_slot(0, slot)
+			if HairFieldScript.classify_hair_color(field.get_hair_color(hair_id)) == white:
+				var root: Vector3 = field.get_hair_transform(hair_id).origin
+				sorted_white.append(Vector2(root.distance_squared_to(point), hair_id))
+		sorted_white.sort()
+		# 近い所だけで足りる 9 本・200 本と、面全体を探す 1500 本
+		for count: int in [9, 200, 1500]:
+			var expected := PackedInt32Array()
+			for i: int in range(count):
+				expected.append(int(sorted_white[i].y))
+			_check(
+				field.find_hairs_near(0, point, INF, count, true, white) == expected,
+				"毛の多い面で %s から白い毛 %d 本を距離順に返す" % [str(point), count],
+			)
+	field.free()
 
 
 ## 上限を超える本数を色の系統ごとに置くと、描くのは上限までで、残り本数と系統ごとの本数は置いた本数のままか

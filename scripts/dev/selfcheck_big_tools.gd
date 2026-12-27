@@ -53,6 +53,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_process_once()
 	suite._check_haul_plan()
 	suite._check_game_state_processing()
+	suite._check_large_stock_return()
 	suite._check_game_state_haul()
 	suite._check_game_state_room_tools()
 	suite._check_shop_panel()
@@ -229,14 +230,14 @@ func _check_processing_lines() -> void:
 		],
 	)
 	_check(
-		ProcessingRulesScript.line_capacity(1, 0) == 400
-		and ProcessingRulesScript.line_capacity(4, 0) == 800
-		and ProcessingRulesScript.line_capacity(4, 1) == 400
-		and ProcessingRulesScript.line_capacity(6, 2) == 800
+		ProcessingRulesScript.line_capacity(1, 0) == 8000
+		and ProcessingRulesScript.line_capacity(4, 0) == 16000
+		and ProcessingRulesScript.line_capacity(4, 1) == 8000
+		and ProcessingRulesScript.line_capacity(6, 2) == 16000
 		and ProcessingRulesScript.line_capacity(1, 1) == 0
 		and ProcessingRulesScript.line_capacity(1, -1) == 0
 		and ProcessingRulesScript.line_capacity(0, 0) == 0,
-		"1 列の 1 回の量は受け持つ台数 × 400 本 (4 台は 2・1・1 台、6 台は 2 台ずつ)、無い列と負の列番号は 0",
+		"1 列の 1 回の量は受け持つ台数 × 8000 本 (4 台は 2・1・1 台、6 台は 2 台ずつ)、無い列と負の列番号は 0",
 	)
 	_check(
 		ProcessingRulesScript.runs_due(0.0, 9.9) == 0
@@ -261,31 +262,31 @@ func _check_process_once() -> void:
 	var black: StringName = SurfaceHairScript.COLOR_BLACK
 	var calico: StringName = SurfaceHairScript.COLOR_CALICO
 	var stocks: Array[HairStock] = [
-		SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_RAW, 450),
+		SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_RAW, 8050),
 		SelfcheckToolsScript.make_stock(black, &"", HairStockScript.FORM_RAW, 30),
 		SelfcheckToolsScript.make_stock(calico, &"", HairStockScript.FORM_RAW, 50),
 		SelfcheckToolsScript.make_stock(white, HandRulesScript.RARE_GOLDEN, HairStockScript.FORM_RAW, 1),
 	]
 	var mixed_once: Array[HairStock] = ProcessingRulesScript.process_once(stocks, 1)
 	_check(
-		_count(mixed_once, HairStockScript.FORM_DOLL, HairStockScript.COLOR_MIXED) == 1
+		_count(mixed_once, HairStockScript.FORM_DOLL, HairStockScript.COLOR_MIXED) == 20
 		and _count(mixed_once, HairStockScript.FORM_RAW, white) == 50
 		and _count(mixed_once, HairStockScript.FORM_RAW, black) == 30
 		and _count(mixed_once, HairStockScript.FORM_RAW, calico) == 50
 		and _rare_count(mixed_once) == 1
-		and stocks[0].count == 450,
-		"加工機 1 台は白と黒から 400 本を使って混ぜた人形 1 体にし、三毛・珍しい毛は加工せず、渡した在庫は変えない",
+		and stocks[0].count == 8050,
+		"加工機 1 台は白と黒から 8000 本を使って混ぜた人形 20 体にし、三毛・珍しい毛は加工せず、渡した在庫は変えない",
 	)
 	var sorted_once: Array[HairStock] = ProcessingRulesScript.process_once(stocks, 3)
 	_check(
-		_count(sorted_once, HairStockScript.FORM_DOLL, white) == 1
+		_count(sorted_once, HairStockScript.FORM_DOLL, white) == 20
 		and _count(sorted_once, HairStockScript.FORM_RAW, white) == 50
 		and _count(sorted_once, HairStockScript.FORM_BALL, black) == 1
 		and _count(sorted_once, HairStockScript.FORM_RAW, black) == 10
 		and _count(sorted_once, HairStockScript.FORM_BALL, calico) == 2
 		and _count(sorted_once, HairStockScript.FORM_RAW, calico) == 10
 		and _rare_count(sorted_once) == 1,
-		"加工機 3 台は色ごとに分け、白の人形 1・黒の毛玉 1・三毛の毛玉 2 にし、20 本に満たない端数は毛のまま残す",
+		"加工機 3 台は色ごとに分け、白の人形 20・黒の毛玉 1・三毛の毛玉 2 にし、20 本に満たない端数は毛のまま残す",
 	)
 	var raw_value: int = ProcessingRulesScript.stock_value(stocks)
 	var mixed_value: int = ProcessingRulesScript.stock_value(mixed_once)
@@ -321,7 +322,7 @@ func _check_process_once() -> void:
 func _check_haul_plan() -> void:
 	var white: StringName = SurfaceHairScript.COLOR_WHITE
 	var stocks: Array[HairStock] = [
-		SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_RAW, 3000),
+		SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_RAW, 998000),
 		SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_DOLL, 10),
 		SelfcheckToolsScript.make_stock(
 			SurfaceHairScript.COLOR_BLACK, &"", HairStockScript.FORM_RAW, 1000
@@ -331,10 +332,10 @@ func _check_haul_plan() -> void:
 		stocks, ProcessingRulesScript.DUMP_TRUCK_CAPACITY_HAIRS
 	)
 	_check(
-		plan == {0: 3000, 1: 5}
-		and ProcessingRulesScript.plan_hairs(stocks, plan) == 5000
-		and ProcessingRulesScript.plan_value(stocks, plan) == 3000 + 5 * 1200,
-		"ダンプカーは 1 回 5000 本分まで積み、毛 3000 本と人形 5 体 (2000 本分) で満杯、黒の毛は次の回 (実際: %s)"
+		plan == {0: 998000, 1: 5}
+		and ProcessingRulesScript.plan_hairs(stocks, plan) == 1000000
+		and ProcessingRulesScript.plan_value(stocks, plan) == 998000 + 5 * 1200,
+		"ダンプカーは 1 回 1000000 本分まで積み、毛 998000 本と人形 5 体 (2000 本分) で満杯、黒の毛は次の回 (実際: %s)"
 		% str(plan),
 	)
 	_check(
@@ -367,7 +368,7 @@ func _check_game_state_processing() -> void:
 	var white: StringName = SurfaceHairScript.COLOR_WHITE
 	var calico: StringName = SurfaceHairScript.COLOR_CALICO
 	progress.hair_stocks = [
-		SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_RAW, 500),
+		SelfcheckToolsScript.make_stock(white, &"", HairStockScript.FORM_RAW, 8500),
 		SelfcheckToolsScript.make_stock(calico, &"", HairStockScript.FORM_RAW, 100),
 	]
 	var raw_value: int = ProcessingRulesScript.stock_value(progress.hair_stocks)
@@ -392,11 +393,11 @@ func _check_game_state_processing() -> void:
 	state.state_changed.connect(func() -> void: notified[0] += 1)
 	state.advance_time(10.0)
 	_check(
-		_count(progress.hair_stocks, HairStockScript.FORM_DOLL, HairStockScript.COLOR_MIXED) == 1
-		and _count(progress.hair_stocks, HairStockScript.FORM_RAW, white) == 100
+		_count(progress.hair_stocks, HairStockScript.FORM_DOLL, HairStockScript.COLOR_MIXED) == 20
+		and _count(progress.hair_stocks, HairStockScript.FORM_RAW, white) == 500
 		and _count(progress.hair_stocks, HairStockScript.FORM_RAW, calico) == 100
 		and notified[0] >= 1,
-		"加工機 1 台で 10 秒進めると、白 400 本が混ぜた人形 1 体になり、三毛は残り、知らせる",
+		"加工機 1 台で 10 秒進めると、白 8000 本が混ぜた人形 20 体になり、三毛は残り、知らせる",
 	)
 	state.advance_time(30.0)
 	var notified_after_done: int = notified[0]
@@ -407,10 +408,11 @@ func _check_game_state_processing() -> void:
 	)
 	var processed_value: int = ProcessingRulesScript.stock_value(progress.hair_stocks)
 	_check(
-		_count(progress.hair_stocks, HairStockScript.FORM_FELT, HairStockScript.COLOR_MIXED) == 1
+		_count(progress.hair_stocks, HairStockScript.FORM_DOLL, HairStockScript.COLOR_MIXED) == 21
+		and _count(progress.hair_stocks, HairStockScript.FORM_FELT, HairStockScript.COLOR_MIXED) == 1
 		and _count(progress.hair_stocks, HairStockScript.FORM_RAW, white) == 0
 		and processed_value > raw_value,
-		"続けて進めると残りの白 100 本も混ぜたフェルトになり、在庫の売値が毛のままより上がる (%d → %d 円)"
+		"続けて進めると残りの白 500 本も混ぜた人形 1 体とフェルト 1 枚になり、在庫の売値が毛のままより上がる (%d → %d 円)"
 		% [raw_value, processed_value],
 	)
 	progress.hair_stocks.append(
@@ -427,6 +429,53 @@ func _check_game_state_processing() -> void:
 	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
 
 
+## 遊んだ人の在庫 (42 万本。issue #227 の調査) で、加工機とダンプカーを買う前と後の、60 秒に加工できる量と売れる量を測り、
+## 加工機 1 台で 4 万 8 千本、6 台で在庫の半分を超える量を加工し、ダンプカーは 1 回で運び切るか
+func _check_large_stock_return() -> void:
+	var stock_hairs: int = 420000
+	var processed_by_machines: Dictionary = {}
+	for machines: int in [0, 1, 6]:
+		var state: Node = GameStateScript.new()
+		state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300"]))
+		var progress: BuildingProgress = state.save_data.building_progress
+		progress.hair_stocks = []
+		for color_id: StringName in SurfaceHairScript.STANDARD_COLORS:
+			progress.hair_stocks.append(SelfcheckToolsScript.make_stock(
+				color_id, &"", HairStockScript.FORM_RAW, roundi(stock_hairs / 3.0)))
+		progress.money = 4000 * machines
+		for _machine: int in range(machines):
+			state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_HAIR_PROCESSOR)
+		var value_before: int = ProcessingRulesScript.stock_value(progress.hair_stocks)
+		state.advance_time(60.0)
+		processed_by_machines[machines] = stock_hairs - state.get_raw_hair_stock_count()
+		print("加工機 %d 台: 60 秒に %d 本を加工し、在庫 %d 本の売値が %d → %d 円" % [
+			machines, processed_by_machines[machines], stock_hairs, value_before,
+			ProcessingRulesScript.stock_value(progress.hair_stocks)])
+		state.free()
+	_check(
+		processed_by_machines == {0: 0, 1: 48000, 6: 288000},
+		"60 秒に加工する量は、加工機 0 台で 0 本、1 台で 48000 本、6 台で 288000 本 (実際: %s)"
+		% str(processed_by_machines),
+	)
+	var truck_state: Node = GameStateScript.new()
+	truck_state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300"]))
+	var truck_progress: BuildingProgress = truck_state.save_data.building_progress
+	truck_progress.hair_stocks = [SelfcheckToolsScript.make_stock(
+		SurfaceHairScript.COLOR_WHITE, &"", HairStockScript.FORM_RAW, stock_hairs)]
+	var without: int = int(truck_state.haul_with_dump_truck()["hauled_hairs"])
+	truck_progress.money = 12500
+	truck_state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_DUMP_TRUCK)
+	var with_truck: int = int(truck_state.haul_with_dump_truck()["hauled_hairs"])
+	print("ダンプカーを呼ぶ 1 回に売れる量: 買う前 %d 本 / 買った後 %d 本" % [without, with_truck])
+	_check(
+		without == 0 and with_truck == stock_hairs and truck_progress.hair_stocks.is_empty(),
+		"在庫 42 万本を、ダンプカーは 1 回で運び切る (買う前: %d 本 / 買った後: %d 本)"
+		% [without, with_truck],
+	)
+	truck_state.free()
+	SaveStorageScript.delete_save_file(TEST_SAVE_PATH)
+
+
 ## GameState でダンプカーを呼ぶと、持っていれば積める量まで運び出して売り (買取業者の近くでなくてよい)、持っていなければ何も変えないか
 func _check_game_state_haul() -> void:
 	var state: Node = GameStateScript.new()
@@ -434,28 +483,28 @@ func _check_game_state_haul() -> void:
 	var progress: BuildingProgress = state.save_data.building_progress
 	progress.hair_stocks = [
 		SelfcheckToolsScript.make_stock(
-			SurfaceHairScript.COLOR_WHITE, &"", HairStockScript.FORM_RAW, 6000
+			SurfaceHairScript.COLOR_WHITE, &"", HairStockScript.FORM_RAW, 1000001
 		)
 	]
 	var without: Dictionary = state.haul_with_dump_truck()
 	_check(
 		int(without["earned"]) == 0 and int(without["hauled_hairs"]) == 0
-		and progress.hair_stocks[0].count == 6000,
+		and progress.hair_stocks[0].count == 1000001,
 		"ダンプカーを持っていなければ運び出せず、在庫が変わらない",
 	)
 	progress.money = 12500
 	state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_DUMP_TRUCK)
 	var first: Dictionary = state.haul_with_dump_truck()
 	_check(
-		int(first["hauled_hairs"]) == 5000 and int(first["earned"]) == 5000
-		and state.get_money() == 5000 and progress.hair_stocks[0].count == 1000,
-		"ダンプカーは 1 回で 5000 本分を運んで売り、残りの 1000 本は在庫に残る (実際: %s)" % str(first),
+		int(first["hauled_hairs"]) == 1000000 and int(first["earned"]) == 1000000
+		and state.get_money() == 1000000 and progress.hair_stocks[0].count == 1,
+		"ダンプカーは 1 回で 1000000 本分を運んで売り、残りの 1 本は在庫に残る (実際: %s)" % str(first),
 	)
 	var second: Dictionary = state.haul_with_dump_truck()
 	var third: Dictionary = state.haul_with_dump_truck()
 	_check(
-		int(second["hauled_hairs"]) == 1000 and progress.hair_stocks.is_empty()
-		and int(third["earned"]) == 0 and state.get_money() == 6000,
+		int(second["hauled_hairs"]) == 1 and progress.hair_stocks.is_empty()
+		and int(third["earned"]) == 0 and state.get_money() == 1000001,
 		"2 回目で残りを運び切り、在庫が空の 3 回目は何も変えない",
 	)
 	state.free()

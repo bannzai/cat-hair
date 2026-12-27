@@ -335,7 +335,7 @@ func _check_robot_rules() -> void:
 	)
 	_check(
 		int(picks.get(first, 0)) == 20 and int(picks.get(second, 0)) == 20,
-		"掃除ロボットは 1 部屋に留まる 20 秒で毛を 1 秒に 1 本、20 本取る (実際: %s)" % str(picks),
+		"掃除ロボットは 1 部屋に留まる 20 秒で毛を 1 秒に 1 回、20 回取る (実際: %s)" % str(picks),
 	)
 	_check(
 		RobotRulesScript.picks_between(RobotRulesScript.build_route(layout, []), 0.0, 100.0).is_empty(),
@@ -365,8 +365,12 @@ func _check_robot_rules() -> void:
 		and is_equal_approx(
 			RobotRulesScript.robot_time(2, 10.0), 10.0 + RobotRulesScript.PHASE_STEP_SECONDS * 2.0
 		),
-		"2 台目以降の掃除ロボットは 5 秒ずつずらして動く",
+		"2 台目以降の掃除ロボットは決まった秒数ずつずらして動く",
 	)
+	var pick_moments: Dictionary = {}
+	for index: int in range(RobotRulesScript.MAX_ROBOTS):
+		pick_moments[snappedf(fmod(RobotRulesScript.robot_time(index, 0.0), 1.0), 0.01)] = true
+	_check(pick_moments.size() == 4, "掃除ロボット 4 台は 1 秒の中の別々の時に毛を取る")
 	state.free()
 
 
@@ -443,7 +447,7 @@ func _check_game_state_robots() -> void:
 		"はじめからの 0 円では掃除ロボットを買えない",
 	)
 	state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE - 1
-	_check(not automation.buy_robot(first), "値段 1500 円に 1 円足りない時は掃除ロボットを買えない")
+	_check(not automation.buy_robot(first), "値段 20000 円に 1 円足りない時は掃除ロボットを買えない")
 	state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE
 	_check(
 		not automation.buy_robot(&"no_such_room")
@@ -456,7 +460,7 @@ func _check_game_state_robots() -> void:
 		bought and state.get_money() == 0 and robots.size() == 1
 		and robots[0].tool_id == RobotRulesScript.ROBOT_TOOL_ID
 		and robots[0].robot_room_ids == [first],
-		"1500 円で掃除ロボットを 1 台買うと所持金が 0 円になり、買った部屋だけを回る順で置かれる",
+		"20000 円で掃除ロボットを 1 台買うと所持金が 0 円になり、買った部屋だけを回る順で置かれる",
 	)
 	state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE * 10
 	for _extra: int in range(RobotRulesScript.MAX_ROBOTS + 1):
@@ -486,8 +490,8 @@ func _check_game_state_robots() -> void:
 	state.free()
 
 	var cleaner: Node = GameStateScript.new()
-	# 1 部屋の床とカーペットに、20 秒で取る 20 本より多く毛がある本数
-	cleaner.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=3000"]))
+	# 1 部屋の床とカーペットに、20 秒で取る 4000 本より多く毛がある本数
+	cleaner.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300000"]))
 	var cleaner_automation: RefCounted = cleaner.automation
 	cleaner.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE
 	cleaner_automation.buy_robot(cleaner.current_layout.rooms[0].room_id)
@@ -510,16 +514,82 @@ func _check_game_state_robots() -> void:
 	for drop: Dictionary in changes["drops"]:
 		dropped += int(drop["count"])
 	_check(
-		picked == 20 and picked_types_ok
+		picked == 4000 and picked_types_ok
 		and cleaner.get_raw_hair_stock_count() == before_stock + picked
 		and cleaner.get_total_remaining_hairs() == before_hairs + dropped - picked,
 		(
-			"掃除ロボットは回る部屋に 20 秒留まる間に床とカーペットから毛を 20 本取り、在庫が 20 本増え、"
-			+ "屋敷の毛は猫が落とした分を足して 20 本減る (取った: %d / 在庫の増え: %d)"
+			"掃除ロボットは回る部屋に 20 秒留まる間に床とカーペットから毛を 1 秒に 200 本、4000 本取り、在庫が 4000 本増え、"
+			+ "屋敷の毛は猫が落とした分を足して 4000 本減る (取った: %d / 在庫の増え: %d)"
 		)
 		% [picked, cleaner.get_raw_hair_stock_count() - before_stock],
 	)
 	cleaner.free()
+	_check_robot_takes_last_hairs()
+	_check_robot_beats_cats()
+
+
+## 床とカーペットの残りが 1 回に取る 200 本より少ない・ちょうど・多い時に、残りより多くは取らず、面と色をまたいで 200 本まで取るか
+func _check_robot_takes_last_hairs() -> void:
+	# 白・黒・三毛の残りの本数と、1 秒 (1 回) に取る本数
+	for entry: Array in [
+		[[0, 0, 0], 0], [[1, 0, 0], 1], [[120, 50, 29], 199], [[120, 50, 30], 200],
+		[[120, 50, 31], 200],
+	]:
+		var state: Node = GameStateScript.new()
+		state.initialize_from_storage(TEST_SAVE_PATH, FEW_HAIR_ARGS)
+		var room_id: StringName = state.current_layout.rooms[0].room_id
+		var target: SurfaceHair = null
+		for surface_def: MansionLayout.SurfaceDef in state.current_layout.surfaces:
+			if surface_def.room_id != room_id or not surface_def.surface_type in MansionLayout.WALKABLE:
+				continue
+			var surface: SurfaceHair = state.save_data.building_progress.find_surface_hair(
+				surface_def.surface_id
+			)
+			for color_id: StringName in SurfaceHairScript.STANDARD_COLORS:
+				surface.hair_counts[color_id] = 0
+			target = surface
+		for index: int in range(SurfaceHairScript.STANDARD_COLORS.size()):
+			target.hair_counts[SurfaceHairScript.STANDARD_COLORS[index]] = entry[0][index]
+		state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE
+		state.automation.buy_robot(room_id)
+		var before: int = target.total_count()
+		# 猫が毛を落とす前の 1 秒だけ進める
+		var changes: Dictionary = state.automation.advance(1.0)
+		_check(
+			changes["drops"].is_empty()
+			and before - target.total_count() == int(entry[1])
+			and state.get_raw_hair_stock_count() == int(entry[1])
+			and target.hair_counts.values().min() >= 0,
+			"掃除ロボットは残り %d 本 (色ごと %s) の床から 1 秒に %d 本取り、残りは負にならない (実際: %d 本)"
+			% [before, str(entry[0]), entry[1], before - target.total_count()],
+		)
+		state.free()
+
+
+## 既定の本数の屋敷で掃除ロボットを 1 台、全部の部屋を回る順で動かすと、猫が落とす毛を上回って残りの毛が減るか。
+## 掃除ロボットが無い時は、同じ時間に残りの毛が減らないことと比べる
+func _check_robot_beats_cats() -> void:
+	var changed: Array[int] = []
+	for robots: int in [0, 1]:
+		var state: Node = GameStateScript.new()
+		state.initialize_from_storage(TEST_SAVE_PATH)
+		var room_ids: Array[StringName] = []
+		for room: MansionLayout.RoomDef in state.current_layout.rooms:
+			room_ids.append(room.room_id)
+		if robots == 1:
+			state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE
+			state.automation.buy_robot(room_ids[0])
+			state.automation.set_robot_route(0, room_ids)
+		var before: int = state.get_total_remaining_hairs()
+		state.automation.advance(600.0)
+		changed.append(state.get_total_remaining_hairs() - before)
+		state.free()
+	print("掃除ロボット 0 台 / 1 台で 600 秒の残りの毛の増減: %s 本" % str(changed))
+	_check(
+		changed[0] >= 0 and changed[1] <= -100000,
+		"既定の屋敷の残りの毛は、掃除ロボットが無いと 10 分で減らず、1 台で 10 万本以上減る (増減: %s)"
+		% str(changed),
+	)
 
 
 ## ブラシで猫をブラッシングすると落ちる前の毛が在庫に入り、休んでいる間は毛を落とさず、ブラシもかけられないか
@@ -545,11 +615,11 @@ func _check_game_state_brush() -> void:
 		if stock.form == HairStockScript.FORM_RAW and stock.hair_color == SurfaceHairScript.COLOR_WHITE:
 			white_raw += stock.count
 	_check(
-		taken == CatRulesScript.BRUSH_HAIRS
+		taken == 30
 		and state.get_raw_hair_stock_count() == stock_before + CatRulesScript.BRUSH_HAIRS
 		and white_raw == CatRulesScript.BRUSH_HAIRS
 		and automation.is_cat_resting(cat_id),
-		"白い猫をブラッシングすると白い毛 5 本が在庫に入り、猫は休みに入る",
+		"白い猫をブラッシングすると白い毛 30 本が在庫に入り、猫は休みに入る",
 	)
 	_check(
 		automation.brush_cat(cat_id) == 0
@@ -689,7 +759,7 @@ func _check_automation_reset() -> void:
 	var state: Node = GameStateScript.new()
 	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=300"]))
 	var automation: RefCounted = state.automation
-	state.save_data.building_progress.money = 9999
+	state.save_data.building_progress.money = 99999
 	state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_BRUSH)
 	var cat_id: StringName = automation.get_cat_routes()[0]["cat_id"]
 	automation.advance(7.0)
@@ -790,8 +860,9 @@ func _check_capped_order() -> void:
 				surface.hair_counts[SurfaceHairScript.COLOR_WHITE] = (
 					surface.count_for_color(SurfaceHairScript.COLOR_WHITE) + cap - surface.total_count()
 				)
-		state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE
-		automation.buy_robot(automation.get_cat_routes()[0]["stops"][0]["room_id"])
+		state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE * 4
+		for _robot: int in range(4):
+			automation.buy_robot(automation.get_cat_routes()[0]["stops"][0]["room_id"])
 		for _i: int in range(roundi(60.0 / step)):
 			automation.advance(step)
 		results.append(
@@ -800,7 +871,7 @@ func _check_capped_order() -> void:
 		state.free()
 	_check(
 		results[0] == results[1] and results[1] == results[2],
-		"上限の面で猫と掃除ロボットが同じ部屋にいても、60 秒を 1 回・1 秒ずつ・0.25 秒ずつ進めた本数と在庫が同じ"
+		"上限の面で猫と掃除ロボット 4 台が同じ部屋にいても、60 秒を 1 回・1 秒ずつ・0.25 秒ずつ進めた本数と在庫が同じ"
 		+ " (残り/在庫: %s)" % str(results),
 	)
 
@@ -823,7 +894,7 @@ func _check_picks_only_notify() -> void:
 	var state: Node = GameStateScript.new()
 	state.initialize_from_storage(TEST_SAVE_PATH, PackedStringArray(["--hair-count=3000"]))
 	var automation: RefCounted = state.automation
-	state.save_data.building_progress.money = 9999
+	state.save_data.building_progress.money = 99999
 	state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_BRUSH)
 	for route: Dictionary in automation.get_cat_routes():
 		automation.brush_cat(route["cat_id"])
