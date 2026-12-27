@@ -160,15 +160,18 @@ func _verify_buying_keeps_rows(main: Node3D, game_state: Node) -> void:
 			% [id, main.tools.get_selected_tool_id()],
 		)
 	var selected: StringName = main.tools.get_selected_tool_id()
-	shop.scroll_to_tool(ids[0])
-	await _wait_layout()
 	var scroll: ScrollContainer = shop.find_child("Scroll", true, false)
-	var scroll_before: int = scroll.scroll_vertical
-	await _click(MOUSE_BUTTON_WHEEL_DOWN, scroll.get_global_rect().get_center())
+	scroll.scroll_vertical = 0
+	await _wait_layout()
+	# 送り込む位置はウィンドウの座標で、画面の部品の座標とは拡大率が違うことがある
+	var list_center: Vector2 = (
+		shop.get_viewport().get_final_transform() * scroll.get_global_rect().get_center()
+	)
+	await _click(MOUSE_BUTTON_WHEEL_DOWN, list_center)
 	_check(
-		scroll.scroll_vertical > scroll_before and main.tools.get_selected_tool_id() == selected,
-		"道具を買う画面を開いている間のホイールは一覧を送り、道具を持ち替えない (一覧の位置: %d → %d)"
-		% [scroll_before, scroll.scroll_vertical],
+		scroll.scroll_vertical > 0 and main.tools.get_selected_tool_id() == selected,
+		"道具を買う画面を開いている間のホイールは一覧を送り、道具を持ち替えない (一覧の位置: 0 → %d、一覧の高さ: %s、表示の高さ: %s)"
+		% [scroll.scroll_vertical, scroll.get_v_scroll_bar().max_value, scroll.size.y],
 	)
 	main.close_tool_shop()
 
