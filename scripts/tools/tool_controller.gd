@@ -836,7 +836,8 @@ static func plan_room_removal(
 		in_range += on_surface
 		var ratio: float = ToolRulesScript.miss_ratio(tool_id, level, surface_def.surface_type)
 		var counts_by_color: Dictionary = {}
-		var surface_drawn_count: int = hair_field.get_surface_visible_instance_count(surface_index)
+		var drawn: Dictionary = HairRemovalQueue.drawn_hairs(hair_field, surface_index)
+		var surface_drawn_count: int = drawn["count"]
 		var buried_left: PackedInt32Array = HairFieldScript.buried_group_counts(hair_field, surface_index)
 		var touched: int = ToolRulesScript.touchable_count(on_surface, int(tool_def["max_hairs"]))
 		touched_total += touched
@@ -845,22 +846,20 @@ static func plan_room_removal(
 		var drawn_touched: int = mini(touched, maxi(
 			mini(surface_drawn_count, MAX_DRAWN_PER_SURFACE), touched - (on_surface - surface_drawn_count)
 		))
-		for slot: int in range(drawn_touched):
+		var hair_ids: PackedInt32Array = drawn["hair_ids"]
+		var groups: PackedByteArray = drawn["groups"]
+		var taken: PackedInt32Array = [0, 0, 0]
+		for i: int in range(drawn_touched):
 			if ToolRulesScript.is_missed(rng.randf(), ratio):
 				continue
-			var hair_id: int = hair_field.get_hair_id_at_slot(surface_index, slot)
-			var color_id: StringName = world.get_hair_color_id(hair_id)
-			counts_by_color[color_id] = int(counts_by_color.get(color_id, 0)) + 1
-			removed_ids.append(hair_id)
+			taken[groups[i]] += 1
+			removed_ids.append(hair_ids[i])
 		var buried_taken: PackedInt32Array = ToolRulesScript.split_by_group(
 			buried_left, ToolRulesScript.roll_count(touched - drawn_touched, 1.0 - ratio, rng), rng
 		)
 		for group: int in range(buried_taken.size()):
-			if buried_taken[group] > 0:
-				var buried_color: StringName = SurfaceHairScript.STANDARD_COLORS[group]
-				counts_by_color[buried_color] = (
-					int(counts_by_color.get(buried_color, 0)) + buried_taken[group]
-				)
+			if taken[group] + buried_taken[group] > 0:
+				counts_by_color[SurfaceHairScript.STANDARD_COLORS[group]] = taken[group] + buried_taken[group]
 		counts_by_surface[surface_def.surface_id] = counts_by_color
 		buried_by_surface[surface_index] = buried_taken
 	return {
@@ -872,7 +871,8 @@ static func plan_room_removal(
 	}
 
 
-## plan_room_removal の結果 plan の毛 (描いている毛と埋もれた毛) を world の HairField から消す
+## plan_room_removal の結果 plan の毛 (描いている毛と埋もれた毛) を world の HairField から消す。残り本数はすぐに減り、
+## 描いている毛は画面を止めないようフレームごとに分けて消える
 ## (GameState に同じ本数を反映した後に呼ぶ)
 static func apply_room_removal(world: MansionWorld, plan: Dictionary) -> void:
 	var hair_field: Node3D = world.get_hair_field()
@@ -882,8 +882,7 @@ static func apply_room_removal(world: MansionWorld, plan: Dictionary) -> void:
 		var taken: PackedInt32Array = buried_by_surface[surface_index]
 		for group: int in range(taken.size()):
 			HairFieldScript.remove_buried_hairs(hair_field, surface_index, group, taken[group])
-	for hair_id: int in plan["removed_ids"]:
-		hair_field.remove_hair(hair_id)
+	HairRemovalQueue.remove_over_frames(hair_field, plan["removed_ids"])
 
 
 ## 道具をかけた表面に半透明の跡を残す。テープは押し当てた長方形、ほかの道具は円で範囲を示す

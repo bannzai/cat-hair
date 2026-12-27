@@ -36,6 +36,9 @@ const MIN_BARE_AT_HAPPY: float = 0.5
 ## 部屋全体の道具を使った後、1 フレームに床の毛の層へ反映する時間の上限 (ms)。GPU のある Mac で、1 度にまとめて反映した時は
 ## 382 ms、分けた後は最長 13 ms だった (issue #243)。遅い CI のランナーでも通るよう、分けた後の最長より大きく取る
 const MAX_LAYER_FRAME_MS: float = 100.0
+## 部屋全体の道具を使った後、1 フレームに画面から消す毛の本数の上限。1 本に約 14 μs かかるため、1 フレーム (17 ms) の半分に
+## 収まる本数。1 度にまとめて消した時は 14,762 本で 202 ms だった (issue #246)
+const MAX_REMOVED_PER_FRAME: int = 600
 
 ## 検証結果を記録する integration の SceneTree 参照
 var _checker: SceneTree = null
@@ -225,8 +228,8 @@ func _verify_layer_thins(main: Node3D, game_state: Node) -> void:
 		last_bare = bare
 
 
-## 吸引車を部屋 room_id に 1 回かけて床の描いている毛を 400 本取った後、床の毛の層への反映が 1 フレームに
-## MAX_LAYER_FRAME_MS を超えて画面を止めないか (issue #243)
+## 吸引車を部屋 room_id に 1 回かけた後、残り本数はすぐに減り、描いている毛は 1 フレームに MAX_REMOVED_PER_FRAME 本までずつ
+## 画面から消え (issue #246)、床の毛の層への反映が 1 フレームに MAX_LAYER_FRAME_MS を超えて画面を止めないか (issue #243)
 func _verify_room_tool_frame_time(main: Node3D, room_id: StringName) -> void:
 	var field: Node3D = main.mansion_world.get_hair_field()
 	var layer: FloorFur = field.get_node("HairSurface_%s_floor" % room_id).get_child(0)
@@ -234,18 +237,57 @@ func _verify_room_tool_frame_time(main: Node3D, room_id: StringName) -> void:
 	rng.seed = TOOL_RNG_SEED
 	var plan: Dictionary = ToolController.plan_room_removal(
 		main.mansion_world, room_id, ToolCatalogScript.TOOL_SUCTION_TRUCK, 0, rng)
+	var picked_ids: PackedInt32Array = plan["removed_ids"]
+	var planned: int = 0
+	for counts: Dictionary in (plan["counts_by_surface"] as Dictionary).values():
+		for count: int in counts.values():
+			planned += count
+	var before: int = field.get_remaining_count()
 	ToolController.apply_room_removal(main.mansion_world, plan)
+	_check(before - field.get_remaining_count() == planned,
+		"吸引車を 1 回かけると、毛が画面から消え終わるのを待たずに残り本数が取った %d 本だけ減る" % planned)
+	var gone: int = _erased_count(field, picked_ids)
+	_check(gone <= MAX_REMOVED_PER_FRAME,
+		"吸引車を 1 回かけたフレームに画面から消す毛は %d 本を超えない (%d 本中 %d 本)"
+		% [MAX_REMOVED_PER_FRAME, picked_ids.size(), gone])
+	if gone > MAX_REMOVED_PER_FRAME:
+		return
 	var frames: int = 0
+	var most_removed: int = 0
+	var longest_removal_ms: float = 0.0
 	var longest_ms: float = 0.0
-	while not layer.is_settled():
+	while gone < picked_ids.size() or not layer.is_settled():
+		var removal_started: int = Time.get_ticks_usec()
+		field._process(0.0)
+		longest_removal_ms = maxf(
+			longest_removal_ms, (Time.get_ticks_usec() - removal_started) / 1000.0)
+		var gone_now: int = _erased_count(field, picked_ids)
+		if gone_now == gone and gone < picked_ids.size():
+			break
+		most_removed = maxi(most_removed, gone_now - gone)
+		gone = gone_now
 		var started: int = Time.get_ticks_usec()
 		layer._apply_cuts()
 		longest_ms = maxf(longest_ms, (Time.get_ticks_usec() - started) / 1000.0)
 		frames += 1
-	print("吸引車を 1 回かけた後の層の反映: %d フレーム・1 フレームに最長 %.1f ms" % [frames, longest_ms])
+	print("吸引車を 1 回かけた後: %d フレーム・1 フレームに最長で毛を消すのに %.1f ms・層の反映に %.1f ms"
+		% [frames, longest_removal_ms, longest_ms])
+	_check(gone == picked_ids.size() and most_removed <= MAX_REMOVED_PER_FRAME
+		and before - field.get_remaining_count() == planned,
+		"取った毛 %d 本は 1 フレームに %d 本までずつ全部画面から消え、消え終わっても残り本数は変わらない (最多 %d 本・消えた毛 %d 本)"
+		% [picked_ids.size(), MAX_REMOVED_PER_FRAME, most_removed, gone])
 	_check(frames > 0 and longest_ms <= MAX_LAYER_FRAME_MS,
 		"吸引車を 1 回かけた後、層の反映は 1 フレームに %.0f ms を超えない (最長 %.1f ms)"
 		% [MAX_LAYER_FRAME_MS, longest_ms])
+
+
+## 毛 ids のうち、画面から消えた本数 (1 本を消すたびに描き足す毛は、しばらく消した毛の ID を使わない)
+static func _erased_count(field: Node3D, ids: PackedInt32Array) -> int:
+	var erased: int = 0
+	for hair_id: int in ids:
+		if field._id_to_slot[hair_id] < 0:
+			erased += 1
+	return erased
 
 
 ## 毛の積もる床のうち、床板の見える広さの割合の見積もり (0〜1)。頂点の色の不透明度 (毛が床を覆う割合) を面積で平均する。

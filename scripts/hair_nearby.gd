@@ -53,21 +53,21 @@ static func _cells_in(area: Rect2) -> Array[Vector2i]:
 	return cells
 
 
-## group が負なら全色を対象にする。近い順で少数を取る場合は、必要本数より遠い候補を保持しない。
+## group が負なら全色を対象にする。removal_queue にある毛 (取られて画面から消えるのを待つ毛) は返さない。近い順で少数を取る場合は、必要本数より遠い候補を保持しない。
 func find(
 	bucket: Dictionary, point: Vector3, radius: float, max_count: int,
-	nearest_first: bool, group: int, classify: Callable
+	nearest_first: bool, group: int, removal_queue: HairRemovalQueue
 ) -> PackedInt32Array:
 	var transforms: Array[Transform3D] = bucket["transforms"]
 	var hair_ids: PackedInt32Array = bucket["hair_ids"]
-	var colors: PackedColorArray = bucket["colors"]
+	var groups: PackedByteArray = bucket["groups"]
 	# 到達距離のないロボットもまず近傍を探す。要求本数に足りない時だけ範囲を広げ、最後に面全体を探す。
 	# 最初の半径は区画の半分。探す幅が区画 1 つ分になり、どこを中心にしても調べる区画が 2×2 に収まる最大の半径
 	# (次の半径の 2 区画では 5×5 まで増える)
 	if nearest_first and is_inf(radius):
 		for reach: float in [0.5 * CELL_SIZE, 2.0 * CELL_SIZE]:
 			var close: PackedInt32Array = find(
-				bucket, point, reach, max_count, true, group, classify
+				bucket, point, reach, max_count, true, group, removal_queue
 			)
 			if close.size() == max_count:
 				return close
@@ -84,7 +84,9 @@ func find(
 		slots = range((bucket["multimesh"] as MultiMesh).visible_instance_count)
 	for slot: int in slots:
 		var distance: float = transforms[slot].origin.distance_squared_to(point)
-		if distance > limit or (group >= 0 and classify.call(colors[slot]) != group):
+		if distance > limit or (group >= 0 and groups[slot] != group):
+			continue
+		if removal_queue.has(hair_ids[slot]):
 			continue
 		if not nearest_first:
 			result.append(hair_ids[slot])
