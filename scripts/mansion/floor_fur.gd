@@ -72,6 +72,8 @@ void fragment() {
 }
 """
 
+## 全部の床の層で使い回す材質。最初に使う時に 1 回だけ作る
+static var _coat: ShaderMaterial = null
 ## 床を覆う格子の範囲と頂点数。
 var _bounds: Rect2
 var _grid: Vector2i
@@ -97,8 +99,6 @@ var _low_objects: Array = []
 ## 次の描画までに同じ場所から取った体積。猫が落とした分は負。キーは (列の x, 列の z, 配り始める半径の格子数) で、
 ## 部屋全体の道具は格子外の列を使う。
 var _cuts: Dictionary[Vector3i, float] = {}
-## 全部の床の層で使い回す材質。最初に使う時に 1 回だけ作る
-static var _coat: ShaderMaterial = null
 ## 描いている毛を取った列ごとの、取った本数 (列の上から何本目まで出したか)。取った列の分だけ持ち、毛の総本数に比例しない
 var _dug: Dictionary[Vector2i, int] = {}
 ## 下の毛の位置と大きさを決める乱数の種 (屋敷の配置の種。HairField の "layer_seed")

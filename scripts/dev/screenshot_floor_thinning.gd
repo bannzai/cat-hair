@@ -17,7 +17,8 @@ static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 		PilePick.clean_room(main, layout.rooms[0].room_id, 1.0 - percent / 100.0)
 		player.set_spawn(layout.spawn_position, layout.spawn_yaw)
 		await tree.physics_frame
-		player.camera.rotation.x = LOOK_PITCH
+		player.apply_look_delta(
+			Vector2(0.0, (player.get_pitch() - LOOK_PITCH) / player.mouse_sensitivity))
 		if not await snapshot.call("tmp/screenshot-thinning-%02d.png" % percent):
 			return false
 	return true
