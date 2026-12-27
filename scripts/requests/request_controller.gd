@@ -105,12 +105,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## 一覧の開閉を切り替える (開く時はマウスの捕捉を解く。headless ではマウスモードを変えない)
+## 一覧の開閉を切り替える
 func toggle_panel() -> void:
 	if not panel.visible:
 		panel.refresh(_game_state)
-		if DisplayServer.get_name() != "headless":
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	panel.visible = not panel.visible
 
 

@@ -2,7 +2,7 @@ class_name ToolMenuPanel
 extends PanelContainer
 ## 道具のメニュー。Tab で開き、持っている選べる道具 (手を含む) を表の順に、絵 (ToolIcons) と名前と使い方の 1 行で並べる。
 ## 道具の行をクリックするか、↑↓ で選ぶ行を動かして E / Enter で決めると、その道具に持ち替えて閉じる。
-## 選ばずに閉じる時は Tab か「閉じる」を押す。状態 (持っている道具・選んでいる道具) は ToolController が正で、開くたびに描き直す。
+## 選ばずに閉じる時は Tab か Esc か「閉じる」を押す。状態 (持っている道具・選んでいる道具) は ToolController が正で、開くたびに描き直す。
 
 ## 道具の定義 (並び・名前・使い方の 1 行)
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
@@ -85,7 +85,7 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-## 持っている選べる道具を並べ直し、選んでいる道具の行に目印を付けて開く (マウスの捕捉を解く)
+## 持っている選べる道具を並べ直し、選んでいる道具の行に目印を付けて開く
 func open() -> void:
 	_tool_ids.clear()
 	for tool_id: StringName in ToolCatalogScript.selectable_tool_ids():
@@ -115,8 +115,6 @@ func open() -> void:
 	_highlight = maxi(0, _tool_ids.find(_tools.get_selected_tool_id()))
 	_refresh_rows()
 	visible = true
-	if DisplayServer.get_name() != "headless":
-		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 ## 選ばずに閉じる
@@ -194,14 +192,14 @@ func _build() -> void:
 
 	var hint: Label = Label.new()
 	hint.name = "Hint"
-	hint.text = "クリック・↑↓ と E / Enter で選ぶ。Q でも順に持ち替えられる。道具は T の画面で買う"
+	hint.text = "クリック・↑↓ と E / Enter で選ぶ。Q・ホイールでも持ち替えられる。道具は T の画面で買う"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UiTheme.make_muted(hint)
 	layout.add_child(hint)
 
 	var close_button: Button = Button.new()
 	close_button.name = "CloseButton"
-	close_button.text = "閉じる (Tab)"
+	close_button.text = "閉じる (Tab / Esc)"
 	close_button.focus_mode = Control.FOCUS_NONE
 	close_button.pressed.connect(close)
 	layout.add_child(close_button)

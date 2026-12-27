@@ -83,7 +83,7 @@ func can_pluck() -> bool:
 
 ## クリックと E を屋敷の操作として受け取れるか。買取業者の操作案内もこの状態に従う。
 func can_use_mouse() -> bool:
-	return Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED or allow_uncaptured_pluck
+	return MouseCapture.get_mode() == Input.MOUSE_MODE_CAPTURED or allow_uncaptured_pluck
 
 
 ## 面の材質と器用さに応じて、照準からつまめる範囲にある毛の ID を返す。

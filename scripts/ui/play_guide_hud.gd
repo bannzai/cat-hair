@@ -21,13 +21,13 @@ const CONTROLS_LINES: Array[String] = [
 	"マウス: 視点を動かす",
 	"左クリック / E: 毛を取る",
 	"右クリック (押している間): 拡大して見る",
-	"Q: 道具を持ち替える / Tab: 道具のメニュー",
+	"Q / ホイール: 持ち替え / Tab: 道具のメニュー",
 	"左クリック / E: 手以外の道具を使う",
 	SHOP_KEY_TEXT,
 	ROBOT_KEY_TEXT,
 	"J: 住人の依頼 / " + MOOD_KEY_TEXT,
 	"B: 図鑑 / F5: セーブ",
-	RELEASE_MOUSE_TEXT + " (クリックで戻す)",
+	RELEASE_MOUSE_TEXT + " / 画面を閉じる",
 ]
 ## マウスの案内の行の下端の、画面の下端からの高さ (px)。今やることの案内 (LookPrototypeHud の GuideLabel。左下の
 ## 一番下の段) の上端から間隔を空けた高さに置く
@@ -105,7 +105,7 @@ func _init() -> void:
 
 ## 毎フレーム、マウスの捕捉の案内を今のマウスの状態に合わせる (捕捉は FirstPersonPlayer と main が切り替える)
 func _process(_delta: float) -> void:
-	refresh_mouse_hint(Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED)
+	refresh_mouse_hint(MouseCapture.get_mode() == Input.MOUSE_MODE_CAPTURED)
 
 
 ## マウスの捕捉の案内の文言を返す。取られている間は放すキー、取られていない間は取り方

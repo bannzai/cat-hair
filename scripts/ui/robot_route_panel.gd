@@ -225,7 +225,7 @@ func _build() -> void:
 
 	var close_button: Button = Button.new()
 	close_button.name = "CloseButton"
-	close_button.text = "閉じる (R)"
+	close_button.text = "閉じる (R / Esc)"
 	close_button.pressed.connect(func() -> void: close_requested.emit())
 	layout.add_child(close_button)
 
