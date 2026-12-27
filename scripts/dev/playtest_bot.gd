@@ -120,7 +120,16 @@ func step() -> Dictionary:
 	_seconds_by_action[key] = float(_seconds_by_action.get(key, 0.0)) + seconds
 	_count_by_action[key] = int(_count_by_action.get(key, 0)) + 1
 	_advance_clock(seconds)
+	_finish_hair_removal()
 	return action
+
+
+## 部屋全体の道具が取った毛を画面から消し終える。人の 1 手は 1 秒ほどかかり、その間のフレームで消え終わるが、
+## bot は 1 フレームに何手も進めるため、待たずに消さないと取った毛が残ったまま次の狙い先を選ぶ
+func _finish_hair_removal() -> void:
+	var hair_field: Node3D = _main.mansion_world.get_hair_field()
+	while not hair_field._removal_queue.is_empty():
+		hair_field._remove_queued_hairs()
 
 
 ## ゲームの様子を方針の形 (playtest_bot_policy.gd の先頭のコメント) にまとめる
