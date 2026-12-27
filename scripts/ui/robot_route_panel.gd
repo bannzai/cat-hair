@@ -70,7 +70,7 @@ func refresh(game_state: Node) -> void:
 		for room: MansionLayout.RoomDef in layout.rooms:
 			room_names[room.room_id] = room.display_name
 	_game_state = game_state
-	# 台の数か屋敷の部屋が変わった時だけボタンを作り直す。毛の本数やお金が変わるたび (掃除ロボットが 1 秒に 1 本取る
+	# 台の数か屋敷の部屋が変わった時だけボタンを作り直す。毛の本数やお金が変わるたび (掃除ロボットが毛を取る
 	# たび) に作り直すと、押している途中のボタンが消えて押した操作が失われるため、それ以外は文字と押せるかだけ変える
 	if _robot_rows.get_child_count() != robots.size():
 		_clear_children(_robot_rows)
