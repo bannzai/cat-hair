@@ -119,8 +119,18 @@ func step() -> Dictionary:
 		key += ":" + String(action["tool_id"])
 	_seconds_by_action[key] = float(_seconds_by_action.get(key, 0.0)) + seconds
 	_count_by_action[key] = int(_count_by_action.get(key, 0)) + 1
+	_finish_hair_removal()
 	_advance_clock(seconds)
 	return action
+
+
+## 部屋全体の道具が取った毛を画面から消し終える。人の 1 手は 1 秒ほどかかり、その間のフレームで消え終わるが、
+## bot は 1 フレームに何手も進めるため、待たずに消さないと取った毛が残ったまま
+## 時計が進んで猫が毛を落とし掃除ロボットが毛を取り、次の狙い先も選ぶ
+func _finish_hair_removal() -> void:
+	var hair_field: Node3D = _main.mansion_world.get_hair_field()
+	while not hair_field._removal_queue.is_empty():
+		hair_field._remove_queued_hairs()
 
 
 ## ゲームの様子を方針の形 (playtest_bot_policy.gd の先頭のコメント) にまとめる
@@ -451,6 +461,7 @@ func _advance_clock(seconds: float) -> void:
 	while left > 0.0:
 		var step_seconds: float = minf(CLOCK_STEP_SECONDS, left)
 		_main.advance_play_clock(step_seconds)
+		_finish_hair_removal()
 		left -= step_seconds
 		if _game_state.next_building.everyone_happy():
 			_mark(MILESTONE_ALL_HAPPY)

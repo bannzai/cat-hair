@@ -51,6 +51,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_group_counts_over_budget()
 	suite._check_nearest_after_swap()
 	suite._check_remove_refills_until_buried_runs_out()
+	suite._check_hairs_waiting_to_disappear()
 	suite._check_floor_fur_after_cleaning()
 	suite._check_picks_and_drops_in_one_frame()
 	suite._check_floor_fur_density_limits()
@@ -327,6 +328,42 @@ func _check_group_counts_over_budget() -> void:
 		and HairFieldScript.count_surface_groups(field, 0) == PackedInt32Array([30, 30, 40]),
 		"上限 10 本で 100 本を置くと 10 本だけ描き、残り 100 本・系統ごとに白 30・黒 30・三毛 40 本のまま (描いている %d 本・埋もれた %s)"
 		% [field.get_surface_visible_instance_count(0), str(buried)],
+	)
+	field.free()
+
+
+## 部屋全体の道具が取り、画面から消えるのを待っている毛が、残り本数・毛の照会・手や道具で取れる毛に含まれず、2 度取られず、
+## 画面から消えた後も残り本数が変わらないか
+func _check_hairs_waiting_to_disappear() -> void:
+	var field: Node3D = _make_field()
+	var ids := PackedInt32Array()
+	var groups_left: PackedInt32Array = HairFieldScript.count_surface_groups(field, 0)
+	for slot: int in range(3):
+		ids.append(field.get_hair_id_at_slot(0, slot))
+		groups_left[HairFieldScript.classify_hair_color(field.get_hair_color(ids[slot]))] -= 1
+	field._removal_queue.add(ids, field._id_to_surface)
+	field._removal_queue.add(ids, field._id_to_surface)
+	var found: PackedInt32Array = field.find_hairs_near(0, Vector3.ZERO, INF, 100)
+	var takeable: PackedInt32Array = HairRemovalQueue.drawn_hairs(field, 0)["hair_ids"]
+	var hidden: bool = true
+	for hair_id: int in ids:
+		if field.has_hair(hair_id) or found.has(hair_id) or takeable.has(hair_id):
+			hidden = false
+	_check(
+		hidden and not field.remove_hair(ids[0])
+		and found.size() == SMALL_BUDGET - 3 and takeable.size() == SMALL_BUDGET - 3
+		and field.get_surface_visible_instance_count(0) == SMALL_BUDGET
+		and field.get_remaining_count() == 97
+		and HairFieldScript.count_surface_groups(field, 0) == groups_left,
+		"取った 3 本は画面に残っていても、残り 97 本・色ごとの本数・取れる毛に含まれず、もう一度取れない",
+	)
+	field._remove_queued_hairs()
+	_check(
+		field._removal_queue.is_empty()
+		and field.get_surface_visible_instance_count(0) == SMALL_BUDGET
+		and field.get_remaining_count() == 97
+		and HairFieldScript.count_surface_groups(field, 0) == groups_left,
+		"取った 3 本が画面から消えると埋もれた毛から 3 本描き足し、残りは 97 本のまま",
 	)
 	field.free()
 
