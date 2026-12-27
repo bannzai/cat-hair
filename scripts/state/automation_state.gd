@@ -53,12 +53,16 @@ func advance(delta_seconds: float) -> Dictionary:
 		robot_routes.append(
 			RobotRulesScript.build_route(_game_state.current_layout, robot.robot_room_ids)
 		)
-	# 猫が落とす時刻と掃除ロボットが取る時刻はどれも整数の秒 (立ち止まる秒数・間隔・台ごとのずれが整数) なので、
-	# 1 秒の境目ごとに区切って起きた順に足し引きする。同じ時刻は猫が落とすのを先にする。
+	# 猫が落とす時刻と掃除ロボットが取る時刻はどれも RobotRules.EVENT_STEP_SECONDS の倍数なので、
+	# その境目ごとに区切って起きた順に足し引きする。同じ時刻は猫が落とすのを先にする。
 	# 区切らないと、上限の面で後の時刻の取る分が先の落とす分の空きを作れず、時間の刻み方で本数が変わる
 	while _seconds < end:
 		var segment_start: float = _seconds
-		_seconds = minf(end, floorf(segment_start) + 1.0)
+		_seconds = minf(
+			end,
+			(floorf(segment_start / RobotRulesScript.EVENT_STEP_SECONDS) + 1.0)
+			* RobotRulesScript.EVENT_STEP_SECONDS
+		)
 		for route: Dictionary in _cat_routes:
 			# 逃げて隠れている・抱えられている猫は通り道を離れているので毛を落とさない
 			if not _game_state.requests.is_cat_away(route["cat_id"]):

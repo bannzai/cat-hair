@@ -860,8 +860,9 @@ func _check_capped_order() -> void:
 				surface.hair_counts[SurfaceHairScript.COLOR_WHITE] = (
 					surface.count_for_color(SurfaceHairScript.COLOR_WHITE) + cap - surface.total_count()
 				)
-		state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE
-		automation.buy_robot(automation.get_cat_routes()[0]["stops"][0]["room_id"])
+		state.save_data.building_progress.money = RobotRulesScript.ROBOT_PRICE * 4
+		for _robot: int in range(4):
+			automation.buy_robot(automation.get_cat_routes()[0]["stops"][0]["room_id"])
 		for _i: int in range(roundi(60.0 / step)):
 			automation.advance(step)
 		results.append(
@@ -870,7 +871,7 @@ func _check_capped_order() -> void:
 		state.free()
 	_check(
 		results[0] == results[1] and results[1] == results[2],
-		"上限の面で猫と掃除ロボットが同じ部屋にいても、60 秒を 1 回・1 秒ずつ・0.25 秒ずつ進めた本数と在庫が同じ"
+		"上限の面で猫と掃除ロボット 4 台が同じ部屋にいても、60 秒を 1 回・1 秒ずつ・0.25 秒ずつ進めた本数と在庫が同じ"
 		+ " (残り/在庫: %s)" % str(results),
 	)
 
