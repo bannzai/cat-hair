@@ -81,6 +81,8 @@ const SelfcheckHairSpread := preload("res://scripts/dev/selfcheck_hair_spread.gd
 const SelfcheckObjectShapes := preload("res://scripts/dev/selfcheck_object_shapes.gd")
 ## 断面を掃いてメッシュを作る SweptMesh の境界 (空・断面 1 つ・基準と平行に近い向き) の検証 (issue #152)
 const SelfcheckSweptMesh := preload("res://scripts/dev/selfcheck_swept_mesh.gd")
+## 猫が落とす時刻と掃除ロボットが取る時刻の検証スイート
+const SelfcheckRobotTiming := preload("res://scripts/dev/selfcheck_robot_timing.gd")
 
 
 ## 検証をすべて実行して終える
@@ -105,6 +107,7 @@ func _initialize() -> void:
 	SelfcheckHand.run_all(self)
 	SelfcheckTools.run_all(self)
 	SelfcheckAutomation.run_all(self)
+	SelfcheckRobotTiming.run_all(self)
 	SelfcheckBigTools.run_all(self)
 	SelfcheckBigToolModels.run_all(self)
 	SelfcheckPlaytestBot.run_all(self)
