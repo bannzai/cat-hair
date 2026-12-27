@@ -237,7 +237,9 @@ func _verify_room_tool_frame_time(main: Node3D, room_id: StringName) -> void:
 	rng.seed = TOOL_RNG_SEED
 	var plan: Dictionary = ToolController.plan_room_removal(
 		main.mansion_world, room_id, ToolCatalogScript.TOOL_SUCTION_TRUCK, 0, rng)
-	var picked_ids: PackedInt32Array = plan["removed_ids"]
+	var picked: Array[Vector2i] = []
+	for hair_id: int in plan["removed_ids"]:
+		picked.append(HairFieldScript.hair_key(field, hair_id))
 	var planned: int = 0
 	for counts: Dictionary in (plan["counts_by_surface"] as Dictionary).values():
 		for count: int in counts.values():
@@ -246,23 +248,23 @@ func _verify_room_tool_frame_time(main: Node3D, room_id: StringName) -> void:
 	ToolController.apply_room_removal(main.mansion_world, plan)
 	_check(before - field.get_remaining_count() == planned,
 		"吸引車を 1 回かけると、毛が画面から消え終わるのを待たずに残り本数が取った %d 本だけ減る" % planned)
-	var gone: int = _erased_count(field, picked_ids)
+	var gone: int = _erased_count(field, picked)
 	_check(gone <= MAX_REMOVED_PER_FRAME,
 		"吸引車を 1 回かけたフレームに画面から消す毛は %d 本を超えない (%d 本中 %d 本)"
-		% [MAX_REMOVED_PER_FRAME, picked_ids.size(), gone])
+		% [MAX_REMOVED_PER_FRAME, picked.size(), gone])
 	if gone > MAX_REMOVED_PER_FRAME:
 		return
 	var frames: int = 0
 	var most_removed: int = 0
 	var longest_removal_ms: float = 0.0
 	var longest_ms: float = 0.0
-	while gone < picked_ids.size() or not layer.is_settled():
+	while gone < picked.size() or not layer.is_settled():
 		var removal_started: int = Time.get_ticks_usec()
 		field._remove_queued_hairs()
 		longest_removal_ms = maxf(
 			longest_removal_ms, (Time.get_ticks_usec() - removal_started) / 1000.0)
-		var gone_now: int = _erased_count(field, picked_ids)
-		if gone_now == gone and gone < picked_ids.size():
+		var gone_now: int = _erased_count(field, picked)
+		if gone_now == gone and gone < picked.size():
 			break
 		most_removed = maxi(most_removed, gone_now - gone)
 		gone = gone_now
@@ -272,20 +274,20 @@ func _verify_room_tool_frame_time(main: Node3D, room_id: StringName) -> void:
 		frames += 1
 	print("吸引車を 1 回かけた後: %d フレーム・1 フレームに最長で毛を消すのに %.1f ms・層の反映に %.1f ms"
 		% [frames, longest_removal_ms, longest_ms])
-	_check(gone == picked_ids.size() and most_removed <= MAX_REMOVED_PER_FRAME
+	_check(gone == picked.size() and most_removed <= MAX_REMOVED_PER_FRAME
 		and before - field.get_remaining_count() == planned,
 		"取った毛 %d 本は 1 フレームに %d 本までずつ全部画面から消え、消え終わっても残り本数は変わらない (最多 %d 本・消えた毛 %d 本)"
-		% [picked_ids.size(), MAX_REMOVED_PER_FRAME, most_removed, gone])
+		% [picked.size(), MAX_REMOVED_PER_FRAME, most_removed, gone])
 	_check(frames > 0 and longest_ms <= MAX_LAYER_FRAME_MS,
 		"吸引車を 1 回かけた後、層の反映は 1 フレームに %.0f ms を超えない (最長 %.1f ms)"
 		% [MAX_LAYER_FRAME_MS, longest_ms])
 
 
-## 毛 ids のうち、画面から消えた本数 (1 本を消すたびに描き足す毛は、しばらく消した毛の ID を使わない)
-static func _erased_count(field: Node3D, ids: PackedInt32Array) -> int:
+## 毛の鍵 (HairField.hair_key) keys のうち、画面から消えた毛の本数。描き足した毛に使い直された ID も消えたと数える
+static func _erased_count(field: Node3D, keys: Array[Vector2i]) -> int:
 	var erased: int = 0
-	for hair_id: int in ids:
-		if field._id_to_slot[hair_id] < 0:
+	for key: Vector2i in keys:
+		if field._id_to_slot[key.x] < 0 or HairFieldScript.hair_key(field, key.x) != key:
 			erased += 1
 	return erased
 
