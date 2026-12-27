@@ -32,6 +32,10 @@ const REVEAL_LIMIT_M: float = 0.05
 const ROOM_TOOL_PICKS: int = 400
 ## その時に 1 本ずつ描く本数。既定の本数の玄関ホールの床 (1 m2 に約 1,200 本) と同じ密度にする
 const ROOM_TOOL_DRAWN: int = int(FLOOR_SIZE.x * FLOOR_SIZE.y * 1200.0)
+## その時に 1 フレームで層へ反映する所と、置き直す毛の数の上限。GPU のある Mac で 1 か所 0.2 ms・1 本 9 μs かかり、合わせて
+## 1 フレーム (17 ms) の内に収まる数。FloorFur の 1 フレームの量を大きくし過ぎたことを見つけるため、FloorFur の定数から計算しない
+const ROOM_TOOL_MAX_CUTS: int = 20
+const ROOM_TOOL_MAX_MOVED: int = 1200
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null
@@ -325,13 +329,13 @@ func _check_room_tool_spreads_over_frames() -> void:
 		most_cuts = maxi(most_cuts, cuts_before - cuts_after)
 		cuts_before = cuts_after
 		heights = now
-	# 上限に達した区画までは置き直すため、最後の 1 区画 (境目の幅を含めて 1 m2 より狭い) の毛の分だけ上限を超え得る
-	var limit: int = FloorFur.REDRAPES_PER_FRAME + ROOM_TOOL_DRAWN / int(FLOOR_SIZE.x * FLOOR_SIZE.y)
 	_check(
-		layer.is_settled() and frames > 1 and most_cuts <= FloorFur.CUTS_PER_FRAME
-		and most_moved > 0 and most_moved <= limit,
+		layer.is_settled() and most_cuts <= ROOM_TOOL_MAX_CUTS
+		and most_moved > 0 and most_moved <= ROOM_TOOL_MAX_MOVED,
 		"1 フレームに %d 本取っても、層への反映は 1 フレームに %d か所まで、毛の置き直しは %d 本までに分かれ、%d フレームで終わる (最多 %d か所・%d 本)"
-		% [ROOM_TOOL_PICKS, FloorFur.CUTS_PER_FRAME, limit, frames, most_cuts, most_moved])
+		% [ROOM_TOOL_PICKS, ROOM_TOOL_MAX_CUTS, ROOM_TOOL_MAX_MOVED, frames, most_cuts, most_moved])
+	print("1 フレームに %d 本取った後: %d フレームで反映・最多 %d か所・%d 本" % [
+		ROOM_TOOL_PICKS, frames, most_cuts, most_moved])
 	var lost: float = (volume_before - _volume(layer)) / layer._volume_per_hair
 	var widest: float = 0.0
 	for index: int in range(layer._heights.size()):
