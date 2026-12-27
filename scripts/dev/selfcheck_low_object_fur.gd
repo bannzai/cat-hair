@@ -5,6 +5,8 @@ extends RefCounted
 
 ## 毛を 1 本ずつ持って描くノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 層に取った分をすべて反映させる手順
+const PilePick := preload("res://scripts/dev/floor_pile_pick.gd")
 ## 層を作る床の幅と奥行き (m)
 const FLOOR_SIZE := Vector2(3.0, 3.0)
 ## 1 本ずつ描く本数の上限 (selfcheck_floor_dig と同じく、1,000 万本の屋敷の床と同じくらいの描いている毛の密度にする)
@@ -37,7 +39,7 @@ static func run_all(checker: SceneTree) -> void:
 	var suite: RefCounted = load("res://scripts/dev/selfcheck_low_object_fur.gd").new()
 	suite._checker = checker
 	for height: float in OBJECT_HEIGHTS:
-		await suite._check_thinned_layer(height)
+		suite._check_thinned_layer(height)
 		suite._check_resumed_thin_layer(height)
 
 
@@ -117,9 +119,8 @@ func _check_thinned_layer(height: float) -> void:
 	var before: PackedInt32Array = _floor_hairs_on_object(field)
 	var buried: int = HairFieldScript.buried_group_counts(field, 0)[0]
 	HairFieldScript.remove_buried_hairs(field, 0, 0, int(FLOOR_COUNT * THIN_RATIO))
-	# 層の高さの変化は次の描画でまとめて反映される
-	await _checker.process_frame
 	var layer: FloorFur = field.get_child(0).get_child(0) as FloorFur
+	PilePick.settle(layer)
 	var layer_height: float = layer.height_at(OBJECT_CENTER)
 	var existing: Vector2 = _sunk(field, before, height)
 	_check(

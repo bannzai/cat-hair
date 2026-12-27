@@ -5,6 +5,8 @@ extends RefCounted
 
 ## 毛を 1 本ずつ持って描くノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 層に取った分をすべて反映させる手順
+const PilePick := preload("res://scripts/dev/floor_pile_pick.gd")
 ## 猫の毛の見た目 (毛 1 本の長さ)
 const HairLook := preload("res://scripts/hair_look.gd")
 ## JSON 保存ストレージスクリプト (一時セーブファイルの後片付けに使う)
@@ -49,8 +51,8 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_group_counts_over_budget()
 	suite._check_nearest_after_swap()
 	suite._check_remove_refills_until_buried_runs_out()
-	await suite._check_floor_fur_after_cleaning()
-	await suite._check_picks_and_drops_in_one_frame()
+	suite._check_floor_fur_after_cleaning()
+	suite._check_picks_and_drops_in_one_frame()
 	suite._check_floor_fur_density_limits()
 	suite._check_plucked_spot_stays_clear()
 	suite._check_refill_on_tiny_surface()
@@ -167,8 +169,7 @@ func _check_floor_fur_after_cleaning() -> void:
 	var reloaded: Node3D = _make_floor_with_buried(SATURATED_COUNT - removed, SATURATED_COUNT)
 	var before: Transform3D = field.get_hair_transform(field.get_hair_id_at_slot(0, 0))
 	HairFieldScript.remove_buried_hairs(field, 0, HairFieldScript.HairColorGroup.WHITE, removed)
-	await _checker.process_frame
-	await _checker.process_frame
+	PilePick.settle(field.get_child(0).get_child(0))
 	_check(
 		field.get_hair_transform(field.get_hair_id_at_slot(0, 0)).origin.y < before.origin.y
 		and _same_floor_roots_and_hits(field, reloaded),
@@ -190,8 +191,7 @@ func _check_picks_and_drops_in_one_frame() -> void:
 	fur.change_count(Vector3(0.6, 0, 0.6), -100, initial, bucket)
 	fur.change_count(Vector3(0.6, 0, -0.6), 100, initial - 100, bucket)
 	fur.change_count(first_pick, -100, initial, bucket)
-	await _checker.process_frame
-	await _checker.process_frame
+	PilePick.settle(fur)
 	var restored: PackedVector3Array = fur.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var same: bool = true
 	for i: int in range(full.size()):

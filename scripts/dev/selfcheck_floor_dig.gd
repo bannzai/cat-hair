@@ -5,6 +5,8 @@ extends RefCounted
 
 ## 毛を 1 本ずつ持って描くノードのスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 層に取った分をすべて反映させる手順
+const PilePick := preload("res://scripts/dev/floor_pile_pick.gd")
 ## 状態管理 autoload スクリプト
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## JSON 保存ストレージスクリプト (一時セーブファイルの後片付けに使う)
@@ -26,6 +28,10 @@ const SEED: int = 136
 const REVEAL_PICKS: int = 200
 ## 現れた毛と取った毛の水平の距離の上限 (m。issue #136 の完了条件)
 const REVEAL_LIMIT_M: float = 0.05
+## 部屋全体の道具と同じく 1 フレームに離れた所から取る毛の本数 (issue #243 で画面が止まった時の本数)
+const ROOM_TOOL_PICKS: int = 400
+## その時に 1 本ずつ描く本数。既定の本数の玄関ホールの床 (1 m2 に約 1,200 本) と同じ密度にする
+const ROOM_TOOL_DRAWN: int = int(FLOOR_SIZE.x * FLOOR_SIZE.y * 1200.0)
 
 ## 検証結果を記録する selfcheck の SceneTree 参照
 var _checker: SceneTree = null
@@ -39,8 +45,9 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_reveal_depends_on_column_and_depth()
 	suite._check_reveal_keeps_distance_at_edge()
 	suite._check_reveal_skips_column_emptied_by_pluck()
-	await suite._check_dig_column_to_floor()
+	suite._check_dig_column_to_floor()
 	suite._check_small_changes_wait_for_redraw()
+	await suite._check_room_tool_spreads_over_frames()
 	suite._check_old_save_digs()
 
 
@@ -51,9 +58,11 @@ func _check(condition: bool, label: String) -> void:
 
 ## 種 seed_value で、層のある FLOOR_SIZE の床に FLOOR_COUNT 本を置く。initial_count を渡すと、最初の本数がそれで、
 ## 今の本数が FLOOR_COUNT の床 (保存データから再開した床) にする
-static func _make_floor(seed_value: int = SEED, initial_count: int = -1) -> Node3D:
+static func _make_floor(
+	seed_value: int = SEED, initial_count: int = -1, drawn: int = DRAW_BUDGET
+) -> Node3D:
 	var field: Node3D = HairFieldScript.new()
-	field.draw_budget = DRAW_BUDGET
+	field.draw_budget = drawn
 	var exclusions: Array[Dictionary] = []
 	field.add_oriented_surface("floor", Transform3D.IDENTITY, FLOOR_SIZE, 1.0, exclusions, true)
 	var rows: Array[PackedInt32Array] = [PackedInt32Array([FLOOR_COUNT, 0, 0])]
@@ -228,13 +237,13 @@ func _check_dig_column_to_floor() -> void:
 	for _i: int in range(full_count):
 		remaining -= 1
 		layer.change_count(point, 1, remaining, bucket, true)
-	await _checker.process_frame
+	PilePick.settle(layer)
 	var left_before_last: float = layer._heights[index]
 	print("列に積もった %.6f 本のうち %d 本取った後の残り %.6f 本" % [
 		stacked, full_count, left_before_last * layer._areas[index] / layer._volume_per_hair])
 	remaining -= 1
 	layer.change_count(point, 1, remaining, bucket, true)
-	await _checker.process_frame
+	PilePick.settle(layer)
 	var vertices: PackedVector3Array = layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	print("最後の 1 本の後の列の高さ %.9f m・頂点の Y %.4f m・1 m 先の高さ %.9f → %.9f m" % [
 		layer._heights[index], vertices[index].y, far_before, layer.height_at(far)])
@@ -272,19 +281,101 @@ func _check_small_changes_wait_for_redraw() -> void:
 	var built: Mesh = layer.mesh
 	var before: float = layer._surface[index]
 	HairFieldScript.remove_buried_hairs(field, 0, 0, 1, point)
-	layer._apply_cuts(bucket)
+	layer._apply_cuts()
 	_check(layer.mesh == built and layer._heights[index] < before,
 		"埋もれた毛を 1 本取っても、層の高さだけが減り描き直さない")
 	var widest: float = 0.0
 	for _i: int in range(300):
 		HairFieldScript.remove_buried_hairs(field, 0, 0, 1, point)
-		layer._apply_cuts(bucket)
+		layer._apply_cuts()
 		widest = maxf(widest, absf(layer._surface[index] - layer._heights[index]))
 	_check(
 		layer.mesh != built and layer._surface[index] < before and widest < FloorFur.REDRAW_STEP_M,
 		"埋もれた毛を取り続けると層を描き直し、描いた面と実際の高さの差が %.2f mm より小さい (最大 %.3f mm)"
 		% [FloorFur.REDRAW_STEP_M * 1000.0, widest * 1000.0])
 	field.free()
+
+
+## 部屋全体の道具のように 1 フレームに離れた所から多く取っても、層への反映と毛の置き直しを 1 フレームに決めた量までに
+## 分け、残りは続くフレームで進み、終わると取った体積がすべて減り、毛が層の面に乗っているか (issue #243)
+func _check_room_tool_spreads_over_frames() -> void:
+	var field: Node3D = _make_floor(SEED, -1, ROOM_TOOL_DRAWN)
+	_checker.root.add_child(field)
+	var layer: FloorFur = _layer(field)
+	var volume_before: float = _volume(layer)
+	var lifts_before: Dictionary = _root_lifts(field, layer)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEED
+	for _i: int in range(ROOM_TOOL_PICKS):
+		field.remove_hair(field.get_hair_id_at_slot(0, rng.randi_range(0, ROOM_TOOL_DRAWN - 1)))
+	var frames: int = 0
+	var most_moved: int = 0
+	var most_cuts: int = 0
+	var cuts_before: int = layer._cuts[0].size()
+	var heights: PackedFloat64Array = _root_heights(field)
+	while not layer.is_settled() and frames < ROOM_TOOL_PICKS:
+		await _checker.process_frame
+		frames += 1
+		var cuts_after: int = 0 if layer._cuts.is_empty() else layer._cuts[0].size()
+		var now: PackedFloat64Array = _root_heights(field)
+		var moved: int = 0
+		for slot: int in range(now.size()):
+			moved += int(now[slot] != heights[slot])
+		most_moved = maxi(most_moved, moved)
+		most_cuts = maxi(most_cuts, cuts_before - cuts_after)
+		cuts_before = cuts_after
+		heights = now
+	# 上限に達した区画までは置き直すため、最後の 1 区画 (境目の幅を含めて 1 m2 より狭い) の毛の分だけ上限を超え得る
+	var limit: int = FloorFur.REDRAPES_PER_FRAME + ROOM_TOOL_DRAWN / int(FLOOR_SIZE.x * FLOOR_SIZE.y)
+	_check(
+		layer.is_settled() and frames > 1 and most_cuts <= FloorFur.CUTS_PER_FRAME
+		and most_moved > 0 and most_moved <= limit,
+		"1 フレームに %d 本取っても、層への反映は 1 フレームに %d か所まで、毛の置き直しは %d 本までに分かれ、%d フレームで終わる (最多 %d か所・%d 本)"
+		% [ROOM_TOOL_PICKS, FloorFur.CUTS_PER_FRAME, limit, frames, most_cuts, most_moved])
+	var lost: float = (volume_before - _volume(layer)) / layer._volume_per_hair
+	var widest: float = 0.0
+	for index: int in range(layer._heights.size()):
+		widest = maxf(widest, absf(layer._surface[index] - layer._drawn_height(index)))
+	# 毛ごとに違う、層の面から根元までの高さが、取る前と変わっていないか
+	var lifts: Dictionary = _root_lifts(field, layer)
+	var kept: int = 0
+	var floating: int = 0
+	for hair_id: int in lifts:
+		if lifts_before.has(hair_id):
+			kept += 1
+			floating += int(absf(lifts[hair_id] - lifts_before[hair_id]) > 0.00001)
+	_check(kept > ROOM_TOOL_DRAWN / 2 and floating == 0,
+		"反映し終えると、取らずに残った毛 %d 本の根元が、取る前と同じく層の面に乗っている (ずれた %d 本)" % [kept, floating])
+	_check(absf(lost - ROOM_TOOL_PICKS) < 0.01 and widest < FloorFur.REDRAW_STEP_M,
+		"反映し終えると、取った %d 本分の体積が層から減り (%.3f 本分)、描いた面が層の高さにそろう"
+		% [ROOM_TOOL_PICKS, lost])
+	field.free()
+
+
+## 層 layer の体積 (m3)
+static func _volume(layer: FloorFur) -> float:
+	var volume: float = 0.0
+	for index: int in range(layer._heights.size()):
+		volume += layer._heights[index] * layer._areas[index]
+	return volume
+
+
+## 描いている毛の根元の高さをスロットの順に並べたもの
+static func _root_heights(field: Node3D) -> PackedFloat64Array:
+	var heights := PackedFloat64Array()
+	for transform: Transform3D in field._buckets[0]["transforms"]:
+		heights.append(transform.origin.y)
+	return heights
+
+
+## 描いている毛の ID ごとの、層の面から根元までの高さ (m)
+static func _root_lifts(field: Node3D, layer: FloorFur) -> Dictionary:
+	var lifts: Dictionary = {}
+	for slot: int in range(field.get_surface_visible_instance_count(0)):
+		var hair_id: int = field.get_hair_id_at_slot(0, slot)
+		var root: Vector3 = field.get_hair_transform(hair_id).origin
+		lifts[hair_id] = root.y - layer.height_at(root)
+	return lifts
 
 
 ## 変える前と同じ形の保存データ (面ごと・色ごとの本数だけで、掘った場所を持たない) を、1,000 万本の屋敷で読み込めるか。

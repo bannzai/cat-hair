@@ -204,8 +204,7 @@ func _verify_layer_thins(main: Node3D, game_state: Node) -> void:
 	var last_bare: float = -1.0
 	for percent: int in THINNING_PERCENTS:
 		PilePick.clean_room(main, room.room_id, 1.0 - percent / 100.0)
-		await _checker.process_frame
-		await _checker.process_frame
+		PilePick.settle(layer)
 		var volume: float = _mesh_volume(layer)
 		var bare: float = _bare_share(layer)
 		print("部屋の毛を %d%% 取った時の層: 平均の厚み %.4f m、体積 %.1f%%、床板の見える広さの見積もり %.1f%%" % [
@@ -685,8 +684,7 @@ func _verify_bulk_pick(main: Node3D, state: Node) -> void:
 	var left: int = field.get_surface_remaining_count(0)
 	var half := floori(initial * 0.5)
 	_check(PilePick.robot_pick(main, 0, peak, left - half), "ロボットが床の残りをちょうど半分にする")
-	await _checker.process_frame
-	await _checker.process_frame
+	PilePick.settle(layer)
 	var drop := height_before_pick - layer.height_at(peak)
 	var volume_ratio := _mesh_volume(layer) / volume_before_pick
 	print("ロボット回収後の高低差 %.5f m、残り体積の割合 %.7f" % [drop, volume_ratio])
