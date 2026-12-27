@@ -219,11 +219,11 @@ func _verify_local_tools(main: Node3D, state: Node) -> void:
 				_check(_other_room_hairs(state) < remote, "ワゴンで別の客室の布からも取れる")
 		if group.has(&"convoy"):
 			var stock: HairStock = state.save_data.building_progress.hair_stocks[0]
-			stock.count += 16000
+			stock.count += 3000001
 			var before: int = state.get_raw_hair_stock_count()
 			main.open_tool_shop()
 			main.tool_shop_panel.get_haul_button().pressed.emit()
-			_check(before - state.get_raw_hair_stock_count() == 15000, "車列で 3 台分を売る")
+			_check(before - state.get_raw_hair_stock_count() == 3000000, "車列で 3 台分 (300 万本) を売る")
 			main.close_tool_shop()
 		else:
 			SelfcheckNextBuildingScript.make_everyone_happy(state)

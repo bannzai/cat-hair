@@ -820,7 +820,7 @@ func _check_texts() -> void:
 			"condition": FoundItemProgress.Condition.DAMAGED, "owner_room_name": "居間",
 		}),
 		RequestControllerScript.notice_text(
-			{"kind": RequestStateScript.EVENT_SUIT_CLEARED, "reward": 150}
+			{"kind": RequestStateScript.EVENT_SUIT_CLEARED, "reward": 5000}
 		),
 		RequestControllerScript.notice_text({"kind": RequestStateScript.EVENT_CAT_ESCAPED}),
 		RequestControllerScript.notice_text({"kind": RequestStateScript.EVENT_CAT_CARRIED}),
@@ -828,7 +828,7 @@ func _check_texts() -> void:
 	]
 	_check(
 		notices[0] == "懐中時計を傷めて取った: 居間の住人に返す"
-		and notices[1] == "黒いスーツの毛を取り切った: 次の掃除代に +150 円"
+		and notices[1] == "黒いスーツの毛を取り切った: 次の掃除代に +5000 円"
 		and notices[2].ends_with("毛の跡をたどって探す") and notices[3].ends_with("持ち主の部屋に届ける")
 		and notices[4].is_empty(),
 		"知らせの文言は、傷めて取った・スーツ・猫が逃げた・抱えたで分かれ、知らない出来事は出さない (実際: %s)"
