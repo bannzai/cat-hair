@@ -19,6 +19,8 @@ const PICK_SAMPLES: int = 20000
 const FIELD_HAIRS: int = 3000
 ## 屋敷の毛のスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
+## 層に取った分をすべて反映させる手順
+const PilePick := preload("res://scripts/dev/floor_pile_pick.gd")
 ## 猫の通り道 (山が避ける所の検証)
 const CatRules := preload("res://scripts/automation/cat_rules.gd")
 ## 掃除ロボットの回る道 (山が避ける所の検証)
@@ -382,7 +384,7 @@ static func _check_dense_field(checker: SceneTree) -> void:
 	var before: float = layer.height_at(peak)
 	var group: int = HairFieldScript.HairColorGroup.WHITE
 	HairFieldScript.remove_buried_hairs(field, 0, group, MOUND_PICKS, peak)
-	layer._apply_cuts(bucket)
+	PilePick.settle(layer)
 	var after: float = layer.height_at(peak)
 	checker._check(after < before - 0.05,
 		"毛の山の頂のまわりから %d 本取ると、山の頂が低くなる (%.3f m → %.3f m)" % [MOUND_PICKS, before, after])
@@ -392,7 +394,7 @@ static func _check_dense_field(checker: SceneTree) -> void:
 		drawn.append(field.get_hair_id_at_slot(0, slot))
 	for hair_id: int in drawn:
 		field.remove_hair(hair_id)
-	layer._apply_cuts(bucket)
+	PilePick.settle(layer)
 	var emptied: bool = layer.height_at(peak) == 0.0 and not layer.visible
 	checker._check(field.get_remaining_count() == 0 and emptied,
 		"毛の山のある床の毛を全部取ると、残りが 0 本になり層が無くなる (残り %d 本・頂の高さ %.3f m)"

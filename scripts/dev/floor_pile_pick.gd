@@ -42,6 +42,12 @@ static func robot_pick_colors(
 	state.state_changed.emit()
 
 
+## 層 layer に、取った分の残りをフレームを待たずにすべて反映させる
+static func settle(layer: FloorFur) -> void:
+	while not layer.is_settled():
+		layer._apply_cuts()
+
+
 ## 部屋 room_id の毛を、面ごとに最初の本数の keep 倍 (0〜1) が残るまで取る。床は部屋の中に等間隔に並べた所から順に取り、
 ## 道具で部屋を回って掃除した時の減り方にする。描いている毛は、埋もれた毛が足りない時だけ取る
 static func clean_room(main: Node3D, room_id: StringName, keep: float) -> void:

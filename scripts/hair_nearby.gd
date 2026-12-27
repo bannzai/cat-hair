@@ -42,18 +42,6 @@ func slots_in(area: Rect2) -> PackedInt32Array:
 	return slots
 
 
-## 水平の点 points のどれかから縦横 margin 以内にかかる区画のスロットを、重なりを除いて列挙する。
-func slots_around(points: PackedVector2Array, margin: float) -> PackedInt32Array:
-	var cells: Dictionary[Vector2i, bool] = {}
-	for point: Vector2 in points:
-		for cell: Vector2i in _cells_in(Rect2(point, Vector2.ZERO).grow(margin)):
-			cells[cell] = true
-	var slots := PackedInt32Array()
-	for cell: Vector2i in cells:
-		slots.append_array(slots_at(cell))
-	return slots
-
-
 ## 水平範囲 area と重なる区画
 static func _cells_in(area: Rect2) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []

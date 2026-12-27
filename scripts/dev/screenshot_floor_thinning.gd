@@ -13,8 +13,11 @@ const LOOK_PITCH: float = -0.6
 static func capture(tree: SceneTree, main: Node3D, snapshot: Callable) -> bool:
 	var layout: MansionLayout = main.get_game_state().current_layout
 	var player: FirstPersonPlayer = main.player
+	var layer: FloorFur = main.mansion_world.get_hair_field().get_node(
+		"HairSurface_%s_floor" % layout.rooms[0].room_id).get_child(0)
 	for percent: int in TAKEN_PERCENTS:
 		PilePick.clean_room(main, layout.rooms[0].room_id, 1.0 - percent / 100.0)
+		PilePick.settle(layer)
 		player.set_spawn(layout.spawn_position, layout.spawn_yaw)
 		await tree.physics_frame
 		player.apply_look_delta(
