@@ -28,6 +28,12 @@ const TEST_MONEY: int = 1000
 ## 脚の間が開いた物の下を狙う時に、物の縁から立つ所までの水平の距離 (m)。天板の下を見通せ、手の届く距離に収まる長さ
 const OPEN_UNDER_STAND_M: float = 1.0
 
+## 層の減り方を測る時の、部屋の毛を最初の本数から取った割合 (%)。80 は住人がご機嫌になる頃 (issue #237)
+const THINNING_PERCENTS: PackedInt32Array = [0, 25, 50, 75, 80, 90]
+## 住人がご機嫌になる頃 (80% を取った時) に、層の覆う割合から見積もった床板の見える広さの下限。過半が見えていれば、
+## 手付かずの部屋 (0) と一目で見分けられる
+const MIN_BARE_AT_HAPPY: float = 0.5
+
 ## 検証結果を記録する integration の SceneTree 参照
 var _checker: SceneTree = null
 
@@ -42,6 +48,8 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	main.tools.set_rng_seed(TOOL_RNG_SEED)
 	await checker.process_frame
 	suite._verify_default_counts(main, game_state)
+	await suite._verify_one_hair_drop(main)
+	await suite._verify_layer_thins(main, game_state)
 	await suite._rebuild(game_state, LOOSE_HAIR_COUNT)
 	suite._verify_loose_counts(main, game_state)
 	suite._verify_individual_piles(main)
@@ -155,6 +163,75 @@ func _verify_default_counts(main: Node3D, game_state: Node) -> void:
 		var layer: FloorFur = field.get_node("HairSurface_%s_floor" % room.room_id).get_child(0)
 		_check(layer.is_visible_in_tree() and layer.get_aabb().size.y > 0.0,
 			"%s の床が毛の層で覆われて見える" % room.display_name)
+
+
+## 既定の本数の床で 1 本取った時に、層の体積がちょうど 1 本分だけ減り、どの頂点も 1 本分の体積を 1 つの列から引いた
+## 高さより大きく下がらないか (1 本で面が大きく削れた issue #93 の不具合を繰り返さない)。手で取る時と道具で取る時を調べる
+func _verify_one_hair_drop(main: Node3D) -> void:
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var layer: FloorFur = field.get_node(
+		"HairSurface_%s" % main.mansion_world.get_surface_def(0).surface_id).get_child(0)
+	var remaining: int = field.get_surface_remaining_count(0)
+	var point: Vector3 = field.get_hair_transform(field.get_hair_id_at_slot(0, 0)).origin
+	for dig: bool in [true, false]:
+		var before: PackedFloat64Array = layer._heights.duplicate()
+		layer.change_count(point, 1, remaining - 1, field._buckets[0], dig)
+		await _checker.process_frame
+		var lost: float = 0.0
+		var deepest: float = 0.0
+		var limit: float = 0.0
+		for i: int in range(before.size()):
+			var drop: float = before[i] - layer._heights[i]
+			lost += drop * layer._areas[i]
+			if drop > deepest:
+				deepest = drop
+				limit = layer._volume_per_hair / layer._areas[i]
+		print("1 本取った時の層の変化 (%s): 最大 %.7f m、体積 %.4f 本分" % [
+			"手" if dig else "道具", deepest, lost / layer._volume_per_hair])
+		_check(absf(lost / layer._volume_per_hair - 1.0) < 0.001 and deepest <= limit * 1.001,
+			"1 本取ると層が 1 本分の体積だけ減り、下がる高さは最大 %.7f m (1 本分は %.7f m)" % [deepest, limit])
+		layer.change_count(point, -1, remaining, field._buckets[0])
+		await _checker.process_frame
+
+
+## 最初の部屋の毛を取るほど床の層の体積が減り、床板の見える広さの見積もりが増え続けるか (issue #237)
+func _verify_layer_thins(main: Node3D, game_state: Node) -> void:
+	var room: MansionLayout.RoomDef = game_state.current_layout.rooms[0]
+	var layer: FloorFur = main.mansion_world.get_hair_field().get_node(
+		"HairSurface_%s_floor" % room.room_id).get_child(0)
+	var full_volume: float = _mesh_volume(layer)
+	var last_volume: float = INF
+	var last_bare: float = -1.0
+	for percent: int in THINNING_PERCENTS:
+		PilePick.clean_room(main, room.room_id, 1.0 - percent / 100.0)
+		await _checker.process_frame
+		await _checker.process_frame
+		var volume: float = _mesh_volume(layer)
+		var bare: float = _bare_share(layer)
+		print("部屋の毛を %d%% 取った時の層: 平均の厚み %.4f m、体積 %.1f%%、床板の見える広さの見積もり %.1f%%" % [
+			percent, volume / layer._bounds.get_area(), 100.0 * volume / full_volume, 100.0 * bare])
+		_check(volume < last_volume and bare > last_bare,
+			"部屋の毛を %d%% 取ると、前の段階より層の体積が減り床板の見える広さの見積もりが増える" % percent)
+		if percent == 0:
+			_check(bare == 0.0, "新しく始めた部屋の床は、床板が透けず毛の層で覆われている")
+		if percent == 80:
+			_check(bare >= MIN_BARE_AT_HAPPY,
+				"住人がご機嫌になる頃には、床の過半で床板が見える見積もりになる (%.1f%%)" % (100.0 * bare))
+		last_volume = volume
+		last_bare = bare
+
+
+## 毛の積もる床のうち、床板の見える広さの割合の見積もり (0〜1)。頂点の色の不透明度 (毛が床を覆う割合) を面積で平均する。
+## 材質は絵の明るさも使って画素を抜くため、描いた画素を数えた割合とは一致しない
+static func _bare_share(layer: FloorFur) -> float:
+	var colors: PackedColorArray = layer.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var bare: float = 0.0
+	var total: float = 0.0
+	for i: int in range(colors.size()):
+		if layer._full_heights[i] > 0.0:
+			total += layer._areas[i]
+			bare += (1.0 - colors[i].a) * layer._areas[i]
+	return bare / total
 
 
 ## 残数・HUD・各面の描画本数は同じか。期待値は issue #97 の本数 (LOOSE_HAIR_COUNT)。
