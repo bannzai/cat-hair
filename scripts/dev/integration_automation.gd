@@ -478,6 +478,19 @@ func _verify_pick_nearest(main: Node3D, game_state: Node, room: MansionLayout.Ro
 			# 部屋の床 (部屋の最初の床の面)。後に続く扉の開口の床の面は選ばない
 			floor_index = index
 			break
+	# ここまでに掃除ロボットが 1 秒に 200 本ずつ取り、毛の少ない検証の屋敷では部屋の毛が残らないため、掃除ロボットの周りに毛を足す
+	var white: StringName = SurfaceHairScript.COLOR_WHITE
+	var added: SurfaceHair = game_state.save_data.building_progress.find_surface_hair(
+		surfaces[floor_index].surface_id
+	)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 239
+	for _index: int in range(20):
+		HairFieldScript.add_hair(
+			hair_field, floor_index, robot_position, 0.5,
+			SurfaceHairScript.STANDARD_COLORS.find(white), rng
+		)
+	added.hair_counts[white] = added.count_for_color(white) + 20
 	var nearest_id: int = -1
 	var nearest_color: StringName = &""
 	for hair_id: int in hair_field.find_hairs_near(
