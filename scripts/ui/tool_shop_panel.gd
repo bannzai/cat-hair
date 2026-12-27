@@ -44,6 +44,12 @@ const PRODUCT_NAMES: Dictionary = {
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 ## 道具の札の左に出す道具の絵の 1 辺 (px)。札の 2 段 (名前と説明) の高さに収まる大きさ
 const TOOL_ICON_SIZE_PX: float = 40.0
+## 道具の行のボタンの文言 (%d は値段)
+const BUY_TEXT: String = "買う (%d 円)"
+const ADD_TEXT: String = "もう 1 台並べる (%d 円)"
+const LEVEL_UP_TEXT: String = "レベルを上げる (%d 円)"
+## 道具の行のボタンのいちばん狭い幅 (px)
+const TOOL_BUTTON_MIN_WIDTH_PX: float = 190.0
 ## 道具の説明の項目どうしの区切り (describe_tool が並べ、card_lines が札の 2 段に分ける)
 const DESCRIPTION_SEPARATOR: String = " / "
 ## 表面の種類の表示名
@@ -145,21 +151,20 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 		# 並べて持てる道具 (加工機) は、上限まではもう 1 台買う操作にする
 		_owned_on_refresh[tool_id] = owned != null and not can_add
 		var button: Button = _tool_buttons[tool_id]
+		button.custom_minimum_size.x = _tool_button_width(button, tool_id)
+		if not is_visible_in_tree():
+			(_tool_detail_labels[tool_id] as Label).custom_minimum_size.y = 0.0
 		var lines: PackedStringArray = card_lines(
 			describe_tool(tool_id, owned, owned_count, game_state.current_layout.building_id))
 		(_tool_labels[tool_id] as Label).text = lines[0]
 		(_tool_detail_labels[tool_id] as Label).text = lines[1]
 		if owned == null or can_add:
-			button.text = (
-				"買う (%d 円)" % int(tool_def["price"])
-				if owned == null
-				else "もう 1 台並べる (%d 円)" % int(tool_def["price"])
-			)
+			button.text = (BUY_TEXT if owned == null else ADD_TEXT) % int(tool_def["price"])
 			button.disabled = not ToolRulesScript.can_afford(money, int(tool_def["price"]))
 		else:
 			var price: int = ToolRulesScript.level_up_price(tool_id, owned.level)
 			if price >= 0:
-				button.text = "レベルを上げる (%d 円)" % price
+				button.text = LEVEL_UP_TEXT % price
 			elif ToolRulesScript.removes_hair(tool_id):
 				button.text = "レベル上限"
 			elif ToolCatalogScript.max_owned(tool_id) > 1:
@@ -169,7 +174,6 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 			button.disabled = not ToolRulesScript.can_afford(money, price)
 		if _refill_buttons.has(tool_id):
 			var refill: Button = _refill_buttons[tool_id]
-			refill.visible = owned != null
 			refill.text = (
 				"%sを交換する (%d 円)" % [tool_def["consumable_name"], int(tool_def["refill_price"])]
 				if ToolRulesScript.refill_replaces(tool_id)
@@ -196,6 +200,28 @@ func refresh(game_state: Node, near_trader: bool) -> void:
 			else "%s 段 %d (上限)" % [HAND_UPGRADE_NAMES[upgrade_id], level]
 		)
 		upgrade_button.disabled = not ToolRulesScript.can_afford(money, upgrade_price)
+
+
+## 道具 tool_id の行のボタンが、買う・もう 1 台並べる・レベルを上げるのどの文言になっても変わらない幅 (px)。
+## 買って文言が変わった時に、説明の幅と折り返しが変わって下の行が動くことを防ぐ
+static func _tool_button_width(button: Button, tool_id: StringName) -> float:
+	var price: int = int(ToolCatalogScript.find_tool(tool_id)["price"])
+	var texts: PackedStringArray = PackedStringArray([BUY_TEXT % price])
+	if ToolCatalogScript.max_owned(tool_id) > 1:
+		texts.append(ADD_TEXT % price)
+	for level: int in range(1, ToolRulesScript.MAX_TOOL_LEVEL):
+		var level_up_price: int = ToolRulesScript.level_up_price(tool_id, level)
+		if level_up_price >= 0:
+			texts.append(LEVEL_UP_TEXT % level_up_price)
+	var text_width: float = 0.0
+	for text: String in texts:
+		text_width = maxf(text_width, button.get_theme_font("font").get_string_size(
+			text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")
+		).x)
+	return maxf(
+		TOOL_BUTTON_MIN_WIDTH_PX,
+		ceilf(text_width) + button.get_theme_stylebox("normal").get_minimum_size().x
+	)
 
 
 ## 次の建物へ進むボタンの文言と押せるかを、住人の機嫌と今いる建物で描き直す
@@ -489,11 +515,9 @@ func _build() -> void:
 		_tool_detail_labels[tool_id] = detail
 		var button: Button = Button.new()
 		button.name = "ToolButton"
-		button.custom_minimum_size = Vector2(190.0, 0.0)
 		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		UiTheme.make_action(button)
 		button.pressed.connect(_on_tool_button_pressed.bind(tool_id))
-		row.add_child(button)
 		_tool_buttons[tool_id] = button
 		if ToolRulesScript.uses_consumable(tool_id):
 			var refill: Button = Button.new()
@@ -505,6 +529,7 @@ func _build() -> void:
 			)
 			row.add_child(refill)
 			_refill_buttons[tool_id] = refill
+		row.add_child(button)
 
 	for upgrade_id: StringName in HAND_UPGRADE_NAMES.keys():
 		var upgrade_button: Button = Button.new()
@@ -518,13 +543,18 @@ func _build() -> void:
 
 	var close_button: Button = Button.new()
 	close_button.name = "CloseButton"
-	close_button.text = "閉じる (T)"
+	close_button.text = "閉じる (T / Esc)"
 	close_button.pressed.connect(func() -> void: close_requested.emit())
 	layout.add_child(close_button)
 
 
-## 道具の行のボタンを押した時、最後に描き直した時点で持っていなければ買う、持っていればレベルを上げる操作を出す
+## 道具の行のボタンを押した時、最後に描き直した時点で持っていなければ買う、持っていればレベルを上げる操作を出す。
+## 続けて同じ所を押して次の道具を買えるよう、説明が短くなっても札の高さを保ち、ダンプカーを買って一覧の上に
+## ボタンが増えた時は、増えた高さだけ一覧を送って行を同じ位置に残す
 func _on_tool_button_pressed(tool_id: StringName) -> void:
+	var detail: Label = _tool_detail_labels[tool_id]
+	detail.custom_minimum_size.y = detail.size.y
+	var list_top: float = _scroll.global_position.y
 	purchase_requested.emit(
 		(
 			GameStateScript.PURCHASE_LEVEL_UP
@@ -533,6 +563,12 @@ func _on_tool_button_pressed(tool_id: StringName) -> void:
 		),
 		tool_id
 	)
+	if not is_visible_in_tree():
+		return
+	# 増えたボタンの配置は次のフレームの終わりまでに決まる
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_scroll.scroll_vertical += roundi(_scroll.global_position.y - list_top)
 
 
 ## 表面の種類の一覧を表示名の並びにする
