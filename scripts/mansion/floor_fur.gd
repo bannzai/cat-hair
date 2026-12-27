@@ -6,6 +6,8 @@ extends MeshInstance3D
 ## 下に物の無い盛り上がりは、上限まで積もった床にわざと置く毛の山 (FloorMounds。issue #146) だけにする。
 ## 格子の頂点ごとの縦の列に、その頂点の高さの体積の分の毛が積もっているものとし、描いている毛を 1 本取るとその列の高さを
 ## 1 本分の体積だけ下げ、列の上から何本目かと水平位置から決まる下の毛を取った所のすぐ脇に出す (issue #136)。
+## まとめて取った毛は、厚い所も薄い所も同じ厚みだけ層の上から剥がす。薄い所 (通り道・模様の薄い所) から床板が見え始め、
+## 壁際の吹きだまりが最後まで残るため、取った量が床板の見える広さに出る (issue #237)。
 
 ## 猫の毛の見た目 (床の毛の山の絵)
 const HairLook := preload("res://scripts/hair_look.gd")
@@ -34,6 +36,9 @@ const REVEAL_RETRY_LIMIT: int = 8
 ## 掘り切って高さが 0 になった頂点を床板より下へ沈める深さ (m)。0 の頂点を床板のすぐ下に置くと、まわりの頂点との
 ## 三角形が床板の上に残って床がほとんど見えないため、格子の半分の幅まで沈めて、空の列のまわりに床板を見せる
 const EMPTY_SINK_M: float = SPACING * 0.5
+## 層がこれより薄い所では、残りの厚みの割合だけ毛の間に床板を透かす (m)。層は不透明な面のため、透かさないと厚みが
+## 1 mm でも床が毛で埋まって見える。最初の厚みがこれより薄い所は最初の厚みを使い、始めた時の床は透けない (issue #237)
+const FULL_COVER_M: float = 0.03
 ## 取った後に列に残った体積を 0 とみなす、1 本分の体積に対する割合。1 本分ずつ引いた和と列の体積は浮動小数の丸めで
 ## わずかにずれ、取り切ったのに 0 にならず床が見えない列が残るため、1 本の 100 万分の 1 未満の残りは 0 にする
 const EMPTY_EPSILON_HAIRS: float = 0.000001
@@ -43,6 +48,29 @@ const EMPTY_EPSILON_HAIRS: float = 0.000001
 const REDRAW_STEP_M: float = 0.0001
 ## 回収位置を持たない、部屋全体にかかる道具を表す格子外の位置。
 const WHOLE_FLOOR := Vector2i(-1, -1)
+## 層の面の材質。頂点の色の不透明度 = 毛が床を覆う割合で、割合が減るほど絵の暗い所 (毛の間の奥) から抜いて床板を
+## 見せ、明るい毛の線を最後まで残す。threshold は絵 (floor_fur_wisp.png) の明るさの分布の近似で、割合 0.5 で画素の
+## 約半分が残る。粗い倍率の同じ絵で割合をずらし、縮小で線がつぶれる遠くでも縁をまばらにする
+const SHADER_CODE: String = """
+shader_type spatial;
+uniform sampler2D strands : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+
+void fragment() {
+	vec3 tint = texture(strands, UV).rgb;
+	if (COLOR.a < 0.999) {
+		float clump = pow(dot(texture(strands, UV * 0.23).rgb, vec3(0.299, 0.587, 0.114)), 0.4545);
+		float cover = COLOR.a + (clump - 0.33) * 4.0 * COLOR.a * (1.0 - COLOR.a);
+		float gap = 1.0 - clamp(cover, 0.0, 1.0);
+		float threshold = 0.14 + 0.3 * gap + 0.18 * pow(gap, 4.0);
+		float light = pow(dot(tint, vec3(0.299, 0.587, 0.114)), 0.4545);
+		if (COLOR.a < 0.01 || light < threshold) {
+			discard;
+		}
+	}
+	ALBEDO = tint * COLOR.rgb;
+	ROUGHNESS = 0.98;
+}
+"""
 
 ## 床を覆う格子の範囲と頂点数。
 var _bounds: Rect2
@@ -69,6 +97,8 @@ var _low_objects: Array = []
 ## 次の描画までに同じ場所から取った体積。猫が落とした分は負。キーは (列の x, 列の z, 配り始める半径の格子数) で、
 ## 部屋全体の道具は格子外の列を使う。
 var _cuts: Dictionary[Vector3i, float] = {}
+## 全部の床の層で使い回す材質。最初に使う時に 1 回だけ作る
+static var _coat: ShaderMaterial = null
 ## 描いている毛を取った列ごとの、取った本数 (列の上から何本目まで出したか)。取った列の分だけ持ち、毛の総本数に比例しない
 var _dug: Dictionary[Vector2i, int] = {}
 ## 下の毛の位置と大きさを決める乱数の種 (屋敷の配置の種。HairField の "layer_seed")
@@ -150,8 +180,6 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	)
 	for footprint: Dictionary in _low_objects:
 		_max_height = maxf(_max_height, float(footprint["height"]))
-	# 再開時は保存された本数の割合で体積を復元する。
-	var fraction: float = clampf(float(remaining) / initial, 0.0, 1.0)
 	for z: int in range(_grid.y):
 		for x: int in range(_grid.x):
 			var uv: Vector2 = Vector2(x, z) / Vector2(_grid - Vector2i.ONE)
@@ -170,13 +198,11 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 			var index: int = z * _grid.x + x
 			_full_heights[index] = h
 			_max_height = maxf(_max_height, h)
-			_heights[index] = _full_heights[index] * fraction
-			_surface[index] = _drawn_height(index)
 			# 束ごとに毛並みの向きと色が少しずつ違う。隣り合う頂点の UV はつながったままにする。
 			uvs.append(p * 1.5 + Vector2(relief, noise.get_noise_2dv(p + Vector2(7, 9))) * 0.06)
 			var shade: float = clampf(0.83 + relief * 0.32, 0.65, 1.0)
 			colors.append(Color(shade, shade, shade, 1))
-			vertices.append(Vector3(p.x, _heights[index], p.y))
+			vertices.append(Vector3(p.x, h, p.y))
 	var vertex_area: float = _bounds.get_area() / ((_grid.x - 1) * (_grid.y - 1) * 6.0)
 	for z: int in range(_grid.y - 1):
 		for x: int in range(_grid.x - 1):
@@ -185,6 +211,14 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 				indices.append(idx)
 				_areas[idx] += vertex_area
 				_volume_per_hair += _full_heights[idx] * vertex_area / initial
+	_heights = _full_heights.duplicate()
+	# 再開時は、減った本数の体積を部屋全体から剥がして復元する
+	var gone: int = initial - clampi(remaining, 0, initial)
+	var grid_rect := Rect2i(Vector2i.ZERO, _grid)
+	if gone > 0:
+		_distribute_volume(gone * _volume_per_hair, WHOLE_FLOOR, 0, grid_rect, true)
+	for i: int in range(_heights.size()):
+		_surface[i] = _drawn_height(i)
 	_arrays.resize(Mesh.ARRAY_MAX)
 	_arrays[Mesh.ARRAY_VERTEX] = vertices
 	var normals := PackedVector3Array()
@@ -193,14 +227,20 @@ func build(spec: Dictionary, initial: int, initial_buried: int, remaining: int) 
 	_arrays[Mesh.ARRAY_TEX_UV] = uvs
 	_arrays[Mesh.ARRAY_COLOR] = colors
 	_arrays[Mesh.ARRAY_INDEX] = indices
-	_update_mesh(Rect2i(Vector2i.ZERO, _grid))
-	var coat: StandardMaterial3D = StandardMaterial3D.new()
-	coat.albedo_texture = HairLook.floor_texture()
-	coat.vertex_color_use_as_albedo = true
-	coat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	coat.roughness = 0.98
-	material_override = coat
+	_update_mesh(grid_rect)
+	material_override = _coat_material()
 	visible = remaining > 0 and _volume_per_hair > 0.0
+
+
+## 床の層の面の材質
+static func _coat_material() -> ShaderMaterial:
+	if _coat == null:
+		var shader: Shader = Shader.new()
+		shader.code = SHADER_CODE
+		_coat = ShaderMaterial.new()
+		_coat.shader = shader
+		_coat.set_shader_parameter("strands", HairLook.floor_texture())
+	return _coat
 
 
 ## point (ワールド座標) の真上の列 (いちばん近い格子の頂点)。
@@ -334,32 +374,75 @@ func _apply_cuts(bucket: Dictionary) -> void:
 	_redrape(bucket, old_surface, nearby.slots_around(moved, SPACING + SLOPE_SAMPLE_M))
 
 
-## 中心ほど大きい重みを残った高さに掛け、その体積の比で配る。半径 0 は中心の列だけから引く。配り切れなかった体積だけ返す。
+## 中心ほど大きい重みで体積を配る。取る時は重みに比例する厚みを上から剥がし、戻す時は上限までの空きに比例して積む。
+## 半径 0 は中心の列だけから引く。配り切れなかった体積だけ返す。
 func _distribute_volume(
 	volume: float, center: Vector2i, radius: int, area: Rect2i, whole: bool
 ) -> float:
-	var capacity: float = 0.0
-	var changes := PackedFloat64Array()
+	var columns := PackedInt32Array()
+	var weights := PackedFloat64Array()
 	for z: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
-			var i: int = z * _grid.x + x
-			var height: float = _heights[i] if volume > 0 else _full_heights[i] - _heights[i]
+			var weight: float = 1.0
 			if not whole and radius > 0:
-				height *= 1.0 - smoothstep(0.0, radius, Vector2(center).distance_to(Vector2(x, z)))
-			changes.append(height)
-			capacity += height * _areas[i]
+				weight -= smoothstep(0.0, radius, Vector2(center).distance_to(Vector2(x, z)))
+			var i: int = z * _grid.x + x
+			if weight > 0.0 and (volume < 0.0 or _heights[i] > 0.0):
+				columns.append(i)
+				weights.append(weight)
+	return _peel(volume, columns, weights) if volume > 0.0 else _pile(volume, columns, weights)
+
+
+## 列 columns の上から、weights に比例する厚みを体積 volume になるまで剥がす。剥がす厚みより薄い列は空にし、足りない分を
+## 残りの列から剥がし直す。取り切れなかった体積を返す
+func _peel(volume: float, columns: PackedInt32Array, weights: PackedFloat64Array) -> float:
+	while not columns.is_empty():
+		var spread: float = 0.0
+		for n: int in range(columns.size()):
+			spread += weights[n] * _areas[columns[n]]
+		var depth: float = volume / spread
+		var thick := PackedInt32Array()
+		var thick_weights := PackedFloat64Array()
+		for n: int in range(columns.size()):
+			var i: int = columns[n]
+			if _heights[i] > depth * weights[n]:
+				thick.append(i)
+				thick_weights.append(weights[n])
+			else:
+				volume -= _heights[i] * _areas[i]
+				_heights[i] = 0.0
+		if thick.size() == columns.size():
+			for n: int in range(columns.size()):
+				var i: int = columns[n]
+				_heights[i] -= depth * weights[n]
+				if _heights[i] * _areas[i] < _volume_per_hair * EMPTY_EPSILON_HAIRS:
+					_heights[i] = 0.0
+			return 0.0
+		columns = thick
+		weights = thick_weights
+	return maxf(0.0, volume)
+
+
+## 列 columns に、上限までの空きと weights の積に比例して体積 volume (負) を積む。積み切れなかった体積 (負) を返す
+func _pile(volume: float, columns: PackedInt32Array, weights: PackedFloat64Array) -> float:
+	var capacity: float = 0.0
+	for n: int in range(columns.size()):
+		var i: int = columns[n]
+		capacity += (_full_heights[i] - _heights[i]) * weights[n] * _areas[i]
 	if capacity <= 0.0:
 		return volume
-	var fraction: float = clampf(volume / capacity, -1.0, 1.0)
-	var offset: int = 0
-	for z: int in range(area.position.y, area.end.y):
-		for x: int in range(area.position.x, area.end.x):
-			var i: int = z * _grid.x + x
-			_heights[i] -= changes[offset] * fraction
-			if volume > 0 and _heights[i] * _areas[i] < _volume_per_hair * EMPTY_EPSILON_HAIRS:
-				_heights[i] = 0.0
-			offset += 1
-	return signf(volume) * maxf(0.0, absf(volume) - capacity)
+	var fraction: float = minf(1.0, -volume / capacity)
+	for n: int in range(columns.size()):
+		var i: int = columns[n]
+		_heights[i] += (_full_heights[i] - _heights[i]) * weights[n] * fraction
+	return minf(0.0, volume + capacity)
+
+
+## 頂点 i の辺りで毛が床を覆う割合 (0〜1)。高い物の下 (毛の積もらない頂点) は物の足元の縁を透かさないよう 1
+func _cover(i: int) -> float:
+	if _full_heights[i] <= 0.0:
+		return 1.0
+	return clampf(_heights[i] / minf(FULL_COVER_M, _full_heights[i]), 0.0, 1.0)
 
 
 ## 頂点 i を描く高さ。高さ 0 の三角形は床板の裏に置き、同じ面でのちらつきを防ぐ。掘り切った所は沈めて床板を見せる
@@ -369,15 +452,17 @@ func _drawn_height(i: int) -> float:
 	return -EMPTY_SINK_M if _full_heights[i] > 0.0 else -0.0001
 
 
-## 格子の変更範囲の頂点と法線を _surface に合わせ、色・UV・面のつながりを保って描き直す。
+## 格子の変更範囲の頂点と法線を _surface に、覆う割合を残りの厚みに合わせ、UV・面のつながりを保って描き直す。
 func _update_mesh(dirty: Rect2i) -> void:
 	var step: Vector2 = _bounds.size / Vector2(_grid - Vector2i.ONE)
 	var vertices: PackedVector3Array = _arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = _arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = _arrays[Mesh.ARRAY_COLOR]
 	for z: int in range(dirty.position.y, dirty.end.y):
 		for x: int in range(dirty.position.x, dirty.end.x):
 			var i: int = z * _grid.x + x
 			vertices[i].y = _surface[i]
+			colors[i].a = _cover(i)
 	# 法線は描いた面 (掘り切って沈めた頂点を含む) の傾きからとる。隣の頂点を先に描き直してから計る
 	for z: int in range(dirty.position.y, dirty.end.y):
 		for x: int in range(dirty.position.x, dirty.end.x):
@@ -389,6 +474,7 @@ func _update_mesh(dirty: Rect2i) -> void:
 			normals[i] = Vector3(-dx / (2.0 * step.x), 1.0, -dz / (2.0 * step.y)).normalized()
 	_arrays[Mesh.ARRAY_VERTEX] = vertices
 	_arrays[Mesh.ARRAY_NORMAL] = normals
+	_arrays[Mesh.ARRAY_COLOR] = colors
 	var changed := ArrayMesh.new()
 	changed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays)
 	mesh = changed
