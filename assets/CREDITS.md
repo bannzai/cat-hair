@@ -64,7 +64,9 @@
 
 ホテル・猫島・街全体に置く物は、既存の毛の面に合わせて `scripts/building/local_objects.gd` で断面と板から組み立てた自作モデル。外部のモデルや画像は使っていない。
 
-屋敷の家具・飾り・窓の外の景色は、`scripts/mansion/furniture_models.gd` と `scripts/look/` のコードで組み立てた自作の形と絵。猫は `scripts/automation/cat_shape.gd`・`scripts/look/fur_shells.gd`、買取業者は `scripts/look/trader_shape.gd` で組み立てた自作の形。
+屋敷の家具 4 種 (`models/furniture/` の `sofa.glb`・`table.glb`・`sideboard.glb`・`chair.glb`) は、このプロジェクトで Claude 3D Builds を使って設計し (`designs/furniture/`)、Blender で glb に変えた自作の形。外部のモデルは使っていない。
+
+屋敷の飾り・窓の外の景色は、`scripts/look/` のコードで組み立てた自作の形と絵。猫は `scripts/automation/cat_shape.gd`・`scripts/look/fur_shells.gd`、買取業者は `scripts/look/trader_shape.gd` で組み立てた自作の形。
 
 ## 布の素材 (テクスチャ)
 
