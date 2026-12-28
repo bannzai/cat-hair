@@ -66,6 +66,8 @@
 
 屋敷の家具 4 種 (`models/furniture/` の `sofa.glb`・`table.glb`・`sideboard.glb`・`chair.glb`) は、このプロジェクトで Claude 3D Builds を使って設計し (`designs/furniture/`)、Blender で glb に変えた自作の形。外部のモデルは使っていない。
 
+屋敷の部屋の飾り (`models/decor/`) とスーツ掛け (`models/clothes/`) の glb も、同じ手順で `designs/decor/`・`designs/clothes/` から作った自作の形。外部のモデルは使っていない。
+
 屋敷の飾り・窓の外の景色は、`scripts/look/` のコードで組み立てた自作の形と絵。猫は `scripts/automation/cat_shape.gd`・`scripts/look/fur_shells.gd`、買取業者は `scripts/look/trader_shape.gd` で組み立てた自作の形。
 
 ## 布の素材 (テクスチャ)
