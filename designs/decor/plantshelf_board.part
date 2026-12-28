@@ -1,0 +1,13 @@
+partdown 3
+part "Shelf board" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A small wall shelf. The origin is the middle of the top of the board, on the wall.
+  wood = sculpt([
+    slab(rect(860 mm, 240 mm, corner: 70 mm, center: [0, 0]) & rect(900 mm, 206 mm, center: [0, -17 mm]), 46 mm, on: xy, round: 22 mm, at: [0, -86 mm, -23 mm]),
+    slab(rect(760 mm, 34 mm, corner: 14 mm), 40 mm, on: xy, round: 12 mm, at: [0, -20 mm, -56 mm], blend: 6 mm)
+  ], blend: 4 mm, detail: 3.5 mm)
+}

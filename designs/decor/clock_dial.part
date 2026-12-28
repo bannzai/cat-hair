@@ -1,0 +1,13 @@
+partdown 3
+part "Clock dial" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A slightly domed plate, with two soft cheeks for the cat's muzzle.
+  plate = sculpt([
+    ball([0, -160 mm, 2020 mm], d: [600 mm, 60 mm, 600 mm]),
+    ball([36 mm, -186 mm, 1992 mm], d: [84 mm, 30 mm, 62 mm], pair: true, blend: 8 mm)
+  ], blend: 6 mm, detail: 5 mm)
+}

@@ -1,0 +1,13 @@
+partdown 3
+part "Window posts" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The frame of a window with an opening of 1500 x 1600 mm. The origin is the middle of the window on the wall.
+  posts = sculpt([
+    slab(rect(90 mm, 1640 mm, corner: 12 mm), 78 mm, on: xz, round: 30 mm, at: [750 mm, -31 mm, 0], pair: true),
+    slab(rect(36 mm, 1620 mm), 40 mm, on: xz, round: 16 mm, at: [250 mm, -18 mm, 0], pair: true)
+  ], blend: 2 mm, detail: 6 mm)
+}

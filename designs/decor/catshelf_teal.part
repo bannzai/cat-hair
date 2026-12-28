@@ -1,0 +1,14 @@
+partdown 3
+part "Cat step carpets, left" {
+  material "Teal carpet" (density: 300 kg/m3)
+  color "#2f8f8b"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wall of steps, a round bed and a scratching post for cats. The wall is at y = 0, and z is the height above the floor.
+  pile = sculpt([
+    slab(rect(550 mm, 206 mm, corner: 56 mm), 30 mm, on: xy, round: 14 mm, at: [-1050 mm, -122 mm, 1150 mm]),
+    slab(rect(550 mm, 206 mm, corner: 56 mm), 30 mm, on: xy, round: 14 mm, at: [-350 mm, -122 mm, 1480 mm]),
+    slab(rect(570 mm, 206 mm, corner: 56 mm), 30 mm, on: xy, round: 14 mm, at: [-950 mm, -122 mm, 2010 mm])
+  ], blend: 1 mm, detail: 5 mm)
+}

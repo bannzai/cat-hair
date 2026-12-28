@@ -1,0 +1,10 @@
+partdown 3
+part "Clock door panel" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  let door = formula(is: path([-134 mm, 1144 mm], line([134 mm, 1144 mm]), line([134 mm, 1560 mm]), arc([-134 mm, 1560 mm], radius: 134 mm, way: ccw), line([-134 mm, 1144 mm])))
+  board = sculpt([slab(door(), 12 mm, on: xz, round: 3 mm, at: [0, -112 mm, 0])], blend: 1 mm, detail: 4 mm)
+}

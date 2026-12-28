@@ -1,0 +1,16 @@
+partdown 3
+part "Wall lamp arm" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wall lamp. The origin is the middle of the globe, set back to the wall.
+  arm = sculpt([
+    ball([0, -8 mm, -130 mm], d: [124 mm, 40 mm, 190 mm]),
+    raise(ball([0, -24 mm, -130 mm], d: [76 mm, 40 mm, 134 mm]), by: 5 mm, blend: 6 mm),
+    limb([[0, -20 mm, -134 mm], [0, -66 mm, -184 mm], [0, -120 mm, -164 mm], [0, -130 mm, -100 mm]], d: [32 mm, 25 mm, 24 mm, 28 mm]),
+    slab(circle(d: 108 mm), 22 mm, on: xy, round: 10 mm, at: [0, -130 mm, -80 mm], blend: 10 mm),
+    ball([0, -130 mm, -98 mm], d: [58 mm, 58 mm, 34 mm], blend: 8 mm)
+  ], blend: 4 mm, detail: 2.6 mm)
+}

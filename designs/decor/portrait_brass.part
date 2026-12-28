@@ -1,0 +1,16 @@
+partdown 3
+part "Portrait inner frame" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A framed portrait. The origin is the middle of the picture on the wall, and it looks toward -Y.
+  metal = sculpt([
+    slab(rect(534 mm, 654 mm, corner: 70 mm) - rect(492 mm, 612 mm, corner: 56 mm), 30 mm, on: xz, round: 14 mm, at: [0, -48 mm, 0]),
+    ball([284 mm, -68 mm, 344 mm], d: [34 mm, 20 mm, 34 mm], pair: true),
+    ball([284 mm, -68 mm, -344 mm], d: [34 mm, 20 mm, 34 mm], pair: true),
+    // A name plate.
+    slab(rect(170 mm, 40 mm, corner: 14 mm, center: [0, -352 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -62 mm, 0])
+  ], blend: 1 mm, detail: 3 mm)
+}

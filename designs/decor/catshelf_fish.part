@@ -1,0 +1,14 @@
+partdown 3
+part "Fish cushion" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#d9a13b"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wall of steps, a round bed and a scratching post for cats. The wall is at y = 0, and z is the height above the floor.
+  fish = sculpt([
+    limb([[-1120 mm, -124 mm, 2090 mm], [-1000 mm, -124 mm, 2098 mm], [-870 mm, -124 mm, 2094 mm]], d: [[70 mm, 70 mm, 90 mm], [150 mm, 120 mm, 160 mm], [50 mm, 50 mm, 56 mm]]),
+    slab(polygon([[-880 mm, 2094 mm], [-770 mm, 2164 mm], [-792 mm, 2094 mm], [-770 mm, 2028 mm]], corner: 12 mm), 60 mm, on: xz, round: 28 mm, at: [0, -124 mm, 0], blend: 10 mm),
+    slab(polygon([[-1040 mm, 2150 mm], [-930 mm, 2150 mm], [-920 mm, 2202 mm]], corner: 10 mm), 34 mm, on: xz, round: 16 mm, at: [0, -124 mm, 0], blend: 10 mm)
+  ], blend: 6 mm, detail: 3 mm)
+}

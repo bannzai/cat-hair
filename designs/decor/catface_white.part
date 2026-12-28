@@ -1,0 +1,16 @@
+partdown 3
+part "Cat face muzzle" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cat face in relief, 100 mm in radius. The game scales it for portraits, plates and ornaments. It looks toward -Y.
+  muzzle = sculpt([
+    ball([19 mm, -36 mm, -28 mm], d: [52 mm, 30 mm, 40 mm], pair: true, blend: 4 mm),
+    ball([0, -30 mm, -46 mm], d: [40 mm, 28 mm, 28 mm], blend: 8 mm),
+    // A glint in each eye.
+    ball([38 mm, -46 mm, 16 mm], d: [9 mm, 6 mm, 10 mm]),
+    ball([-48 mm, -45.5 mm, 16 mm], d: [9 mm, 6 mm, 10 mm])
+  ], blend: 1 mm, detail: 1.2 mm)
+}

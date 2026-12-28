@@ -1,0 +1,14 @@
+partdown 3
+part "Cat face ears and nose" {
+  material "Pink enamel" (density: 2400 kg/m3)
+  color "#e58a86"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cat face in relief, 100 mm in radius. The game scales it for portraits, plates and ornaments. It looks toward -Y.
+  skin = sculpt([
+    slab(polygon([[46 mm, 52 mm], [88 mm, 40 mm], [86 mm, 108 mm]], corner: 6 mm), 14 mm, on: xz, round: 6 mm, at: [0, -14 mm, 0], pair: true),
+    ball([0, -52 mm, -12 mm], d: [26 mm, 18 mm, 17 mm]),
+    ball([0, -51 mm, -18 mm], d: [13 mm, 15 mm, 14 mm], blend: 5 mm)
+  ], blend: 1 mm, detail: 1.2 mm)
+}

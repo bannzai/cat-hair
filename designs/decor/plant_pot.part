@@ -1,0 +1,11 @@
+partdown 3
+part "Flower pot" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A potted flower, about 290 mm high. The origin is the middle of the foot.
+  sketch half on xz { wall = path([0, 0], line([44 mm, 0]), spline([[50 mm, 3 mm], [54 mm, 14 mm], [66 mm, 78 mm]]), line([74 mm, 82 mm]), spline([[80 mm, 88 mm], [81 mm, 102 mm], [76 mm, 112 mm], [70 mm, 114 mm]]), line([62 mm, 112 mm]), line([60 mm, 98 mm]), line([0, 98 mm])) }
+  pot = revolve(half, axis: y)
+}

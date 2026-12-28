@@ -1,0 +1,18 @@
+partdown 3
+part "Flower petals" {
+  material "Coral carpet" (density: 300 kg/m3)
+  color "#e2674a"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A potted flower, about 290 mm high. The origin is the middle of the foot.
+  let flower = formula(is: group([
+    ball([0, 0, 8 mm], d: [22 mm, 22 mm, 18 mm]),
+    ball([24 mm, 0, 2 mm], d: [36 mm, 28 mm, 13 mm], turn: [0, -14 deg, 0], spin: 6, blend: 2 mm)
+  ]))
+  flowers = sculpt([
+    group([flower()], at: [0, 0, 228 mm], turn: [22 deg, 0, 0]),
+    group([flower()], at: [58 mm, 26 mm, 194 mm], turn: [30 deg, 24 deg, 0]),
+    group([flower()], at: [-58 mm, -12 mm, 202 mm], turn: [34 deg, -20 deg, 0])
+  ], blend: 1 mm, detail: 1.8 mm)
+}

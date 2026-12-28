@@ -1,0 +1,15 @@
+partdown 3
+part "Portrait clothes" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#d9a13b"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A framed portrait. The origin is the middle of the picture on the wall, and it looks toward -Y.
+  coat = sculpt([
+    ball([0, -48 mm, -236 mm], d: [390 mm, 62 mm, 170 mm]),
+    // Two lapels meet under the bow tie.
+    limb([[34 mm, -72 mm, -150 mm], [58 mm, -80 mm, -200 mm], [12 mm, -80 mm, -262 mm]], d: [[42 mm, 18 mm, 42 mm], [56 mm, 18 mm, 56 mm], [20 mm, 14 mm, 20 mm]], pair: true, blend: 3 mm),
+    cut(slab(rect(600 mm, 200 mm, center: [0, -406 mm]), 200 mm, on: xz, round: 2 mm))
+  ], blend: 6 mm, detail: 3 mm)
+}

@@ -1,0 +1,18 @@
+partdown 3
+part "Tea pot knob and paw" {
+  material "Coral carpet" (density: 300 kg/m3)
+  color "#e2674a"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A tea pot with its spout on +X. The origin is the middle of the foot.
+  trim = sculpt([
+    ball([0, 0, 244 mm], d: [54 mm, 50 mm, 48 mm]),
+    // A paw print on the belly.
+    ball([0, -101 mm, 84 mm], d: [64 mm, 20 mm, 50 mm]),
+    ball([-40 mm, -97 mm, 116 mm], d: [26 mm, 18 mm, 32 mm]),
+    ball([-14 mm, -98 mm, 130 mm], d: [26 mm, 18 mm, 34 mm]),
+    ball([14 mm, -98 mm, 130 mm], d: [26 mm, 18 mm, 34 mm]),
+    ball([40 mm, -97 mm, 116 mm], d: [26 mm, 18 mm, 32 mm])
+  ], blend: 2 mm, detail: 2 mm)
+}

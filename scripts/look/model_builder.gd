@@ -8,6 +8,9 @@ const CORNER_STEPS: int = 4
 ## 輪 1 周を分ける数。運転席の目の前のハンドルが、撮影で折れ線に見えない数
 const RING_STEPS: int = 28
 
+## 設計の glb のパス -> {部品の名前: メッシュの配列 (Mesh.ARRAY_*)}。同じ物を何度置いても glb を 1 回だけ読む
+static var _designs: Dictionary = {}
+
 ## 材質 -> {"vertices", "normals", "indices"} (足した部品の頂点)
 var _parts: Dictionary = {}
 
@@ -143,6 +146,19 @@ func cat_ear(
 	)
 
 
+## designs/ の設計から作った glb (`make models`。ADR 0004) の形を、frame の位置と向きで足す。glb_path は glb のパス、
+## materials は glb の中の部品の名前 -> 材質。frame は裏返し (負の拡大) を使えない (面の表裏が逆になるため)
+func design(
+	glb_path: String, materials: Dictionary, frame: Transform3D = Transform3D.IDENTITY
+) -> void:
+	var arrays_by_part: Dictionary = _design_parts(glb_path)
+	for part_name: StringName in arrays_by_part:
+		if not materials.has(part_name):
+			push_error("設計 %s の部品 %s に当てる材質が渡されていない" % [glb_path, part_name])
+			continue
+		_append_arrays(materials[part_name], arrays_by_part[part_name], frame)
+
+
 ## 足した部品を 1 つのメッシュにした MeshInstance3D を、名前 node_name で作る
 func build(node_name: String) -> MeshInstance3D:
 	var mesh: ArrayMesh = ArrayMesh.new()
@@ -227,7 +243,11 @@ func _box_face(
 ## SweptMesh で作った形を、frame の位置と向きで材質 material の部品に足す
 func _append_tool(material: Material, tool: SurfaceTool, frame: Transform3D) -> void:
 	tool.generate_normals()
-	var arrays: Array = tool.commit_to_arrays()
+	_append_arrays(material, tool.commit_to_arrays(), frame)
+
+
+## メッシュの配列 arrays (Mesh.ARRAY_*) を、frame の位置と向きで材質 material の部品に足す
+func _append_arrays(material: Material, arrays: Array, frame: Transform3D) -> void:
 	var part: Dictionary = _part(material)
 	var first: int = (part["vertices"] as PackedVector3Array).size()
 	var normal_basis: Basis = frame.basis.inverse().transposed()
@@ -243,6 +263,18 @@ func _append_tool(material: Material, tool: SurfaceTool, frame: Transform3D) -> 
 	)
 	part["normals"] = normals
 	part["indices"] = indices
+
+
+## glb の中の部品の名前 -> メッシュの配列。preload にしない理由は FurnitureModels.SCENE_PATHS と同じ
+static func _design_parts(glb_path: String) -> Dictionary:
+	if not _designs.has(glb_path):
+		var arrays_by_part: Dictionary = {}
+		var scene: Node = (load(glb_path) as PackedScene).instantiate()
+		for part: Node in scene.find_children("*", "MeshInstance3D", true, false):
+			arrays_by_part[part.name] = (part as MeshInstance3D).mesh.surface_get_arrays(0)
+		scene.free()
+		_designs[glb_path] = arrays_by_part
+	return _designs[glb_path]
 
 
 ## 筒の断面の向きの基準にする軸。どの区間ともいちばん平行になりにくい軸を選び、曲がりの途中で基準が替わって筒が

@@ -1,0 +1,19 @@
+partdown 3
+part "Plate rack shelves" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A plate rack that hangs on the wall. The wall is at y = 0, and z is the height above the floor.
+  let front = formula(w, d, is: rect(w, d, corner: [30 mm, 30 mm, 4 mm, 4 mm], center: [0, -d / 2]))
+  boards = sculpt([
+    slab(front(2160 mm, 222 mm), 50 mm, on: xy, round: 22 mm, at: [0, 0, 1120 mm], blend: 4 mm),
+    slab(front(2160 mm, 214 mm), 42 mm, on: xy, round: 20 mm, at: [0, 0, 1684 mm], blend: 4 mm),
+    slab(front(2160 mm, 222 mm), 46 mm, on: xy, round: 20 mm, at: [0, 0, 2200 mm], blend: 4 mm),
+    slab(front(2300 mm, 246 mm), 60 mm, on: xy, round: 28 mm, at: [0, 0, 2420 mm], blend: 4 mm),
+    // A rail keeps the plates from sliding off.
+    limb([[-1050 mm, -186 mm, 1750 mm], [0, -186 mm, 1750 mm], [1050 mm, -186 mm, 1750 mm]], d: 22 mm),
+    slab(path([-1040 mm, 2392 mm], line([1040 mm, 2392 mm]), line([1040 mm, 2300 mm]), spline([[780 mm, 2348 mm], [520 mm, 2322 mm], [260 mm, 2356 mm], [0, 2322 mm], [-260 mm, 2356 mm], [-520 mm, 2322 mm], [-780 mm, 2348 mm], [-1040 mm, 2300 mm]]), line([-1040 mm, 2392 mm])), 26 mm, on: xz, round: 10 mm, at: [0, -196 mm, 0], blend: 4 mm)
+  ], blend: 3 mm, detail: 7 mm)
+}

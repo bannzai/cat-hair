@@ -1,0 +1,11 @@
+partdown 3
+part "Plate" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A dish of 360 mm that looks toward -Y. The origin is the middle of its back.
+  sketch half on xy { wall = path([0, 0], line([98 mm, 0]), spline([[122 mm, -8 mm], [160 mm, -24 mm], [180 mm, -32 mm]]), spline([[183 mm, -38 mm], [176 mm, -41 mm]]), spline([[150 mm, -34 mm], [128 mm, -26 mm], [112 mm, -18 mm]]), line([0, -16 mm]), line([0, 0])) }
+  plate = revolve(half, axis: y)
+}

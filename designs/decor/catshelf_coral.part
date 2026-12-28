@@ -1,0 +1,20 @@
+partdown 3
+part "Cat bed and carpets, right" {
+  material "Coral carpet" (density: 300 kg/m3)
+  color "#e2674a"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wall of steps, a round bed and a scratching post for cats. The wall is at y = 0, and z is the height above the floor.
+  cloth = sculpt([
+    slab(rect(850 mm, 206 mm, corner: 56 mm), 30 mm, on: xy, round: 14 mm, at: [550 mm, -122 mm, 1650 mm]),
+    slab(rect(450 mm, 206 mm, corner: 56 mm), 30 mm, on: xy, round: 14 mm, at: [1150 mm, -122 mm, 1210 mm]),
+    // The bed is a hollow round house with ears.
+    slab(circle(d: 530 mm, center: [550 mm, 1905 mm]), 222 mm, on: xz, round: 90 mm, at: [0, -113 mm, 0]),
+    slab(polygon([[600 mm, 2090 mm], [740 mm, 2030 mm], [752 mm, 2220 mm]], corner: 18 mm), 70 mm, on: xz, round: 32 mm, at: [0, -108 mm, 0], blend: 24 mm),
+    slab(polygon([[500 mm, 2090 mm], [360 mm, 2030 mm], [348 mm, 2220 mm]], corner: 18 mm), 70 mm, on: xz, round: 32 mm, at: [0, -108 mm, 0], blend: 24 mm),
+    cut(slab(circle(d: 330 mm, center: [550 mm, 1896 mm]), 200 mm, on: xz, round: 10 mm, at: [0, -160 mm, 0])),
+    // A fat hem round the opening.
+    limb([[720 mm, -214 mm, 1896 mm], [670.2 mm, -214 mm, 2016.2 mm], [550 mm, -214 mm, 2066 mm], [429.8 mm, -214 mm, 2016.2 mm], [380 mm, -214 mm, 1896 mm], [429.8 mm, -214 mm, 1775.8 mm], [550 mm, -214 mm, 1726 mm], [670.2 mm, -214 mm, 1775.8 mm], [720 mm, -214 mm, 1896 mm]], d: 34 mm, blend: 4 mm)
+  ], blend: 2 mm, detail: 5 mm)
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "Book cover" {
+  material "Coral carpet" (density: 300 kg/m3)
+  color "#e2674a"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A book of 50 x 150 x 330 mm, standing with its round spine toward -Y. The game scales it. The origin is the middle of the foot.
+  sketch plan on xy { boards = path([-25 mm, 75 mm], line([-25 mm, -62 mm]), arc([25 mm, -62 mm], radius: 32 mm, way: ccw), line([25 mm, 75 mm]), line([19 mm, 75 mm]), line([19 mm, -56 mm]), line([-19 mm, -56 mm]), line([-19 mm, 75 mm])) }
+  boards = extrude(plan, 330 mm)
+  soft_top = chamfer(edges(boards.end, boards.sides), 2 mm)
+}

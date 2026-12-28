@@ -1,0 +1,18 @@
+partdown 3
+part "Clock brass" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The bezel, the pendulum caught in mid swing, and a bead round the arched door.
+  metal = sculpt([
+    limb([[300 mm, -176 mm, 2020 mm], [212.1 mm, -176 mm, 2232.1 mm], [0, -176 mm, 2320 mm], [-212.1 mm, -176 mm, 2232.1 mm], [-300 mm, -176 mm, 2020 mm], [-212.1 mm, -176 mm, 1807.9 mm], [0, -176 mm, 1720 mm], [212.1 mm, -176 mm, 1807.9 mm], [300 mm, -176 mm, 2020 mm]], d: 26 mm),
+    limb([[-131 mm, -152 mm, 1152 mm], [-131 mm, -152 mm, 1360 mm], [-131 mm, -152 mm, 1560 mm]], d: 13 mm, pair: true),
+    limb([[-131 mm, -152 mm, 1560 mm], [-92.6 mm, -152 mm, 1652.6 mm], [0, -152 mm, 1691 mm], [92.6 mm, -152 mm, 1652.6 mm], [131 mm, -152 mm, 1560 mm]], d: 13 mm),
+    limb([[-131 mm, -152 mm, 1152 mm], [0, -152 mm, 1152 mm], [131 mm, -152 mm, 1152 mm]], d: 13 mm),
+    limb([[0, -130 mm, 1680 mm], [20 mm, -130 mm, 1480 mm], [40 mm, -130 mm, 1290 mm]], d: 12 mm),
+    ball([42 mm, -132 mm, 1268 mm], d: [148 mm, 30 mm, 148 mm]),
+    raise(ball([42 mm, -146 mm, 1268 mm], d: [96 mm, 20 mm, 96 mm]), by: 4 mm, blend: 8 mm)
+  ], blend: 2 mm, detail: 3.5 mm)
+}

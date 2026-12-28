@@ -1,0 +1,24 @@
+partdown 3
+part "Plate glaze" {
+  material "Teal carpet" (density: 300 kg/m3)
+  color "#2f8f8b"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A dish of 360 mm that looks toward -Y. The origin is the middle of its back.
+  glaze = sculpt([
+    limb([[172 mm, -40 mm, 0], [149 mm, -40 mm, 86 mm], [86 mm, -40 mm, 149 mm], [0, -40 mm, 172 mm], [-86 mm, -40 mm, 149 mm], [-149 mm, -40 mm, 86 mm], [-172 mm, -40 mm, 0], [-149 mm, -40 mm, -86 mm], [-86 mm, -40 mm, -149 mm], [0, -40 mm, -172 mm], [86 mm, -40 mm, -149 mm], [149 mm, -40 mm, -86 mm], [172 mm, -40 mm, 0]], d: [[13 mm, 10 mm, 13 mm]]),
+    ball([141 mm, -33 mm, 37.8 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([103.2 mm, -33 mm, 103.2 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([37.8 mm, -33 mm, 141 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([-37.8 mm, -33 mm, 141 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([-103.2 mm, -33 mm, 103.2 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([-141 mm, -33 mm, 37.8 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([-141 mm, -33 mm, -37.8 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([-103.2 mm, -33 mm, -103.2 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([-37.8 mm, -33 mm, -141 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([37.8 mm, -33 mm, -141 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([103.2 mm, -33 mm, -103.2 mm], d: [20 mm, 9 mm, 20 mm]),
+    ball([141 mm, -33 mm, -37.8 mm], d: [20 mm, 9 mm, 20 mm])
+  ], blend: 1 mm, detail: 2 mm)
+}

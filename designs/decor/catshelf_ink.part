@@ -1,0 +1,11 @@
+partdown 3
+part "Dark inside of the cat bed" {
+  material "Black enamel" (density: 2400 kg/m3)
+  color "#33271f"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wall of steps, a round bed and a scratching post for cats. The wall is at y = 0, and z is the height above the floor.
+  sketch hollow_plan on xz(58 mm) { hollow = circle(d: 340 mm, center: [550 mm, 1896 mm]) }
+  hollow = extrude(hollow_plan, 12 mm)
+}

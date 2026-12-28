@@ -1,0 +1,11 @@
+partdown 3
+part "Book pages" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A book of 50 x 150 x 330 mm, standing with its round spine toward -Y. The game scales it. The origin is the middle of the foot.
+  sketch plan on xy(5 mm) { block = rect(39 mm, 126 mm, center: [0, 5 mm]) }
+  block = extrude(plan, 316 mm)
+}
