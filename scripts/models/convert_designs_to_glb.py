@@ -41,6 +41,8 @@ def load_part(stl_path: Path, slot: str) -> bpy.types.Object:
         raw.flush()
         bpy.ops.wm.stl_import(filepath=raw.name, global_scale=MM_TO_M)
     part = bpy.context.view_layer.objects.active
+    # 読み込みの縮尺は物の変形に入る。ModelMaterials の木目と織り目は頂点の座標で貼るため、頂点そのものを m にする
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     part.name = slot
     part.data.name = slot
     triangles = len(part.data.polygons)

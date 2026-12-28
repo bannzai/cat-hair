@@ -16,6 +16,11 @@ const LocalObjects := preload("res://scripts/building/local_objects.gd")
 const ObjectFaceRules := preload("res://scripts/mansion/object_face_rules.gd")
 ## 長さを同じとみなす誤差 (m)。モデルを合わせる寸法 (cm 単位) より十分小さく、浮動小数の丸めより大きい値
 const POSITION_TOLERANCE_M: float = 0.001
+## 家具の部品 1 つの大きさの上限。いちばん長い家具 (幅 1.57 m) より大きく、単位を mm と取り違えた時の値より小さい
+const PART_SIZE_LIMIT_M: float = 2.0
+## 線を当てる前にモデルを広げる倍率。TriangleMesh.intersect_ray は面積の 2 倍が 1e-5 未満の三角形に当たらず、
+## m のままだと直角の 2 辺が 3.1 mm の三角形をすり抜けた (Godot 4.7 で実測。3.2 mm は当たる) ため、mm にして当てる
+const RAY_MESH_SCALE: float = 1000.0
 ## 毛の面と家具の表面のずれの許容 (m)。寝た毛の重なりの厚みに隠れ、毛が浮いて見えない差
 const FACE_GAP_TOLERANCE_M: float = 0.025
 ## 毛の面のうち、家具の表面にそろっていなければならない点の割合。残りは丸い角と、引き出しの継ぎ目・取っ手の分
@@ -184,10 +189,13 @@ func _check_faces_touch(
 		while current != null:
 			to_model = (current as Node3D).transform * to_model
 			current = current.get_parent()
-		triangles.append({
-			"mesh": (node as MeshInstance3D).mesh.generate_triangle_mesh(),
-			"to_mesh": to_model.affine_inverse(), "to_model": to_model,
-		})
+		var enlarged: TriangleMesh = TriangleMesh.new()
+		enlarged.create_from_faces(
+			Transform3D(Basis.from_scale(Vector3.ONE * RAY_MESH_SCALE))
+			* (node as MeshInstance3D).mesh.get_faces()
+		)
+		to_model = to_model.scaled_local(Vector3.ONE / RAY_MESH_SCALE)
+		triangles.append({"mesh": enlarged, "to_mesh": to_model.affine_inverse(), "to_model": to_model})
 	for face: Dictionary in MansionBuilderScript.object_local_faces(kind, size):
 		if skipped.has(face["name"]):
 			continue
@@ -235,6 +243,7 @@ func _check_furniture_models_fit_box() -> void:
 	var box: Vector3 = Vector3(1.2, 0.7, 0.5)
 	var fits_ok: bool = true
 	var detail: PackedStringArray = []
+	var scaled_parts: PackedStringArray = []
 	for kind: StringName in FurnitureModels.SCENE_PATHS:
 		var fitted: Node3D = FurnitureModels.instantiate_fitted(kind, box)
 		var bounds: AABB = fitted.transform * FurnitureModels.merged_mesh_aabb(fitted)
@@ -247,10 +256,25 @@ func _check_furniture_models_fit_box() -> void:
 		):
 			fits_ok = false
 			detail.append("%s: %s" % [kind, bounds])
+		# 木目と織り目は頂点の座標で貼るため、頂点が m でないと模様がつぶれて見えなくなる
+		for part: Node in fitted.find_children("*", "MeshInstance3D", true, false):
+			var to_model: Transform3D = FurnitureModels.transform_to_ancestor(
+				part as Node3D, fitted.get_child(0) as Node3D
+			)
+			var part_size: Vector3 = (part as MeshInstance3D).mesh.get_aabb().size
+			if (
+				not to_model.basis.is_equal_approx(Basis.IDENTITY)
+				or part_size[part_size.max_axis_index()] > PART_SIZE_LIMIT_M
+			):
+				scaled_parts.append("%s/%s" % [kind, part.name])
 		fitted.free()
 	_check(
 		FurnitureModels.SCENE_PATHS.size() == 4 and fits_ok,
 		"家具のモデル 4 種は、物の箱にちょうど収まり、底が床で中心が原点にそろう (ずれ: %s)" % ", ".join(detail),
+	)
+	_check(
+		scaled_parts.is_empty(),
+		"家具のモデルの頂点は m で、部品のノードは縮尺を持たない (違反: %s)" % ", ".join(scaled_parts),
 	)
 	# 範囲の合わせ方を、手で求めた範囲と比べる: 位置 (1, 0, 0)・倍率 2 の 1 m の箱 (範囲 x 0..2, y -1..1, z -1..1) と、
 	# 位置 (0, 3, 0) の親の下の 1 m の箱 (範囲 x -0.5..0.5, y 2.5..3.5, z -0.5..0.5) を合わせると
