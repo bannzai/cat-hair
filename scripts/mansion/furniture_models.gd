@@ -7,18 +7,23 @@ extends RefCounted
 ## 屋敷のレイアウト定義スクリプト (物の種別の定数)
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 
-## 形をここで作る物の種別 -> 形の glb。ほかの種別 (カーペット・スーツのラック) は MansionWorld が描く
-const SCENES: Dictionary = {
-	MansionLayoutScript.OBJECT_SOFA: preload("res://assets/models/furniture/sofa.glb"),
-	MansionLayoutScript.OBJECT_TABLE: preload("res://assets/models/furniture/table.glb"),
-	MansionLayoutScript.OBJECT_SIDEBOARD: preload("res://assets/models/furniture/sideboard.glb"),
-	MansionLayoutScript.OBJECT_KNIT_CHAIR: preload("res://assets/models/furniture/chair.glb"),
+## 形をここで作る物の種別 -> 形の glb のパス。ほかの種別 (カーペット・スーツのラック) は MansionWorld が描く。
+## preload にしないのは、まっさらな状態の初回の import で、Godot が glb の読み込み手を用意する前に autoload から
+## このスクリプトを解析し、エラーになるため (Godot 4.7.2 で実測)
+const SCENE_PATHS: Dictionary = {
+	MansionLayoutScript.OBJECT_SOFA: "res://assets/models/furniture/sofa.glb",
+	MansionLayoutScript.OBJECT_TABLE: "res://assets/models/furniture/table.glb",
+	MansionLayoutScript.OBJECT_SIDEBOARD: "res://assets/models/furniture/sideboard.glb",
+	MansionLayoutScript.OBJECT_KNIT_CHAIR: "res://assets/models/furniture/chair.glb",
 }
+
+## 物の種別 -> 読み込んだ glb の PackedScene。同じ種別の家具でメッシュを共有する
+static var _scenes: Dictionary = {}
 
 
 ## 物の種別 object_kind の形をここで作るか
 static func has_model(object_kind: StringName) -> bool:
-	return SCENES.has(object_kind)
+	return SCENE_PATHS.has(object_kind)
 
 
 ## object_kind の家具を、底面の中心が原点で幅・高さ・奥行が box_size の箱にちょうど収まるように作る。
@@ -26,9 +31,12 @@ static func has_model(object_kind: StringName) -> bool:
 static func instantiate_fitted(object_kind: StringName, box_size: Vector3) -> Node3D:
 	if not has_model(object_kind):
 		return null
-	var model: Node3D = SCENES[object_kind].instantiate() as Node3D
+	if not _scenes.has(object_kind):
+		_scenes[object_kind] = load(SCENE_PATHS[object_kind])
+	var model: Node3D = (_scenes[object_kind] as PackedScene).instantiate() as Node3D
 	for part: Node in model.find_children("*", "MeshInstance3D", true, false):
-		(part as MeshInstance3D).material_override = _part_material(object_kind, part.name)
+		var mesh: Mesh = (part as MeshInstance3D).mesh
+		mesh.surface_set_material(0, _part_material(object_kind, part.name))
 	var bounds: AABB = merged_mesh_aabb(model)
 	var fitted: Node3D = Node3D.new()
 	fitted.name = "Model"
