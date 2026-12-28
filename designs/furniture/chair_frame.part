@@ -1,0 +1,20 @@
+partdown 3
+part "Chair frame" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  let rail_outline = formula(is: path([-275 mm, -268 mm], line([275 mm, -268 mm]), spline([[304 mm, -262 mm], [318 mm, -244 mm], [318 mm, -220 mm]]), line([236 mm, 170 mm]), spline([[229 mm, 196 mm], [208 mm, 210 mm], [180 mm, 213 mm]]), line([-180 mm, 213 mm]), spline([[-208 mm, 210 mm], [-229 mm, 196 mm], [-236 mm, 170 mm]]), line([-318 mm, -220 mm]), spline([[-318 mm, -244 mm], [-304 mm, -262 mm], [-275 mm, -268 mm]])))
+  // The back is drawn upright round its own middle, then leaned 9.6 degrees. Its crest rises to a soft hump with ears.
+  let back_outline = formula(is: path([-222 mm, -455 mm], line([222 mm, -455 mm]), line([236 mm, -310 mm]), spline([[262 mm, -150 mm], [276 mm, 60 mm], [286 mm, 200 mm], [296 mm, 246 mm], [286 mm, 274 mm], [250 mm, 278 mm], [190 mm, 272 mm], [110 mm, 292 mm], [0, 308 mm], [-110 mm, 292 mm], [-190 mm, 272 mm], [-250 mm, 278 mm], [-286 mm, 274 mm], [-296 mm, 246 mm], [-286 mm, 200 mm], [-276 mm, 60 mm], [-262 mm, -150 mm], [-236 mm, -310 mm]]), line([-222 mm, -455 mm])))
+
+  wood = sculpt([
+    slab(rail_outline(), 86 mm, on: xy, round: 20 mm, at: [0, 0, 276 mm]),
+    slab(back_outline(), 40 mm, on: xz, round: 18 mm, turn: [-9.6 deg, 0, 0], at: [0, 259 mm, 748 mm]),
+    // Arms: level on top, rolled down at the front, and joined to the back.
+    limb([[272 mm, 258 mm, 662 mm], [294 mm, 160 mm, 646 mm], [301 mm, 40 mm, 642 mm], [301 mm, -100 mm, 642 mm], [301 mm, -220 mm, 642 mm], [301 mm, -298 mm, 636 mm]], d: [[50 mm, 50 mm, 50 mm], [58 mm, 58 mm, 56 mm], [64 mm, 64 mm, 60 mm], [66 mm, 66 mm, 60 mm], [66 mm, 66 mm, 60 mm], [66 mm, 62 mm, 62 mm]], pair: true, blend: 14 mm),
+    // A round knob on the crest.
+    ball([0, 291 mm, 1030 mm], d: [66 mm, 36 mm, 60 mm], blend: 6 mm)
+  ], blend: 5 mm, detail: 5 mm)
+}

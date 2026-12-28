@@ -1,0 +1,20 @@
+partdown 3
+part "Sofa frame" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#66331c"
+  made by turn then saw
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The rail that shows under the cloth.
+  sketch rail_plan on xy(72 mm) { outline = rect(1440 mm, 556 mm, corner: 40 mm) }
+  rail = extrude(rail_plan, 46 mm)
+  rail_soft = fillet(edges(rail.bottom, rail.sides), 14 mm)
+
+  // Turned feet: a round bun, a groove and a collar.
+  sketch foot_profile on xz(212 mm) {
+    foot = path([660 mm, 0], line([684 mm, 0]), spline([[696 mm, 12 mm], [702 mm, 30 mm], [694 mm, 48 mm], [682 mm, 54 mm]]), line([682 mm, 58 mm]), spline([[694 mm, 63 mm], [698 mm, 70 mm], [698 mm, 80 mm]]), line([660 mm, 80 mm]))
+  }
+  foot_front = revolve(foot_profile, axis: y, at: 660 mm)
+  foot_back = repeat(foot_front, count: 2, by: [0, 424 mm, 0])
+  feet_left = mirror(foot_front + foot_back, across: yz)
+}

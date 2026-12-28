@@ -1,0 +1,17 @@
+partdown 3
+part "Sideboard legs" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#66331c"
+  made by turn
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  sketch block_plan on xy(622 mm) { outline = rect(82 mm, 82 mm, center: [539 mm, -147 mm], corner: 14 mm) }
+  block = extrude(block_plan, 100 mm)
+  block_soft = fillet(edges(block.bottom, block.sides), 10 mm)
+  sketch leg_profile on xz(147 mm) {
+    leg = path([539 mm, 0], line([561 mm, 0]), spline([[574 mm, 12 mm], [579 mm, 30 mm], [572 mm, 48 mm], [562 mm, 56 mm]]), line([562 mm, 62 mm]), spline([[571 mm, 67 mm], [574 mm, 75 mm], [570 mm, 84 mm], [560 mm, 90 mm]]), spline([[561 mm, 150 mm], [566 mm, 270 mm], [574 mm, 400 mm], [581 mm, 490 mm], [578 mm, 536 mm], [565 mm, 566 mm]]), line([565 mm, 572 mm]), spline([[576 mm, 577 mm], [580 mm, 586 mm], [576 mm, 595 mm], [567 mm, 600 mm]]), line([570 mm, 628 mm]), line([539 mm, 628 mm]))
+  }
+  turned = revolve(leg_profile, axis: y, at: 539 mm)
+  back_leg = repeat(block + block_soft + turned, count: 2, by: [0, 294 mm, 0])
+  left_legs = mirror(block + block_soft + turned + back_leg, across: yz)
+}

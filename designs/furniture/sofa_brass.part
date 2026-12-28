@@ -1,0 +1,13 @@
+partdown 3
+part "Sofa buttons" {
+  material "360 brass"
+  color "#d4943a"
+  made by machine
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A low domed button in each dimple of the back.
+  buttons = sculpt([
+    ball([200 mm, 203 mm, 590 mm], d: [30 mm, 15 mm, 30 mm], pair: true),
+    ball([420 mm, 203 mm, 590 mm], d: [30 mm, 15 mm, 30 mm], pair: true)
+  ], blend: 0 mm, detail: 1.5 mm)
+}

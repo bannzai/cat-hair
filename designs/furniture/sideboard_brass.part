@@ -1,0 +1,16 @@
+partdown 3
+part "Sideboard handles" {
+  material "360 brass"
+  color "#d4943a"
+  made by machine
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A drop handle on two round plates.
+  handles = sculpt([
+    ball([234 mm, -197 mm, 830 mm], d: [40 mm, 12 mm, 40 mm], pair: true),
+    ball([354 mm, -197 mm, 830 mm], d: [40 mm, 12 mm, 40 mm], pair: true),
+    limb([[234 mm, -195 mm, 830 mm], [234 mm, -211 mm, 830 mm]], d: [13 mm, 15 mm], pair: true),
+    limb([[354 mm, -195 mm, 830 mm], [354 mm, -211 mm, 830 mm]], d: [13 mm, 15 mm], pair: true),
+    limb([[234 mm, -211 mm, 828 mm], [246 mm, -213 mm, 804 mm], [294 mm, -214 mm, 796 mm], [342 mm, -213 mm, 804 mm], [354 mm, -211 mm, 828 mm]], d: [9 mm, 11 mm, 13 mm, 11 mm, 9 mm], pair: true)
+  ], blend: 3 mm, detail: 2 mm)
+}

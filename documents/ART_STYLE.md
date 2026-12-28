@@ -54,7 +54,7 @@
 | --- | --- |
 | 形 (角の丸い箱・回転体・球・筒を足して 1 つのメッシュにする) | `ModelBuilder` (`scripts/look/model_builder.gd`) |
 | 色と材質 (木・布・塗装・真鍮・灯り) | `ModelMaterials` (`scripts/look/model_materials.gd`) |
-| 屋敷の家具 | `scripts/mansion/furniture_models.gd` |
+| 屋敷の家具 | 形は `designs/furniture/` の設計から作った glb、部品ごとの材質は `scripts/mansion/furniture_models.gd` ([ADR 0004](adr/0004-furniture-shapes-from-3d-builds-as-glb.md)) |
 | 屋敷の部屋ごとの配色・主役の物・壁の飾り・天井の灯り・窓枠とカーテン | `MansionDecor` (`scripts/look/mansion_decor.gd`) |
 | 猫の形と顔 | `CatShape` (`scripts/automation/cat_shape.gd`) |
 | 猫の体の表面の毛並み (床の毛とは別) | `FurShells` (`scripts/look/fur_shells.gd`) |

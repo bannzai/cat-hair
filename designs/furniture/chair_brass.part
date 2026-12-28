@@ -1,0 +1,16 @@
+partdown 3
+part "Chair buttons and nails" {
+  material "360 brass"
+  color "#d4943a"
+  made by machine
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  studs = sculpt([
+    ball([95 mm, 202 mm, 800 mm], d: [26 mm, 14 mm, 26 mm], pair: true),
+    ball([0, 203 mm, 690 mm], d: [26 mm, 14 mm, 26 mm]),
+    // Nail heads along the front rail.
+    ball([60 mm, -268 mm, 262 mm], d: [15 mm, 9 mm, 15 mm], pair: true),
+    ball([140 mm, -268 mm, 262 mm], d: [15 mm, 9 mm, 15 mm], pair: true),
+    ball([220 mm, -268 mm, 262 mm], d: [15 mm, 9 mm, 15 mm], pair: true)
+  ], blend: 0 mm, detail: 1.5 mm)
+}

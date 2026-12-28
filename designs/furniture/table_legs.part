@@ -1,0 +1,18 @@
+partdown 3
+part "Table legs" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by turn
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A square block at the top, a turned baluster below it and a bun foot.
+  sketch block_plan on xy(604 mm) { outline = rect(88 mm, 88 mm, center: [463 mm, -256 mm], corner: 14 mm) }
+  block = extrude(block_plan, 120 mm)
+  block_soft = fillet(edges(block.bottom, block.sides), 10 mm)
+  sketch leg_profile on xz(256 mm) {
+    leg = path([463 mm, 0], line([492 mm, 0]), spline([[506 mm, 12 mm], [511 mm, 30 mm], [504 mm, 48 mm], [492 mm, 56 mm]]), line([492 mm, 62 mm]), spline([[502 mm, 67 mm], [505 mm, 75 mm], [501 mm, 84 mm], [489 mm, 90 mm]]), spline([[488 mm, 140 mm], [492 mm, 240 mm], [501 mm, 370 mm], [509 mm, 460 mm], [506 mm, 510 mm], [492 mm, 546 mm]]), line([492 mm, 552 mm]), spline([[504 mm, 557 mm], [508 mm, 567 mm], [504 mm, 577 mm], [493 mm, 582 mm]]), line([497 mm, 610 mm]), line([463 mm, 610 mm]))
+  }
+  turned = revolve(leg_profile, axis: y, at: 463 mm)
+  back_leg = repeat(block + block_soft + turned, count: 2, by: [0, 512 mm, 0])
+  left_legs = mirror(block + block_soft + turned + back_leg, across: yz)
+}

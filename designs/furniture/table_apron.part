@@ -1,0 +1,19 @@
+partdown 3
+part "Table apron" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#66331c"
+  made by saw
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Long boards with a soft wave along the lower edge.
+  sketch long_board on xz(262 mm) {
+    outline = path([-450 mm, 724 mm], line([-450 mm, 610 mm]), spline([[-410 mm, 612 mm], [-360 mm, 632 mm], [-280 mm, 648 mm], [-140 mm, 640 mm], [0, 626 mm], [140 mm, 640 mm], [280 mm, 648 mm], [360 mm, 632 mm], [410 mm, 612 mm], [450 mm, 610 mm]]), line([450 mm, 724 mm]))
+  }
+  front = extrude(long_board, 24 mm)
+  back = mirror(front, across: xz)
+  sketch short_board on yz(456 mm) {
+    outline = path([-250 mm, 724 mm], line([-250 mm, 610 mm]), spline([[-215 mm, 612 mm], [-170 mm, 634 mm], [-90 mm, 646 mm], [0, 632 mm], [90 mm, 646 mm], [170 mm, 634 mm], [215 mm, 612 mm], [250 mm, 610 mm]]), line([250 mm, 724 mm]))
+  }
+  right = extrude(short_board, 24 mm)
+  left = mirror(right, across: yz)
+}

@@ -1,0 +1,20 @@
+partdown 3
+part "Sideboard cabinet" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#66331c"
+  made by saw
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  sketch box_plan on xy(728 mm) { outline = rect(1232 mm, 390 mm, corner: 26 mm) }
+  box = extrude(box_plan, 168 mm)
+  // A rounded bead round the bottom.
+  sketch bead_plan on xy(716 mm) { outline = rect(1266 mm, 424 mm, corner: 34 mm) }
+  bead = extrude(bead_plan, 26 mm)
+  bead_soft = fillet(edges(bead.top, bead.sides) + edges(bead.bottom, bead.sides), 11 mm)
+  // A waved board between the front legs, and one at the back.
+  sketch skirt on xz(150 mm) {
+    outline = path([-520 mm, 722 mm], line([-520 mm, 640 mm]), spline([[-480 mm, 642 mm], [-420 mm, 668 mm], [-320 mm, 690 mm], [-180 mm, 686 mm], [-70 mm, 664 mm], [0, 656 mm], [70 mm, 664 mm], [180 mm, 686 mm], [320 mm, 690 mm], [420 mm, 668 mm], [480 mm, 642 mm], [520 mm, 640 mm]]), line([520 mm, 722 mm]))
+  }
+  skirt_front = extrude(skirt, 22 mm)
+  skirt_back = mirror(skirt_front, across: xz)
+}

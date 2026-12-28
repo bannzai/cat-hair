@@ -1,0 +1,18 @@
+partdown 3
+part "Table top" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by saw then mill
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The whole table is 1130 x 710 x 800 mm. The front looks toward -Y.
+  // why: the top face and the edge carry the game's cat hair, so their places are fixed.
+  sketch board_plan on xy(758 mm) { outline = rect(1130 mm, 710 mm, corner: 56 mm) }
+  board = extrude(board_plan, 42 mm)
+  board_soft = fillet(edges(board.top, board.sides) + edges(board.bottom, board.sides), 18 mm)
+
+  // A stepped moulding under the board.
+  sketch step_plan on xy(716 mm) { outline = rect(1094 mm, 674 mm, corner: 44 mm) }
+  step = extrude(step_plan, 46 mm)
+  step_soft = fillet(edges(step.bottom, step.sides), 16 mm)
+}
