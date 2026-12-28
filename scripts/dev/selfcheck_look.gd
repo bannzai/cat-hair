@@ -820,7 +820,7 @@ func _check_added_parts() -> void:
 			for sleeve: MeshInstance3D in sleeves:
 				if (
 					sleeve.material_override != look_room.get_material_for_kind(&"suit")
-					or absf(sleeve.position.x) - sleeve.mesh.get_aabb().size.x * 0.5
+					or absf(sleeve.mesh.get_aabb().get_center().x) - sleeve.mesh.get_aabb().size.x * 0.5
 					< jacket_half_width - 0.001
 				):
 					suit_ok = false

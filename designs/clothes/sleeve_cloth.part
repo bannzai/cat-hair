@@ -1,0 +1,17 @@
+partdown 3
+part "Jacket sleeve" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#2c3350"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A sleeve of 110 mm wide. The origin is on the floor below its middle, and both ends look alike when it is turned round.
+  sleeve = sculpt([
+    slab(path([-52 mm, 668 mm], line([52 mm, 668 mm]), line([55 mm, 900 mm]), line([55 mm, 1410 mm]), arc([15 mm, 1450 mm], radius: 40 mm, way: ccw), line([-15 mm, 1450 mm]), arc([-55 mm, 1410 mm], radius: 40 mm, way: ccw), line([-55 mm, 900 mm]), line([-52 mm, 668 mm])), 173.25 mm, on: xz, round: 26 mm),
+    // The cuff is a pressed seam.
+    cut(limb([[-60 mm, -88 mm, 742 mm], [60 mm, -88 mm, 742 mm]], d: 9 mm)),
+    cut(limb([[-60 mm, 88 mm, 742 mm], [60 mm, 88 mm, 742 mm]], d: 9 mm)),
+    cut(limb([[56 mm, -80 mm, 742 mm], [56 mm, 80 mm, 742 mm]], d: 9 mm)),
+    cut(limb([[-56 mm, -80 mm, 742 mm], [-56 mm, 80 mm, 742 mm]], d: 9 mm))
+  ], blend: 3 mm, detail: 4 mm)
+}

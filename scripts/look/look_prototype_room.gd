@@ -88,13 +88,12 @@ const NODE_MATERIAL_KINDS: Dictionary = {
 	"KnitDrape": &"knit",
 	"KnitEdges": &"knit",
 	"SuitJacket": &"suit",
-	"SuitShoulders": &"suit",
 	"SleeveLeft": &"suit",
 	"SleeveRight": &"suit",
-	"Base": &"metal",
-	"Pole": &"metal",
+	"StandBase": &"metal",
+	"StandPole": &"metal",
+	"StandBar": &"metal",
 	"Hanger": &"metal",
-	"RackBar": &"metal",
 	"WallHook": &"metal",
 }
 

@@ -151,12 +151,18 @@ func cat_ear(
 func design(
 	glb_path: String, materials: Dictionary, frame: Transform3D = Transform3D.IDENTITY
 ) -> void:
-	var arrays_by_part: Dictionary = _design_parts(glb_path)
-	for part_name: StringName in arrays_by_part:
+	for part_name: StringName in _design_parts(glb_path):
 		if not materials.has(part_name):
 			push_error("設計 %s の部品 %s に当てる材質が渡されていない" % [glb_path, part_name])
 			continue
-		_append_arrays(materials[part_name], arrays_by_part[part_name], frame)
+		design_part(glb_path, part_name, materials[part_name], frame)
+
+
+## design の glb の中の部品 part_name だけを、材質 material で足す
+func design_part(
+	glb_path: String, part_name: StringName, material: Material, frame: Transform3D
+) -> void:
+	_append_arrays(material, _design_parts(glb_path)[part_name], frame)
 
 
 ## 足した部品を 1 つのメッシュにした MeshInstance3D を、名前 node_name で作る

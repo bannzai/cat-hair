@@ -1,0 +1,14 @@
+partdown 3
+part "Hanger" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#b9bcc2"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A hanger whose hook goes round a bar 1484.5 mm above the floor.
+  wire = sculpt([
+    limb([[0, 0, 1440 mm], [120 mm, 0, 1420 mm], [250 mm, 0, 1396 mm], [318 mm, 0, 1376 mm]], d: [[20 mm, 18 mm, 18 mm], [18 mm, 26 mm, 14 mm], [18 mm, 32 mm, 14 mm], [14 mm, 26 mm, 12 mm]], pair: true),
+    limb([[0, 0, 1436 mm], [0, -4 mm, 1452 mm], [0, -15 mm, 1470 mm], [0, -17 mm, 1484 mm], [0, -10 mm, 1498 mm], [0, 2 mm, 1501.5 mm], [0, 14 mm, 1494 mm], [0, 16 mm, 1480 mm]], d: 10 mm),
+    ball([0, 16 mm, 1478 mm], d: 14 mm)
+  ], blend: 4 mm, detail: 2 mm)
+}

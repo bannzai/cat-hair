@@ -1,0 +1,11 @@
+partdown 3
+part "Stand pole" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#b9bcc2"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A garment stand. The jacket hangs from its bar, 1484.5 mm above the floor.
+  sketch half on xz { wall = path([0, 30 mm], line([15 mm, 30 mm]), line([15 mm, 66 mm]), line([14 mm, 84 mm]), line([14 mm, 330 mm]), spline([[15 mm, 338 mm], [15 mm, 362 mm], [14 mm, 370 mm]]), line([13 mm, 1500 mm]), spline([[17 mm, 1506 mm], [24 mm, 1522 mm], [22 mm, 1540 mm], [0, 1550 mm]]), line([0, 30 mm])) }
+  pole = revolve(half, axis: y)
+}
