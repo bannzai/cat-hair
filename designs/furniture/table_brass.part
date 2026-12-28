@@ -1,0 +1,13 @@
+partdown 3
+part "Table knobs" {
+  material "360 brass"
+  color "#d4943a"
+  made by machine
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  sketch knob_profile on xy(684 mm) {
+    knob = path([110 mm, -298 mm], line([125 mm, -298 mm]), line([125 mm, -304 mm]), spline([[118 mm, -307 mm], [117 mm, -313 mm], [124 mm, -319 mm], [125 mm, -327 mm], [119 mm, -334 mm], [110 mm, -336 mm]]))
+  }
+  knob = revolve(knob_profile, axis: y, at: 110 mm)
+  other = mirror(knob, across: yz)
+}

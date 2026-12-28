@@ -1,0 +1,16 @@
+partdown 3
+part "Sideboard drawers" {
+  material "Oak" (density: 700 kg/m3)
+  color "#14615c"
+  made by saw
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Two painted drawer fronts, each with a raised panel.
+  sketch front_plan on xz(192 mm) { outline = rect(556 mm, 132 mm, center: [294 mm, 818 mm], corner: 18 mm) }
+  front = extrude(front_plan, 12 mm)
+  front_soft = fillet(edges(front.end, front.sides), 7 mm)
+  sketch panel_plan on xz(202 mm) { outline = rect(500 mm, 82 mm, center: [294 mm, 818 mm], corner: 14 mm) }
+  panel = extrude(panel_plan, 11 mm)
+  panel_soft = fillet(edges(panel.end, panel.sides), 8 mm)
+  left = mirror(front + front_soft + panel + panel_soft, across: yz)
+}

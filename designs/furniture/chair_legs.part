@@ -1,0 +1,21 @@
+partdown 3
+part "Chair legs and arm posts" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by turn
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  sketch front_profile on xz(260 mm) {
+    leg = path([276 mm, 0], line([294 mm, 0]), spline([[304 mm, 10 mm], [308 mm, 24 mm], [302 mm, 38 mm], [292 mm, 44 mm]]), line([292 mm, 49 mm]), spline([[302 mm, 53 mm], [304 mm, 59 mm], [301 mm, 66 mm], [292 mm, 71 mm]]), spline([[295 mm, 110 mm], [303 mm, 160 mm], [309 mm, 195 mm], [304 mm, 218 mm], [296 mm, 226 mm]]), line([296 mm, 250 mm]), line([276 mm, 250 mm]))
+  }
+  front_leg = revolve(front_profile, axis: y, at: 276 mm)
+  sketch post_profile on xz(260 mm) {
+    post = path([303 mm, 280 mm], line([319 mm, 280 mm]), line([319 mm, 330 mm]), spline([[328 mm, 338 mm], [328 mm, 348 mm], [318 mm, 356 mm]]), spline([[321 mm, 400 mm], [330 mm, 470 mm], [331 mm, 510 mm], [324 mm, 552 mm], [317 mm, 572 mm]]), spline([[328 mm, 579 mm], [328 mm, 590 mm], [318 mm, 598 mm]]), line([318 mm, 630 mm]), line([303 mm, 630 mm]))
+  }
+  post = revolve(post_profile, axis: y, at: 303 mm)
+  left = mirror(front_leg + post, across: yz)
+  // The back legs lean outward, away from the seat.
+  back_legs = sculpt([
+    limb([[212 mm, 196 mm, 262 mm], [218 mm, 210 mm, 150 mm], [226 mm, 238 mm, 17.5 mm]], d: [54 mm, 46 mm, 34 mm], pair: true)
+  ], blend: 2 mm, detail: 4 mm)
+}

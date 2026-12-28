@@ -1,0 +1,15 @@
+partdown 3
+part "Chair piping" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#c54a30"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  param cord = 11 mm in 6..16 mm "Thickness of the cord"
+
+  // Round the top edge of the seat, below the throw. Two halves overlap by 1 mm.
+  seat_right = tube(along: [[-0.5 mm, -266 mm, 453 mm], [320 mm, -266 mm, 453 mm], [236 mm, 194 mm, 453 mm], [-0.5 mm, 194 mm, 453 mm]], d: cord, bend: [72 mm, 34 mm])
+  // Round the front of the back cushion.
+  back_right = tube(along: [[-0.5 mm, 186 mm, 479 mm], [230 mm, 186 mm, 479 mm], [236 mm, 233 mm, 893 mm], [-0.5 mm, 237 mm, 927 mm]], d: cord, bend: 42 mm)
+  left = mirror(seat_right + back_right, across: yz)
+}

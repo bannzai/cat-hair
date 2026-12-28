@@ -1,0 +1,23 @@
+partdown 3
+part "Chair upholstery" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#b33d24"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The whole chair is 670 x 660 x 1060 mm. The front looks toward -Y.
+  // why: a knitted throw lies on the seat, and the cushions carry the game's cat hair, so their places are fixed.
+  let seat_outline = formula(is: path([-236 mm, -277 mm], line([236 mm, -277 mm]), spline([[282 mm, -266 mm], [314 mm, -234 mm], [326 mm, -195 mm]]), line([247 mm, 157 mm]), spline([[240 mm, 185 mm], [218 mm, 201 mm], [190 mm, 205 mm]]), line([-190 mm, 205 mm]), spline([[-218 mm, 201 mm], [-240 mm, 185 mm], [-247 mm, 157 mm]]), line([-326 mm, -195 mm]), spline([[-314 mm, -234 mm], [-282 mm, -266 mm], [-236 mm, -277 mm]])))
+  // An arched top follows the crest of the wooden back.
+  let back_outline = formula(is: path([-190 mm, -230 mm], line([190 mm, -230 mm]), spline([[222 mm, -222 mm], [238 mm, -198 mm], [240 mm, -165 mm]]), line([246 mm, 150 mm]), spline([[238 mm, 184 mm], [205 mm, 202 mm], [110 mm, 226 mm], [0, 236 mm], [-110 mm, 226 mm], [-205 mm, 202 mm], [-238 mm, 184 mm], [-246 mm, 150 mm]]), line([-240 mm, -165 mm]), spline([[-238 mm, -198 mm], [-222 mm, -222 mm], [-190 mm, -230 mm]])))
+
+  cushions = sculpt([
+    slab(seat_outline(), 152 mm, on: xy, round: 40 mm, at: [0, 0, 389 mm]),
+    slab(back_outline(), 54 mm, on: xz, round: 26 mm, turn: [-6.5 deg, 0, 0], at: [0, 226 mm, 700 mm]),
+    raise(ball([0, 198 mm, 690 mm], d: [380 mm, 50 mm, 330 mm]), by: 9 mm, blend: 100 mm),
+    // The buttons pull the cloth into dimples.
+    raise(limb([[95 mm, 192 mm, 800 mm], [95 mm, 214 mm, 800 mm]], d: 18 mm, pair: true), by: -13 mm, blend: 46 mm),
+    raise(limb([[0, 184 mm, 690 mm], [0, 208 mm, 690 mm]], d: 18 mm), by: -13 mm, blend: 46 mm),
+    raise(limb([[95 mm, 193 mm, 800 mm], [48 mm, 190 mm, 745 mm], [0, 184 mm, 690 mm]], d: 20 mm, pair: true), by: -4 mm, blend: 24 mm)
+  ], blend: 4 mm, detail: 5 mm)
+}

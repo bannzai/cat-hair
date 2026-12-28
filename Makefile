@@ -5,6 +5,8 @@
 # GODOT は Godot 4.7 の実行ファイル。macOS ローカルの既定値は /Applications/Godot.app。CI では
 # make の引数 (`make check GODOT=<Linux バイナリのパス>`) で Linux バイナリを渡す。
 GODOT ?= /Applications/Godot.app/Contents/MacOS/Godot
+# 家具の設計を glb に変える Blender (models / pack-models だけが使う。CI は commit 済みの glb を使うため要らない)
+BLENDER ?= /Applications/Blender.app/Contents/MacOS/Blender
 LOG_DIR := tmp
 # Godot 自身のログの出力先。指定しないと user:// に書こうとし、書き込みを拒否するサンドボックスでは
 # 起動に失敗するため、すべての Godot 起動に付ける ($@ は実行中の target 名)
@@ -50,7 +52,7 @@ SCENEBENCH_DRAW_BUDGETS ?=
 # scenebench target の屋敷の毛の本数の上書き (未指定時は scripts/data/mansion_tuning.gd の DEFAULT_HAIR_COUNT)
 SCENEBENCH_HAIR_COUNT ?=
 
-.PHONY: import check selfcheck integration failure-path lint check-generated uid uidcheck test verify screenshot movie movie-pull movie-tools movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web build-all clean
+.PHONY: models pack-models import check selfcheck integration failure-path lint check-generated uid uidcheck test verify screenshot movie movie-pull movie-tools movie-automation simulate playtest hairbench scenebench run build-macos build-windows build-linux build-web build-all clean
 
 # ログ・撮影の出力先。.gdignore を置き、撮影した PNG を Godot に import させない
 $(LOG_DIR)/.gdignore:
@@ -61,6 +63,16 @@ $(LOG_DIR)/.gdignore:
 build/.gdignore:
 	@mkdir -p build
 	@touch $@
+
+# 設計 (designs/) から書き出して詰めた STL を、ゲームが読む glb に変える
+models: $(LOG_DIR)/.gdignore
+	"$(BLENDER)" --background --factory-startup --python-exit-code 1 --python scripts/models/convert_designs_to_glb.py -- designs/furniture assets/models/furniture > $(LOG_DIR)/models.log 2>&1
+	grep -q '^convert OK$$' $(LOG_DIR)/models.log
+
+# 3D Builds が書き出した STL (STL_DIR の <物>_<部品>.stl) を、三角形を減らして designs/furniture に入れる
+pack-models: $(LOG_DIR)/.gdignore
+	"$(BLENDER)" --background --factory-startup --python-exit-code 1 --python scripts/models/pack_stl.py -- "$(STL_DIR)" designs/furniture > $(LOG_DIR)/pack-models.log 2>&1
+	grep -q '^pack OK$$' $(LOG_DIR)/pack-models.log
 
 # アセットのインポート (初回・素材追加後)。.godot/ を生成する
 import: $(LOG_DIR)/.gdignore

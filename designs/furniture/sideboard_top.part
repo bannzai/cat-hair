@@ -1,0 +1,16 @@
+partdown 3
+part "Sideboard top" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by saw then mill
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The whole sideboard is 1540 x 590 x 950 mm. The front looks toward -Y.
+  // why: the top face and the four sides of the cabinet carry the game's cat hair, so their places are fixed.
+  sketch board_plan on xy(910 mm) { outline = rect(1540 mm, 590 mm, corner: 60 mm) }
+  board = extrude(board_plan, 40 mm)
+  board_soft = fillet(edges(board.top, board.sides) + edges(board.bottom, board.sides), 17 mm)
+  sketch step_plan on xy(890 mm) { outline = rect(1340 mm, 460 mm, corner: 40 mm) }
+  step = extrude(step_plan, 26 mm)
+  step_soft = fillet(edges(step.bottom, step.sides), 14 mm)
+}

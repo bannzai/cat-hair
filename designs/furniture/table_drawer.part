@@ -1,0 +1,15 @@
+partdown 3
+part "Table drawer" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by saw
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A shallow drawer front with a raised panel.
+  sketch front_plan on xz(284 mm) { outline = rect(430 mm, 62 mm, center: [0, 684 mm], corner: 12 mm) }
+  front = extrude(front_plan, 12 mm)
+  front_soft = fillet(edges(front.end, front.sides), 6 mm)
+  sketch panel_plan on xz(294 mm) { outline = rect(396 mm, 34 mm, center: [0, 684 mm], corner: 9 mm) }
+  panel = extrude(panel_plan, 8 mm)
+  panel_soft = fillet(edges(panel.end, panel.sides), 5 mm)
+}

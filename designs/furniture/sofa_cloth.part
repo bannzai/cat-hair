@@ -1,0 +1,41 @@
+partdown 3
+part "Sofa upholstery" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#14615c"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The whole sofa is 1570 x 660 x 800 mm. The front looks toward -Y.
+  // why: the seat top, the back, the arm tops and the arm sides carry the game's cat hair, so their places are fixed.
+  param seat_top = 376 mm "Height of the seat"
+  param arm_top = 468 mm "Height of the arms"
+  param seam_blend = 5 mm in 2..12 mm "Softness of the seams"
+
+  // A low camel hump gives the back its outline.
+  let back_outline = formula(is: path([-756 mm, -270 mm], line([756 mm, -270 mm]), line([762 mm, 300 mm]), spline([[752 mm, 338 mm], [715 mm, 352 mm], [560 mm, 354 mm], [380 mm, 372 mm], [190 mm, 393 mm], [0, 400 mm], [-190 mm, 393 mm], [-380 mm, 372 mm], [-560 mm, 354 mm], [-715 mm, 352 mm], [-752 mm, 338 mm], [-762 mm, 300 mm]])))
+
+  sofa = sculpt([
+    // The box under the cushions.
+    slab(rect(1500 mm, 590 mm, corner: 40 mm), 170 mm, on: xy, round: 30 mm, at: [0, 0, 190 mm]),
+    // The back leans 4 degrees.
+    slab(back_outline(), 84 mm, on: xz, round: 40 mm, turn: [-4.1 deg, 0, 0], at: [0, 255 mm, 400 mm]),
+    // Seat cushions.
+    slab(rect(614 mm, 520 mm, corner: 42 mm), 152 mm, on: xy, round: 44 mm, at: [310 mm, -55 mm, seat_top - 78 mm], pair: true),
+    // Keeps the hollow between the two seat cushions shallow.
+    slab(rect(30 mm, 524 mm), 136 mm, on: xy, round: 6 mm, at: [0, -57 mm, seat_top - 86 mm], blend: 6 mm),
+    raise(ball([311 mm, -55 mm, seat_top], d: [540 mm, 450 mm, 90 mm]), by: 9 mm, blend: 130 mm),
+    raise(ball([-311 mm, -55 mm, seat_top], d: [540 mm, 450 mm, 90 mm]), by: 9 mm, blend: 130 mm),
+    // Back cushions.
+    slab(rect(614 mm, 388 mm, corner: 74 mm), 92 mm, on: xz, round: 70 mm, at: [310 mm, 246 mm, 550 mm], pair: true),
+    slab(rect(30 mm, 320 mm), 60 mm, on: xz, round: 6 mm, at: [0, 246 mm, 530 mm], blend: 6 mm),
+    raise(ball([311 mm, 200 mm, 540 mm], d: [500 mm, 60 mm, 270 mm]), by: 12 mm, blend: 130 mm),
+    raise(ball([-311 mm, 200 mm, 540 mm], d: [500 mm, 60 mm, 270 mm]), by: 12 mm, blend: 130 mm),
+    // The buttons pull the cloth into dimples, with a fold between them.
+    raise(limb([[200 mm, 190 mm, 590 mm], [310 mm, 190 mm, 586 mm], [420 mm, 190 mm, 590 mm]], d: 26 mm, pair: true), by: -5 mm, blend: 30 mm),
+    raise(limb([[200 mm, 184 mm, 590 mm], [200 mm, 210 mm, 590 mm]], d: 18 mm, pair: true), by: -13 mm, blend: 50 mm),
+    raise(limb([[420 mm, 184 mm, 590 mm], [420 mm, 210 mm, 590 mm]], d: 18 mm, pair: true), by: -13 mm, blend: 50 mm),
+    // Arms: a soft roll on a slimmer side.
+    slab(rect(138 mm, 300 mm, corner: 26 mm), 590 mm, on: xz, round: 34 mm, at: [702 mm, -18 mm, 255 mm], pair: true),
+    slab(rect(162 mm, 132 mm, corner: 56 mm), 606 mm, on: xz, round: 40 mm, at: [702 mm, -20 mm, arm_top - 66 mm], pair: true, blend: 14 mm)
+  ], blend: seam_blend, detail: 6 mm)
+}

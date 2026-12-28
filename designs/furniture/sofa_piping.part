@@ -1,0 +1,22 @@
+partdown 3
+part "Sofa piping" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#1d7a73"
+  made by sew
+
+  param cord = 12 mm in 6..16 mm "Thickness of the cord"
+
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Each cord is two halves that overlap by 1 mm at the middle of the long sides.
+  // The cord along the top edge of each seat cushion.
+  seat_a = tube(along: [[309 mm, -303 mm, 363 mm], [604 mm, -303 mm, 363 mm], [604 mm, 192 mm, 363 mm], [309 mm, 192 mm, 363 mm]], d: cord, bend: 34 mm)
+  seat_b = tube(along: [[310 mm, -303 mm, 363 mm], [16 mm, -303 mm, 363 mm], [16 mm, 192 mm, 363 mm], [310 mm, 192 mm, 363 mm]], d: cord, bend: 34 mm)
+  // The cord round the front of each back cushion.
+  back_a = tube(along: [[309 mm, 213 mm, 370 mm], [603 mm, 213 mm, 370 mm], [603 mm, 213 mm, 730 mm], [309 mm, 213 mm, 730 mm]], d: cord, bend: 62 mm)
+  back_b = tube(along: [[310 mm, 213 mm, 370 mm], [17 mm, 213 mm, 370 mm], [17 mm, 213 mm, 730 mm], [310 mm, 213 mm, 730 mm]], d: cord, bend: 62 mm)
+  // The cord round the front of each arm roll.
+  arm_a = tube(along: [[701 mm, -311 mm, 348 mm], [771 mm, -311 mm, 348 mm], [771 mm, -311 mm, 456 mm], [701 mm, -311 mm, 456 mm]], d: cord, bend: 44 mm)
+  arm_b = tube(along: [[702 mm, -311 mm, 348 mm], [633 mm, -311 mm, 348 mm], [633 mm, -311 mm, 456 mm], [702 mm, -311 mm, 456 mm]], d: cord, bend: 44 mm)
+  left = mirror(seat_a + seat_b + back_a + back_b + arm_a + arm_b, across: yz)
+}
