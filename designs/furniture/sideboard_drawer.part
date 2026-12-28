@@ -5,12 +5,12 @@ part "Sideboard drawers" {
   made by saw
   frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
 
-  // Two painted drawer fronts, each with a raised panel.
-  sketch front_plan on xz(192 mm) { outline = rect(556 mm, 132 mm, center: [294 mm, 818 mm], corner: 18 mm) }
-  front = extrude(front_plan, 12 mm)
-  front_soft = fillet(edges(front.end, front.sides), 7 mm)
-  sketch panel_plan on xz(202 mm) { outline = rect(500 mm, 82 mm, center: [294 mm, 818 mm], corner: 14 mm) }
-  panel = extrude(panel_plan, 11 mm)
-  panel_soft = fillet(edges(panel.end, panel.sides), 8 mm)
-  left = mirror(front + front_soft + panel + panel_soft, across: yz)
+  // Two painted drawer fronts, each with a sunken panel inside a raised rim.
+  // why: cat hair lies on the front of the cabinet, so the drawers stand out only a little.
+  sketch panel_plan on xz(184 mm) { outline = rect(548 mm, 124 mm, center: [294 mm, 818 mm], corner: 14 mm) }
+  panel = extrude(panel_plan, 12 mm)
+  sketch rim_plan on xz(186 mm) { outline = rect(556 mm, 132 mm, center: [294 mm, 818 mm], corner: 18 mm) - rect(500 mm, 82 mm, center: [294 mm, 818 mm], corner: 14 mm) }
+  rim = extrude(rim_plan, 15 mm)
+  rim_soft = fillet(edges(rim.end, rim.sides), 3 mm)
+  left = mirror(panel + rim + rim_soft, across: yz)
 }

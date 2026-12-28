@@ -10,8 +10,8 @@ part "Sofa piping" {
 
   // Each cord is two halves that overlap by 1 mm at the middle of the long sides.
   // The cord along the top edge of each seat cushion.
-  seat_a = tube(along: [[309 mm, -303 mm, 363 mm], [604 mm, -303 mm, 363 mm], [604 mm, 192 mm, 363 mm], [309 mm, 192 mm, 363 mm]], d: cord, bend: 34 mm)
-  seat_b = tube(along: [[310 mm, -303 mm, 363 mm], [16 mm, -303 mm, 363 mm], [16 mm, 192 mm, 363 mm], [310 mm, 192 mm, 363 mm]], d: cord, bend: 34 mm)
+  seat_a = tube(along: [[309 mm, -296 mm, 361 mm], [604 mm, -296 mm, 361 mm], [604 mm, 192 mm, 361 mm], [309 mm, 192 mm, 361 mm]], d: cord, bend: 34 mm)
+  seat_b = tube(along: [[310 mm, -296 mm, 361 mm], [16 mm, -296 mm, 361 mm], [16 mm, 192 mm, 361 mm], [310 mm, 192 mm, 361 mm]], d: cord, bend: 34 mm)
   // The cord round the front of each back cushion.
   back_a = tube(along: [[309 mm, 213 mm, 370 mm], [603 mm, 213 mm, 370 mm], [603 mm, 213 mm, 730 mm], [309 mm, 213 mm, 730 mm]], d: cord, bend: 62 mm)
   back_b = tube(along: [[310 mm, 213 mm, 370 mm], [17 mm, 213 mm, 370 mm], [17 mm, 213 mm, 730 mm], [310 mm, 213 mm, 730 mm]], d: cord, bend: 62 mm)

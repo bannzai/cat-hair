@@ -27,6 +27,10 @@ const FACE_GAP_TOLERANCE_M: float = 0.025
 const FACE_TOUCH_RATIO: float = 0.85
 ## 角と継ぎ目の点でも超えてはならない、毛の面と家具の表面のずれ (m)
 const FACE_GAP_LIMIT_M: float = 0.05
+## 家具の表面が毛の面より前に出てよい差 (m)。毛は寝ていて薄く、11 mm 出たソファの前面では毛がほとんど見えなくなった
+const FACE_BURY_LIMIT_M: float = 0.01
+## 毛の面のうち、FACE_BURY_LIMIT_M を超えて埋まってはならない点の割合。残りは取っ手と、肘掛けの張り出しの分
+const FACE_BARE_RATIO: float = 0.6
 ## 買取業者の体の中心と立つ位置の水平のずれの許容 (m)。立った人の体は腕や靴で左右前後に非対称なため、
 ## 人の肩幅の 1/4 ほどの 0.1 m まで許す
 const TRADER_BODY_CENTER_TOLERANCE_M: float = 0.1
@@ -147,7 +151,7 @@ func _check_furniture_faces_touch_model() -> void:
 				if not measured.has(face["name"]):
 					skipped.append(face["name"])
 		var model: Node3D = FurnitureModels.instantiate_fitted(kind, preset["size"])
-		_check_faces_touch(String(kind), kind, preset["size"], model, skipped)
+		_check_faces_touch(String(kind), kind, preset["size"], model, skipped, true)
 		model.free()
 
 
@@ -175,9 +179,11 @@ func _check_building_objects_touch_model() -> void:
 				model.free()
 
 
-## 種類 kind・大きさ size の物の毛の面 (skipped を除く) に、面ごとに 9x9 の線を当て、model の表面とのずれを確かめる
+## 種類 kind・大きさ size の物の毛の面 (skipped を除く) に、面ごとに 9x9 の線を当て、model の表面とのずれを確かめる。
+## checks_buried の時は、物の表面が毛の面より前に出て毛が埋まっていないかも確かめる
 func _check_faces_touch(
-	label: String, kind: StringName, size: Vector3, model: Node3D, skipped: Array[StringName]
+	label: String, kind: StringName, size: Vector3, model: Node3D, skipped: Array[StringName],
+	checks_buried: bool = false
 ) -> void:
 	var triangles: Array[Dictionary] = []
 	var parts: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
@@ -200,6 +206,7 @@ func _check_faces_touch(
 		if skipped.has(face["name"]):
 			continue
 		var touching: int = 0
+		var bare: int = 0
 		var worst: float = 0.0
 		for step: int in range(81):
 			var gap: float = _face_gap(
@@ -208,10 +215,16 @@ func _check_faces_touch(
 			worst = maxf(worst, absf(gap))
 			if absf(gap) <= FACE_GAP_TOLERANCE_M:
 				touching += 1
+			if gap <= FACE_BURY_LIMIT_M:
+				bare += 1
 		_check(
 			float(touching) / 81.0 >= FACE_TOUCH_RATIO and worst <= FACE_GAP_LIMIT_M,
 			"%s の毛の面 '%s' は物の表面にそろう (そろう点 %d / 81、最大のずれ %.3f m)"
 			% [label, face["name"], touching, worst],
+		)
+		_check(
+			not checks_buried or float(bare) / 81.0 >= FACE_BARE_RATIO,
+			"%s の毛の面 '%s' の毛は物に埋まらない (埋まらない点 %d / 81)" % [label, face["name"], bare],
 		)
 
 

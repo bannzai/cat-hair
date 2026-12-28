@@ -13,11 +13,13 @@ part "Chair upholstery" {
 
   cushions = sculpt([
     slab(seat_outline(), 152 mm, on: xy, round: 40 mm, at: [0, 0, 389 mm]),
-    slab(back_outline(), 54 mm, on: xz, round: 26 mm, turn: [-6.5 deg, 0, 0], at: [0, 226 mm, 700 mm]),
-    raise(ball([0, 198 mm, 690 mm], d: [380 mm, 50 mm, 330 mm]), by: 9 mm, blend: 100 mm),
+    // The front of the back cushion stands almost upright, where the hair lies. A leaning layer behind it meets the wooden back.
+    slab(back_outline(), 36 mm, on: xz, round: 17 mm, turn: [-1.5 deg, 0, 0], at: [0, 219 mm, 700 mm]),
+    slab(back_outline(), 36 mm, on: xz, round: 17 mm, turn: [-6.5 deg, 0, 0], at: [0, 235 mm, 700 mm], blend: 24 mm),
+    raise(ball([0, 198 mm, 690 mm], d: [380 mm, 50 mm, 330 mm]), by: 4 mm, blend: 100 mm),
     // The buttons pull the cloth into dimples.
-    raise(limb([[95 mm, 192 mm, 800 mm], [95 mm, 214 mm, 800 mm]], d: 18 mm, pair: true), by: -13 mm, blend: 46 mm),
-    raise(limb([[0, 184 mm, 690 mm], [0, 208 mm, 690 mm]], d: 18 mm), by: -13 mm, blend: 46 mm),
-    raise(limb([[95 mm, 193 mm, 800 mm], [48 mm, 190 mm, 745 mm], [0, 184 mm, 690 mm]], d: 20 mm, pair: true), by: -4 mm, blend: 24 mm)
+    raise(limb([[95 mm, 186 mm, 800 mm], [95 mm, 208 mm, 800 mm]], d: 18 mm, pair: true), by: -13 mm, blend: 46 mm),
+    raise(limb([[0, 190 mm, 690 mm], [0, 214 mm, 690 mm]], d: 18 mm), by: -13 mm, blend: 46 mm),
+    raise(limb([[95 mm, 188 mm, 800 mm], [48 mm, 188 mm, 745 mm], [0, 189 mm, 690 mm]], d: 20 mm, pair: true), by: -4 mm, blend: 24 mm)
   ], blend: 4 mm, detail: 5 mm)
 }
