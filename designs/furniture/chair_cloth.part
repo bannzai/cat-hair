@@ -13,9 +13,11 @@ part "Chair upholstery" {
 
   cushions = sculpt([
     slab(seat_outline(), 152 mm, on: xy, round: 40 mm, at: [0, 0, 389 mm]),
-    // The front of the back cushion stands almost upright, where the hair lies. A leaning layer behind it meets the wooden back.
-    slab(back_outline(), 36 mm, on: xz, round: 17 mm, turn: [-1.5 deg, 0, 0], at: [0, 219 mm, 700 mm]),
-    slab(back_outline(), 36 mm, on: xz, round: 17 mm, turn: [-6.5 deg, 0, 0], at: [0, 235 mm, 700 mm], blend: 24 mm),
+    // The front of the back cushion stands almost upright, where the hair lies. Two leaning layers behind it fill the wedge up to the wooden back.
+    // why: all layers stay thin near the seat, or the cloth comes out through the back of the wood.
+    slab(back_outline(), 24 mm, on: xz, round: 11 mm, turn: [-1.5 deg, 0, 0], at: [0, 213 mm, 700 mm]),
+    slab(back_outline(), 32 mm, on: xz, round: 11 mm, turn: [-4 deg, 0, 0], at: [0, 222 mm, 700 mm], blend: 8 mm),
+    slab(back_outline(), 32 mm, on: xz, round: 11 mm, turn: [-6.5 deg, 0, 0], at: [0, 231 mm, 700 mm], blend: 8 mm),
     raise(ball([0, 198 mm, 690 mm], d: [380 mm, 50 mm, 330 mm]), by: 4 mm, blend: 100 mm),
     // The buttons pull the cloth into dimples.
     raise(limb([[95 mm, 186 mm, 800 mm], [95 mm, 208 mm, 800 mm]], d: 18 mm, pair: true), by: -13 mm, blend: 46 mm),
