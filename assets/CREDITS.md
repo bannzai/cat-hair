@@ -62,7 +62,7 @@
 
 ## 3D モデル
 
-ホテル・猫島・街に置く物 (`models/buildings/`) の glb は、下の屋敷の家具と同じ手順で `designs/buildings/` から作った自作の形。床・柵・海・遠景は `scripts/building/` のコードで組み立てた自作の形。外部のモデルや画像は使っていない。
+ホテル・猫島・街に置く物 (`models/buildings/`) の glb は、下の屋敷の家具と同じ手順で `designs/buildings/` から作った自作の形。床・道路・柵・旗・海・雲・島・岩・遠くのビル・電球の紐などは `scripts/building/` のコードで組み立てた自作の形。外部のモデルや画像は使っていない。
 
 屋敷の家具 4 種 (`models/furniture/` の `sofa.glb`・`table.glb`・`sideboard.glb`・`chair.glb`) は、このプロジェクトで Claude 3D Builds を使って設計し (`designs/furniture/`)、Blender で glb に変えた自作の形。外部のモデルは使っていない。
 
