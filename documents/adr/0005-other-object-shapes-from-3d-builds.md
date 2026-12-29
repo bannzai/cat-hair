@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-29)
+Accepted (2026-12-29)。猫をコードのままにする決定は [ADR 0006](0006-cat-and-robot-shapes-from-3d-builds.md) で変えた
 
 ## Context
 

@@ -72,7 +72,9 @@
 
 大型の道具と運転席 (`models/machines/`)・買取業者 (`models/trader/`) の glb も、同じ手順で `designs/machines/`・`designs/trader/` から作った自作の形。外部のモデルは使っていない。
 
-屋敷の腰板・見切り・回り縁と窓の外の景色は、`scripts/look/` のコードで組み立てた自作の形と絵。猫は `scripts/automation/cat_shape.gd`・`scripts/look/fur_shells.gd` で組み立てた自作の形。
+猫の体と脚 (`models/cat/`)・掃除ロボット (`models/robot/`) の glb も、同じ手順で `designs/cat/`・`designs/robot/` から作った自作の形。外部のモデルは使っていない。
+
+屋敷の腰板・見切り・回り縁と窓の外の景色は、`scripts/look/` のコードで組み立てた自作の形と絵。猫の顔の部品と毛並みは `scripts/automation/cat_shape.gd`・`scripts/look/fur_shells.gd` で組み立てた自作の形。
 
 ## 布の素材 (テクスチャ)
 
