@@ -45,6 +45,8 @@ func _check_contacts() -> void:
 				(model.get_node(arm) as Node3D).rotation = Vector3.ZERO
 		var contact: Vector3 = (model.get_node("Contact") as Node3D).position
 		var gap: float = INF
+		# 道具の下端 (y の最小) と前端 (z の最小)
+		var tip := Vector3(0.0, INF, INF)
 		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			if model.get_node("Hand").is_ancestor_of(part):
 				continue
@@ -54,10 +56,27 @@ func _check_contacts() -> void:
 				frame = node.transform * frame
 				node = node.get_parent() as Node3D
 			gap = minf(gap, _distance_to_faces(contact, frame * part.mesh.get_faces()))
+			if tool_id != ToolCatalogScript.TOOL_PACKING_TAPE or part.name == &"Wrap":
+				tip = tip.min((frame * part.mesh.get_aabb()).position)
 		_check(
 			gap <= CONTACT_GAP_M,
 			"%s の照準に当てる点は道具の面の上にある (離れ %.1f mm)" % [tool_id, gap * 1000.0]
 		)
+		# 面までの近さだけでは、点が角にある道具の底や先が伸びても、隣の面が近くに残って見つからない
+		if tool_id not in [ToolCatalogScript.TOOL_TWEEZERS, ToolCatalogScript.TOOL_LINT_ROLLER]:
+			_check(
+				absf(tip.y - contact.y) <= CONTACT_GAP_M,
+				"%s の下端は照準に当てる点の高さにある (差 %.1f mm)" % [
+					tool_id, (tip.y - contact.y) * 1000.0
+				]
+			)
+		if tool_id not in [ToolCatalogScript.TOOL_PACKING_TAPE, ToolCatalogScript.TOOL_LINT_ROLLER]:
+			_check(
+				absf(tip.z - contact.z) <= CONTACT_GAP_M,
+				"%s の前端は照準に当てる点の位置にある (差 %.1f mm)" % [
+					tool_id, (tip.z - contact.z) * 1000.0
+				]
+			)
 		model.free()
 
 
