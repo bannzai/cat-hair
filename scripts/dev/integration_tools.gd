@@ -537,6 +537,12 @@ func _verify_every_tool_once(main: Node3D, game_state: Node) -> void:
 					and game_state.get_total_remaining_hairs() == before_light,
 					"毛を光らせるライトは 1 回目で点き、2 回目で消え、毛の本数は変わらない",
 				)
+				var light: SpotLight3D = main.player.get_camera().get_node("GlowLight")
+				var eye: Vector3 = light.to_local(main.player.get_camera().global_position)
+				_check(
+					eye.z < -0.01 and Vector2(eye.x, eye.y).length() < 0.001,
+					"毛を光らせるライトは目線の真後ろにあり、目線と同じ位置に無い (ライトから見た目線の位置: %s)" % eye,
+				)
 				if on:
 					used_ids.append(tool_id)
 			ToolCatalogScript.KIND_CAT:
