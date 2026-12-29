@@ -1,0 +1,17 @@
+partdown 3
+part "Pier bench ropes" {
+  material "Hemp rope" (density: 800 kg/m3)
+  color "#eddbb8"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bench of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), both faces of the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  shape = sculpt([
+    slab(circle(d: 184 mm), 60 mm, on: xy, round: 28 mm, at: [700 mm, 258 mm, 948 mm], pair: true),
+    limb([[784 mm, 258 mm, 742 mm], [777.6 mm, 290.1 mm, 742 mm], [759.4 mm, 317.4 mm, 742 mm], [732.1 mm, 335.6 mm, 742 mm], [700 mm, 342 mm, 742 mm], [667.9 mm, 335.6 mm, 742 mm], [640.6 mm, 317.4 mm, 742 mm], [622.4 mm, 290.1 mm, 742 mm], [616 mm, 258 mm, 742 mm], [622.4 mm, 225.9 mm, 742 mm], [640.6 mm, 198.6 mm, 742 mm], [667.9 mm, 180.4 mm, 742 mm], [700 mm, 174 mm, 742 mm], [732.1 mm, 180.4 mm, 742 mm], [759.4 mm, 198.6 mm, 742 mm], [777.6 mm, 225.9 mm, 742 mm], [784 mm, 258 mm, 742 mm]], d: 34 mm, pair: true),
+    limb([[784 mm, 258 mm, 838 mm], [777.6 mm, 290.1 mm, 838 mm], [759.4 mm, 317.4 mm, 838 mm], [732.1 mm, 335.6 mm, 838 mm], [700 mm, 342 mm, 838 mm], [667.9 mm, 335.6 mm, 838 mm], [640.6 mm, 317.4 mm, 838 mm], [622.4 mm, 290.1 mm, 838 mm], [616 mm, 258 mm, 838 mm], [622.4 mm, 225.9 mm, 838 mm], [640.6 mm, 198.6 mm, 838 mm], [667.9 mm, 180.4 mm, 838 mm], [700 mm, 174 mm, 838 mm], [732.1 mm, 180.4 mm, 838 mm], [759.4 mm, 198.6 mm, 838 mm], [777.6 mm, 225.9 mm, 838 mm], [784 mm, 258 mm, 838 mm]], d: 34 mm, pair: true),
+    limb([[660 mm, 174 mm, 832 mm], [640 mm, 160 mm, 770 mm], [650 mm, 164 mm, 720 mm]], d: 24 mm, pair: true),
+    ball([652 mm, 164 mm, 706 mm], d: [34 mm, 34 mm, 50 mm], pair: true)
+  ], blend: 1 mm, detail: 4 mm)
+}

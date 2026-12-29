@@ -1,0 +1,12 @@
+partdown 3
+part "Dressing chair ears" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#d96b66"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Ears that rise from the back of the chair cushions.
+  shape = sculpt([
+    group([slab(path([88 mm, 210 mm], line([238 mm, 200 mm]), spline([[236 mm, 270 mm], [212 mm, 346 mm], [198 mm, 350 mm]]), spline([[150 mm, 318 mm], [88 mm, 210 mm]])), 58 mm, on: xz, round: 26 mm, pair: true)], turn: [-7 deg, 0, 0], at: [0, 240 mm, 720 mm])
+  ], blend: 1 mm, detail: 4 mm)
+}

@@ -1,0 +1,18 @@
+partdown 3
+part "Pier bench frame" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bench of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), both faces of the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  shape = sculpt([
+    slab(path([-262 mm, 118 mm], line([246 mm, 118 mm]), line([246 mm, 464 mm]), line([-206 mm, 464 mm]), spline([[-244 mm, 462 mm], [-264 mm, 444 mm], [-266 mm, 416 mm]]), line([-262 mm, 118 mm])), 142 mm, on: yz, round: 14 mm, at: [698 mm, 0, 0], pair: true),
+    slab(rect(1250 mm, 550 mm, corner: 12 mm), 116 mm, on: xy, round: 8 mm, at: [0, -25 mm, 308 mm]),
+    slab(rect(1460 mm, 400 mm, corner: 20 mm), 80 mm, on: xz, round: 10 mm, turn: [-3 deg, 0, 0], at: [0, 252 mm, 590 mm]),
+    slab(rect(1300 mm, 530 mm, corner: 21 mm), 100 mm, on: xy, round: 14 mm, at: [0, -15 mm, 200 mm]),
+    limb([[676 mm, -190 mm, 130 mm], [676 mm, -190 mm, 16 mm]], d: [86 mm, 70 mm], pair: true),
+    limb([[700 mm, 258 mm, 8 mm], [700 mm, 258 mm, 500 mm], [700 mm, 258 mm, 930 mm]], d: [150 mm, 156 mm, 160 mm], pair: true)
+  ], blend: 4 mm, detail: 5 mm)
+}

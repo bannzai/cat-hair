@@ -1,0 +1,14 @@
+partdown 3
+part "Linen cart shelf" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cart of 1130 x 710 x 800 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 800 mm) and on its four edges, so their places are fixed.
+  shape = sculpt([
+    slab(rect(1040 mm, 660 mm, corner: 40 mm), 50 mm, on: xy, round: 18 mm, at: [0, 0, 439 mm]),
+    slab(path([-430 mm, 720 mm], line([430 mm, 720 mm]), line([430 mm, 660 mm]), spline([[260 mm, 688 mm], [0, 640 mm], [-260 mm, 688 mm], [-430 mm, 660 mm]]), line([-430 mm, 720 mm])), 22 mm, on: xz, round: 9 mm, at: [0, -296 mm, 0])
+  ], blend: 2 mm, detail: 5 mm)
+}

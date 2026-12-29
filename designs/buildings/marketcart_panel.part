@@ -1,0 +1,14 @@
+partdown 3
+part "Market stall panels" {
+  material "Green enamel" (density: 2400 kg/m3)
+  color "#14615c"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cart of 1130 x 710 x 800 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 800 mm) and on its four edges, so their places are fixed.
+  shape = sculpt([
+    slab(path([-470 mm, 706 mm], line([470 mm, 706 mm]), line([470 mm, 500 mm]), spline([[330 mm, 470 mm], [160 mm, 444 mm], [0, 436 mm], [-160 mm, 444 mm], [-330 mm, 470 mm], [-470 mm, 500 mm]]), line([-470 mm, 706 mm])), 44 mm, on: xz, round: 16 mm, at: [0, -292 mm, 0]),
+    slab(path([-470 mm, 706 mm], line([470 mm, 706 mm]), line([470 mm, 500 mm]), spline([[330 mm, 470 mm], [160 mm, 444 mm], [0, 436 mm], [-160 mm, 444 mm], [-330 mm, 470 mm], [-470 mm, 500 mm]]), line([-470 mm, 706 mm])), 44 mm, on: xz, round: 16 mm, at: [0, 292 mm, 0])
+  ], blend: 1 mm, detail: 5 mm)
+}

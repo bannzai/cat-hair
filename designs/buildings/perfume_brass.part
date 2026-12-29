@@ -1,0 +1,11 @@
+partdown 3
+part "Perfume stopper" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bottle of 160 mm. The origin is the middle of the foot.
+  sketch half on xz { wall = path([0, 108 mm], line([24 mm, 108 mm]), line([24 mm, 120 mm]), line([12 mm, 124 mm]), spline([[26 mm, 140 mm], [20 mm, 160 mm], [0, 168 mm]]), line([0, 108 mm])) }
+  stopper = revolve(half, axis: y)
+}

@@ -1,0 +1,20 @@
+partdown 3
+part "Shop frames and stripes" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A shop of 5000 mm with a flat above it. The front looks toward -Y.
+  shape = sculpt([
+    slab(rect(675 mm, 1120 mm, corner: 30 mm), 130 mm, on: xy, round: 50 mm, turn: [22 deg, 0, 0], at: [-1350 mm, -2120 mm, 2520 mm]),
+    slab(rect(675 mm, 1120 mm, corner: 30 mm), 130 mm, on: xy, round: 50 mm, turn: [22 deg, 0, 0], at: [0 mm, -2120 mm, 2520 mm]),
+    slab(rect(675 mm, 1120 mm, corner: 30 mm), 130 mm, on: xy, round: 50 mm, turn: [22 deg, 0, 0], at: [1350 mm, -2120 mm, 2520 mm]),
+    ball([-1350 mm, -2650 mm, 2300 mm], d: [660 mm, 110 mm, 340 mm]),
+    ball([0, -2650 mm, 2300 mm], d: [660 mm, 110 mm, 340 mm]),
+    ball([1350 mm, -2650 mm, 2300 mm], d: [660 mm, 110 mm, 340 mm]),
+    slab(rect(1300 mm, 1240 mm, corner: 130 mm, center: [1200 mm, 3720 mm]) - rect(1040 mm, 980 mm, corner: 80 mm, center: [1200 mm, 3720 mm]), 160 mm, on: xz, round: 40 mm, at: [0, -1820 mm, 0], pair: true),
+    slab(rect(60 mm, 1040 mm, center: [1200 mm, 3720 mm]), 120 mm, on: xz, round: 10 mm, at: [0, -1830 mm, 0], pair: true),
+    slab(rect(2760 mm, 1660 mm, corner: 120 mm, center: [-750 mm, 1150 mm]) - rect(2480 mm, 1380 mm, corner: 60 mm, center: [-750 mm, 1150 mm]), 180 mm, on: xz, round: 40 mm, at: [0, -1820 mm, 0])
+  ], blend: 0 mm, detail: 35 mm)
+}

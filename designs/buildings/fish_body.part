@@ -1,0 +1,19 @@
+partdown 3
+part "Fish" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A fish of 300 mm with its head on +X. Its middle is at the origin, its back is on +Z, and it is 60 mm thick. The game scales it.
+  shape = sculpt([
+    limb([[126 mm, 0, 0], [60 mm, 0, 4 mm], [-10 mm, 0, 2 mm], [-86 mm, 0, 0]], d: [[34 mm, 30 mm, 40 mm], [80 mm, 58 mm, 104 mm], [84 mm, 54 mm, 100 mm], [28 mm, 24 mm, 28 mm]]),
+    slab(path([-76 mm, 0], spline([[-104 mm, 34 mm], [-146 mm, 62 mm]]), spline([[-132 mm, 26 mm], [-128 mm, 0], [-132 mm, -26 mm], [-146 mm, -62 mm]]), spline([[-104 mm, -34 mm], [-76 mm, 0]])), 24 mm, on: xz, round: 10 mm, blend: 8 mm),
+    slab(path([64 mm, 40 mm], spline([[36 mm, 72 mm], [-8 mm, 80 mm], [-34 mm, 70 mm]]), line([-30 mm, 34 mm]), line([64 mm, 40 mm])), 16 mm, on: xz, round: 7 mm, blend: 6 mm),
+    slab(path([30 mm, -40 mm], spline([[10 mm, -68 mm], [-20 mm, -72 mm]]), line([-18 mm, -34 mm]), line([30 mm, -40 mm])), 16 mm, on: xz, round: 7 mm, blend: 6 mm),
+    cut(limb([[70 mm, -40 mm, 46 mm], [58 mm, -36 mm, 0], [70 mm, -40 mm, -44 mm]], d: 18 mm)),
+    cut(limb([[70 mm, 40 mm, 46 mm], [58 mm, 36 mm, 0], [70 mm, 40 mm, -44 mm]], d: 18 mm)),
+    cut(ball([98 mm, -26 mm, 12 mm], d: 15 mm)),
+    cut(ball([98 mm, 26 mm, 12 mm], d: 15 mm))
+  ], blend: 1 mm, detail: 2.4 mm)
+}

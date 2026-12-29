@@ -1,0 +1,12 @@
+partdown 3
+part "Yacht jib" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#db9124"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A sailing boat with a hull of 3600 mm. The water is at z = 0, and its bow is on +X.
+  shape = sculpt([
+    slab(path([270 mm, 960 mm], line([270 mm, 3560 mm]), spline([[620 mm, 2700 mm], [1100 mm, 1700 mm], [1480 mm, 860 mm]]), spline([[900 mm, 900 mm], [270 mm, 960 mm]])), 90 mm, on: xz, round: 34 mm)
+  ], blend: 0 mm, detail: 28 mm)
+}

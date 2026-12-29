@@ -1,0 +1,21 @@
+partdown 3
+part "Cafe chair frame" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#1a213b"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bent steel tube frame for the chair cushions of a street cafe. The front looks toward -Y.
+  shape = sculpt([
+    limb([[214 mm, 250 mm, 760 mm], [280 mm, 196 mm, 664 mm], [304 mm, 60 mm, 652 mm], [304 mm, -196 mm, 652 mm], [296 mm, -226 mm, 620 mm], [288 mm, -216 mm, 540 mm], [262 mm, -190 mm, 440 mm]], d: [30 mm, 34 mm, 42 mm, 42 mm, 32 mm, 28 mm, 28 mm], pair: true),
+    limb([[304 mm, 60 mm, 652 mm], [304 mm, -196 mm, 652 mm]], d: [[54 mm, 54 mm, 34 mm]], pair: true, at: [0, 0, 4 mm]),
+    limb([[262 mm, -206 mm, 276 mm], [284 mm, -246 mm, 140 mm], [292 mm, -262 mm, 14 mm]], d: [32 mm, 28 mm, 26 mm], pair: true),
+    limb([[206 mm, 170 mm, 276 mm], [232 mm, 216 mm, 140 mm], [244 mm, 244 mm, 14 mm]], d: [32 mm, 28 mm, 26 mm], pair: true),
+    ball([292 mm, -262 mm, 10 mm], d: [44 mm, 44 mm, 20 mm], pair: true),
+    ball([244 mm, 244 mm, 10 mm], d: [44 mm, 44 mm, 20 mm], pair: true),
+    limb([[196 mm, -20 mm, 150 mm], [181.1 mm, 55 mm, 150 mm], [138.6 mm, 118.6 mm, 150 mm], [75 mm, 161.1 mm, 150 mm], [0, 176 mm, 150 mm], [-75 mm, 161.1 mm, 150 mm], [-138.6 mm, 118.6 mm, 150 mm], [-181.1 mm, 55 mm, 150 mm], [-196 mm, -20 mm, 150 mm], [-181.1 mm, -95 mm, 150 mm], [-138.6 mm, -158.6 mm, 150 mm], [-75 mm, -201.1 mm, 150 mm], [0, -216 mm, 150 mm], [75 mm, -201.1 mm, 150 mm], [138.6 mm, -158.6 mm, 150 mm], [181.1 mm, -95 mm, 150 mm], [196 mm, -20 mm, 150 mm]], d: 18 mm),
+    limb([[196 mm, -20 mm, 150 mm], [284 mm, -240 mm, 150 mm]], d: 16 mm, pair: true),
+    limb([[150 mm, 106 mm, 150 mm], [232 mm, 214 mm, 150 mm]], d: 16 mm, pair: true),
+    slab(rect(480 mm, 445 mm, corner: 40 mm), 28 mm, on: xy, round: 10 mm, at: [0, -32.5 mm, 266 mm])
+  ], blend: 4 mm, detail: 3 mm)
+}

@@ -1,0 +1,42 @@
+partdown 3
+part "Linen cart cloth" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#14615c"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cart of 1130 x 710 x 800 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 800 mm) and on its four edges, so their places are fixed.
+  shape = sculpt([
+    slab(rect(1132 mm, 712 mm, corner: 26 mm), 84 mm, on: xy, round: 14 mm, at: [0, 0, 758 mm]),
+    slab(ellipse(96 mm, 60 mm, center: [-471.6 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-377.3 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-282.9 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-188.6 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-94.3 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [0.0 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [94.4 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [188.7 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [283.0 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [377.4 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [471.7 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, -348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-471.6 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-377.3 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-282.9 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-188.6 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-94.3 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [0.0 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [94.4 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [188.7 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [283.0 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [377.4 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [471.7 mm, 716 mm]), 14 mm, on: xz, round: 6 mm, at: [0, 348 mm, 0]),
+    slab(ellipse(96 mm, 60 mm, center: [-282.0 mm, 716 mm]), 14 mm, on: yz, round: 6 mm, at: [558 mm, 0, 0], pair: true),
+    slab(ellipse(96 mm, 60 mm, center: [-188.0 mm, 716 mm]), 14 mm, on: yz, round: 6 mm, at: [558 mm, 0, 0], pair: true),
+    slab(ellipse(96 mm, 60 mm, center: [-94.0 mm, 716 mm]), 14 mm, on: yz, round: 6 mm, at: [558 mm, 0, 0], pair: true),
+    slab(ellipse(96 mm, 60 mm, center: [0.0 mm, 716 mm]), 14 mm, on: yz, round: 6 mm, at: [558 mm, 0, 0], pair: true),
+    slab(ellipse(96 mm, 60 mm, center: [94.0 mm, 716 mm]), 14 mm, on: yz, round: 6 mm, at: [558 mm, 0, 0], pair: true),
+    slab(ellipse(96 mm, 60 mm, center: [188.0 mm, 716 mm]), 14 mm, on: yz, round: 6 mm, at: [558 mm, 0, 0], pair: true),
+    slab(ellipse(96 mm, 60 mm, center: [282.0 mm, 716 mm]), 14 mm, on: yz, round: 6 mm, at: [558 mm, 0, 0], pair: true)
+  ], blend: 2 mm, detail: 5 mm)
+}

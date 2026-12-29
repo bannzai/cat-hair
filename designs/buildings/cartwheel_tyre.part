@@ -1,0 +1,13 @@
+partdown 3
+part "Cart wheel tyre" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#1a213b"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wheel of 160 mm that stands on the floor and rolls toward +X.
+  shape = sculpt([
+    slab(circle(d: 160 mm, center: [0, 80 mm]), 52 mm, on: xz, round: 12 mm, at: [0, 0, 0]),
+    cut(slab(circle(d: 112 mm, center: [0, 80 mm]), 80 mm, on: xz, round: 4 mm, at: [0, 0, 0]))
+  ], blend: 0 mm, detail: 3 mm)
+}

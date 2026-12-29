@@ -1,0 +1,11 @@
+partdown 3
+part "Ceiling lamp rod" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A ceiling lamp. The ceiling is at z = 0, and the lamp hangs below it.
+  sketch half on xz { wall = path([0, -60 mm], line([110 mm, -60 mm]), spline([[116 mm, -76 mm], [70 mm, -100 mm], [24 mm, -112 mm]]), line([18 mm, -190 mm]), spline([[34 mm, -204 mm], [34 mm, -220 mm], [18 mm, -234 mm]]), line([18 mm, -290 mm]), spline([[110 mm, -296 mm], [140 mm, -320 mm], [136 mm, -336 mm]]), line([18 mm, -330 mm]), line([18 mm, -640 mm]), spline([[52 mm, -664 mm], [46 mm, -700 mm], [14 mm, -726 mm], [0, -730 mm]]), line([0, -60 mm])) }
+  rod = revolve(half, axis: y)
+}

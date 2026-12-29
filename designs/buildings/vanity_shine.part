@@ -1,0 +1,13 @@
+partdown 3
+part "Vanity mirror shine" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round mirror with cat ears and a shelf. The wall is at y = 0, and z is the height above the floor.
+  shape = sculpt([
+    slab(rect(60 mm, 400 mm, corner: 29 mm, center: [-120 mm, 1850 mm], turn: 0 deg), 10 mm, on: xz, round: 3 mm, turn: [0, 0, 0], at: [0, -47 mm, 0]),
+    slab(rect(28 mm, 330 mm, corner: 13 mm, center: [-50 mm, 1850 mm], turn: 0 deg), 10 mm, on: xz, round: 3 mm, turn: [0, 0, 0], at: [0, -47 mm, 0])
+  ], blend: 0 mm, detail: 3 mm)
+}

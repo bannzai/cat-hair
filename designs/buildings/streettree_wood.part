@@ -1,0 +1,14 @@
+partdown 3
+part "Tree trunk" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A street tree of 3.6 m. The origin is on the ground.
+  shape = sculpt([
+    limb([[0, 0, -100 mm], [0, 0, 300 mm], [20 mm, 0, 1000 mm], [0, 0, 1900 mm]], d: [300 mm, 210 mm, 180 mm, 200 mm]),
+    limb([[10 mm, 0, 1300 mm], [260 mm, 30 mm, 1700 mm], [420 mm, 60 mm, 2100 mm]], d: [130 mm, 110 mm, 90 mm]),
+    limb([[10 mm, 0, 1400 mm], [-250 mm, -20 mm, 1750 mm], [-400 mm, 0, 2100 mm]], d: [130 mm, 110 mm, 90 mm])
+  ], blend: 40 mm, detail: 28 mm)
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "Vanity shelf" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round mirror with cat ears and a shelf. The wall is at y = 0, and z is the height above the floor.
+  shape = sculpt([
+    slab(rect(1300 mm, 250 mm, corner: 90 mm, center: [0, -110 mm]) & rect(1400 mm, 235 mm, center: [0, -117.5 mm]), 60 mm, on: xy, round: 26 mm, at: [0, 0, 1050 mm])
+  ], blend: 1 mm, detail: 5 mm)
+}

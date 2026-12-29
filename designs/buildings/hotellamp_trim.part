@@ -1,0 +1,32 @@
+partdown 3
+part "Ceiling lamp fringe" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#75171f"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A ceiling lamp. The ceiling is at z = 0, and the lamp hangs below it.
+  shape = sculpt([
+    limb([[376 mm, 0, -612 mm], [363.2 mm, 97.3 mm, -612 mm], [325.6 mm, 188 mm, -612 mm], [265.9 mm, 265.9 mm, -612 mm], [188 mm, 325.6 mm, -612 mm], [97.3 mm, 363.2 mm, -612 mm], [0, 376 mm, -612 mm], [-97.3 mm, 363.2 mm, -612 mm], [-188 mm, 325.6 mm, -612 mm], [-265.9 mm, 265.9 mm, -612 mm], [-325.6 mm, 188 mm, -612 mm], [-363.2 mm, 97.3 mm, -612 mm], [-376 mm, 0, -612 mm], [-363.2 mm, -97.3 mm, -612 mm], [-325.6 mm, -188 mm, -612 mm], [-265.9 mm, -265.9 mm, -612 mm], [-188 mm, -325.6 mm, -612 mm], [-97.3 mm, -363.2 mm, -612 mm], [0, -376 mm, -612 mm], [97.3 mm, -363.2 mm, -612 mm], [188 mm, -325.6 mm, -612 mm], [265.9 mm, -265.9 mm, -612 mm], [325.6 mm, -188 mm, -612 mm], [363.2 mm, -97.3 mm, -612 mm], [376 mm, 0, -612 mm]], d: 40 mm),
+    limb([[377 mm, 0, -626 mm], [377 mm, 0, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[358.5 mm, 116.5 mm, -626 mm], [358.5 mm, 116.5 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[305 mm, 221.6 mm, -626 mm], [305 mm, 221.6 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[221.6 mm, 305 mm, -626 mm], [221.6 mm, 305 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[116.5 mm, 358.5 mm, -626 mm], [116.5 mm, 358.5 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[0, 377 mm, -626 mm], [0, 377 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[-116.5 mm, 358.5 mm, -626 mm], [-116.5 mm, 358.5 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[-221.6 mm, 305 mm, -626 mm], [-221.6 mm, 305 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[-305 mm, 221.6 mm, -626 mm], [-305 mm, 221.6 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[-358.5 mm, 116.5 mm, -626 mm], [-358.5 mm, 116.5 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[-377 mm, 0, -626 mm], [-377 mm, 0, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[-358.5 mm, -116.5 mm, -626 mm], [-358.5 mm, -116.5 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[-305 mm, -221.6 mm, -626 mm], [-305 mm, -221.6 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[-221.6 mm, -305 mm, -626 mm], [-221.6 mm, -305 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[-116.5 mm, -358.5 mm, -626 mm], [-116.5 mm, -358.5 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[0, -377 mm, -626 mm], [0, -377 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[116.5 mm, -358.5 mm, -626 mm], [116.5 mm, -358.5 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[221.6 mm, -305 mm, -626 mm], [221.6 mm, -305 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[305 mm, -221.6 mm, -626 mm], [305 mm, -221.6 mm, -690 mm]], d: [20 mm, 44 mm]),
+    limb([[358.5 mm, -116.5 mm, -626 mm], [358.5 mm, -116.5 mm, -690 mm]], d: [20 mm, 44 mm])
+  ], blend: 2 mm, detail: 4 mm)
+}

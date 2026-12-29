@@ -1,0 +1,13 @@
+partdown 3
+part "Yacht hull" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A sailing boat with a hull of 3600 mm. The water is at z = 0, and its bow is on +X.
+  shape = sculpt([
+    limb([[-1560 mm, 0, 300 mm], [-1200 mm, 0, 240 mm], [0, 0, 210 mm], [1100 mm, 0, 260 mm], [1760 mm, 0, 420 mm]], d: [[300 mm, 760 mm, 560 mm], [500 mm, 1000 mm, 700 mm], [700 mm, 1180 mm, 780 mm], [500 mm, 820 mm, 660 mm], [120 mm, 90 mm, 300 mm]]),
+    cut(slab(rect(4400 mm, 2000 mm), 800 mm, on: xy, round: 5 mm, at: [0, 0, 950 mm]))
+  ], blend: 10 mm, detail: 30 mm)
+}

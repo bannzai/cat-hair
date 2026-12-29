@@ -1,0 +1,15 @@
+partdown 3
+part "Market bulbs" {
+  material "Opal glass" (density: 2500 kg/m3)
+  color "#ffe3a8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cart of 1130 x 710 x 800 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 800 mm) and on its four edges, so their places are fixed.
+  shape = sculpt([
+    limb([[-330 mm, -100 mm, 1900 mm], [-330 mm, -100 mm, 1862 mm], [-330 mm, -100 mm, 1838 mm]], d: [26 mm, 40 mm, 70 mm]),
+    limb([[0, -100 mm, 1900 mm], [0, -100 mm, 1862 mm], [0, -100 mm, 1838 mm]], d: [26 mm, 40 mm, 70 mm]),
+    limb([[330 mm, -100 mm, 1900 mm], [330 mm, -100 mm, 1862 mm], [330 mm, -100 mm, 1838 mm]], d: [26 mm, 40 mm, 70 mm])
+  ], blend: 1 mm, detail: 3 mm)
+}

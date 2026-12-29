@@ -1,0 +1,11 @@
+partdown 3
+part "Room plate board" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A room number plate with cat ears. It looks toward -Y, and its middle is at the origin.
+  sketch plan on xz(8 mm) { board = rect(550 mm, 220 mm, corner: 30 mm) }
+  board = extrude(plan, 46 mm)
+}

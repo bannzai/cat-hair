@@ -62,10 +62,10 @@
 | 大型の道具・アンドロイド・加工機・ダンプカー・粘着シート | `scripts/tools/big_tool_models.gd` |
 | 乗り物 4 種の運転席 | `scripts/tools/cockpit_models.gd` |
 | 買取業者 | `TraderShape` (`scripts/look/trader_shape.gd`) |
-| ホテルの客室の配色・主役の物・天井の灯り | `HotelDecor` (`scripts/building/hotel_decor.gd`) |
-| ホテル・猫島・街に置く物 | `scripts/building/local_objects.gd` |
-| 猫島と街の床・柵・門・空・遠景と、ホテルの部屋番号の札 | `scripts/building/scenery.gd` |
-| 猫にちなんだ形 (肉球・魚・猫の耳) | `BuildingMotifs` (`scripts/building/building_motifs.gd`) |
+| ホテルの客室の配色・主役の物・天井の灯り | `HotelDecor` (`scripts/building/hotel_decor.gd`)。形は `designs/buildings/` の設計から作った glb |
+| ホテル・猫島・街に置く物 | 形は `designs/buildings/` の設計から作った glb、置き方は `scripts/building/local_objects.gd` |
+| 猫島と街の床・柵・門・空・遠景と、ホテルの部屋番号の札 | `scripts/building/scenery.gd`。街灯・ヨット・街路樹・灯台・店の形は `designs/buildings/` の設計から作った glb |
+| 猫にちなんだ形 (肉球・魚・猫の耳) | `BuildingMotifs` (`scripts/building/building_motifs.gd`)。形は `designs/buildings/` の設計から作った glb |
 | 窓の外の景色 | `WindowViews` (`scripts/look/window_views.gd`) |
 | 部屋の光・影・色の環境と、床・天井・敷物の材質 | `LookPrototypeRoom` (`scripts/look/look_prototype_room.gd`) |
 | 画面の表示の色・角・面・文字の大きさ・押せる物 | `UiTheme` (`scripts/ui/ui_theme.gd`) |

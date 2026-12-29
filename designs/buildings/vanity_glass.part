@@ -1,0 +1,11 @@
+partdown 3
+part "Vanity mirror glass" {
+  material "Mirror glass" (density: 2500 kg/m3)
+  color "#299499"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round mirror with cat ears and a shelf. The wall is at y = 0, and z is the height above the floor.
+  sketch plan on xz { pane = circle(d: 880 mm, center: [0, 1780 mm]) }
+  pane = extrude(plan, 48 mm)
+}

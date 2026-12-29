@@ -1,0 +1,15 @@
+partdown 3
+part "Suitcase" {
+  material "Leather" (density: 900 kg/m3)
+  color "#db9124"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // It hangs on the pole of a clothes stand, 80 mm above the base so that the base stays visible. The front looks toward -Y.
+  shape = sculpt([
+    slab(rect(620 mm, 380 mm, corner: 60 mm, center: [0, 310 mm]), 250 mm, on: xz, round: 34 mm),
+    cut(limb([[-330 mm, 0, 500 mm], [-312 mm, 0, 310 mm], [-312 mm, 0, 140 mm]], d: 7 mm)),
+    slab(rect(622 mm, 382 mm, corner: 60 mm, center: [0, 310 mm]) - rect(596 mm, 356 mm, corner: 48 mm, center: [0, 310 mm]), 10 mm, on: xz, round: 4 mm, at: [0, -30 mm, 0]),
+    slab(rect(622 mm, 382 mm, corner: 60 mm, center: [0, 310 mm]) - rect(596 mm, 356 mm, corner: 48 mm, center: [0, 310 mm]), 10 mm, on: xz, round: 4 mm, at: [0, 30 mm, 0])
+  ], blend: 2 mm, detail: 5 mm)
+}

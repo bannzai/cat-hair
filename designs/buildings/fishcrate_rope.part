@@ -1,0 +1,15 @@
+partdown 3
+part "Fish crate handles" {
+  material "Hemp rope" (density: 800 kg/m3)
+  color "#eddbb8"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cart of 1130 x 710 x 800 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 800 mm) and on its four edges, so their places are fixed.
+  shape = sculpt([
+    limb([[520 mm, -120 mm, 640 mm], [560 mm, -100 mm, 600 mm], [566 mm, 0, 560 mm], [560 mm, 100 mm, 600 mm], [520 mm, 120 mm, 640 mm]], d: 24 mm, pair: true),
+    ball([524 mm, -120 mm, 644 mm], d: 38 mm, pair: true),
+    ball([524 mm, 120 mm, 644 mm], d: 38 mm, pair: true)
+  ], blend: 1 mm, detail: 3 mm)
+}

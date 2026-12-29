@@ -27,6 +27,8 @@ const FACE_GAP_TOLERANCE_M: float = 0.025
 const FACE_TOUCH_RATIO: float = 0.85
 ## 角と継ぎ目の点でも超えてはならない、毛の面と家具の表面のずれ (m)
 const FACE_GAP_LIMIT_M: float = 0.05
+## 毛の面の外側から線を当て始める距離 (m)。隣の部品 (座面の上の背もたれ等) に先に当たらない短さ
+const FACE_RAY_START_M: float = 0.06
 ## 家具の表面が毛の面より前に出てよい差 (m)。毛は寝ていて薄く、11 mm 出たソファの前面では毛がほとんど見えなくなった
 const FACE_BURY_LIMIT_M: float = 0.01
 ## 毛の面のうち、FACE_BURY_LIMIT_M を超えて埋まってはならない点の割合。残りは取っ手と、肘掛けの張り出しの分
@@ -152,7 +154,7 @@ func _check_furniture_faces_touch_model() -> void:
 				if not measured.has(face["name"]):
 					skipped.append(face["name"])
 		var model: Node3D = FurnitureModels.instantiate_fitted(kind, preset["size"])
-		_check_faces_touch(String(kind), kind, preset["size"], model, skipped, true)
+		_check_faces_touch(String(kind), kind, preset["size"], model, skipped)
 		model.free()
 
 
@@ -165,7 +167,7 @@ func _check_suit_rack_faces_touch_shapes() -> void:
 		var part: MeshInstance3D = MeshInstance3D.new()
 		part.mesh = ObjectShapes.mesh(shape, size)
 		model.add_child(part)
-	_check_faces_touch("屋敷の suit_rack", kind, size, model, [], true)
+	_check_faces_touch("屋敷の suit_rack", kind, size, model, [])
 	model.free()
 
 
@@ -194,10 +196,9 @@ func _check_building_objects_touch_model() -> void:
 
 
 ## 種類 kind・大きさ size の物の毛の面 (skipped を除く) に、面ごとに 9x9 の線を当て、model の表面とのずれを確かめる。
-## checks_buried の時は、物の表面が毛の面より前に出て毛が埋まっていないかも確かめる
+## 物の表面が毛の面より前に出て、毛が埋まっていないかも確かめる
 func _check_faces_touch(
-	label: String, kind: StringName, size: Vector3, model: Node3D, skipped: Array[StringName],
-	checks_buried: bool = false
+	label: String, kind: StringName, size: Vector3, model: Node3D, skipped: Array[StringName]
 ) -> void:
 	var triangles: Array[Dictionary] = []
 	var parts: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
@@ -210,12 +211,20 @@ func _check_faces_touch(
 			to_model = (current as Node3D).transform * to_model
 			current = current.get_parent()
 		var enlarged: TriangleMesh = TriangleMesh.new()
-		enlarged.create_from_faces(
+		var faces: PackedVector3Array = (
 			Transform3D(Basis.from_scale(Vector3.ONE * RAY_MESH_SCALE))
 			* (node as MeshInstance3D).mesh.get_faces()
 		)
+		enlarged.create_from_faces(faces)
 		to_model = to_model.scaled_local(Vector3.ONE / RAY_MESH_SCALE)
-		triangles.append({"mesh": enlarged, "to_mesh": to_model.affine_inverse(), "to_model": to_model})
+		triangles.append(
+			{
+				"mesh": enlarged,
+				"faces": faces,
+				"to_mesh": to_model.affine_inverse(),
+				"to_model": to_model
+			}
+		)
 	for face: Dictionary in MansionBuilderScript.object_local_faces(kind, size):
 		if skipped.has(face["name"]):
 			continue
@@ -223,13 +232,12 @@ func _check_faces_touch(
 		var bare: int = 0
 		var worst: float = 0.0
 		for step: int in range(81):
-			var gap: float = _face_gap(
-				face, Vector2(float(step % 9) / 8.0 - 0.5, float(step / 9) / 8.0 - 0.5) * 0.92, triangles
-			)
+			var at: Vector2 = Vector2(float(step % 9) / 8.0 - 0.5, float(step / 9) / 8.0 - 0.5) * 0.92
+			var gap: float = _face_gap(face, at, triangles)
 			worst = maxf(worst, absf(gap))
 			if absf(gap) <= FACE_GAP_TOLERANCE_M:
 				touching += 1
-			if gap <= FACE_BURY_LIMIT_M:
+			if gap <= FACE_BURY_LIMIT_M and not _starts_inside(face, at, triangles):
 				bare += 1
 		_check(
 			float(touching) / 81.0 >= FACE_TOUCH_RATIO and worst <= FACE_GAP_LIMIT_M,
@@ -237,15 +245,38 @@ func _check_faces_touch(
 			% [label, face["name"], touching, worst],
 		)
 		_check(
-			not checks_buried or float(bare) / 81.0 >= FACE_BARE_RATIO,
+			float(bare) / 81.0 >= FACE_BARE_RATIO,
 			"%s の毛の面 '%s' の毛は物に埋まらない (埋まらない点 %d / 81)" % [label, face["name"], bare],
 		)
 
 
+## 毛の面 face の、中心からの比率 at の点の外側 FACE_RAY_START_M が、物の部品の中に入っているか。
+## 入っていれば、その部品が毛の面を厚く覆っている (外向きの線が、部品の面に裏側から当たる)
+static func _starts_inside(face: Dictionary, at: Vector2, triangles: Array[Dictionary]) -> bool:
+	var basis: Basis = face["basis"]
+	var size: Vector2 = face["size"]
+	var normal: Vector3 = basis.y.normalized()
+	var from: Vector3 = (
+		face["center"]
+		+ basis * Vector3(at.x * size.x, 0.0, at.y * size.y)
+		+ normal * FACE_RAY_START_M
+	)
+	for entry: Dictionary in triangles:
+		var to_mesh: Transform3D = entry["to_mesh"]
+		var direction: Vector3 = (to_mesh.basis * normal).normalized()
+		var mesh: TriangleMesh = entry["mesh"]
+		var hit: Dictionary = mesh.intersect_ray(to_mesh * from, direction)
+		if hit.is_empty():
+			continue
+		var faces: PackedVector3Array = entry["faces"]
+		var first: int = int(hit["face_index"]) * 3
+		if Plane(faces[first], faces[first + 1], faces[first + 2]).normal.dot(direction) > 0.0:
+			return true
+	return false
+
+
 ## 毛の面 face の、中心からの比率 at の点から家具の表面までの、面の外向きのずれ (m)。表面が無ければ 1
 static func _face_gap(face: Dictionary, at: Vector2, triangles: Array[Dictionary]) -> float:
-	# 外側から当て始める距離 (m)。隣の部品 (座面の上の背もたれ等) に先に当たらない短さ
-	var start: float = 0.06
 	var basis: Basis = face["basis"]
 	var size: Vector2 = face["size"]
 	var normal: Vector3 = basis.y.normalized()
@@ -254,7 +285,7 @@ static func _face_gap(face: Dictionary, at: Vector2, triangles: Array[Dictionary
 	for entry: Dictionary in triangles:
 		var to_mesh: Transform3D = entry["to_mesh"]
 		var hit: Dictionary = (entry["mesh"] as TriangleMesh).intersect_ray(
-			to_mesh * (point + normal * start), (to_mesh.basis * -normal).normalized()
+			to_mesh * (point + normal * FACE_RAY_START_M), (to_mesh.basis * -normal).normalized()
 		)
 		if not hit.is_empty():
 			var reached: Vector3 = (entry["to_model"] as Transform3D) * (hit["position"] as Vector3)

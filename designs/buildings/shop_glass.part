@@ -1,0 +1,14 @@
+partdown 3
+part "Shop windows" {
+  material "Opal glass" (density: 2500 kg/m3)
+  color "#ffe3a8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A shop of 5000 mm with a flat above it. The front looks toward -Y.
+  shape = sculpt([
+    slab(rect(1080 mm, 1020 mm, center: [1200 mm, 3720 mm]), 90 mm, on: xz, round: 10 mm, at: [0, -1800 mm, 0], pair: true),
+    slab(rect(2520 mm, 1420 mm, center: [-750 mm, 1150 mm]), 90 mm, on: xz, round: 10 mm, at: [0, -1800 mm, 0]),
+    slab(rect(560 mm, 620 mm, corner: 200 mm, center: [1400 mm, 1360 mm]), 230 mm, on: xz, round: 20 mm, at: [0, -1800 mm, 0])
+  ], blend: 0 mm, detail: 40 mm)
+}

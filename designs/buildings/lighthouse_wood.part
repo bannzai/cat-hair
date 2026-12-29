@@ -1,0 +1,12 @@
+partdown 3
+part "Lighthouse door" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A lighthouse of about 12 m, without its rocks. The front looks toward -Y.
+  shape = sculpt([
+    slab(path([-430 mm, 1100 mm], line([430 mm, 1100 mm]), line([430 mm, 2440 mm]), spline([[320 mm, 2740 mm], [0, 2890 mm], [-320 mm, 2740 mm], [-430 mm, 2440 mm]]), line([-430 mm, 1100 mm])), 500 mm, on: xz, round: 40 mm, at: [0, -1770 mm, 0])
+  ], blend: 0 mm, detail: 40 mm)
+}

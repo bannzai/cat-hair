@@ -1,0 +1,17 @@
+partdown 3
+part "Fishing chair frame" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Crossed wooden legs and flat arms for the chair cushions of a pier. The front looks toward -Y.
+  shape = sculpt([
+    limb([[300 mm, -250 mm, 16 mm], [262 mm, -90 mm, 270 mm], [250 mm, -40 mm, 340 mm], [250 mm, 40 mm, 450 mm], [272 mm, 100 mm, 540 mm], [300 mm, 172 mm, 640 mm]], d: [36 mm, 40 mm, 38 mm, 36 mm, 36 mm, 38 mm], pair: true),
+    limb([[300 mm, 250 mm, 16 mm], [262 mm, 90 mm, 270 mm], [250 mm, 40 mm, 340 mm], [250 mm, -40 mm, 450 mm], [272 mm, -100 mm, 540 mm], [300 mm, -172 mm, 640 mm]], d: [36 mm, 40 mm, 38 mm, 36 mm, 36 mm, 38 mm], pair: true),
+    slab(path([281 mm, -212 mm], line([328 mm, -212 mm]), line([329 mm, 150 mm]), spline([[326 mm, 214 mm], [306 mm, 226 mm], [284 mm, 214 mm]]), line([279 mm, 150 mm]), line([281 mm, -212 mm])), 40 mm, on: xy, round: 12 mm, at: [0, 0, 653 mm], pair: true),
+    limb([[-290 mm, -212 mm, 70 mm], [290 mm, -212 mm, 70 mm]], d: 30 mm),
+    limb([[-290 mm, 212 mm, 70 mm], [290 mm, 212 mm, 70 mm]], d: 30 mm),
+    slab(rect(480 mm, 445 mm, corner: 30 mm), 30 mm, on: xy, round: 8 mm, at: [0, -32.5 mm, 265 mm])
+  ], blend: 5 mm, detail: 4 mm)
+}

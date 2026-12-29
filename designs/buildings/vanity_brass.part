@@ -1,0 +1,16 @@
+partdown 3
+part "Vanity mirror frame" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round mirror with cat ears and a shelf. The wall is at y = 0, and z is the height above the floor.
+  shape = sculpt([
+    slab(circle(d: 1140 mm, center: [0, 1780 mm]) - circle(d: 860 mm, center: [0, 1780 mm]), 80 mm, on: xz, round: 32 mm, at: [0, -42 mm, 0]),
+    slab(path([170 mm, 2270 mm], line([470 mm, 2130 mm]), spline([[500 mm, 2290 mm], [478 mm, 2480 mm], [446 mm, 2490 mm]]), spline([[330 mm, 2420 mm], [170 mm, 2270 mm]])) , 70 mm, on: xz, round: 30 mm, at: [0, -38 mm, 0], pair: true, blend: 14 mm),
+    cut(slab(path([262 mm, 2290 mm], line([416 mm, 2216 mm]), spline([[436 mm, 2320 mm], [430 mm, 2416 mm]]), spline([[340 mm, 2370 mm], [262 mm, 2290 mm]])), 30 mm, on: xz, round: 10 mm, at: [0, -78 mm, 0], pair: true)),
+    limb([[420 mm, -8 mm, 1010 mm], [420 mm, -90 mm, 960 mm], [420 mm, -190 mm, 1010 mm]], d: 24 mm, pair: true),
+    ball([420 mm, -12 mm, 1010 mm], d: [60 mm, 26 mm, 90 mm], pair: true)
+  ], blend: 4 mm, detail: 5 mm)
+}

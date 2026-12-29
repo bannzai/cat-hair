@@ -1,0 +1,18 @@
+partdown 3
+part "Drying rack rope" {
+  material "Hemp rope" (density: 800 kg/m3)
+  color "#eddbb8"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A stand of 1540 x 590 x 950 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 950 mm) and on the beam under it, so their places are fixed.
+  shape = sculpt([
+    limb([[-375 mm, 130 mm, 744 mm], [-375 mm, 130 mm, 672 mm]], d: 12 mm),
+    limb([[-125 mm, -130 mm, 744 mm], [-125 mm, -130 mm, 672 mm]], d: 12 mm),
+    limb([[125 mm, 130 mm, 744 mm], [125 mm, 130 mm, 672 mm]], d: 12 mm),
+    limb([[375 mm, -130 mm, 744 mm], [375 mm, -130 mm, 672 mm]], d: 12 mm),
+    limb([[560 mm, -46 mm, 430 mm], [560 mm, 46 mm, 372 mm]], d: [[70 mm, 26 mm, 26 mm]], pair: true),
+    limb([[560 mm, 46 mm, 430 mm], [560 mm, -46 mm, 372 mm]], d: [[70 mm, 26 mm, 26 mm]], pair: true)
+  ], blend: 1 mm, detail: 3 mm)
+}

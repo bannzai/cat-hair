@@ -1,0 +1,17 @@
+partdown 3
+part "Safety vest" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#db9124"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Clothes on a stand of 750 x 450 x 1550 mm. The front looks toward -Y, and z is the height above the floor.
+  // Hair lies on the flat front (y = -123.75 mm) and back, so no cloth stands proud of them.
+  shape = sculpt([
+    slab(path([-262 mm, 672 mm], line([262 mm, 672 mm]), line([264 mm, 1378 mm]), line([-264 mm, 1378 mm]), line([-262 mm, 672 mm])), 247.5 mm, on: xz, round: 26 mm),
+    limb([[0, 0, 1414 mm], [150 mm, 0, 1408 mm], [232 mm, 0, 1394 mm], [270 mm, 0, 1384 mm]], d: [[150 mm, 150 mm, 60 mm], [120 mm, 160 mm, 80 mm], [80 mm, 150 mm, 80 mm], [50 mm, 110 mm, 60 mm]], pair: true, blend: 14 mm),
+    cut(ball([0, -10 mm, 1460 mm], d: [160 mm, 160 mm, 120 mm])),
+    cut(slab(polygon([[-80 mm, 1420 mm], [80 mm, 1420 mm], [8 mm, 1120 mm], [-8 mm, 1120 mm]], corner: 6 mm), 60 mm, on: xz, round: 6 mm, at: [0, -118 mm, 0])),
+    cut(limb([[0, -126 mm, 1130 mm], [0, -126 mm, 660 mm]], d: 10 mm))
+  ], blend: 3 mm, detail: 5 mm)
+}

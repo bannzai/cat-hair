@@ -1,0 +1,17 @@
+partdown 3
+part "Dressing chair frame" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Cat legs, arms and an apron for the chair cushions of a hotel dressing table. The front looks toward -Y.
+  shape = sculpt([
+    limb([[240 mm, 236 mm, 700 mm], [292 mm, 150 mm, 652 mm], [304 mm, 40 mm, 646 mm], [304 mm, -190 mm, 646 mm], [306 mm, -236 mm, 622 mm], [300 mm, -244 mm, 590 mm], [292 mm, -226 mm, 582 mm]], d: [40 mm, 48 mm, 54 mm, 54 mm, 40 mm, 28 mm, 24 mm], pair: true),
+    limb([[302 mm, -150 mm, 640 mm], [296 mm, -150 mm, 560 mm], [272 mm, -140 mm, 462 mm]], d: [34 mm, 24 mm, 34 mm], pair: true),
+    limb([[250 mm, -220 mm, 274 mm], [290 mm, -256 mm, 230 mm], [278 mm, -244 mm, 130 mm], [262 mm, -232 mm, 50 mm], [284 mm, -262 mm, 18 mm]], d: [64 mm, 62 mm, 38 mm, 28 mm, 34 mm], pair: true),
+    limb([[214 mm, 176 mm, 274 mm], [240 mm, 214 mm, 220 mm], [238 mm, 216 mm, 120 mm], [230 mm, 212 mm, 50 mm], [246 mm, 240 mm, 18 mm]], d: [60 mm, 56 mm, 36 mm, 28 mm, 34 mm], pair: true),
+    slab(rect(500 mm, 452 mm, corner: 40 mm), 32 mm, on: xy, round: 12 mm, at: [0, -36 mm, 266 mm]),
+    slab(path([-230 mm, 262 mm], line([230 mm, 262 mm]), spline([[190 mm, 222 mm], [90 mm, 236 mm], [0, 206 mm], [-90 mm, 236 mm], [-190 mm, 222 mm], [-230 mm, 262 mm]])), 22 mm, on: xz, round: 10 mm, at: [0, -262 mm, 0])
+  ], blend: 8 mm, detail: 4 mm)
+}

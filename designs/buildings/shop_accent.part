@@ -1,0 +1,22 @@
+partdown 3
+part "Shop roof and stripes" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A shop of 5000 mm with a flat above it. The front looks toward -Y.
+  shape = sculpt([
+    slab(rect(5300 mm, 3900 mm, corner: 300 mm), 380 mm, on: xy, round: 160 mm, at: [0, 0, 4850 mm]),
+    slab(rect(5080 mm, 3700 mm, corner: 280 mm), 160 mm, on: xy, round: 60 mm, at: [0, 0, 2960 mm]),
+    slab(rect(675 mm, 1120 mm, corner: 30 mm), 130 mm, on: xy, round: 50 mm, turn: [22 deg, 0, 0], at: [-2025 mm, -2120 mm, 2520 mm]),
+    slab(rect(675 mm, 1120 mm, corner: 30 mm), 130 mm, on: xy, round: 50 mm, turn: [22 deg, 0, 0], at: [-675 mm, -2120 mm, 2520 mm]),
+    slab(rect(675 mm, 1120 mm, corner: 30 mm), 130 mm, on: xy, round: 50 mm, turn: [22 deg, 0, 0], at: [675 mm, -2120 mm, 2520 mm]),
+    slab(rect(675 mm, 1120 mm, corner: 30 mm), 130 mm, on: xy, round: 50 mm, turn: [22 deg, 0, 0], at: [2025 mm, -2120 mm, 2520 mm]),
+    ball([-2025 mm, -2650 mm, 2300 mm], d: [660 mm, 110 mm, 340 mm]),
+    ball([-675 mm, -2650 mm, 2300 mm], d: [660 mm, 110 mm, 340 mm]),
+    ball([675 mm, -2650 mm, 2300 mm], d: [660 mm, 110 mm, 340 mm]),
+    ball([2025 mm, -2650 mm, 2300 mm], d: [660 mm, 110 mm, 340 mm]),
+    slab(rect(1300 mm, 200 mm, corner: 60 mm, center: [1200 mm, 3080 mm]), 420 mm, on: xz, round: 60 mm, at: [0, -1900 mm, 0], pair: true)
+  ], blend: 0 mm, detail: 40 mm)
+}

@@ -1,0 +1,20 @@
+partdown 3
+part "Drying rack legs" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A stand of 1540 x 590 x 950 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 950 mm) and on the beam under it, so their places are fixed.
+  shape = sculpt([
+    limb([[560 mm, -258 mm, 16 mm], [560 mm, -20 mm, 400 mm], [560 mm, 150 mm, 780 mm]], d: [46 mm, 50 mm, 50 mm], pair: true),
+    limb([[560 mm, 258 mm, 16 mm], [560 mm, 20 mm, 400 mm], [560 mm, -150 mm, 780 mm]], d: [46 mm, 50 mm, 50 mm], pair: true),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-560 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-280 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [0, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [280 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [560 mm, 0, 926 mm]),
+    limb([[-560 mm, 0, 400 mm], [560 mm, 0, 400 mm]], d: 34 mm)
+  ], blend: 3 mm, detail: 5 mm)
+}

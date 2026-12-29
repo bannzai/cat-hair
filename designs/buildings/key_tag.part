@@ -1,0 +1,12 @@
+partdown 3
+part "Key tag" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A key with a tag on a hook. The hook is at the origin, on a board that looks toward -Y.
+  shape = sculpt([
+    slab(path([-20 mm, -84 mm], line([-62 mm, -110 mm]), line([-62 mm, -240 mm]), spline([[-58 mm, -252 mm], [-46 mm, -256 mm]]), line([6 mm, -256 mm]), spline([[18 mm, -252 mm], [22 mm, -240 mm]]), line([22 mm, -110 mm]), line([-20 mm, -84 mm])), 20 mm, on: xz, round: 7 mm, at: [0, -38 mm, 0])
+  ], blend: 0 mm, detail: 3 mm)
+}

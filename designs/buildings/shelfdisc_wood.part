@@ -1,0 +1,13 @@
+partdown 3
+part "Round shelf" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // It hangs on the pole of a clothes stand, 80 mm above the base so that the base stays visible. The front looks toward -Y.
+  shape = sculpt([
+    slab(circle(d: 300 mm), 30 mm, on: xy, round: 12 mm, at: [0, 0, 131 mm]),
+    limb([[0, 0, 126 mm], [0, 0, 134 mm]], d: [40 mm, 60 mm])
+  ], blend: 6 mm, detail: 3.5 mm)
+}

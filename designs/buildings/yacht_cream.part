@@ -1,0 +1,14 @@
+partdown 3
+part "Yacht deck and sail" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A sailing boat with a hull of 3600 mm. The water is at z = 0, and its bow is on +X.
+  shape = sculpt([
+    limb([[-1500 mm, 0, 560 mm], [-1100 mm, 0, 556 mm], [0, 0, 556 mm], [1100 mm, 0, 560 mm], [1720 mm, 0, 570 mm]], d: [[200 mm, 700 mm, 90 mm], [400 mm, 960 mm, 90 mm], [400 mm, 1120 mm, 90 mm], [300 mm, 760 mm, 90 mm], [90 mm, 80 mm, 90 mm]]),
+    slab(rect(1100 mm, 620 mm, corner: 200 mm, center: [-300 mm, 0]), 340 mm, on: xy, round: 90 mm, at: [0, 0, 700 mm]),
+    slab(path([130 mm, 1000 mm], line([130 mm, 4080 mm]), spline([[-260 mm, 3300 mm], [-820 mm, 2100 mm], [-1500 mm, 1080 mm]]), spline([[-900 mm, 960 mm], [130 mm, 1000 mm]])), 90 mm, on: xz, round: 34 mm)
+  ], blend: 0 mm, detail: 28 mm)
+}

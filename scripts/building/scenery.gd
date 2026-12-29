@@ -309,14 +309,11 @@ static func _street_lamps(builder: ModelBuilder, span: float) -> void:
 
 ## 猫の耳の付いた笠の灯りを載せた柱
 static func _lantern(builder: ModelBuilder, foot: Vector3, post: Material) -> void:
-	builder.tube(post, [foot, foot + Vector3.UP * 2.3], 0.05)
-	builder.ball(_lit(1.2), foot + Vector3.UP * 2.46, Vector3(0.14, 0.16, 0.14))
-	builder.lathe(
-		post,
-		foot + Vector3.UP * 2.56,
-		[Vector2(0, 0.17), Vector2(0.03, 0.17), Vector2(0.1, 0.1), Vector2(0.12, 0.03)]
+	builder.design(
+		BuildingMotifs.DESIGN_PATH % "lantern",
+		{&"post": post, &"glass": _lit(1.2)},
+		Transform3D(Basis.IDENTITY, foot)
 	)
-	BuildingMotifs.ears(builder, post, foot + Vector3.UP * 2.6, 0.18, Vector3(0.12, 0.15, 0.07))
 
 
 ## 左右の reach の間に高さ height のたるんだ紐を渡し、35 cm おきの位置と番号で hang を呼ぶ
@@ -366,18 +363,10 @@ static func _signal(builder: ModelBuilder, gap: float) -> void:
 		var x: float = side * (gap * 0.5 + GATE_POST_INSET_M)
 		builder.tube(navy, [Vector3(x, 0, 0), Vector3(x, GATE_HEIGHT_M, 0)], SIGNAL_POST_RADIUS_M)
 	builder.box(navy, Vector3(0, GATE_HEIGHT_M, 0), Vector3(gap + 0.3, 0.1, 0.1), 0.045)
-	builder.box(
-		BuildingMotifs.paint(&"mustard"),
-		Vector3(0, GATE_HEIGHT_M + 0.04, 0),
-		Vector3(0.86, 0.34, 0.2),
-		0.09
-	)
-	BuildingMotifs.ears(
-		builder,
-		BuildingMotifs.paint(&"mustard"),
-		Vector3(0, GATE_HEIGHT_M + 0.18, 0),
-		0.56,
-		Vector3(0.24, 0.24, 0.13)
+	builder.design(
+		BuildingMotifs.DESIGN_PATH % "signalbox",
+		{&"case": BuildingMotifs.paint(&"mustard"), &"visor": navy},
+		Transform3D(Basis.IDENTITY, Vector3.UP * (GATE_HEIGHT_M + 0.04))
 	)
 	for i: int in range(3):
 		var color: Color = ModelMaterials.PALETTE[[&"coral", &"mustard", &"shallows"][i]]
@@ -486,50 +475,20 @@ static func _waves(builder: ModelBuilder, size: float) -> void:
 ## 岩の上の赤白の灯台。頂の灯りの部屋に猫の耳を付け、正面に肉球の印を付ける
 static func _lighthouse(builder: ModelBuilder, base: float) -> void:
 	var slate: Material = BuildingMotifs.paint(&"slate")
-	var coral: Material = BuildingMotifs.paint(&"coral")
-	var cream: Material = BuildingMotifs.paint(&"cream")
 	builder.ball(slate, Vector3.ZERO, Vector3(base * 0.8, 1.5, base * 0.8))
 	for i: int in range(9):
 		var out: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 9.0)
 		builder.ball(slate, out * base * 0.72, Vector3(1.2, 0.7 + 0.25 * (i % 3), 1.1))
-	for i: int in range(6):
-		var low: float = 1.95 - i * 0.13
-		(
-			builder
-			. lathe(
-				coral if i % 2 else cream,
-				Vector3.UP * (1.2 + i * 1.25),
-				[
-					Vector2(0, low - 0.05),
-					Vector2(0.05, low),
-					Vector2(1.2, low - 0.13),
-					Vector2(1.25, low - 0.18),
-				]
-			)
-		)
-	builder.lathe(
-		BuildingMotifs.paint(&"navy"),
-		Vector3.UP * 8.7,
-		[Vector2(0, 1.4), Vector2(0.08, 1.6), Vector2(0.24, 1.6), Vector2(0.3, 1.5)]
+	builder.design(
+		BuildingMotifs.DESIGN_PATH % "lighthouse",
+		{
+			&"cream": BuildingMotifs.paint(&"cream"),
+			&"coral": BuildingMotifs.paint(&"coral"),
+			&"navy": BuildingMotifs.paint(&"navy"),
+			&"glass": _lit(1.4),
+			&"wood": ModelMaterials.wood(&"walnut", true),
+		}
 	)
-	builder.lathe(_lit(1.4), Vector3.UP * 9.0, [Vector2(0, 0.85), Vector2(1.2, 0.85)])
-	for i: int in range(8):
-		var out: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 8.0)
-		builder.tube(cream, [out * 0.88 + Vector3.UP * 9.0, out * 0.88 + Vector3.UP * 10.2], 0.05)
-		builder.tube(cream, [out * 1.45 + Vector3.UP * 9.0, out * 1.45 + Vector3.UP * 9.55], 0.05)
-	BuildingMotifs.ring(builder, cream, Vector3.UP * 9.55, 1.45, 0.06)
-	builder.lathe(
-		coral,
-		Vector3.UP * 10.2,
-		[
-			Vector2(0, 1.15),
-			Vector2(0.12, 1.2),
-			Vector2(0.55, 0.85),
-			Vector2(0.85, 0.4),
-			Vector2(0.95, 0.1)
-		]
-	)
-	BuildingMotifs.ears(builder, coral, Vector3(0, 10.4, 0), 1.35, Vector3(0.85, 1.15, 0.5))
 	BuildingMotifs.paw(
 		builder,
 		BuildingMotifs.paint(&"navy"),
@@ -537,9 +496,6 @@ static func _lighthouse(builder: ModelBuilder, base: float) -> void:
 		0.42,
 		0.14,
 		BuildingMotifs.FRONT
-	)
-	builder.box(
-		ModelMaterials.wood(&"walnut", true), Vector3(0, 2.0, 1.86), Vector3(0.9, 1.6, 0.3), 0.14
 	)
 
 
@@ -572,47 +528,26 @@ static func _cat_isle(builder: ModelBuilder, radius: float) -> void:
 
 ## 縞の帆のヨット
 static func _yacht(builder: ModelBuilder, length: float) -> void:
-	builder.box(
-		BuildingMotifs.paint(&"coral"),
-		Vector3(0, 0.22, 0),
-		Vector3(length, 0.7, 1.1),
-		0.2,
-		Basis.IDENTITY,
-		ModelBuilder.CORNER_STEPS,
-		func(point: Vector3) -> Vector3:
-			var narrow: float = 1.0 - 0.75 * pow(absf(point.x) / length * 2.0, 3.0)
-			return Vector3(point.x * (0.9 + point.y * 0.3), point.y, point.z * narrow)
+	# 設計のヨットの船体は 3.6 m
+	builder.design(
+		BuildingMotifs.DESIGN_PATH % "yacht",
+		{
+			&"hull": BuildingMotifs.paint(&"coral"),
+			&"cream": BuildingMotifs.paint(&"cream"),
+			&"mustard": BuildingMotifs.paint(&"mustard"),
+			&"wood": ModelMaterials.wood(&"honey_wood", true),
+		},
+		Transform3D(Basis.from_scale(Vector3.ONE * length / 3.6), Vector3.ZERO)
 	)
-	builder.box(
-		BuildingMotifs.paint(&"cream"), Vector3(0, 0.56, 0), Vector3(length * 0.62, 0.12, 0.7), 0.05
-	)
-	builder.tube(
-		ModelMaterials.wood(&"honey_wood", true), [Vector3(0.2, 0.5, 0), Vector3(0.2, 4.2, 0)], 0.05
-	)
-	for side: int in [-1, 1]:
-		var width: float = 1.5 if side < 0 else 0.95
-		builder.box(
-			BuildingMotifs.paint(&"cream" if side < 0 else &"mustard"),
-			Vector3(0.2 + side * 0.08, 2.35, 0),
-			Vector3(width * 2.0, 3.0, 0.08),
-			0.035,
-			Basis.IDENTITY,
-			ModelBuilder.CORNER_STEPS,
-			func(point: Vector3) -> Vector3:
-				var along: float = (point.x / width + 1.0) * 0.5
-				return Vector3(side * along * width * (0.53 - point.y / 3.2), point.y, point.z)
-		)
 
 
+## 猫の耳の付いた浮き
 static func _buoy(builder: ModelBuilder, radius: float) -> void:
-	builder.ball(BuildingMotifs.paint(&"coral"), Vector3.UP * 0.1, Vector3.ONE * radius)
-	BuildingMotifs.ring(builder, BuildingMotifs.paint(&"cream"), Vector3.UP * 0.14, radius, 0.06)
-	BuildingMotifs.ears(
-		builder,
-		BuildingMotifs.paint(&"coral"),
-		Vector3.UP * (radius + 0.02),
-		radius,
-		Vector3(0.24, 0.24, 0.14)
+	# 設計の浮きは直径 1 m
+	builder.design(
+		BuildingMotifs.DESIGN_PATH % "buoy",
+		{&"coral": BuildingMotifs.paint(&"coral"), &"cream": BuildingMotifs.paint(&"cream")},
+		Transform3D(Basis.from_scale(Vector3.ONE * radius * 2.0), Vector3.ZERO)
 	)
 
 
@@ -699,36 +634,19 @@ static func _pavement(builder: ModelBuilder, size: float) -> void:
 
 ## 日よけと灯る窓のある 2 階建ての店。正面は +Z
 static func _shop(builder: ModelBuilder, width: float, kind: int) -> void:
-	var wall: Material = BuildingMotifs.paint(SHOPS[kind][0])
 	var accent: StringName = SHOPS[kind][1]
-	builder.box(wall, Vector3(0, 2.4, 0), Vector3(width, 4.9, 3.6), 0.3)
-	builder.box(
-		BuildingMotifs.paint(accent), Vector3(0, 4.85, 0), Vector3(width + 0.3, 0.4, 3.9), 0.18
+	# 設計の店の幅は 5 m
+	builder.design(
+		BuildingMotifs.DESIGN_PATH % "shop",
+		{
+			&"wall": BuildingMotifs.paint(SHOPS[kind][0]),
+			&"accent": BuildingMotifs.paint(accent),
+			&"cream": BuildingMotifs.paint(&"cream"),
+			&"glass": _lit(0.7),
+			&"wood": ModelMaterials.wood(&"walnut", true),
+		},
+		Transform3D(Basis.from_scale(Vector3.ONE * width / 5.0), Vector3.ZERO)
 	)
-	for i: int in range(7):
-		builder.box(
-			BuildingMotifs.paint(&"cream" if i % 2 else accent),
-			Vector3((i - 3) * width * 0.135, 2.5, 2.1),
-			Vector3(width * 0.135, 0.14, 1.0),
-			0.06,
-			Basis(Vector3.RIGHT, 0.4),
-			2
-		)
-	builder.box(_lit(0.7), Vector3(-0.75, 1.15, 1.78), Vector3(2.5, 1.4, 0.14), 0.06)
-	builder.box(
-		ModelMaterials.wood(&"walnut", true),
-		Vector3(1.4, 0.95, 1.78),
-		Vector3(1.0, 1.9, 0.14),
-		0.06
-	)
-	for side: int in [-1, 1]:
-		builder.box(
-			BuildingMotifs.paint(&"cream"),
-			Vector3(side * 1.2, 3.65, 1.78),
-			Vector3(1.25, 1.2, 0.12),
-			0.05
-		)
-		builder.box(_lit(0.7), Vector3(side * 1.2, 3.65, 1.84), Vector3(1.0, 0.95, 0.1), 0.04)
 	if kind % 2 == 0:
 		BuildingMotifs.ears(
 			builder,
@@ -758,9 +676,12 @@ static func _shop(builder: ModelBuilder, width: float, kind: int) -> void:
 
 ## 丸い葉の街路樹
 static func _tree(builder: ModelBuilder, radius: float) -> void:
-	builder.tube(ModelMaterials.wood(&"walnut", true), [Vector3.DOWN * 0.1, Vector3.UP * 1.8], 0.1)
-	for lobe: Vector3 in [Vector3(-0.4, 2.1, 0), Vector3(0.4, 2.2, 0.1), Vector3(0, 2.8, 0)]:
-		builder.ball(BuildingMotifs.paint(&"leaf"), lobe, Vector3.ONE * radius * 0.8)
+	# 設計の木は、葉の球の半径の基準が 90 cm
+	builder.design(
+		BuildingMotifs.DESIGN_PATH % "streettree",
+		{&"wood": ModelMaterials.wood(&"walnut", true), &"leaf": BuildingMotifs.paint(&"leaf")},
+		Transform3D(Basis.from_scale(Vector3.ONE * radius / 0.9), Vector3.ZERO)
+	)
 
 
 ## 角の丸いビル。正面 (+Z) に灯る窓と消えた窓を並べ、屋上に猫の耳か水槽を載せる
@@ -844,18 +765,11 @@ static func hotel(room_node: Node3D, room: MansionLayout.RoomDef, number: int) -
 	plate.add_child(label)
 
 
+## 猫の耳の付いた部屋番号の札
 static func _room_plate(builder: ModelBuilder, width: float) -> void:
-	BuildingMotifs.ears(
-		builder,
-		ModelMaterials.brass(),
-		Vector3(0, 0.1, 0.02),
-		width * 0.62,
-		Vector3(0.17, 0.15, 0.05)
-	)
-	builder.box(ModelMaterials.brass(), Vector3(0, 0, 0.02), Vector3(width, 0.29, 0.05), 0.024)
-	builder.box(
-		ModelMaterials.wood(&"walnut"),
-		Vector3(0, 0, 0.04),
-		Vector3(width - 0.07, 0.22, 0.04),
-		0.018
+	# 設計の札の幅は 62 cm
+	builder.design(
+		BuildingMotifs.DESIGN_PATH % "roomplate",
+		{&"brass": ModelMaterials.brass(), &"wood": ModelMaterials.wood(&"walnut")},
+		Transform3D(Basis.from_scale(Vector3.ONE * width / 0.62), Vector3.ZERO)
 	)

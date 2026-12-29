@@ -1,0 +1,23 @@
+partdown 3
+part "Fishing net floats" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A floor panel of 2400 x 1800 mm that cats and people walk over. Its top is 30 mm above the floor, and hair lies on it.
+  shape = sculpt([
+    limb([[-1074 mm, -870 mm, 40 mm], [-1040 mm, -870 mm, 40 mm], [-1006 mm, -870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[-658 mm, -870 mm, 40 mm], [-624 mm, -870 mm, 40 mm], [-590 mm, -870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[-242 mm, -870 mm, 40 mm], [-208 mm, -870 mm, 40 mm], [-174 mm, -870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[174 mm, -870 mm, 40 mm], [208 mm, -870 mm, 40 mm], [242 mm, -870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[590 mm, -870 mm, 40 mm], [624 mm, -870 mm, 40 mm], [658 mm, -870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[1006 mm, -870 mm, 40 mm], [1040 mm, -870 mm, 40 mm], [1074 mm, -870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[-1074 mm, 870 mm, 40 mm], [-1040 mm, 870 mm, 40 mm], [-1006 mm, 870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[-658 mm, 870 mm, 40 mm], [-624 mm, 870 mm, 40 mm], [-590 mm, 870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[-242 mm, 870 mm, 40 mm], [-208 mm, 870 mm, 40 mm], [-174 mm, 870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[174 mm, 870 mm, 40 mm], [208 mm, 870 mm, 40 mm], [242 mm, 870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[590 mm, 870 mm, 40 mm], [624 mm, 870 mm, 40 mm], [658 mm, 870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]]),
+    limb([[1006 mm, 870 mm, 40 mm], [1040 mm, 870 mm, 40 mm], [1074 mm, 870 mm, 40 mm]], d: [[60 mm, 60 mm, 60 mm], [84 mm, 84 mm, 76 mm], [60 mm, 60 mm, 60 mm]])
+  ], blend: 2 mm, detail: 5 mm)
+}

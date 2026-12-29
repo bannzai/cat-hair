@@ -1,0 +1,19 @@
+partdown 3
+part "Bellhop jacket" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#75171f"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Clothes on a stand of 750 x 450 x 1550 mm. The front looks toward -Y, and z is the height above the floor.
+  // Hair lies on the flat front (y = -123.75 mm) and back, so no cloth stands proud of them.
+  shape = sculpt([
+    slab(path([-262 mm, 672 mm], line([262 mm, 672 mm]), line([264 mm, 1378 mm]), line([-264 mm, 1378 mm]), line([-262 mm, 672 mm])), 247.5 mm, on: xz, round: 26 mm),
+    limb([[0, 0, 1414 mm], [150 mm, 0, 1408 mm], [232 mm, 0, 1394 mm], [270 mm, 0, 1384 mm]], d: [[150 mm, 150 mm, 60 mm], [120 mm, 160 mm, 80 mm], [80 mm, 150 mm, 80 mm], [50 mm, 110 mm, 60 mm]], pair: true, blend: 14 mm),
+    cut(ball([0, -10 mm, 1460 mm], d: [160 mm, 160 mm, 120 mm])),
+    limb([[0, 74 mm, 1444 mm], [66 mm, 46 mm, 1444 mm], [84 mm, -14 mm, 1438 mm], [58 mm, -72 mm, 1426 mm], [10 mm, -94 mm, 1416 mm]], d: [[18 mm, 18 mm, 62 mm]], pair: true),
+    cut(limb([[0, -125 mm, 1390 mm], [0, -125 mm, 660 mm]], d: 9 mm)),
+    cut(limb([[0, 125 mm, 1390 mm], [0, 125 mm, 660 mm]], d: 8 mm)),
+    cut(limb([[-270 mm, -125 mm, 800 mm], [0, -125 mm, 760 mm], [270 mm, -125 mm, 800 mm]], d: 9 mm))
+  ], blend: 3 mm, detail: 5 mm)
+}

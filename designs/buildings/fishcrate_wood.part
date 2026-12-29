@@ -1,0 +1,43 @@
+partdown 3
+part "Fish crate" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cart of 1130 x 710 x 800 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 800 mm) and on its four edges, so their places are fixed.
+  shape = sculpt([
+    slab(rect(1104 mm, 688 mm, corner: 10 mm), 60 mm, on: xy, round: 6 mm, at: [0, 0, 752 mm]),
+    slab(rect(1132 mm, 100 mm, corner: 14 mm), 84 mm, on: xy, round: 9 mm, at: [0, -307 mm, 758 mm]),
+    slab(rect(1132 mm, 100 mm, corner: 14 mm), 84 mm, on: xy, round: 9 mm, at: [0, -205 mm, 758 mm]),
+    slab(rect(1132 mm, 100 mm, corner: 14 mm), 84 mm, on: xy, round: 9 mm, at: [0, -103 mm, 758 mm]),
+    slab(rect(1132 mm, 100 mm, corner: 14 mm), 84 mm, on: xy, round: 9 mm, at: [0, -1 mm, 758 mm]),
+    slab(rect(1132 mm, 100 mm, corner: 14 mm), 84 mm, on: xy, round: 9 mm, at: [0, 101 mm, 758 mm]),
+    slab(rect(1132 mm, 100 mm, corner: 14 mm), 84 mm, on: xy, round: 9 mm, at: [0, 203 mm, 758 mm]),
+    slab(rect(1132 mm, 100 mm, corner: 14 mm), 84 mm, on: xy, round: 9 mm, at: [0, 305 mm, 758 mm]),
+    slab(rect(1030 mm, 50 mm, corner: 18 mm), 112 mm, on: xy, round: 12 mm, at: [0, 300 mm, 518 mm]),
+    slab(rect(1030 mm, 50 mm, corner: 18 mm), 112 mm, on: xy, round: 12 mm, at: [0, 300 mm, 638 mm]),
+    slab(rect(1030 mm, 50 mm, corner: 18 mm), 112 mm, on: xy, round: 12 mm, at: [0, -300 mm, 518 mm]),
+    slab(rect(1030 mm, 50 mm, corner: 18 mm), 112 mm, on: xy, round: 12 mm, at: [0, -300 mm, 638 mm]),
+    slab(rect(46 mm, 592 mm, corner: 18 mm), 112 mm, on: xy, round: 12 mm, at: [501 mm, 0, 518 mm], pair: true),
+    slab(rect(46 mm, 592 mm, corner: 18 mm), 112 mm, on: xy, round: 12 mm, at: [501 mm, 0, 638 mm], pair: true),
+    slab(rect(1000 mm, 580 mm, corner: 9 mm), 24 mm, on: xy, round: 6 mm, at: [0, 0, 478 mm]),
+    slab(rect(60 mm, 68 mm, corner: 15 mm), 244 mm, on: xy, round: 10 mm, at: [470 mm, 300 mm, 578 mm], pair: true),
+    slab(rect(60 mm, 68 mm, corner: 15 mm), 244 mm, on: xy, round: 10 mm, at: [470 mm, -300 mm, 578 mm], pair: true),
+    cut(limb([[-440 mm, -327 mm, 801 mm], [-260 mm, -319 mm, 801 mm], [-80 mm, -325 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[40 mm, -293 mm, 801 mm], [240 mm, -289 mm, 801 mm], [440 mm, -291 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[-350 mm, -225 mm, 801 mm], [-170 mm, -217 mm, 801 mm], [10 mm, -223 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[-40 mm, -191 mm, 801 mm], [160 mm, -187 mm, 801 mm], [360 mm, -189 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[-260 mm, -123 mm, 801 mm], [-80 mm, -115 mm, 801 mm], [100 mm, -121 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[40 mm, -89 mm, 801 mm], [240 mm, -85 mm, 801 mm], [440 mm, -87 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[-440 mm, -21 mm, 801 mm], [-260 mm, -13 mm, 801 mm], [-80 mm, -19 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[-40 mm, 13 mm, 801 mm], [160 mm, 17 mm, 801 mm], [360 mm, 15 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[-350 mm, 81 mm, 801 mm], [-170 mm, 89 mm, 801 mm], [10 mm, 83 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[40 mm, 115 mm, 801 mm], [240 mm, 119 mm, 801 mm], [440 mm, 117 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[-260 mm, 183 mm, 801 mm], [-80 mm, 191 mm, 801 mm], [100 mm, 185 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[-40 mm, 217 mm, 801 mm], [160 mm, 221 mm, 801 mm], [360 mm, 219 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[-440 mm, 285 mm, 801 mm], [-260 mm, 293 mm, 801 mm], [-80 mm, 287 mm, 801 mm]], d: 5 mm)),
+    cut(limb([[40 mm, 319 mm, 801 mm], [240 mm, 323 mm, 801 mm], [440 mm, 321 mm, 801 mm]], d: 5 mm))
+  ], blend: 1 mm, detail: 5 mm)
+}

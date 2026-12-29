@@ -1,0 +1,27 @@
+partdown 3
+part "Bellhop buttons and braid" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Clothes on a stand of 750 x 450 x 1550 mm. The front looks toward -Y, and z is the height above the floor.
+  // Hair lies on the flat front (y = -123.75 mm) and back, so no cloth stands proud of them.
+  shape = sculpt([
+    ball([97 mm, -122 mm, 850 mm], d: [40 mm, 22 mm, 40 mm], pair: true),
+    ball([111 mm, -122 mm, 990 mm], d: [40 mm, 22 mm, 40 mm], pair: true),
+    ball([125 mm, -122 mm, 1130 mm], d: [40 mm, 22 mm, 40 mm], pair: true),
+    ball([139 mm, -122 mm, 1270 mm], d: [40 mm, 22 mm, 40 mm], pair: true),
+    limb([[79 mm, -122 mm, 850 mm], [14 mm, -122 mm, 850 mm]], d: [[9 mm, 7 mm, 9 mm]], pair: true),
+    limb([[93 mm, -122 mm, 990 mm], [14 mm, -122 mm, 990 mm]], d: [[9 mm, 7 mm, 9 mm]], pair: true),
+    limb([[107 mm, -122 mm, 1130 mm], [14 mm, -122 mm, 1130 mm]], d: [[9 mm, 7 mm, 9 mm]], pair: true),
+    limb([[121 mm, -122 mm, 1270 mm], [14 mm, -122 mm, 1270 mm]], d: [[9 mm, 7 mm, 9 mm]], pair: true),
+    slab(ellipse(110 mm, 130 mm), 14 mm, on: xy, round: 5 mm, at: [262 mm, 0, 1428 mm], turn: [0, 6 deg, 0], pair: true),
+    limb([[310 mm, -50 mm, 1426 mm], [322 mm, -50 mm, 1384 mm]], d: 11 mm, pair: true),
+    limb([[310 mm, -30 mm, 1426 mm], [322 mm, -30 mm, 1384 mm]], d: 11 mm, pair: true),
+    limb([[310 mm, -10 mm, 1426 mm], [322 mm, -10 mm, 1384 mm]], d: 11 mm, pair: true),
+    limb([[310 mm, 10 mm, 1426 mm], [322 mm, 10 mm, 1384 mm]], d: 11 mm, pair: true),
+    limb([[310 mm, 30 mm, 1426 mm], [322 mm, 30 mm, 1384 mm]], d: 11 mm, pair: true),
+    limb([[310 mm, 50 mm, 1426 mm], [322 mm, 50 mm, 1384 mm]], d: 11 mm, pair: true)
+  ], blend: 1 mm, detail: 2.6 mm)
+}

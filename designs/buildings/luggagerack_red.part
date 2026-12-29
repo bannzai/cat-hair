@@ -1,0 +1,30 @@
+partdown 3
+part "Luggage straps, red" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#75171f"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A stand of 1540 x 590 x 950 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 950 mm) and on the beam under it, so their places are fixed.
+  shape = sculpt([
+    slab(rect(139 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-700.5 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-420 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-140 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [140 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [420 mm, 0, 926 mm]),
+    slab(rect(139 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [700.5 mm, 0, 926 mm]),
+    cut(limb([[-748 mm, -300 mm, 951 mm], [-748 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[-652 mm, -300 mm, 951 mm], [-652 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[-468 mm, -300 mm, 951 mm], [-468 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[-372 mm, -300 mm, 951 mm], [-372 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[-188 mm, -300 mm, 951 mm], [-188 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[-92 mm, -300 mm, 951 mm], [-92 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[92 mm, -300 mm, 951 mm], [92 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[188 mm, -300 mm, 951 mm], [188 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[372 mm, -300 mm, 951 mm], [372 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[468 mm, -300 mm, 951 mm], [468 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[652 mm, -300 mm, 951 mm], [652 mm, 300 mm, 951 mm]], d: 5 mm)),
+    cut(limb([[748 mm, -300 mm, 951 mm], [748 mm, 300 mm, 951 mm]], d: 5 mm))
+  ], blend: 0 mm, detail: 5 mm)
+}

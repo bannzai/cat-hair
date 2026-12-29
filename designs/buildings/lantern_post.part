@@ -1,0 +1,22 @@
+partdown 3
+part "Lamp post" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#1a213b"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A lamp post with a hat that has cat ears. The origin is the middle of the foot.
+  shape = sculpt([
+    limb([[0, 0, 20 mm], [0, 0, 110 mm], [0, 0, 160 mm], [0, 0, 1200 mm], [0, 0, 2230 mm], [0, 0, 2300 mm]], d: [230 mm, 170 mm, 104 mm, 96 mm, 84 mm, 150 mm]),
+    slab(circle(d: 150 mm), 30 mm, on: xy, round: 12 mm, at: [0, 0, 1000 mm]),
+    slab(circle(d: 340 mm), 50 mm, on: xy, round: 22 mm, at: [0, 0, 2590 mm]),
+    ball([0, 0, 2610 mm], d: [260 mm, 260 mm, 170 mm]),
+    ball([0, 0, 2708 mm], d: 44 mm),
+    slab(path([26 mm, 2630 mm], line([150 mm, 2610 mm]), spline([[150 mm, 2690 mm], [128 mm, 2772 mm], [116 mm, 2776 mm]]), spline([[70 mm, 2720 mm], [26 mm, 2630 mm]])), 70 mm, on: xz, round: 30 mm, pair: true, blend: 14 mm),
+    limb([[83.4 mm, 83.4 mm, 2310 mm], [103.2 mm, 103.2 mm, 2450 mm], [97.6 mm, 97.6 mm, 2590 mm]], d: 18 mm),
+    limb([[-83.4 mm, 83.4 mm, 2310 mm], [-103.2 mm, 103.2 mm, 2450 mm], [-97.6 mm, 97.6 mm, 2590 mm]], d: 18 mm),
+    limb([[-83.4 mm, -83.4 mm, 2310 mm], [-103.2 mm, -103.2 mm, 2450 mm], [-97.6 mm, -97.6 mm, 2590 mm]], d: 18 mm),
+    limb([[83.4 mm, -83.4 mm, 2310 mm], [103.2 mm, -103.2 mm, 2450 mm], [97.6 mm, -97.6 mm, 2590 mm]], d: 18 mm),
+    slab(circle(d: 260 mm), 34 mm, on: xy, round: 14 mm, at: [0, 0, 2306 mm])
+  ], blend: 8 mm, detail: 5 mm)
+}

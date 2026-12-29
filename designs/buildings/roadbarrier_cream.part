@@ -1,0 +1,21 @@
+partdown 3
+part "Road barrier beam" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A stand of 1540 x 590 x 950 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 950 mm) and on the beam under it, so their places are fixed.
+  shape = sculpt([
+    slab(rect(1232 mm, 390 mm, corner: 22 mm), 158 mm, on: xy, round: 18 mm, at: [0, 0, 817 mm]),
+    limb([[560 mm, -258 mm, 16 mm], [560 mm, -20 mm, 400 mm], [560 mm, 150 mm, 780 mm]], d: [44 mm, 48 mm, 48 mm], pair: true),
+    limb([[560 mm, 258 mm, 16 mm], [560 mm, 20 mm, 400 mm], [560 mm, -150 mm, 780 mm]], d: [44 mm, 48 mm, 48 mm], pair: true),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-560 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-280 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [0, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [280 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [560 mm, 0, 926 mm]),
+    limb([[-560 mm, 0, 400 mm], [560 mm, 0, 400 mm]], d: 30 mm)
+  ], blend: 2 mm, detail: 5 mm)
+}

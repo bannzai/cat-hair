@@ -1,0 +1,18 @@
+partdown 3
+part "Life vest buckles" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Clothes on a stand of 750 x 450 x 1550 mm. The front looks toward -Y, and z is the height above the floor.
+  // Hair lies on the flat front (y = -123.75 mm) and back, so no cloth stands proud of them.
+  shape = sculpt([
+    slab(rect(96 mm, 74 mm, corner: 14 mm, center: [0, 790 mm]), 14 mm, on: xz, round: 5 mm, at: [0, -130 mm, 0]),
+    cut(slab(rect(60 mm, 40 mm, corner: 8 mm, center: [0, 790 mm]), 14 mm, on: xz, round: 3 mm, at: [0, -138 mm, 0])),
+    limb([[-34 mm, -133 mm, 790 mm], [34 mm, -133 mm, 790 mm]], d: 10 mm),
+    slab(rect(96 mm, 74 mm, corner: 14 mm, center: [0, 960 mm]), 14 mm, on: xz, round: 5 mm, at: [0, -130 mm, 0]),
+    cut(slab(rect(60 mm, 40 mm, corner: 8 mm, center: [0, 960 mm]), 14 mm, on: xz, round: 3 mm, at: [0, -138 mm, 0])),
+    limb([[-34 mm, -133 mm, 960 mm], [34 mm, -133 mm, 960 mm]], d: 10 mm)
+  ], blend: 0 mm, detail: 2.4 mm)
+}

@@ -1,0 +1,19 @@
+partdown 3
+part "Daybed frame" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A daybed of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), the pillows (y = 198 mm), the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  shape = sculpt([
+    slab(path([-262 mm, 118 mm], line([246 mm, 118 mm]), line([246 mm, 464 mm]), line([-206 mm, 464 mm]), spline([[-244 mm, 462 mm], [-264 mm, 444 mm], [-266 mm, 416 mm]]), line([-262 mm, 118 mm])), 142 mm, on: yz, round: 14 mm, at: [698 mm, 0, 0], pair: true),
+    slab(rect(1320 mm, 542 mm, corner: 21 mm), 140 mm, on: xy, round: 14 mm, at: [0, -21 mm, 200 mm]),
+    slab(path([-640 mm, 170 mm], line([640 mm, 170 mm]), line([640 mm, 128 mm]), spline([[520 mm, 96 mm], [300 mm, 122 mm], [0, 84 mm], [-300 mm, 122 mm], [-520 mm, 96 mm], [-640 mm, 128 mm]]), line([-640 mm, 170 mm])), 26 mm, on: xz, round: 10 mm, at: [0, -276 mm, 0]),
+    cut(slab(rect(240 mm, 190 mm, corner: 60 mm), 16 mm, on: yz, round: 5 mm, at: [775 mm, -40 mm, 290 mm], pair: true)),
+    slab(rect(212 mm, 162 mm, corner: 46 mm), 20 mm, on: yz, round: 7 mm, at: [759 mm, -40 mm, 290 mm], pair: true),
+    limb([[676 mm, -206 mm, 126 mm], [690 mm, -218.4 mm, 80 mm], [684 mm, -214.2 mm, 34 mm], [698 mm, -230.7 mm, 14 mm]], d: [92 mm, 74 mm, 40 mm, 48 mm], pair: true),
+    limb([[676 mm, 190 mm, 126 mm], [690 mm, 201.4 mm, 80 mm], [684 mm, 197.6 mm, 34 mm], [698 mm, 212.8 mm, 14 mm]], d: [92 mm, 74 mm, 40 mm, 48 mm], pair: true)
+  ], blend: 5 mm, detail: 5 mm)
+}

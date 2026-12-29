@@ -1,0 +1,21 @@
+partdown 3
+part "Daybed headboard" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#75171f"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A daybed of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), the pillows (y = 198 mm), the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  let board = formula(is: path([-768 mm, -330 mm], line([768 mm, -330 mm]), line([770 mm, 180 mm]), spline([[756 mm, 226 mm], [700 mm, 240 mm], [560 mm, 246 mm], [280 mm, 268 mm], [0, 282 mm], [-280 mm, 268 mm], [-560 mm, 246 mm], [-700 mm, 240 mm], [-756 mm, 226 mm], [-770 mm, 180 mm]]), line([-768 mm, -330 mm])))
+  shape = sculpt([
+    slab(board(), 94 mm, on: xz, round: 34 mm, turn: [-4.1 deg, 0, 0], at: [0, 258 mm, 540 mm]),
+    group([slab(path([400 mm, 220 mm], line([610 mm, 220 mm]), spline([[606 mm, 320 mm], [578 mm, 428 mm], [560 mm, 432 mm]]), spline([[490 mm, 380 mm], [400 mm, 220 mm]])), 80 mm, on: xz, round: 34 mm, pair: true)], turn: [-4.1 deg, 0, 0], at: [0, 258 mm, 540 mm], blend: 20 mm),
+    // Buttons pull the upper part into dimples.
+    raise(ball([-540 mm, 214 mm, 690 mm], d: 24 mm), by: -10 mm, blend: 50 mm),
+    raise(ball([-270 mm, 214 mm, 690 mm], d: 24 mm), by: -10 mm, blend: 50 mm),
+    raise(ball([0 mm, 214 mm, 690 mm], d: 24 mm), by: -10 mm, blend: 50 mm),
+    raise(ball([270 mm, 214 mm, 690 mm], d: 24 mm), by: -10 mm, blend: 50 mm),
+    raise(ball([540 mm, 214 mm, 690 mm], d: 24 mm), by: -10 mm, blend: 50 mm)
+  ], blend: 5 mm, detail: 6 mm)
+}

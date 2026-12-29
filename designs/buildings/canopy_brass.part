@@ -1,0 +1,21 @@
+partdown 3
+part "Bed canopy crown" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bed canopy that hangs on the wall. The wall is at y = 0, and z is the height above the floor.
+  shape = sculpt([
+    slab(rect(1380 mm, 236 mm, corner: 90 mm, center: [0, -118 mm]) & rect(1400 mm, 226 mm, center: [0, -113 mm]), 62 mm, on: xy, round: 26 mm, at: [0, 0, 2530 mm]),
+    slab(path([-560 mm, 2540 mm], line([560 mm, 2540 mm]), spline([[430 mm, 2610 mm], [250 mm, 2600 mm], [120 mm, 2650 mm], [0, 2690 mm], [-120 mm, 2650 mm], [-250 mm, 2600 mm], [-430 mm, 2610 mm], [-560 mm, 2540 mm]])), 60 mm, on: xz, round: 24 mm, at: [0, -150 mm, 0]),
+    ball([-533.4 mm, -120 mm, 2166 mm], d: 46 mm),
+    ball([-320 mm, -120 mm, 2166 mm], d: 46 mm),
+    ball([-106.8 mm, -120 mm, 2166 mm], d: 46 mm),
+    ball([106.6 mm, -120 mm, 2166 mm], d: 46 mm),
+    ball([319.9 mm, -120 mm, 2166 mm], d: 46 mm),
+    ball([533.2 mm, -120 mm, 2166 mm], d: 46 mm),
+    limb([[740 mm, -10 mm, 1290 mm], [690 mm, -150 mm, 1300 mm], [610 mm, -140 mm, 1310 mm], [600 mm, -10 mm, 1320 mm]], d: 30 mm, pair: true),
+    ball([740 mm, -14 mm, 1290 mm], d: [70 mm, 30 mm, 70 mm], pair: true)
+  ], blend: 4 mm, detail: 5 mm)
+}

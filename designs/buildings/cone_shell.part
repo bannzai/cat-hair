@@ -1,0 +1,11 @@
+partdown 3
+part "Road cone" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // It hangs on the pole of a clothes stand, 80 mm above the base so that the base stays visible. The front looks toward -Y.
+  sketch half on xz { wall = path([0, 130 mm], line([140 mm, 130 mm]), spline([[146 mm, 138 mm], [142 mm, 154 mm]]), line([116 mm, 162 mm]), line([98 mm, 182 mm]), line([44 mm, 500 mm]), spline([[34 mm, 514 mm], [20 mm, 518 mm]]), line([0, 518 mm]), line([0, 130 mm])) }
+  cone = revolve(half, axis: y)
+}

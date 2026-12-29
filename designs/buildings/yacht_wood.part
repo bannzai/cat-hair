@@ -1,0 +1,14 @@
+partdown 3
+part "Yacht mast" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A sailing boat with a hull of 3600 mm. The water is at z = 0, and its bow is on +X.
+  shape = sculpt([
+    limb([[200 mm, 0, 500 mm], [200 mm, 0, 4250 mm]], d: 100 mm),
+    limb([[200 mm, 0, 960 mm], [-1480 mm, 0, 1010 mm]], d: 80 mm),
+    ball([200 mm, 0, 4290 mm], d: 150 mm)
+  ], blend: 0 mm, detail: 20 mm)
+}

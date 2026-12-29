@@ -1,0 +1,13 @@
+partdown 3
+part "Road cone bands" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // It hangs on the pole of a clothes stand, 80 mm above the base so that the base stays visible. The front looks toward -Y.
+  sketch half on xz { low = path([60 mm, 270 mm], line([86.5 mm, 270 mm]), line([74.8 mm, 340 mm]), line([60 mm, 340 mm]), line([60 mm, 270 mm])) }
+  low = revolve(half, axis: y)
+  sketch half2 on xz { high = path([40 mm, 390 mm], line([66.5 mm, 390 mm]), line([58.3 mm, 440 mm]), line([40 mm, 440 mm]), line([40 mm, 390 mm])) }
+  high = revolve(half2, axis: y)
+}
