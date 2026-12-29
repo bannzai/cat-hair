@@ -91,7 +91,7 @@ func _check_item_kinds() -> void:
 	)
 
 
-## 探し物の種類ごとに、箱ではない形 (断面を掃いた多くの三角形) があり、置く面から浮かず沈まず、手のひらに乗る大きさか
+## 探し物の種類ごとに、箱ではない形 (設計の glb の多くの三角形) があり、置く面から浮かず沈まず、手のひらに乗る大きさか
 func _check_item_shapes() -> void:
 	for kind: Dictionary in RequestRulesScript.ITEM_KINDS:
 		var shape: ArrayMesh = FoundItemShapes.mesh(kind["id"])
