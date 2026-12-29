@@ -1,0 +1,15 @@
+partdown 3
+part "robot ears" {
+  material "Painted plastic" (density: 1050 kg/m3)
+  color "#eddbb8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like robot vacuum of 340 mm across and 85 mm tall with cat ears. The front is +X and the floor is Z = 0.
+  shape = sculpt([
+    group([limb([[0, 0, 0], [0, 1.4 mm, 21.7 mm], [0, 2.6 mm, 40.3 mm], [0, 3.4 mm, 52.7 mm]], d: [[40 mm, 70 mm, 40 mm], [32.8 mm, 56 mm, 32 mm], [22 mm, 35 mm, 20 mm], [13.36 mm, 18.2 mm, 10.4 mm]])], turn: [0.0 deg, 0.0 deg, 17.2 deg], at: [61 mm, 85 mm, 76.5 mm]),
+    ball([121 mm, 44.8 mm, 89.5 mm], d: [5.2 mm, 5.2 mm, 4 mm]),
+    group([limb([[0, 0, 0], [0, -1.4 mm, 21.7 mm], [0, -2.6 mm, 40.3 mm], [0, -3.4 mm, 52.7 mm]], d: [[40 mm, 70 mm, 40 mm], [32.8 mm, 56 mm, 32 mm], [22 mm, 35 mm, 20 mm], [13.36 mm, 18.2 mm, 10.4 mm]])], turn: [0.0 deg, 0.0 deg, -17.2 deg], at: [61 mm, -85 mm, 76.5 mm]),
+    ball([121 mm, -36.8 mm, 89.5 mm], d: [5.2 mm, 5.2 mm, 4 mm])
+  ], blend: 1.5 mm, detail: 1.6 mm)
+}

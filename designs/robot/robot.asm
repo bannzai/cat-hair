@@ -1,0 +1,22 @@
+partdown 3
+assembly "robot" {
+  use body_part = part("robot_body.part")
+  use brushes_part = part("robot_brushes.part")
+  use bumper_part = part("robot_bumper.part")
+  use ears_part = part("robot_ears.part")
+  use eyes_part = part("robot_eyes.part")
+  use lid_part = part("robot_lid.part")
+  use rose_part = part("robot_rose.part")
+  use sensor_part = part("robot_sensor.part")
+  use skirt_part = part("robot_skirt.part")
+  use trim_part = part("robot_trim.part")
+  joint brushes_joint = fixed(body_part.base, brushes_part.base, same_way: true)
+  joint bumper_joint = fixed(body_part.base, bumper_part.base, same_way: true)
+  joint ears_joint = fixed(body_part.base, ears_part.base, same_way: true)
+  joint eyes_joint = fixed(body_part.base, eyes_part.base, same_way: true)
+  joint lid_joint = fixed(body_part.base, lid_part.base, same_way: true)
+  joint rose_joint = fixed(body_part.base, rose_part.base, same_way: true)
+  joint sensor_joint = fixed(body_part.base, sensor_part.base, same_way: true)
+  joint skirt_joint = fixed(body_part.base, skirt_part.base, same_way: true)
+  joint trim_joint = fixed(body_part.base, trim_part.base, same_way: true)
+}

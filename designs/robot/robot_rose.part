@@ -1,0 +1,19 @@
+partdown 3
+part "robot rose" {
+  material "Painted plastic" (density: 1050 kg/m3)
+  color "#d96b66"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like robot vacuum of 340 mm across and 85 mm tall with cat ears. The front is +X and the floor is Z = 0.
+  shape = sculpt([
+    group([limb([[0, 0, 0], [0, 0.87 mm, 13.45 mm], [0, 1.61 mm, 24.99 mm], [0, 2.11 mm, 32.67 mm]], d: [[26.32 mm, 43.4 mm, 24.8 mm], [21.86 mm, 34.72 mm, 19.84 mm], [15.16 mm, 21.7 mm, 12.4 mm], [9.8 mm, 11.28 mm, 6.45 mm]])], turn: [0.0 deg, 0.0 deg, 17.2 deg], at: [70.55 mm, 87.96 mm, 82 mm]),
+    group([limb([[0, 0, 0], [0, -0.87 mm, 13.45 mm], [0, -1.61 mm, 24.99 mm], [0, -2.11 mm, 32.67 mm]], d: [[26.32 mm, 43.4 mm, 24.8 mm], [21.86 mm, 34.72 mm, 19.84 mm], [15.16 mm, 21.7 mm, 12.4 mm], [9.8 mm, 11.28 mm, 6.45 mm]])], turn: [0.0 deg, 0.0 deg, -17.2 deg], at: [70.55 mm, -87.96 mm, 82 mm]),
+    ball([133 mm, 0, 84 mm], d: [11 mm, 15 mm, 8 mm]),
+    ball([4 mm, 0, 85 mm], d: [22 mm, 26 mm, 5.2 mm]),
+    ball([16.33 mm, 21.19 mm, 85 mm], d: [10 mm, 9.2 mm, 4.8 mm]),
+    ball([26.54 mm, 8.6 mm, 85 mm], d: [10 mm, 9.2 mm, 4.8 mm]),
+    ball([26.54 mm, -8.6 mm, 85 mm], d: [10 mm, 9.2 mm, 4.8 mm]),
+    ball([16.33 mm, -21.19 mm, 85 mm], d: [10 mm, 9.2 mm, 4.8 mm])
+  ], blend: 1 mm, detail: 1.4 mm)
+}

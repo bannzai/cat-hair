@@ -22,6 +22,8 @@ const ROBOT_CLEAR_MAX_Y_M: float = 0.1
 const ROBOT_RADIUS_M: float = 0.17
 ## 掃除ロボットの高さ (m)。家具の下に入れる家庭用の標準 (9 cm 前後)
 const ROBOT_HEIGHT_M: float = 0.085
+## 掃除ロボットの設計の glb (designs/robot/)
+const ROBOT_DESIGN_PATH: String = "res://assets/models/robot/robot.glb"
 ## 掃除ロボットが毛を取りながら走った帯 (部屋の幅に対する比率)。z_ratio は帯の Z 位置、end_x_ratio はロボットが今いる X 位置。
 ## 一人称の初期位置 (部屋の中心から +Z へ 0.36 の比率。MansionBuilder.SPAWN_BACK_OFFSET_RATIO) から少し見下ろした時に、
 ## 3 台が手前から奥へ重ならずに画面に入る Z と、台ごとに違う進み具合に見える X を選んだ
@@ -508,132 +510,54 @@ func _add_robot(parent_node: Node3D, robot_name: String, floor_position: Vector3
 	add_robot_body(robot)
 
 
-## 円盤型の掃除ロボットの体 (本体・上蓋・前の緩衝材・後ろのセンサー・床との隙間の黒い縁) を、底の中心を原点に、
-## 前 (緩衝材の側) を +X に向けて robot の子に置く。置き物の掃除ロボットと、自動化で走る掃除ロボット
-## (AutomationController) の両方の形の単一情報源。形は自作 (issue #15 で決めた)。
-## 各部の比率は、家庭用の円盤型の掃除ロボットの一般的な形 (本体の上に一回り小さい蓋、後ろ寄りの
-## 小さなセンサーの突起、前の縁の緩衝材) を本体の半径と高さに対する割合で置いたもの。実在の製品の配色と意匠を避けた無地
+## 円盤型の掃除ロボットの体を、底の中心を原点に、前 (緩衝材の側) を +X に向けて robot の子に置く。置き物の掃除ロボットと、
+## 自動化で走る掃除ロボット (AutomationController) の両方の形の単一情報源。形は designs/robot/ の設計から作った glb で、
+## 自作 (issue #15 で決めた)。家庭用の円盤型の掃除ロボットの一般的な形 (本体の上に一回り小さい蓋、後ろ寄りの小さな
+## センサーの突起、前の縁の緩衝材) に猫の耳と目を付け、実在の製品の配色と意匠を避けた
 static func add_robot_body(robot: Node3D) -> void:
-	# 粗さ 0.5 は、大型の道具と同じ塗った玩具の照り
-	var rubber: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"rubber"], 0.9)
-	var teal: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"teal"], 0.5)
-	var cream: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.5)
-	var coral: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"coral"], 0.5)
 	if _robot_meshes.is_empty():
 		_robot_meshes = _build_robot_meshes()
-	# 本体は下の縁を内へ丸めた円盤、上蓋は本体より一回り小さい丸い蓋。センサーは上蓋から突き出す丸い塔で後ろ寄りに置き、
-	# 緩衝材は前 (+X) の弧を覆う帯、顔は上蓋の前寄りの猫の耳と目にして、前の向きを見せる
-	_add_robot_part(robot, "Skirt", _robot_meshes["skirt"], rubber)
-	_add_robot_part(robot, "Body", _robot_meshes["body"], teal)
-	_add_robot_part(robot, "Lid", _robot_meshes["lid"], cream)
-	_add_robot_part(robot, "Sensor", _robot_meshes["sensor"], teal)
-	_add_robot_part(robot, "Bumper", _robot_meshes["bumper"], coral)
+	for node_name: String in _robot_meshes:
+		var part: MeshInstance3D = MeshInstance3D.new()
+		part.name = node_name
+		part.mesh = _robot_meshes[node_name]
+		robot.add_child(part)
 	# 緩衝材のノードの原点は前の弧の真ん中 (体の前の縁) に置き、ノードの位置で前の向きが分かるようにする
 	(robot.get_node("Bumper") as Node3D).position = Vector3(ROBOT_RADIUS_M, 0.0, 0.0)
-	_add_robot_part(
-		robot,
-		"SideBrushes",
-		_robot_meshes["brushes"],
-		ModelMaterials.paint(ModelMaterials.PALETTE[&"mustard"])
-	)
-	_add_robot_part(robot, "Face", _robot_meshes["face"], null)
 
 
-## 掃除ロボットの部位の名前 -> メッシュ。体の前は +X、床に置く底が原点
+## 掃除ロボットの部位のノードの名前 -> メッシュ (材質も持つ)。体の前は +X、床に置く底が原点
 static func _build_robot_meshes() -> Dictionary:
-	var meshes: Dictionary = {}
-	var white: Callable = func(_point: Vector3) -> Color: return Color.WHITE
-	var radius: float = ROBOT_RADIUS_M
-	var height: float = ROBOT_HEIGHT_M
-	var profiles: Dictionary = {
-		"skirt": [Vector2(0.0, 0.0), Vector2(0.001, radius * 0.9), Vector2(height * 0.14, radius * 0.94),
-			Vector2(height * 0.15, 0.0)],
-		"body": [Vector2(height * 0.10, 0.0), Vector2(height * 0.11, radius * 0.93),
-			Vector2(height * 0.20, radius), Vector2(height * 0.72, radius),
-			Vector2(height * 0.80, radius * 0.97),
-			Vector2(height * 0.84, radius * 0.9), Vector2(height * 0.85, 0.0)],
-		"lid": [Vector2(height * 0.80, 0.0), Vector2(height * 0.81, radius * 0.87),
-			Vector2(height * 0.95, radius * 0.85), Vector2(height * 0.99, radius * 0.78),
-			Vector2(height * 1.0, 0.0)],
-		"sensor": [Vector2(height * 0.9, 0.0), Vector2(height * 0.91, radius * 0.21),
-			Vector2(height * 1.16, radius * 0.21), Vector2(height * 1.2, radius * 0.17),
-			Vector2(height * 1.21, 0.0)],
+	# 粗さ 0.5 は、大型の道具と同じ塗った玩具の照り。目だけは濡れて見えるよう、つやを出す
+	var paints: Dictionary = {
+		&"skirt": ModelMaterials.paint(ModelMaterials.PALETTE[&"rubber"], 0.9),
+		&"body": ModelMaterials.paint(ModelMaterials.PALETTE[&"teal"], 0.5),
+		&"trim": ModelMaterials.paint(ModelMaterials.PALETTE[&"mustard"], 0.5),
+		&"lid": ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.5),
+		&"sensor": ModelMaterials.paint(ModelMaterials.PALETTE[&"teal"], 0.5),
+		&"bumper": ModelMaterials.paint(ModelMaterials.PALETTE[&"coral"], 0.5),
+		&"brushes": ModelMaterials.paint(ModelMaterials.PALETTE[&"mustard"]),
+		&"ears": ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.5),
+		&"rose": ModelMaterials.paint(ModelMaterials.PALETTE[&"rose"], 0.5),
+		&"eyes": ModelMaterials.paint(ModelMaterials.PALETTE[&"rubber"], 0.3),
 	}
-	for part: String in profiles:
-		var tool: SurfaceTool = SweptMesh.begin()
-		var profile: Array[Vector2] = []
-		profile.assign(profiles[part])
-		# センサーは後ろ寄り (中心から半径の 0.45 倍後ろ)
-		SweptMesh.lathe(
-			tool, Vector3(-radius * 0.45, 0.0, 0.0) if part == "sensor" else Vector3.ZERO, profile, white
-		)
-		meshes[part] = SweptMesh.finish(tool, SweptMesh.OVERRIDDEN_ROUGHNESS)
-	# 緩衝材 (原点は体の前の縁。add_robot_body が前の縁に置く): 前の弧 (前から左右 75 度ずつ) を本体の側面の外に沿って覆う、縦長の楕円の断面の帯。両端は細くして閉じる
-	var bumper: SurfaceTool = SweptMesh.begin()
-	var centers: Array[Vector3] = []
-	var radii: Array[Vector2] = []
-	# 区切りの数は、150 度の弧が撮影で折れ線に見えない数
-	var steps: int = 16
-	for step: int in range(steps + 1):
-		var angle: float = deg_to_rad(lerpf(-75.0, 75.0, float(step) / float(steps)))
-		centers.append(
-			Vector3(cos(angle), 0.0, sin(angle)) * (radius + 0.004) + Vector3.UP * height * 0.45
-			- Vector3(radius, 0.0, 0.0)
-		)
-		# 断面の横 (基準の上向き) を帯の高さ、縦を厚みにする。両端は半径 0 で閉じる
-		radii.append(
-			Vector2(height * 0.22, 0.006) * (0.0 if step == 0 or step == steps else 1.0)
-		)
-	SweptMesh.sweep(bumper, centers, radii, white, Vector3.UP)
-	meshes["bumper"] = SweptMesh.finish(bumper, SweptMesh.OVERRIDDEN_ROUGHNESS)
-	# 回転ブラシ: 前の左右の縁の下に、床に沿って 3 本の毛を 120 度おきに張り出す
-	var brushes: SurfaceTool = SweptMesh.begin()
-	for side: float in [-1.0, 1.0]:
-		var hub: Vector3 = Vector3(radius * 0.62, height * 0.06, side * radius * 0.6)
-		for bristle: int in range(3):
-			var angle: float = deg_to_rad(120.0 * bristle + 20.0 * side)
-			var reach: Vector3 = Vector3(cos(angle), 0.0, sin(angle)) * radius * 0.42
-			SweptMesh.sweep(
-				brushes,
-				[hub, hub + reach * 0.5, hub + reach + Vector3.DOWN * 0.004] as Array[Vector3],
-				[Vector2(0.004, 0.004), Vector2(0.003, 0.003), Vector2.ZERO] as Array[Vector2],
-				white,
-				Vector3.UP,
-			)
-	meshes["brushes"] = SweptMesh.finish(brushes, SweptMesh.OVERRIDDEN_ROUGHNESS)
-	# 顔: 上蓋の前寄りに立つ猫の耳と、その前の丸い目。色は形が持つ
-	var face: ModelBuilder = ModelBuilder.new()
-	for side: float in [-1.0, 1.0]:
-		var ear: Vector3 = Vector3(radius * 0.36, height * 0.9, side * radius * 0.5)
-		# 耳の広い面を前 (+X) へ向ける
-		var turn: Basis = Basis(Vector3.UP, PI * 0.5 + side * -0.3)
-		face.cat_ear(
-			ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.5), ear, Vector3(0.07, 0.062, 0.036),
-			turn
-		)
-		face.cat_ear(
-			ModelMaterials.paint(ModelMaterials.PALETTE[&"rose"], 0.5),
-			ear + turn.z * 0.0105 + Vector3.UP * 0.006, Vector3(0.042, 0.042, 0.02), turn
-		)
-		face.ball(
-			ModelMaterials.paint(ModelMaterials.PALETTE[&"rubber"], 0.3),
-			Vector3(radius * 0.68, height * 0.985, side * radius * 0.24), Vector3(0.013, 0.005, 0.01)
-		)
-	var face_model: MeshInstance3D = face.build("Face")
-	meshes["face"] = face_model.mesh
-	face_model.free()
+	var parts_by_node: Dictionary = {
+		"Skirt": [&"skirt"], "Body": [&"body", &"trim"], "Lid": [&"lid"], "Sensor": [&"sensor"],
+		"Bumper": [&"bumper"], "SideBrushes": [&"brushes"], "Face": [&"ears", &"rose", &"eyes"],
+	}
+	var meshes: Dictionary = {}
+	for node_name: String in parts_by_node:
+		var frame: Transform3D = Transform3D.IDENTITY
+		if node_name == "Bumper":
+			# add_robot_body がノードを体の前の縁に置く分を戻す
+			frame.origin.x = -ROBOT_RADIUS_M
+		var builder: ModelBuilder = ModelBuilder.new()
+		for part_name: StringName in parts_by_node[node_name]:
+			builder.design_part(ROBOT_DESIGN_PATH, part_name, paints[part_name], frame)
+		var model: MeshInstance3D = builder.build(node_name)
+		meshes[node_name] = model.mesh
+		model.free()
 	return meshes
-
-
-## 掃除ロボットの部位 mesh を、名前 node_name・材質 surface_material (null は形が持つ材質) で robot の子に置く
-static func _add_robot_part(
-	robot: Node3D, node_name: String, mesh: Mesh, surface_material: Material
-) -> void:
-	var part: MeshInstance3D = MeshInstance3D.new()
-	part.name = node_name
-	part.mesh = mesh
-	part.material_override = surface_material
-	robot.add_child(part)
 
 
 ## 掃除ロボットが走り始めた壁際に、形だけの充電台を置く

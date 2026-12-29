@@ -1,0 +1,12 @@
+partdown 3
+part "robot skirt" {
+  material "Painted plastic" (density: 1050 kg/m3)
+  color "#3d3336"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like robot vacuum of 340 mm across and 85 mm tall with cat ears. The front is +X and the floor is Z = 0.
+  shape = sculpt([
+    slab(circle(d: 316 mm), 13 mm, on: xy, round: 3 mm, at: [0, 0, 6.5 mm])
+  ], blend: 1 mm, detail: 3 mm)
+}
