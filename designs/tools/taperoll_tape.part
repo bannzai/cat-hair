@@ -1,0 +1,13 @@
+partdown 3
+part "Roll of tape" {
+  material "Packing tape" (density: 900 kg/m3)
+  color "#844015"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A roll of packing tape. Its axis is Y.
+  shape = sculpt([
+    slab(circle(d: 96 mm) - circle(d: 56 mm), 44 mm, on: xz, round: 3 mm, at: [0, 0, 0]),
+    slab(circle(d: 76 mm) - circle(d: 60 mm), 45.6 mm, on: xz, round: 1 mm, at: [0, 0, 0])
+  ], blend: 0 mm, detail: 1.6 mm)
+}

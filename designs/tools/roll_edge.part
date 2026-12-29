@@ -1,0 +1,15 @@
+partdown 3
+part "Paper layers" {
+  material "Card" (density: 700 kg/m3)
+  color "#887355"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The roll of a lint roller, 90 mm across. It turns about X.
+  shape = sculpt([
+    slab(circle(d: 84 mm) - circle(d: 44 mm), 171.6 mm, on: yz, round: 0.5 mm),
+    slab(circle(d: 74 mm) - circle(d: 44 mm), 172.8 mm, on: yz, round: 0.5 mm),
+    slab(circle(d: 62 mm) - circle(d: 44 mm), 173.8 mm, on: yz, round: 0.5 mm),
+    slab(path([-3 mm, 40 mm], line([3 mm, 40 mm]), line([3 mm, 45.6 mm]), line([-3 mm, 45.6 mm]), line([-3 mm, 40 mm])), 168 mm, on: yz, round: 0.5 mm)
+  ], blend: 0 mm, detail: 1.2 mm)
+}

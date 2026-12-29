@@ -5,9 +5,10 @@
 - `furniture/`: 屋敷の家具 4 種
 - `decor/`: 屋敷の部屋の飾り・灯り・窓枠
 - `clothes/`: 屋敷のスーツ掛け (上着・ハンガー・台)
+- `tools/`: 手に持つ道具・手袋・袖と、探し物
 - `buildings/`: ホテル・猫島・街に置く物と、猫にちなんだ形 (肉球・魚・猫の耳)
 
-- `<物>_<部品>.part`: 部品の設計 (Claude 3D Builds の Partdown)。部品は材質ごとに分ける。単位は mm、前が -Y、上が +Z、床が Z = 0
+- `<物>_<部品>.part`: 部品の設計 (Claude 3D Builds の Partdown)。部品は材質ごとに分ける。単位は mm、前が -Y、上が +Z、床が Z = 0。手に持つ道具・手袋・袖だけは、道具の先が +Y で、原点は床ではなく、手に持つ位置か、回る部品 (ローラーの筒・ピンセットの腕) の軸
 - `<物>.asm`: 部品を組んだ全体。3D Builds で全体の見た目を確かめるために使い、ゲームは読まない
 - `<物>_<部品>.stl.gz`: 設計から書き出して三角形を減らした形。`make models` の入力
 - `triangles.json`: glb の部品に残す三角形の数の上限 (`<部品>` か `<物>_<部品>` -> 数)
@@ -19,6 +20,6 @@
 3. 変えた部品を、1 つずつ STL に書き出す: `node artifact-type/cli.mjs project ++only sofa_cloth.part ++stl <絶対パス>/sofa_cloth.stl`
 4. `make pack-models MODEL_GROUP=<まとまり> STL_DIR=<STL を書き出したディレクトリ>`
 5. `make models MODEL_GROUPS=<まとまり>` (Blender 5.2 で確認)
-6. `make import` の後、`make selfcheck` で毛の面とのずれを確かめる
+6. `make import` の後、`make selfcheck` で、毛の面とのずれ、手に持つ道具の照準に当てる点とのずれ、glb に入っていない部品が無いことを確かめる
 
 部品の名前を足す時は、`triangles.json` と、その物を置くコードの材質の対応 (家具は `scripts/mansion/furniture_models.gd` の `_part_material`、ほかは `ModelBuilder.design` に渡す表) に足す。

@@ -1,0 +1,12 @@
+partdown 3
+part "Roll axle" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#878e96"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The roll of a lint roller, 90 mm across. It turns about X.
+  shape = sculpt([
+    slab(circle(d: 18 mm), 184 mm, on: yz, round: 2 mm, at: [0, 0, 0])
+  ], blend: 0 mm, detail: 1.4 mm)
+}

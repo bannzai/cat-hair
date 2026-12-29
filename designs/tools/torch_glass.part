@@ -1,0 +1,13 @@
+partdown 3
+part "Torch lens" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#8ebac7"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A torch that shines toward +Y.
+  shape = sculpt([
+    slab(circle(d: 74 mm), 5 mm, on: xz, round: 2 mm, at: [0, 173 mm, 0]),
+    ball([0, 172 mm, 0], d: [66 mm, 14 mm, 66 mm], blend: 6 mm)
+  ], blend: 0 mm, detail: 2 mm)
+}

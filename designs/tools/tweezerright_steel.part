@@ -1,0 +1,13 @@
+partdown 3
+part "Tweezer arm" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#878e96"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // One arm of a pair of tweezers. It turns about the origin, and the tips meet at Y = 215 mm.
+  shape = sculpt([
+    slab(path([0, -5 mm], line([12 mm, -9.5 mm]), spline([[60 mm, -9 mm], [118 mm, -9 mm], [145 mm, -8 mm], [180 mm, -5.6 mm], [198 mm, -5 mm], [213 mm, -7 mm]]), line([215 mm, -4.4 mm]), spline([[200 mm, 2.4 mm], [180 mm, 6.6 mm], [145 mm, 12 mm], [118 mm, 13 mm], [60 mm, 11 mm], [12 mm, 10 mm]]), line([0, 5 mm]), line([0, -5 mm])), 6 mm, on: yz, round: 1.4 mm),
+    slab(ellipse(16 mm, 5 mm, center: [152 mm, 2 mm]), 3 mm, on: yz, round: 1.2 mm, at: [3.6 mm, 0, 0])
+  ], blend: 0.6 mm, detail: 1.2 mm)
+}

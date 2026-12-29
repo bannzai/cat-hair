@@ -1,0 +1,29 @@
+partdown 3
+part "Net handle and hoop" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#ad7038"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A small landing net. The hoop is 200 x 224 mm, and the bag hangs 65 mm below it.
+  shape = sculpt([
+    limb([[100 mm, 242 mm, 0], [95.11 mm, 207.39 mm, 0], [80.9 mm, 176.17 mm, 0], [58.78 mm, 151.39 mm, 0], [30.9 mm, 135.48 mm, 0], [0, 130 mm, 0], [-30.9 mm, 135.48 mm, 0], [-58.78 mm, 151.39 mm, 0], [-80.9 mm, 176.17 mm, 0], [-95.11 mm, 207.39 mm, 0], [-100 mm, 242 mm, 0], [-95.11 mm, 276.61 mm, 0], [-80.9 mm, 307.83 mm, 0], [-58.78 mm, 332.61 mm, 0], [-30.9 mm, 348.52 mm, 0], [0, 354 mm, 0], [30.9 mm, 348.52 mm, 0], [58.78 mm, 332.61 mm, 0], [80.9 mm, 307.83 mm, 0], [95.11 mm, 276.61 mm, 0], [100 mm, 242 mm, 0]], d: [10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm, 10 mm]),
+    limb([[0, 133 mm, 0], [0, 100 mm, 0], [0, 60 mm, 0]], d: [23.2 mm, 24 mm, 26 mm]),
+    limb([[0, 60 mm, 0], [0, 0, 0], [0, -62 mm, 0], [0, -74 mm, 0]], d: [26 mm, 26.8 mm, 27.2 mm, 24 mm]),
+    limb([[-34 mm, 150 mm, 0], [-14 mm, 136 mm, 0], [0, 122 mm, 0]], d: [12 mm, 14.8 mm, 18 mm]),
+    limb([[34 mm, 150 mm, 0], [14 mm, 136 mm, 0], [0, 122 mm, 0]], d: [12 mm, 14.8 mm, 18 mm]),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 54 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 45 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 36 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 27 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 18 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 9 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 0, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -9 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -18 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -27 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -36 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -45 mm, 0])),
+    cut(slab(circle(d: 40 mm) - circle(d: 24 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -54 mm, 0]))
+  ], blend: 2 mm, detail: 2 mm)
+}

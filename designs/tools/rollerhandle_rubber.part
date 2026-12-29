@@ -1,0 +1,18 @@
+partdown 3
+part "Lint roller handle" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#20252b"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The handle of a lint roller. It runs along Y, and its wire holds the roll by one side.
+  shape = sculpt([
+    limb([[0, -66 mm, 0], [0, -50 mm, 0], [0, -14 mm, 0], [0, 30 mm, 0], [0, 70 mm, 0], [0, 88 mm, 0]], d: [[34 mm, 18 mm, 34 mm], [36.8 mm, 28 mm, 36.8 mm], [33.6 mm, 36 mm, 33.6 mm], [36.8 mm, 36 mm, 36.8 mm], [33.2 mm, 32 mm, 33.2 mm], [36 mm, 16 mm, 36 mm]]),
+    cut(slab(circle(d: 52 mm) - circle(d: 32.8 mm), 2.6 mm, on: xz, round: 1 mm, at: [0, 50 mm, 0])),
+    cut(slab(circle(d: 52 mm) - circle(d: 32.8 mm), 2.6 mm, on: xz, round: 1 mm, at: [0, 42 mm, 0])),
+    cut(slab(circle(d: 52 mm) - circle(d: 32.8 mm), 2.6 mm, on: xz, round: 1 mm, at: [0, 34 mm, 0])),
+    cut(slab(circle(d: 52 mm) - circle(d: 32.8 mm), 2.6 mm, on: xz, round: 1 mm, at: [0, 26 mm, 0])),
+    cut(slab(circle(d: 52 mm) - circle(d: 32.8 mm), 2.6 mm, on: xz, round: 1 mm, at: [0, 18 mm, 0])),
+    cut(limb([[0, -60 mm, 26 mm], [0, -60 mm, -26 mm]], d: 11 mm))
+  ], blend: 2 mm, detail: 1.8 mm)
+}

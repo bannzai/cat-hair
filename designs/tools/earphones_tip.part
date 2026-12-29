@@ -1,0 +1,16 @@
+partdown 3
+part "Earphone tips and plug" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#29292e"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Earphones whose cord lies in a loose loop.
+  shape = sculpt([
+    limb([[99 mm, -60 mm, 5 mm], [110 mm, -57.6 mm, 5 mm], [121 mm, -55.2 mm, 5 mm]], d: [9.2 mm, 10 mm, 8.8 mm]),
+    limb([[-57.12 mm, 84.49 mm, 15.78 mm], [-59.49 mm, 87.66 mm, 16.37 mm]], d: [12 mm, 17.6 mm]),
+    limb([[-60.68 mm, 89.24 mm, 16.67 mm], [-63.65 mm, 93.2 mm, 17.41 mm]], d: [15.2 mm, 10 mm]),
+    limb([[57.12 mm, 84.49 mm, 15.78 mm], [59.49 mm, 87.66 mm, 16.37 mm]], d: [12 mm, 17.6 mm]),
+    limb([[60.68 mm, 89.24 mm, 16.67 mm], [63.65 mm, 93.2 mm, 17.41 mm]], d: [15.2 mm, 10 mm])
+  ], blend: 0.6 mm, detail: 1 mm)
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "Card core of the tape" {
+  material "Card" (density: 700 kg/m3)
+  color "#b28550"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A roll of packing tape. Its axis is Y.
+  shape = sculpt([
+    slab(circle(d: 58 mm) - circle(d: 50 mm), 46.4 mm, on: xz, round: 1 mm, at: [0, 0, 0])
+  ], blend: 0 mm, detail: 1.4 mm)
+}

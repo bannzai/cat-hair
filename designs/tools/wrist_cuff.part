@@ -1,0 +1,38 @@
+partdown 3
+part "Glove cuff" {
+  material "Rib knit" (density: 500 kg/m3)
+  color "#122d31"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The wrist of a work glove. The arm runs toward -Y.
+  shape = sculpt([
+    slab(ellipse(84 mm, 64 mm), 37 mm, on: xz, round: 8 mm, at: [0, -3 mm, 0]),
+    cut(limb([[43.5 mm, 9 mm, 0], [43.5 mm, -18 mm, 0]], d: [4 mm, 4 mm])),
+    cut(limb([[42.24 mm, 9 mm, 8.02 mm], [42.24 mm, -18 mm, 8.02 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[38.52 mm, 9 mm, 15.57 mm], [38.52 mm, -18 mm, 15.57 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[32.56 mm, 9 mm, 22.21 mm], [32.56 mm, -18 mm, 22.21 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[24.71 mm, 9 mm, 27.57 mm], [24.71 mm, -18 mm, 27.57 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[15.43 mm, 9 mm, 31.32 mm], [15.43 mm, -18 mm, 31.32 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[5.24 mm, 9 mm, 33.26 mm], [5.24 mm, -18 mm, 33.26 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-5.24 mm, 9 mm, 33.26 mm], [-5.24 mm, -18 mm, 33.26 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-15.43 mm, 9 mm, 31.32 mm], [-15.43 mm, -18 mm, 31.32 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-24.71 mm, 9 mm, 27.57 mm], [-24.71 mm, -18 mm, 27.57 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-32.56 mm, 9 mm, 22.21 mm], [-32.56 mm, -18 mm, 22.21 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-38.52 mm, 9 mm, 15.57 mm], [-38.52 mm, -18 mm, 15.57 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-42.24 mm, 9 mm, 8.02 mm], [-42.24 mm, -18 mm, 8.02 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-43.5 mm, 9 mm, 0], [-43.5 mm, -18 mm, 0]], d: [4 mm, 4 mm])),
+    cut(limb([[-42.24 mm, 9 mm, -8.02 mm], [-42.24 mm, -18 mm, -8.02 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-38.52 mm, 9 mm, -15.57 mm], [-38.52 mm, -18 mm, -15.57 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-32.56 mm, 9 mm, -22.21 mm], [-32.56 mm, -18 mm, -22.21 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-24.71 mm, 9 mm, -27.57 mm], [-24.71 mm, -18 mm, -27.57 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-15.43 mm, 9 mm, -31.32 mm], [-15.43 mm, -18 mm, -31.32 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[-5.24 mm, 9 mm, -33.26 mm], [-5.24 mm, -18 mm, -33.26 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[5.24 mm, 9 mm, -33.26 mm], [5.24 mm, -18 mm, -33.26 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[15.43 mm, 9 mm, -31.32 mm], [15.43 mm, -18 mm, -31.32 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[24.71 mm, 9 mm, -27.57 mm], [24.71 mm, -18 mm, -27.57 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[32.56 mm, 9 mm, -22.21 mm], [32.56 mm, -18 mm, -22.21 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[38.52 mm, 9 mm, -15.57 mm], [38.52 mm, -18 mm, -15.57 mm]], d: [4 mm, 4 mm])),
+    cut(limb([[42.24 mm, 9 mm, -8.02 mm], [42.24 mm, -18 mm, -8.02 mm]], d: [4 mm, 4 mm]))
+  ], blend: 1 mm, detail: 1.6 mm)
+}

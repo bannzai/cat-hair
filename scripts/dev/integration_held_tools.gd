@@ -204,14 +204,15 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 				continue
 			if hand != null and hand.is_ancestor_of(part):
 				continue
-			var material: StandardMaterial3D = part.get_active_material(0) as StandardMaterial3D
-			if material != null and part.is_visible_in_tree() and not colors.has(material.albedo_color):
-				colors.append(material.albedo_color)
+			for surface: int in range(part.mesh.get_surface_count()):
+				var material: StandardMaterial3D = part.get_active_material(surface) as StandardMaterial3D
+				if part.is_visible_in_tree() and not colors.has(material.albedo_color):
+					colors.append(material.albedo_color)
 		_check(
 			hand != null and hand.is_visible_in_tree()
-			and hand.find_child("Thumb", true, false) != null
+			and hand.find_child("Glove", true, false) != null
 			and hand.find_child("Cuff", true, false) != null and colors.size() >= 2,
-			"%s に親指と袖口があり、道具自体に複数の色が見える" % tool_id,
+			"%s に手袋と袖口があり、道具自体に複数の色が見える" % tool_id,
 		)
 		_check(main.tool_detail_label.get_line_count() == 1, "%s の右下の表示が一行に収まる" % tool_id)
 	_check(

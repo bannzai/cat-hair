@@ -1,0 +1,17 @@
+partdown 3
+part "Lint roller wire" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#878e96"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The handle of a lint roller. It runs along Y, and its wire holds the roll by one side.
+  shape = sculpt([
+    slab(circle(d: 38 mm), 14 mm, on: xz, round: 4 mm, at: [0, 99 mm, 0]),
+    limb([[0, 104 mm, 0], [0, 116 mm, 0], [4 mm, 125 mm, 0], [14 mm, 128 mm, 0]], d: [10 mm, 10 mm, 10 mm, 10 mm]),
+    limb([[14 mm, 128 mm, 0], [50 mm, 128 mm, 0], [88 mm, 128 mm, 0]], d: [10 mm, 10 mm, 10 mm]),
+    limb([[88 mm, 128 mm, 0], [97 mm, 131 mm, 0], [100 mm, 140 mm, 0]], d: [10 mm, 10 mm, 10 mm]),
+    limb([[100 mm, 140 mm, 0], [100 mm, 165 mm, 0], [100 mm, 190 mm, 0]], d: [10 mm, 10 mm, 10 mm]),
+    limb([[100 mm, 190 mm, 0], [98 mm, 198 mm, 0], [90 mm, 201 mm, 0], [76 mm, 201 mm, 0]], d: [10 mm, 10 mm, 10 mm, 10 mm])
+  ], blend: 0.6 mm, detail: 1.5 mm)
+}

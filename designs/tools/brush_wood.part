@@ -1,0 +1,16 @@
+partdown 3
+part "Brush back" {
+  material "Beech" (density: 700 kg/m3)
+  color "#76401e"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cat brush. The back is up, and the bristles hang from a rubber pad.
+  shape = sculpt([
+    slab(path([15 mm, -66 mm], spline([[15 mm, -66 mm], [18 mm, -40 mm], [19 mm, 0], [15.4 mm, 58 mm], [15 mm, 91 mm], [26 mm, 109 mm], [46 mm, 130 mm], [51.5 mm, 166 mm], [48 mm, 215 mm], [34 mm, 237 mm], [0, 245 mm], [-34 mm, 237 mm], [-48 mm, 215 mm], [-51.5 mm, 166 mm], [-46 mm, 130 mm], [-26 mm, 109 mm], [-15 mm, 91 mm], [-15.4 mm, 58 mm], [-19 mm, 0], [-18 mm, -40 mm], [-15 mm, -66 mm]]), spline([[0, -72 mm], [15 mm, -66 mm]])), 25 mm, on: xy, round: 10 mm),
+    cut(ball([0, 164 mm, 13.4 mm], d: [36 mm, 30 mm, 7 mm])),
+    cut(ball([11 mm, 193 mm, 13 mm], d: [13 mm, 18 mm, 6 mm], pair: true)),
+    cut(ball([26 mm, 178 mm, 12.6 mm], d: [12 mm, 17 mm, 6 mm], pair: true)),
+    cut(limb([[0, -56 mm, 20 mm], [0, -56 mm, -20 mm]], d: 9 mm))
+  ], blend: 1.5 mm, detail: 1.8 mm)
+}

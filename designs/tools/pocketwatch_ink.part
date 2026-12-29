@@ -1,0 +1,26 @@
+partdown 3
+part "Watch marks and hands" {
+  material "Black enamel" (density: 2400 kg/m3)
+  color "#1a1717"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A pocket watch of 72 mm that lies face up, with 12 o'clock toward +Y.
+  shape = sculpt([
+    limb([[0, 20.5 mm, 13.4 mm], [0, 26.6 mm, 13.4 mm]], d: [[2.2 mm, 2.2 mm, 1.6 mm]]),
+    limb([[11.75 mm, 20.35 mm, 13.4 mm], [13.3 mm, 23.04 mm, 13.4 mm]], d: [[1.6 mm, 1.6 mm, 1.4 mm]]),
+    limb([[20.35 mm, 11.75 mm, 13.4 mm], [23.04 mm, 13.3 mm, 13.4 mm]], d: [[1.6 mm, 1.6 mm, 1.4 mm]]),
+    limb([[20.5 mm, 0, 13.4 mm], [26.6 mm, 0, 13.4 mm]], d: [[2.2 mm, 2.2 mm, 1.6 mm]]),
+    limb([[20.35 mm, -11.75 mm, 13.4 mm], [23.04 mm, -13.3 mm, 13.4 mm]], d: [[1.6 mm, 1.6 mm, 1.4 mm]]),
+    limb([[11.75 mm, -20.35 mm, 13.4 mm], [13.3 mm, -23.04 mm, 13.4 mm]], d: [[1.6 mm, 1.6 mm, 1.4 mm]]),
+    limb([[0, -20.5 mm, 13.4 mm], [0, -26.6 mm, 13.4 mm]], d: [[2.2 mm, 2.2 mm, 1.6 mm]]),
+    limb([[-11.75 mm, -20.35 mm, 13.4 mm], [-13.3 mm, -23.04 mm, 13.4 mm]], d: [[1.6 mm, 1.6 mm, 1.4 mm]]),
+    limb([[-20.35 mm, -11.75 mm, 13.4 mm], [-23.04 mm, -13.3 mm, 13.4 mm]], d: [[1.6 mm, 1.6 mm, 1.4 mm]]),
+    limb([[-20.5 mm, 0, 13.4 mm], [-26.6 mm, 0, 13.4 mm]], d: [[2.2 mm, 2.2 mm, 1.6 mm]]),
+    limb([[-20.35 mm, 11.75 mm, 13.4 mm], [-23.04 mm, 13.3 mm, 13.4 mm]], d: [[1.6 mm, 1.6 mm, 1.4 mm]]),
+    limb([[-11.75 mm, 20.35 mm, 13.4 mm], [-13.3 mm, 23.04 mm, 13.4 mm]], d: [[1.6 mm, 1.6 mm, 1.4 mm]]),
+    limb([[3.27 mm, -2.3 mm, 14 mm], [-7.36 mm, 5.18 mm, 14 mm], [-12.27 mm, 8.63 mm, 14 mm]], d: [[1.96 mm, 1.96 mm, 1.4 mm], [2.8 mm, 2.8 mm, 1.4 mm], [0.9 mm, 0.9 mm, 1.2 mm]]),
+    limb([[-3.46 mm, -2 mm, 14 mm], [11.43 mm, 6.6 mm, 14 mm], [19.05 mm, 11 mm, 14 mm]], d: [[1.54 mm, 1.54 mm, 1.4 mm], [2.2 mm, 2.2 mm, 1.4 mm], [0.9 mm, 0.9 mm, 1.2 mm]]),
+    ball([0, 0, 14.2 mm], d: [5 mm, 5 mm, 2.4 mm])
+  ], blend: 0 mm, detail: 0.6 mm)
+}

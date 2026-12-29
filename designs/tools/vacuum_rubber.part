@@ -1,0 +1,23 @@
+partdown 3
+part "Vacuum head rubber" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#20252b"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The head and pipe of a vacuum cleaner. The mouth is 247 mm wide, and its underside is at Z = -67 mm.
+  shape = sculpt([
+    slab(path([0, 153.5 mm], spline([[93.5 mm, 161.5 mm], [116.5 mm, 171.5 mm], [123.5 mm, 193.5 mm]]), line([123.5 mm, 224.5 mm]), spline([[114.5 mm, 249.5 mm], [89.5 mm, 258.5 mm]]), line([-89.5 mm, 258.5 mm]), spline([[-114.5 mm, 249.5 mm], [-123.5 mm, 224.5 mm]]), line([-123.5 mm, 193.5 mm]), spline([[-116.5 mm, 171.5 mm], [-93.5 mm, 161.5 mm], [0, 153.5 mm]])), 24 mm, on: xy, round: 6 mm, at: [0, 0, -55 mm]),
+    slab(circle(d: 62 mm), 62 mm, on: yz, round: 7 mm, at: [0, 184 mm, -19 mm]),
+    limb([[0, 62 mm, 42 mm], [0, 56 mm, 42 mm], [0, 28 mm, 42 mm], [0, 0, 42 mm], [0, -30 mm, 42 mm], [0, -56 mm, 42 mm], [0, -62 mm, 42 mm]], d: [35.2 mm, 38 mm, 36.8 mm, 38.8 mm, 36.8 mm, 38 mm, 35.2 mm]),
+    cut(slab(circle(d: 56 mm) - circle(d: 36 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 44 mm, 42 mm])),
+    cut(slab(circle(d: 56 mm) - circle(d: 36 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 32 mm, 42 mm])),
+    cut(slab(circle(d: 56 mm) - circle(d: 36 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 20 mm, 42 mm])),
+    cut(slab(circle(d: 56 mm) - circle(d: 36 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 8 mm, 42 mm])),
+    cut(slab(circle(d: 56 mm) - circle(d: 36 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -4 mm, 42 mm])),
+    cut(slab(circle(d: 56 mm) - circle(d: 36 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -16 mm, 42 mm])),
+    cut(slab(circle(d: 56 mm) - circle(d: 36 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -28 mm, 42 mm])),
+    cut(slab(circle(d: 56 mm) - circle(d: 36 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -40 mm, 42 mm])),
+    cut(slab(circle(d: 56 mm) - circle(d: 36 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, -52 mm, 42 mm]))
+  ], blend: 2 mm, detail: 2.4 mm)
+}

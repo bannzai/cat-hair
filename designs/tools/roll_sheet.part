@@ -1,0 +1,12 @@
+partdown 3
+part "Sticky paper" {
+  material "Sticky paper" (density: 700 kg/m3)
+  color "#948975"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The roll of a lint roller, 90 mm across. It turns about X.
+  shape = sculpt([
+    slab(circle(d: 90 mm), 170 mm, on: yz, round: 1.4 mm, at: [0, 0, 0])
+  ], blend: 0 mm, detail: 1.8 mm)
+}

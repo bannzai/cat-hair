@@ -1,0 +1,16 @@
+partdown 3
+part "Sleeve" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#657ca6"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A sleeve of 470 mm along -Y. The game turns it toward the elbow and stretches it.
+  shape = sculpt([
+    limb([[0, -22 mm, 0], [0, -33 mm, 0], [0, -60 mm, 2 mm], [0, -84 mm, -2 mm], [0, -114 mm, 0], [0, -146 mm, 2 mm], [0, -300 mm, 0], [0, -430 mm, 0]], d: [[72 mm, 28 mm, 58 mm], [84 mm, 24 mm, 69 mm], [94 mm, 48 mm, 77 mm], [90 mm, 48 mm, 80 mm], [102 mm, 52 mm, 89 mm], [96 mm, 60 mm, 83 mm], [110 mm, 120 mm, 94 mm], [122 mm, 80 mm, 104 mm]]),
+    cut(slab(ellipse(120 mm, 100 mm) - ellipse(85.2 mm, 70.8 mm), 4 mm, on: xz, round: 1.5 mm, at: [0, -46 mm, 0])),
+    raise(limb([[-40 mm, -90 mm, 20 mm], [0, -98 mm, 44 mm], [38 mm, -88 mm, 26 mm]], d: [8 mm, 8 mm, 8 mm]), by: -4 mm, blend: 14 mm),
+    raise(limb([[-46 mm, -160 mm, 10 mm], [-10 mm, -170 mm, 44 mm], [40 mm, -182 mm, 28 mm]], d: [8 mm, 8 mm, 8 mm]), by: -4 mm, blend: 14 mm),
+    raise(limb([[46 mm, -128 mm, 8 mm], [12 mm, -134 mm, 44 mm], [-30 mm, -142 mm, 34 mm]], d: [8 mm, 8 mm, 8 mm]), by: -4 mm, blend: 14 mm)
+  ], blend: 3 mm, detail: 3.2 mm)
+}

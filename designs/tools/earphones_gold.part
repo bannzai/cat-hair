@@ -1,0 +1,13 @@
+partdown 3
+part "Earphone plug" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d4a345"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Earphones whose cord lies in a loose loop.
+  shape = sculpt([
+    limb([[120 mm, -55.4 mm, 5 mm], [130 mm, -53.2 mm, 5 mm], [135 mm, -52.1 mm, 5 mm]], d: [4.4 mm, 4.4 mm, 4.4 mm]),
+    limb([[137 mm, -51.7 mm, 5 mm], [140 mm, -51 mm, 5 mm]], d: [3 mm, 3.8 mm])
+  ], blend: 0 mm, detail: 0.7 mm)
+}

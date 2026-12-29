@@ -1,0 +1,39 @@
+partdown 3
+part "Scarf ends" {
+  material "Silk" (density: 300 kg/m3)
+  color "#edd9a8"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A silk scarf that fell in an S on the ground, 350 mm long, with a pale band and a fringe at each end.
+  shape = sculpt([
+    limb([[-142.81 mm, -65.41 mm, 4.2 mm], [-111.16 mm, -54.29 mm, 9.71 mm]], d: [[27.2 mm, 27.2 mm, 8.6 mm], [27.2 mm, 27.2 mm, 8.6 mm]], blend: 7 mm),
+    limb([[-150 mm, -50 mm, 8.4 mm], [-120 mm, -36 mm, 14.71 mm]], d: [[27.2 mm, 27.2 mm, 8.6 mm], [27.2 mm, 27.2 mm, 8.6 mm]], blend: 7 mm),
+    limb([[-157.19 mm, -34.59 mm, 7.02 mm], [-128.84 mm, -17.71 mm, 10.79 mm]], d: [[27.2 mm, 27.2 mm, 8.6 mm], [27.2 mm, 27.2 mm, 8.6 mm]], blend: 7 mm),
+    limb([[154.56 mm, 53.39 mm, 8.61 mm], [177.72 mm, 70.74 mm, 5.18 mm]], d: [[27.2 mm, 27.2 mm, 8.6 mm], [27.2 mm, 27.2 mm, 8.6 mm]], blend: 7 mm),
+    limb([[146 mm, 72 mm, 12.95 mm], [170 mm, 85 mm, 10.85 mm]], d: [[27.2 mm, 27.2 mm, 8.6 mm], [27.2 mm, 27.2 mm, 8.6 mm]], blend: 7 mm),
+    limb([[137.44 mm, 90.61 mm, 11.82 mm], [162.28 mm, 99.26 mm, 8.39 mm]], d: [[27.2 mm, 27.2 mm, 8.6 mm], [27.2 mm, 27.2 mm, 8.6 mm]], blend: 7 mm),
+    limb([[-157.79 mm, -23.84 mm, 5 mm], [-173.36 mm, -33.05 mm, 3.4 mm], [-185.84 mm, -41.78 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-155.51 mm, -28.73 mm, 5 mm], [-172.54 mm, -34.8 mm, 3.4 mm], [-187.22 mm, -38.82 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-153.23 mm, -33.63 mm, 5 mm], [-169.55 mm, -41.21 mm, 3.4 mm], [-183.17 mm, -47.51 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-150.94 mm, -38.52 mm, 5 mm], [-166.52 mm, -47.71 mm, 3.4 mm], [-179 mm, -56.43 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-148.66 mm, -43.42 mm, 5 mm], [-165.7 mm, -49.46 mm, 3.4 mm], [-180.39 mm, -53.46 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-146.38 mm, -48.31 mm, 5 mm], [-162.69 mm, -55.92 mm, 3.4 mm], [-176.28 mm, -62.26 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-144.09 mm, -53.2 mm, 5 mm], [-159.67 mm, -62.38 mm, 3.4 mm], [-172.17 mm, -71.07 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-141.81 mm, -58.1 mm, 5 mm], [-158.86 mm, -64.13 mm, 3.4 mm], [-173.56 mm, -68.1 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-139.52 mm, -62.99 mm, 5 mm], [-155.82 mm, -70.63 mm, 3.4 mm], [-169.39 mm, -77.02 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-137.24 mm, -67.88 mm, 5 mm], [-152.83 mm, -77.04 mm, 3.4 mm], [-165.34 mm, -85.71 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[-134.96 mm, -72.78 mm, 5 mm], [-152.01 mm, -78.79 mm, 3.4 mm], [-166.72 mm, -82.74 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[179.34 mm, 59.35 mm, 6 mm], [194.33 mm, 69.47 mm, 3.4 mm], [206.26 mm, 78.94 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[176.77 mm, 64.1 mm, 6 mm], [193.41 mm, 71.17 mm, 3.4 mm], [207.82 mm, 76.06 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[174.2 mm, 68.85 mm, 6 mm], [190.04 mm, 77.39 mm, 3.4 mm], [203.26 mm, 84.49 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[171.63 mm, 73.6 mm, 6 mm], [186.62 mm, 83.7 mm, 3.4 mm], [198.57 mm, 93.15 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[169.05 mm, 78.35 mm, 6 mm], [185.7 mm, 85.4 mm, 3.4 mm], [200.13 mm, 90.27 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[166.48 mm, 83.09 mm, 6 mm], [182.31 mm, 91.67 mm, 3.4 mm], [195.5 mm, 98.81 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[163.91 mm, 87.84 mm, 6 mm], [178.92 mm, 97.93 mm, 3.4 mm], [190.87 mm, 107.36 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[161.34 mm, 92.59 mm, 6 mm], [178 mm, 99.63 mm, 3.4 mm], [192.43 mm, 104.48 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[158.77 mm, 97.34 mm, 6 mm], [174.58 mm, 105.94 mm, 3.4 mm], [187.74 mm, 113.13 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[156.2 mm, 102.09 mm, 6 mm], [171.21 mm, 112.16 mm, 3.4 mm], [183.18 mm, 121.56 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm]),
+    limb([[153.62 mm, 106.84 mm, 6 mm], [170.29 mm, 113.86 mm, 3.4 mm], [184.73 mm, 118.69 mm, 2.2 mm]], d: [4.6 mm, 3.4 mm, 4.2 mm])
+  ], blend: 2 mm, detail: 1.4 mm)
+}
