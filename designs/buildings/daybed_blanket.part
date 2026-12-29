@@ -1,0 +1,37 @@
+partdown 3
+part "Daybed blanket" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#14615c"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A daybed of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), the pillows (y = 198 mm), the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  shape = sculpt([
+    slab(rect(800 mm, 517 mm, corner: 46 mm), 167 mm, on: xy, round: 34 mm, at: [210 mm, -54.5 mm, 293.5 mm]),
+    raise(limb([[-90 mm, -316 mm, 220 mm], [-90 mm, -312 mm, 360 mm], [-74 mm, -200 mm, 378 mm], [-96 mm, 190 mm, 378 mm]], d: 14 mm), by: -4 mm, blend: 26 mm),
+    raise(limb([[60 mm, -316 mm, 220 mm], [60 mm, -312 mm, 360 mm], [76 mm, -200 mm, 378 mm], [54 mm, 190 mm, 378 mm]], d: 14 mm), by: -4 mm, blend: 26 mm),
+    raise(limb([[210 mm, -316 mm, 220 mm], [210 mm, -312 mm, 360 mm], [226 mm, -200 mm, 378 mm], [204 mm, 190 mm, 378 mm]], d: 14 mm), by: -4 mm, blend: 26 mm),
+    raise(limb([[360 mm, -316 mm, 220 mm], [360 mm, -312 mm, 360 mm], [376 mm, -200 mm, 378 mm], [354 mm, 190 mm, 378 mm]], d: 14 mm), by: -4 mm, blend: 26 mm),
+    raise(limb([[510 mm, -316 mm, 220 mm], [510 mm, -312 mm, 360 mm], [526 mm, -200 mm, 378 mm], [504 mm, 190 mm, 378 mm]], d: 14 mm), by: -4 mm, blend: 26 mm),
+    limb([[-172 mm, -313 mm, 214 mm], [-172 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[-130 mm, -313 mm, 214 mm], [-130 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[-88 mm, -313 mm, 214 mm], [-88 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[-46 mm, -313 mm, 214 mm], [-46 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[-4 mm, -313 mm, 214 mm], [-4 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[38 mm, -313 mm, 214 mm], [38 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[80 mm, -313 mm, 214 mm], [80 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[122 mm, -313 mm, 214 mm], [122 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[164 mm, -313 mm, 214 mm], [164 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[206 mm, -313 mm, 214 mm], [206 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[248 mm, -313 mm, 214 mm], [248 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[290 mm, -313 mm, 214 mm], [290 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[332 mm, -313 mm, 214 mm], [332 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[374 mm, -313 mm, 214 mm], [374 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[416 mm, -313 mm, 214 mm], [416 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[458 mm, -313 mm, 214 mm], [458 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[500 mm, -313 mm, 214 mm], [500 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[542 mm, -313 mm, 214 mm], [542 mm, -315 mm, 178 mm]], d: 15 mm),
+    limb([[584 mm, -313 mm, 214 mm], [584 mm, -315 mm, 178 mm]], d: 15 mm)
+  ], blend: 3 mm, detail: 5 mm)
+}

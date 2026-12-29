@@ -1,0 +1,40 @@
+partdown 3
+part "Lighthouse, cream" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A lighthouse of about 12 m, without its rocks. The front looks toward -Y.
+  sketch h0 on xz { w0 = path([0, 1200 mm], line([1950 mm, 1200 mm]), line([1825 mm, 2456 mm]), line([0, 2456 mm]), line([0, 1200 mm])) }
+  r0 = revolve(h0, axis: y)
+  sketch h2 on xz { w2 = path([0, 3700 mm], line([1690 mm, 3700 mm]), line([1565 mm, 4956 mm]), line([0, 4956 mm]), line([0, 3700 mm])) }
+  r2 = revolve(h2, axis: y)
+  sketch h4 on xz { w4 = path([0, 6200 mm], line([1430 mm, 6200 mm]), line([1305 mm, 7456 mm]), line([0, 7456 mm]), line([0, 6200 mm])) }
+  r4 = revolve(h4, axis: y)
+  shape = sculpt([
+    limb([[880 mm, 0 mm, 8960 mm], [880 mm, 0 mm, 10240 mm]], d: 110 mm),
+    limb([[622 mm, 622 mm, 8960 mm], [622 mm, 622 mm, 10240 mm]], d: 110 mm),
+    limb([[0 mm, 880 mm, 8960 mm], [0 mm, 880 mm, 10240 mm]], d: 110 mm),
+    limb([[-622 mm, 622 mm, 8960 mm], [-622 mm, 622 mm, 10240 mm]], d: 110 mm),
+    limb([[-880 mm, 0 mm, 8960 mm], [-880 mm, 0 mm, 10240 mm]], d: 110 mm),
+    limb([[-622 mm, -622 mm, 8960 mm], [-622 mm, -622 mm, 10240 mm]], d: 110 mm),
+    limb([[-0 mm, -880 mm, 8960 mm], [-0 mm, -880 mm, 10240 mm]], d: 110 mm),
+    limb([[622 mm, -622 mm, 8960 mm], [622 mm, -622 mm, 10240 mm]], d: 110 mm),
+    limb([[1450 mm, 0 mm, 8940 mm], [1450 mm, 0 mm, 9560 mm]], d: 90 mm),
+    limb([[1256 mm, 725 mm, 8940 mm], [1256 mm, 725 mm, 9560 mm]], d: 90 mm),
+    limb([[725 mm, 1256 mm, 8940 mm], [725 mm, 1256 mm, 9560 mm]], d: 90 mm),
+    limb([[0 mm, 1450 mm, 8940 mm], [0 mm, 1450 mm, 9560 mm]], d: 90 mm),
+    limb([[-725 mm, 1256 mm, 8940 mm], [-725 mm, 1256 mm, 9560 mm]], d: 90 mm),
+    limb([[-1256 mm, 725 mm, 8940 mm], [-1256 mm, 725 mm, 9560 mm]], d: 90 mm),
+    limb([[-1450 mm, 0 mm, 8940 mm], [-1450 mm, 0 mm, 9560 mm]], d: 90 mm),
+    limb([[-1256 mm, -725 mm, 8940 mm], [-1256 mm, -725 mm, 9560 mm]], d: 90 mm),
+    limb([[-725 mm, -1256 mm, 8940 mm], [-725 mm, -1256 mm, 9560 mm]], d: 90 mm),
+    limb([[-0 mm, -1450 mm, 8940 mm], [-0 mm, -1450 mm, 9560 mm]], d: 90 mm),
+    limb([[725 mm, -1256 mm, 8940 mm], [725 mm, -1256 mm, 9560 mm]], d: 90 mm),
+    limb([[1256 mm, -725 mm, 8940 mm], [1256 mm, -725 mm, 9560 mm]], d: 90 mm),
+    limb([[1450 mm, 0, 9560 mm], [1400.6 mm, 375.3 mm, 9560 mm], [1255.7 mm, 725 mm, 9560 mm], [1025.3 mm, 1025.3 mm, 9560 mm], [725 mm, 1255.7 mm, 9560 mm], [375.3 mm, 1400.6 mm, 9560 mm], [0, 1450 mm, 9560 mm], [-375.3 mm, 1400.6 mm, 9560 mm], [-725 mm, 1255.7 mm, 9560 mm], [-1025.3 mm, 1025.3 mm, 9560 mm], [-1255.7 mm, 725 mm, 9560 mm], [-1400.6 mm, 375.3 mm, 9560 mm], [-1450 mm, 0, 9560 mm], [-1400.6 mm, -375.3 mm, 9560 mm], [-1255.7 mm, -725 mm, 9560 mm], [-1025.3 mm, -1025.3 mm, 9560 mm], [-725 mm, -1255.7 mm, 9560 mm], [-375.3 mm, -1400.6 mm, 9560 mm], [0, -1450 mm, 9560 mm], [375.3 mm, -1400.6 mm, 9560 mm], [725 mm, -1255.7 mm, 9560 mm], [1025.3 mm, -1025.3 mm, 9560 mm], [1255.7 mm, -725 mm, 9560 mm], [1400.6 mm, -375.3 mm, 9560 mm], [1450 mm, 0, 9560 mm]], d: 120 mm),
+    limb([[1450 mm, 0, 9260 mm], [1400.6 mm, 375.3 mm, 9260 mm], [1255.7 mm, 725 mm, 9260 mm], [1025.3 mm, 1025.3 mm, 9260 mm], [725 mm, 1255.7 mm, 9260 mm], [375.3 mm, 1400.6 mm, 9260 mm], [0, 1450 mm, 9260 mm], [-375.3 mm, 1400.6 mm, 9260 mm], [-725 mm, 1255.7 mm, 9260 mm], [-1025.3 mm, 1025.3 mm, 9260 mm], [-1255.7 mm, 725 mm, 9260 mm], [-1400.6 mm, 375.3 mm, 9260 mm], [-1450 mm, 0, 9260 mm], [-1400.6 mm, -375.3 mm, 9260 mm], [-1255.7 mm, -725 mm, 9260 mm], [-1025.3 mm, -1025.3 mm, 9260 mm], [-725 mm, -1255.7 mm, 9260 mm], [-375.3 mm, -1400.6 mm, 9260 mm], [0, -1450 mm, 9260 mm], [375.3 mm, -1400.6 mm, 9260 mm], [725 mm, -1255.7 mm, 9260 mm], [1025.3 mm, -1025.3 mm, 9260 mm], [1255.7 mm, -725 mm, 9260 mm], [1400.6 mm, -375.3 mm, 9260 mm], [1450 mm, 0, 9260 mm]], d: 80 mm),
+    slab(path([-560 mm, 1100 mm], line([560 mm, 1100 mm]), line([560 mm, 2500 mm]), spline([[420 mm, 2880 mm], [0, 3060 mm], [-420 mm, 2880 mm], [-560 mm, 2500 mm]]), line([-560 mm, 1100 mm])), 500 mm, on: xz, round: 60 mm, at: [0, -1720 mm, 0])
+  ], blend: 0 mm, detail: 40 mm)
+}

@@ -1,0 +1,11 @@
+partdown 3
+part "Perfume bottle" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#d96b66"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bottle of 160 mm. The origin is the middle of the foot.
+  sketch half on xz { wall = path([0, 0], line([34 mm, 0]), spline([[50 mm, 14 mm], [58 mm, 44 mm], [46 mm, 78 mm], [22 mm, 94 mm]]), line([18 mm, 116 mm]), line([0, 116 mm]), line([0, 0])) }
+  bottle = revolve(half, axis: y)
+}

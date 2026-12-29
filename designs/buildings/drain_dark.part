@@ -1,0 +1,11 @@
+partdown 3
+part "Drain pit" {
+  material "Black enamel" (density: 2400 kg/m3)
+  color "#33271f"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A floor panel of 2400 x 1800 mm that cats and people walk over. Its top is 30 mm above the floor, and hair lies on it.
+  sketch plan on xy { slab = rect(2320 mm, 1720 mm) }
+  slab = extrude(plan, 16 mm)
+}

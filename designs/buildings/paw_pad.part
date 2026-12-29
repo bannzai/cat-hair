@@ -1,0 +1,14 @@
+partdown 3
+part "Paw print" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cat paw print, whose big pad is 200 mm wide. It lies on z = 0 with its toes toward +Y, 20 mm thick. The game scales it.
+  shape = sculpt([
+    slab(path([0, 78 mm], spline([[46 mm, 62 mm], [84 mm, 14 mm], [104 mm, -34 mm], [82 mm, -74 mm], [40 mm, -72 mm], [0, -60 mm], [-40 mm, -72 mm], [-82 mm, -74 mm], [-104 mm, -34 mm], [-84 mm, 14 mm], [-46 mm, 62 mm], [0, 78 mm]])), 20 mm, on: xy, round: 9 mm, at: [0, 0, 10 mm]),
+    slab(ellipse(66 mm, 92 mm, center: [46 mm, 134 mm], turn: -8 deg), 20 mm, on: xy, round: 9 mm, at: [0, 0, 10 mm], pair: true),
+    slab(ellipse(60 mm, 84 mm, center: [122 mm, 66 mm], turn: -28 deg), 20 mm, on: xy, round: 9 mm, at: [0, 0, 10 mm], pair: true)
+  ], blend: 1 mm, detail: 2 mm)
+}

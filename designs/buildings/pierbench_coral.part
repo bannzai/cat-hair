@@ -1,0 +1,14 @@
+partdown 3
+part "Pier bench rope, red" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bench of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), both faces of the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  shape = sculpt([
+    limb([[784 mm, 258 mm, 774 mm], [777.6 mm, 290.1 mm, 774 mm], [759.4 mm, 317.4 mm, 774 mm], [732.1 mm, 335.6 mm, 774 mm], [700 mm, 342 mm, 774 mm], [667.9 mm, 335.6 mm, 774 mm], [640.6 mm, 317.4 mm, 774 mm], [622.4 mm, 290.1 mm, 774 mm], [616 mm, 258 mm, 774 mm], [622.4 mm, 225.9 mm, 774 mm], [640.6 mm, 198.6 mm, 774 mm], [667.9 mm, 180.4 mm, 774 mm], [700 mm, 174 mm, 774 mm], [732.1 mm, 180.4 mm, 774 mm], [759.4 mm, 198.6 mm, 774 mm], [777.6 mm, 225.9 mm, 774 mm], [784 mm, 258 mm, 774 mm]], d: 34 mm, pair: true),
+    limb([[784 mm, 258 mm, 806 mm], [777.6 mm, 290.1 mm, 806 mm], [759.4 mm, 317.4 mm, 806 mm], [732.1 mm, 335.6 mm, 806 mm], [700 mm, 342 mm, 806 mm], [667.9 mm, 335.6 mm, 806 mm], [640.6 mm, 317.4 mm, 806 mm], [622.4 mm, 290.1 mm, 806 mm], [616 mm, 258 mm, 806 mm], [622.4 mm, 225.9 mm, 806 mm], [640.6 mm, 198.6 mm, 806 mm], [667.9 mm, 180.4 mm, 806 mm], [700 mm, 174 mm, 806 mm], [732.1 mm, 180.4 mm, 806 mm], [759.4 mm, 198.6 mm, 806 mm], [777.6 mm, 225.9 mm, 806 mm], [784 mm, 258 mm, 806 mm]], d: 34 mm, pair: true)
+  ], blend: 1 mm, detail: 4 mm)
+}

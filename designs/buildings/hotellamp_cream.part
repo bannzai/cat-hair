@@ -1,0 +1,11 @@
+partdown 3
+part "Ceiling rose" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A ceiling lamp. The ceiling is at z = 0, and the lamp hangs below it.
+  sketch half on xz { wall = path([0, 0], line([500 mm, 0]), spline([[504 mm, -14 mm], [486 mm, -22 mm]]), line([440 mm, -24 mm]), spline([[420 mm, -44 mm], [330 mm, -46 mm]]), line([310 mm, -60 mm]), spline([[230 mm, -76 mm], [150 mm, -72 mm]]), line([0, -72 mm]), line([0, 0])) }
+  rose = revolve(half, axis: y)
+}

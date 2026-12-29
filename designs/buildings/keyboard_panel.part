@@ -1,0 +1,11 @@
+partdown 3
+part "Key board panel" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A board for the keys of the hotel rooms. The wall is at y = 0, and z is the height above the floor.
+  sketch plan on xz { panel = rect(1470 mm, 920 mm, center: [0, 1600 mm]) }
+  panel = extrude(plan, 46 mm)
+}

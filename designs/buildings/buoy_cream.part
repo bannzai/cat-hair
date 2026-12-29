@@ -1,0 +1,13 @@
+partdown 3
+part "Buoy ring" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A buoy, 1000 mm across, with cat ears. The water is at z = 0. The game scales it.
+  shape = sculpt([
+    limb([[500 mm, 0, 160 mm], [475.5 mm, 154.5 mm, 160 mm], [404.5 mm, 293.9 mm, 160 mm], [293.9 mm, 404.5 mm, 160 mm], [154.5 mm, 475.5 mm, 160 mm], [0, 500 mm, 160 mm], [-154.5 mm, 475.5 mm, 160 mm], [-293.9 mm, 404.5 mm, 160 mm], [-404.5 mm, 293.9 mm, 160 mm], [-475.5 mm, 154.5 mm, 160 mm], [-500 mm, 0, 160 mm], [-475.5 mm, -154.5 mm, 160 mm], [-404.5 mm, -293.9 mm, 160 mm], [-293.9 mm, -404.5 mm, 160 mm], [-154.5 mm, -475.5 mm, 160 mm], [0, -500 mm, 160 mm], [154.5 mm, -475.5 mm, 160 mm], [293.9 mm, -404.5 mm, 160 mm], [404.5 mm, -293.9 mm, 160 mm], [475.5 mm, -154.5 mm, 160 mm], [500 mm, 0, 160 mm]], d: 150 mm),
+    ball([160 mm, -440 mm, 330 mm], d: [120 mm, 60 mm, 150 mm], pair: true)
+  ], blend: 0 mm, detail: 20 mm)
+}

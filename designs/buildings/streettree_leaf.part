@@ -1,0 +1,18 @@
+partdown 3
+part "Tree leaves" {
+  material "Painted leaf" (density: 900 kg/m3)
+  color "#3b6e2b"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A street tree of 3.6 m. The origin is on the ground.
+  shape = sculpt([
+    ball([-430 mm, 0, 2130 mm], d: 1250 mm),
+    ball([430 mm, -90 mm, 2230 mm], d: 1300 mm),
+    ball([0, 60 mm, 2800 mm], d: 1400 mm),
+    ball([60 mm, -430 mm, 2350 mm], d: 950 mm),
+    ball([-100 mm, 430 mm, 2350 mm], d: 1000 mm),
+    ball([-420 mm, -160 mm, 2720 mm], d: 800 mm),
+    ball([440 mm, 140 mm, 2760 mm], d: 820 mm)
+  ], blend: 90 mm, detail: 45 mm)
+}

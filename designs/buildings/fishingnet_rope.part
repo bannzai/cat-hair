@@ -1,0 +1,41 @@
+partdown 3
+part "Fishing net" {
+  material "Hemp rope" (density: 800 kg/m3)
+  color "#eddbb8"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A floor panel of 2400 x 1800 mm that cats and people walk over. Its top is 30 mm above the floor, and hair lies on it.
+  n0 = tube(along: [[-900 mm, 850 mm, 25 mm], [-1160 mm, 590 mm, 25 mm]], d: 14 mm)
+  n1 = tube(along: [[-650 mm, 850 mm, 25 mm], [-1160 mm, 340 mm, 25 mm]], d: 14 mm)
+  n2 = tube(along: [[-400 mm, 850 mm, 25 mm], [-1160 mm, 90 mm, 25 mm]], d: 14 mm)
+  n3 = tube(along: [[-150 mm, 850 mm, 25 mm], [-1160 mm, -160 mm, 25 mm]], d: 14 mm)
+  n4 = tube(along: [[100 mm, 850 mm, 25 mm], [-1160 mm, -410 mm, 25 mm]], d: 14 mm)
+  n5 = tube(along: [[350 mm, 850 mm, 25 mm], [-1160 mm, -660 mm, 25 mm]], d: 14 mm)
+  n6 = tube(along: [[-1100 mm, -850 mm, 25 mm], [600 mm, 850 mm, 25 mm]], d: 14 mm)
+  n7 = tube(along: [[-850 mm, -850 mm, 25 mm], [850 mm, 850 mm, 25 mm]], d: 14 mm)
+  n8 = tube(along: [[-600 mm, -850 mm, 25 mm], [1100 mm, 850 mm, 25 mm]], d: 14 mm)
+  n9 = tube(along: [[-350 mm, -850 mm, 25 mm], [1160 mm, 660 mm, 25 mm]], d: 14 mm)
+  n10 = tube(along: [[-100 mm, -850 mm, 25 mm], [1160 mm, 410 mm, 25 mm]], d: 14 mm)
+  n11 = tube(along: [[150 mm, -850 mm, 25 mm], [1160 mm, 160 mm, 25 mm]], d: 14 mm)
+  n12 = tube(along: [[400 mm, -850 mm, 25 mm], [1160 mm, -90 mm, 25 mm]], d: 14 mm)
+  n13 = tube(along: [[650 mm, -850 mm, 25 mm], [1160 mm, -340 mm, 25 mm]], d: 14 mm)
+  n14 = tube(along: [[900 mm, -850 mm, 25 mm], [1160 mm, -590 mm, 25 mm]], d: 14 mm)
+  n15 = tube(along: [[-900 mm, -850 mm, 25 mm], [-1160 mm, -590 mm, 25 mm]], d: 14 mm)
+  n16 = tube(along: [[-650 mm, -850 mm, 25 mm], [-1160 mm, -340 mm, 25 mm]], d: 14 mm)
+  n17 = tube(along: [[-400 mm, -850 mm, 25 mm], [-1160 mm, -90 mm, 25 mm]], d: 14 mm)
+  n18 = tube(along: [[-150 mm, -850 mm, 25 mm], [-1160 mm, 160 mm, 25 mm]], d: 14 mm)
+  n19 = tube(along: [[100 mm, -850 mm, 25 mm], [-1160 mm, 410 mm, 25 mm]], d: 14 mm)
+  n20 = tube(along: [[350 mm, -850 mm, 25 mm], [-1160 mm, 660 mm, 25 mm]], d: 14 mm)
+  n21 = tube(along: [[600 mm, -850 mm, 25 mm], [-1100 mm, 850 mm, 25 mm]], d: 14 mm)
+  n22 = tube(along: [[850 mm, -850 mm, 25 mm], [-850 mm, 850 mm, 25 mm]], d: 14 mm)
+  n23 = tube(along: [[1100 mm, -850 mm, 25 mm], [-600 mm, 850 mm, 25 mm]], d: 14 mm)
+  n24 = tube(along: [[-350 mm, 850 mm, 25 mm], [1160 mm, -660 mm, 25 mm]], d: 14 mm)
+  n25 = tube(along: [[-100 mm, 850 mm, 25 mm], [1160 mm, -410 mm, 25 mm]], d: 14 mm)
+  n26 = tube(along: [[150 mm, 850 mm, 25 mm], [1160 mm, -160 mm, 25 mm]], d: 14 mm)
+  n27 = tube(along: [[400 mm, 850 mm, 25 mm], [1160 mm, 90 mm, 25 mm]], d: 14 mm)
+  n28 = tube(along: [[650 mm, 850 mm, 25 mm], [1160 mm, 340 mm, 25 mm]], d: 14 mm)
+  n29 = tube(along: [[900 mm, 850 mm, 25 mm], [1160 mm, 590 mm, 25 mm]], d: 14 mm)
+  edge_a = tube(along: [[0, -870 mm, 32 mm], [1170 mm, -870 mm, 32 mm], [1170 mm, 870 mm, 32 mm], [0, 870 mm, 32 mm]], d: 34 mm, bend: 60 mm)
+  edge_b = mirror(edge_a, across: yz)
+}

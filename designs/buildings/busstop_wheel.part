@@ -1,0 +1,14 @@
+partdown 3
+part "Bus stop picture wheels" {
+  material "Black enamel" (density: 2400 kg/m3)
+  color "#33271f"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bench of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), both faces of the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  shape = sculpt([
+    slab(circle(d: 72 mm, center: [-622 mm, 1724 mm]), 152 mm, on: xz, round: 8 mm, at: [0, 258 mm, 0]),
+    slab(circle(d: 72 mm, center: [-778 mm, 1724 mm]), 152 mm, on: xz, round: 8 mm, at: [0, 258 mm, 0])
+  ], blend: 0 mm, detail: 3 mm)
+}

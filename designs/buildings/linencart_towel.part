@@ -1,0 +1,21 @@
+partdown 3
+part "Cream towels" {
+  material "Cotton" (density: 300 kg/m3)
+  color "#eddbb8"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cart of 1130 x 710 x 800 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 800 mm) and on its four edges, so their places are fixed.
+  shape = sculpt([
+    slab(rect(420 mm, 540 mm, corner: 40 mm), 76 mm, on: xy, round: 34 mm, at: [230 mm, 0, 502 mm]),
+    cut(limb([[15 mm, -275 mm, 504 mm], [445 mm, -275 mm, 504 mm]], d: 9 mm)),
+    cut(limb([[15 mm, 275 mm, 504 mm], [445 mm, 275 mm, 504 mm]], d: 9 mm)),
+    slab(rect(420 mm, 540 mm, corner: 40 mm), 76 mm, on: xy, round: 34 mm, at: [230 mm, 0, 654 mm]),
+    cut(limb([[15 mm, -275 mm, 656 mm], [445 mm, -275 mm, 656 mm]], d: 9 mm)),
+    cut(limb([[15 mm, 275 mm, 656 mm], [445 mm, 275 mm, 656 mm]], d: 9 mm)),
+    slab(rect(420 mm, 540 mm, corner: 40 mm), 76 mm, on: xy, round: 34 mm, at: [-230 mm, 0, 578 mm]),
+    cut(limb([[-445 mm, -275 mm, 580 mm], [-15 mm, -275 mm, 580 mm]], d: 9 mm)),
+    cut(limb([[-445 mm, 275 mm, 580 mm], [-15 mm, 275 mm, 580 mm]], d: 9 mm))
+  ], blend: 0 mm, detail: 5 mm)
+}

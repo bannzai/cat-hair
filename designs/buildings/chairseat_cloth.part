@@ -1,0 +1,21 @@
+partdown 3
+part "Chair cushions" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#d96b66"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The cushions of a chair of 670 x 660 x 1060 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 486 mm), the front (y = -297 mm), the sides and both faces of the back, so their places are fixed.
+  let seat = formula(is: path([-225 mm, -297 mm], line([225 mm, -297 mm]), spline([[290 mm, -290 mm], [322 mm, -262 mm], [329 mm, -231 mm]]), line([248 mm, 165 mm]), spline([[242 mm, 196 mm], [222 mm, 212 mm], [190 mm, 216 mm]]), line([-190 mm, 216 mm]), spline([[-222 mm, 212 mm], [-242 mm, 196 mm], [-248 mm, 165 mm]]), line([-329 mm, -231 mm]), spline([[-322 mm, -262 mm], [-290 mm, -290 mm], [-225 mm, -297 mm]])))
+  let back = formula(is: path([-200 mm, -240 mm], line([200 mm, -240 mm]), spline([[232 mm, -230 mm], [244 mm, -190 mm]]), line([254 mm, 180 mm]), spline([[246 mm, 226 mm], [206 mm, 252 mm], [110 mm, 270 mm], [0, 276 mm], [-110 mm, 270 mm], [-206 mm, 252 mm], [-246 mm, 226 mm], [-254 mm, 180 mm]]), line([-244 mm, -190 mm]), spline([[-232 mm, -230 mm], [-200 mm, -240 mm]])))
+  shape = sculpt([
+    slab(seat(), 216 mm, on: xy, round: 24 mm, at: [0, 0, 378 mm]),
+    slab(back(), 40 mm, on: xz, round: 18 mm, turn: [-1.5 deg, 0, 0], at: [0, 215 mm, 720 mm]),
+    slab(back(), 40 mm, on: xz, round: 18 mm, turn: [-5.5 deg, 0, 0], at: [0, 232 mm, 720 mm], blend: 8 mm),
+    slab(back(), 44 mm, on: xz, round: 18 mm, turn: [-9.5 deg, 0, 0], at: [0, 249 mm, 720 mm], blend: 8 mm),
+    // A seam runs round the seat, and three soft channels run up the back.
+    cut(limb([[-240 mm, -299 mm, 318 mm], [240 mm, -299 mm, 318 mm]], d: 9 mm)),
+    raise(limb([[80 mm, 196 mm, 540 mm], [84 mm, 204 mm, 940 mm]], d: 16 mm, pair: true), by: -7 mm, blend: 26 mm)
+  ], blend: 4 mm, detail: 5 mm)
+}

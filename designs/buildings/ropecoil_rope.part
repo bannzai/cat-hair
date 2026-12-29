@@ -1,0 +1,11 @@
+partdown 3
+part "Coil of rope" {
+  material "Hemp rope" (density: 800 kg/m3)
+  color "#eddbb8"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // It hangs on the pole of a clothes stand, 80 mm above the base so that the base stays visible. The front looks toward -Y.
+  coil = tube(along: helix(d: 212 mm, pitch: 52 mm, turns: 4.5, about: place(origin: [0, 0, 158 mm], z: [0, 0, 1])), d: 50 mm)
+  core = tube(along: helix(d: 108 mm, pitch: 52 mm, turns: 4.5, about: place(origin: [0, 0, 158 mm], z: [0, 0, 1])), d: 48 mm)
+}

@@ -1,0 +1,16 @@
+partdown 3
+part "Fish crate legs" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cart of 1130 x 710 x 800 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 800 mm) and on its four edges, so their places are fixed.
+  shape = sculpt([
+    limb([[460 mm, -280 mm, 14 mm], [460 mm, -280 mm, 60 mm], [460 mm, -280 mm, 300 mm], [460 mm, -280 mm, 700 mm]], d: [64 mm, 56 mm, 60 mm, 66 mm], pair: true),
+    limb([[460 mm, 280 mm, 14 mm], [460 mm, 280 mm, 60 mm], [460 mm, 280 mm, 300 mm], [460 mm, 280 mm, 700 mm]], d: [64 mm, 56 mm, 60 mm, 66 mm], pair: true),
+    limb([[460 mm, -280 mm, 220 mm], [460 mm, 280 mm, 220 mm]], d: 40 mm, pair: true),
+    limb([[-460 mm, 0, 220 mm], [460 mm, 0, 220 mm]], d: 40 mm)
+  ], blend: 4 mm, detail: 4 mm)
+}

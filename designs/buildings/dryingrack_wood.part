@@ -1,0 +1,21 @@
+partdown 3
+part "Drying rack beam" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A stand of 1540 x 590 x 950 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 950 mm) and on the beam under it, so their places are fixed.
+  shape = sculpt([
+    slab(rect(1232 mm, 390 mm, corner: 22 mm), 158 mm, on: xy, round: 18 mm, at: [0, 0, 817 mm]),
+    slab(rect(139 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-700.5 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-420 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-140 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [140 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [420 mm, 0, 926 mm]),
+    slab(rect(139 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [700.5 mm, 0, 926 mm]),
+    cut(limb([[-620 mm, -197 mm, 816 mm], [0, -197 mm, 822 mm], [620 mm, -197 mm, 814 mm]], d: 7 mm)),
+    cut(limb([[-620 mm, 197 mm, 816 mm], [0, 197 mm, 822 mm], [620 mm, 197 mm, 814 mm]], d: 7 mm))
+  ], blend: 1 mm, detail: 5 mm)
+}

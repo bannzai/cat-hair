@@ -1,0 +1,19 @@
+partdown 3
+part "Luggage rack legs" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A stand of 1540 x 590 x 950 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 950 mm) and on the beam under it, so their places are fixed.
+  shape = sculpt([
+    limb([[560 mm, -258 mm, 16 mm], [560 mm, -20 mm, 400 mm], [560 mm, 150 mm, 780 mm]], d: [34 mm, 42 mm, 38 mm], pair: true),
+    limb([[560 mm, 258 mm, 16 mm], [560 mm, 20 mm, 400 mm], [560 mm, -150 mm, 780 mm]], d: [34 mm, 42 mm, 38 mm], pair: true),
+    ball([560 mm, 0, 400 mm], d: [66 mm, 50 mm, 66 mm], pair: true),
+    limb([[-560 mm, -212 mm, 96 mm], [560 mm, -212 mm, 96 mm]], d: 22 mm),
+    limb([[-560 mm, 212 mm, 96 mm], [560 mm, 212 mm, 96 mm]], d: 22 mm),
+    ball([560 mm, 258 mm, 14 mm], d: [54 mm, 60 mm, 28 mm], pair: true),
+    ball([560 mm, -258 mm, 14 mm], d: [54 mm, 60 mm, 28 mm], pair: true)
+  ], blend: 4 mm, detail: 3.5 mm)
+}

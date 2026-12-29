@@ -1,0 +1,15 @@
+partdown 3
+part "Suitcase buckles" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // It hangs on the pole of a clothes stand, 80 mm above the base so that the base stays visible. The front looks toward -Y.
+  shape = sculpt([
+    slab(rect(74 mm, 50 mm, corner: 10 mm, center: [-190 mm, 392 mm]), 14 mm, on: xz, round: 5 mm, at: [0, -134 mm, 0]),
+    slab(rect(74 mm, 50 mm, corner: 10 mm, center: [190 mm, 392 mm]), 14 mm, on: xz, round: 5 mm, at: [0, -134 mm, 0]),
+    ball([96 mm, 0, 500 mm], d: [44 mm, 44 mm, 26 mm]),
+    ball([-96 mm, 0, 500 mm], d: [44 mm, 44 mm, 26 mm])
+  ], blend: 0 mm, detail: 2.4 mm)
+}

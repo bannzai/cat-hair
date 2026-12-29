@@ -1,0 +1,13 @@
+partdown 3
+part "Traffic light box" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#db9124"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Traffic lights in a box of 860 x 200 x 340 mm with cat ears. Its middle is at the origin, and it is alike on both sides.
+  shape = sculpt([
+    slab(rect(860 mm, 340 mm, corner: 130 mm), 200 mm, on: xz, round: 60 mm),
+    slab(path([150 mm, 140 mm], line([400 mm, 110 mm]), spline([[400 mm, 240 mm], [358 mm, 376 mm], [338 mm, 380 mm]]), spline([[240 mm, 290 mm], [150 mm, 140 mm]])), 130 mm, on: xz, round: 54 mm, pair: true, blend: 20 mm)
+  ], blend: 4 mm, detail: 6 mm)
+}

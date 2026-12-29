@@ -1,0 +1,11 @@
+partdown 3
+part "Lighthouse lamp" {
+  material "Opal glass" (density: 2500 kg/m3)
+  color "#ffe3a8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A lighthouse of about 12 m, without its rocks. The front looks toward -Y.
+  sketch half on xz { lamp = rect(820 mm, 1260 mm, center: [410 mm, 9590 mm]) }
+  lamp = revolve(half, axis: y)
+}

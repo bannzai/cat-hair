@@ -1,0 +1,20 @@
+partdown 3
+part "Lighthouse, red" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A lighthouse of about 12 m, without its rocks. The front looks toward -Y.
+  sketch h1 on xz { w1 = path([0, 2450 mm], line([1820 mm, 2450 mm]), line([1695 mm, 3706 mm]), line([0, 3706 mm]), line([0, 2450 mm])) }
+  r1 = revolve(h1, axis: y)
+  sketch h3 on xz { w3 = path([0, 4950 mm], line([1560 mm, 4950 mm]), line([1435 mm, 6206 mm]), line([0, 6206 mm]), line([0, 4950 mm])) }
+  r3 = revolve(h3, axis: y)
+  sketch h5 on xz { w5 = path([0, 7450 mm], line([1300 mm, 7450 mm]), line([1175 mm, 8700 mm]), line([0, 8700 mm]), line([0, 7450 mm])) }
+  r5 = revolve(h5, axis: y)
+  sketch roof_half on xz { cone = path([0, 10180 mm], line([1160 mm, 10180 mm]), spline([[1220 mm, 10260 mm], [1180 mm, 10340 mm]]), spline([[860 mm, 10760 mm], [420 mm, 11080 mm], [110 mm, 11180 mm]]), line([110 mm, 11280 mm]), spline([[190 mm, 11380 mm], [150 mm, 11520 mm], [0, 11570 mm]]), line([0, 10180 mm])) }
+  roof = revolve(roof_half, axis: y)
+  shape = sculpt([
+    slab(path([300 mm, 10500 mm], line([1080 mm, 10300 mm]), spline([[1120 mm, 10800 mm], [980 mm, 11520 mm], [900 mm, 11540 mm]]), spline([[600 mm, 11160 mm], [300 mm, 10500 mm]])), 420 mm, on: xz, round: 180 mm, pair: true)
+  ], blend: 0 mm, detail: 50 mm)
+}

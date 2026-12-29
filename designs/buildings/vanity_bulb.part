@@ -1,0 +1,23 @@
+partdown 3
+part "Vanity mirror bulbs" {
+  material "Opal glass" (density: 2500 kg/m3)
+  color "#ffe3a8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round mirror with cat ears and a shelf. The wall is at y = 0, and z is the height above the floor.
+  shape = sculpt([
+    ball([483 mm, -88 mm, 1909.4 mm], d: 74 mm),
+    ball([353.6 mm, -88 mm, 2133.6 mm], d: 74 mm),
+    ball([129.4 mm, -88 mm, 2263 mm], d: 74 mm),
+    ball([-129.4 mm, -88 mm, 2263 mm], d: 74 mm),
+    ball([-353.6 mm, -88 mm, 2133.6 mm], d: 74 mm),
+    ball([-483 mm, -88 mm, 1909.4 mm], d: 74 mm),
+    ball([-483 mm, -88 mm, 1650.6 mm], d: 74 mm),
+    ball([-353.6 mm, -88 mm, 1426.4 mm], d: 74 mm),
+    ball([-129.4 mm, -88 mm, 1297 mm], d: 74 mm),
+    ball([129.4 mm, -88 mm, 1297 mm], d: 74 mm),
+    ball([353.6 mm, -88 mm, 1426.4 mm], d: 74 mm),
+    ball([483 mm, -88 mm, 1650.6 mm], d: 74 mm)
+  ], blend: 0 mm, detail: 3 mm)
+}

@@ -1,0 +1,17 @@
+partdown 3
+part "Safety vest bands" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Clothes on a stand of 750 x 450 x 1550 mm. The front looks toward -Y, and z is the height above the floor.
+  // Hair lies on the flat front (y = -123.75 mm) and back, so no cloth stands proud of them.
+  shape = sculpt([
+    slab(rect(538 mm, 256 mm, corner: 30 mm), 58 mm, on: xy, round: 5 mm, at: [0, 0, 790 mm]),
+    slab(rect(538 mm, 256 mm, corner: 30 mm), 58 mm, on: xy, round: 5 mm, at: [0, 0, 960 mm]),
+    limb([[172 mm, -121 mm, 990 mm], [172 mm, -121 mm, 1370 mm]], d: [[56 mm, 12 mm, 56 mm]], pair: true),
+    limb([[172 mm, 121 mm, 990 mm], [172 mm, 121 mm, 1370 mm]], d: [[56 mm, 12 mm, 56 mm]], pair: true),
+    limb([[172 mm, -118 mm, 1370 mm], [172 mm, -84 mm, 1432 mm], [172 mm, 0, 1450 mm], [172 mm, 84 mm, 1432 mm], [172 mm, 118 mm, 1370 mm]], d: [[56 mm, 14 mm, 14 mm]], pair: true)
+  ], blend: 1 mm, detail: 4 mm)
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "Drain rim" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#db9124"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A floor panel of 2400 x 1800 mm that cats and people walk over. Its top is 30 mm above the floor, and hair lies on it.
+  sketch plan on xy { rim = rect(2400 mm, 1800 mm, corner: 60 mm) - rect(2240 mm, 1640 mm, corner: 30 mm) }
+  rim = extrude(plan, 30 mm)
+  soft = chamfer(edges(rim.end, rim.sides), 7 mm)
+}

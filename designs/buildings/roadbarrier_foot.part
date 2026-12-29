@@ -1,0 +1,14 @@
+partdown 3
+part "Road barrier feet" {
+  material "Black enamel" (density: 2400 kg/m3)
+  color "#33271f"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A stand of 1540 x 590 x 950 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 950 mm) and on the beam under it, so their places are fixed.
+  shape = sculpt([
+    slab(rect(80 mm, 92 mm, corner: 18 mm), 40 mm, on: xy, round: 12 mm, at: [560 mm, -250 mm, 20 mm], pair: true),
+    slab(rect(80 mm, 92 mm, corner: 18 mm), 40 mm, on: xy, round: 12 mm, at: [560 mm, 250 mm, 20 mm], pair: true)
+  ], blend: 0 mm, detail: 3.5 mm)
+}

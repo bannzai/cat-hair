@@ -1,0 +1,13 @@
+partdown 3
+part "Room plate" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A room number plate with cat ears. It looks toward -Y, and its middle is at the origin.
+  shape = sculpt([
+    slab(rect(620 mm, 290 mm, corner: 60 mm) - rect(530 mm, 200 mm, corner: 30 mm), 50 mm, on: xz, round: 20 mm, at: [0, -20 mm, 0]),
+    slab(path([126 mm, 130 mm], line([286 mm, 116 mm]), spline([[290 mm, 190 mm], [262 mm, 262 mm], [246 mm, 266 mm]]), spline([[186 mm, 226 mm], [126 mm, 130 mm]])), 40 mm, on: xz, round: 16 mm, at: [0, -20 mm, 0], pair: true, blend: 8 mm)
+  ], blend: 2 mm, detail: 3.5 mm)
+}

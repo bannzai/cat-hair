@@ -1,0 +1,31 @@
+partdown 3
+part "Pier bench planks" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bench of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), both faces of the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  shape = sculpt([
+    slab(rect(1268 mm, 99 mm, corner: 18 mm), 184 mm, on: xy, round: 14 mm, at: [0, -262.5 mm, 284 mm]),
+    slab(rect(1268 mm, 99 mm, corner: 18 mm), 120 mm, on: xy, round: 14 mm, at: [0, -159.5 mm, 316 mm]),
+    slab(rect(1268 mm, 99 mm, corner: 18 mm), 120 mm, on: xy, round: 14 mm, at: [0, -56.5 mm, 316 mm]),
+    slab(rect(1268 mm, 99 mm, corner: 18 mm), 120 mm, on: xy, round: 14 mm, at: [0, 46.5 mm, 316 mm]),
+    slab(rect(1268 mm, 99 mm, corner: 18 mm), 120 mm, on: xy, round: 14 mm, at: [0, 149.5 mm, 316 mm]),
+    slab(rect(1500 mm, 98 mm, corner: 22 mm), 100 mm, on: xz, round: 20 mm, turn: [-3 deg, 0, 0], at: [0, 244.7 mm, 438 mm]),
+    slab(rect(1500 mm, 98 mm, corner: 22 mm), 100 mm, on: xz, round: 20 mm, turn: [-3 deg, 0, 0], at: [0, 250.1 mm, 541 mm]),
+    slab(rect(1500 mm, 98 mm, corner: 22 mm), 100 mm, on: xz, round: 20 mm, turn: [-3 deg, 0, 0], at: [0, 255.4 mm, 644 mm]),
+    slab(rect(1500 mm, 98 mm, corner: 22 mm), 100 mm, on: xz, round: 20 mm, turn: [-3 deg, 0, 0], at: [0, 260.8 mm, 747 mm]),
+    cut(limb([[-520 mm, -262 mm, 377 mm], [-330 mm, -268 mm, 377 mm], [-140 mm, -260 mm, 377 mm]], d: 5 mm)),
+    cut(limb([[90 mm, -262 mm, 377 mm], [280 mm, -268 mm, 377 mm], [470 mm, -260 mm, 377 mm]], d: 5 mm)),
+    cut(limb([[-460 mm, -159 mm, 377 mm], [-270 mm, -165 mm, 377 mm], [-80 mm, -157 mm, 377 mm]], d: 5 mm)),
+    cut(limb([[20 mm, -159 mm, 377 mm], [210 mm, -165 mm, 377 mm], [400 mm, -157 mm, 377 mm]], d: 5 mm)),
+    cut(limb([[-400 mm, -56 mm, 377 mm], [-210 mm, -62 mm, 377 mm], [-20 mm, -54 mm, 377 mm]], d: 5 mm)),
+    cut(limb([[90 mm, -56 mm, 377 mm], [280 mm, -62 mm, 377 mm], [470 mm, -54 mm, 377 mm]], d: 5 mm)),
+    cut(limb([[-520 mm, 47 mm, 377 mm], [-330 mm, 41 mm, 377 mm], [-140 mm, 49 mm, 377 mm]], d: 5 mm)),
+    cut(limb([[20 mm, 47 mm, 377 mm], [210 mm, 41 mm, 377 mm], [400 mm, 49 mm, 377 mm]], d: 5 mm)),
+    cut(limb([[-460 mm, 150 mm, 377 mm], [-270 mm, 144 mm, 377 mm], [-80 mm, 152 mm, 377 mm]], d: 5 mm)),
+    cut(limb([[90 mm, 150 mm, 377 mm], [280 mm, 144 mm, 377 mm], [470 mm, 152 mm, 377 mm]], d: 5 mm))
+  ], blend: 0 mm, detail: 5 mm)
+}

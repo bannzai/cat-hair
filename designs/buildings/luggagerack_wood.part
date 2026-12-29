@@ -1,0 +1,17 @@
+partdown 3
+part "Luggage rack beam" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A stand of 1540 x 590 x 950 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 950 mm) and on the beam under it, so their places are fixed.
+  shape = sculpt([
+    slab(rect(1232 mm, 390 mm, corner: 22 mm), 158 mm, on: xy, round: 18 mm, at: [0, 0, 817 mm]),
+    cut(slab(rect(1080 mm, 86 mm, corner: 30 mm, center: [0, 817 mm]), 12 mm, on: xz, round: 4 mm, at: [0, -199 mm, 0])),
+    cut(slab(rect(1080 mm, 86 mm, corner: 30 mm, center: [0, 817 mm]), 12 mm, on: xz, round: 4 mm, at: [0, 199 mm, 0])),
+    limb([[-600 mm, -262 mm, 890 mm], [600 mm, -262 mm, 890 mm]], d: 36 mm),
+    limb([[-600 mm, 262 mm, 890 mm], [600 mm, 262 mm, 890 mm]], d: 36 mm)
+  ], blend: 2 mm, detail: 5 mm)
+}

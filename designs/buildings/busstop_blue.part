@@ -1,0 +1,19 @@
+partdown 3
+part "Bus stop sign" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#296b9e"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bench of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), both faces of the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  shape = sculpt([
+    slab(circle(d: 560 mm, center: [-700 mm, 1800 mm]), 92 mm, on: xz, round: 14 mm, at: [0, 258 mm, 0]),
+    limb([[-812 mm, 258 mm, 2020 mm], [-850 mm, 258 mm, 2160 mm], [-762 mm, 258 mm, 2068 mm]], d: [[80 mm, 60 mm, 80 mm], [22 mm, 28 mm, 22 mm], [70 mm, 60 mm, 70 mm]], blend: 14 mm),
+    limb([[-588 mm, 258 mm, 2020 mm], [-550 mm, 258 mm, 2160 mm], [-638 mm, 258 mm, 2068 mm]], d: [[80 mm, 60 mm, 80 mm], [22 mm, 28 mm, 22 mm], [70 mm, 60 mm, 70 mm]], blend: 14 mm),
+    slab(rect(240 mm, 40 mm, corner: 14 mm, center: [-700 mm, 1318 mm]), 116 mm, on: xz, round: 5 mm, at: [0, 258 mm, 0]),
+    slab(rect(240 mm, 40 mm, corner: 14 mm, center: [-700 mm, 1236 mm]), 116 mm, on: xz, round: 5 mm, at: [0, 258 mm, 0]),
+    slab(rect(240 mm, 40 mm, corner: 14 mm, center: [-700 mm, 1154 mm]), 116 mm, on: xz, round: 5 mm, at: [0, 258 mm, 0]),
+    slab(rect(240 mm, 40 mm, corner: 14 mm, center: [-700 mm, 1072 mm]), 116 mm, on: xz, round: 5 mm, at: [0, 258 mm, 0])
+  ], blend: 3 mm, detail: 4 mm)
+}

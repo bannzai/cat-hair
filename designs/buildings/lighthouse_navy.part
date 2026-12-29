@@ -1,0 +1,15 @@
+partdown 3
+part "Lighthouse gallery" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#1a213b"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A lighthouse of about 12 m, without its rocks. The front looks toward -Y.
+  sketch half on xz { deck = path([0, 8660 mm], line([1180 mm, 8660 mm]), spline([[1300 mm, 8720 mm], [1400 mm, 8800 mm], [1600 mm, 8840 mm]]), line([1600 mm, 8960 mm]), line([1500 mm, 9000 mm]), line([0, 9000 mm]), line([0, 8660 mm])) }
+  deck = revolve(half, axis: y)
+  shape = sculpt([
+    slab(rect(420 mm, 620 mm, corner: 200 mm, center: [0, 3900 mm]), 300 mm, on: xz, round: 60 mm, at: [0, -1530 mm, 0]),
+    slab(rect(420 mm, 620 mm, corner: 200 mm, center: [0, 7450 mm]), 300 mm, on: xz, round: 60 mm, at: [0, -1160 mm, 0])
+  ], blend: 0 mm, detail: 30 mm)
+}

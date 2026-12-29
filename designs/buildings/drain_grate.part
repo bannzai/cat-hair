@@ -1,0 +1,72 @@
+partdown 3
+part "Drain grate" {
+  material "Cast iron" (density: 7200 kg/m3)
+  color "#4a5673"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A floor panel of 2400 x 1800 mm that cats and people walk over. Its top is 30 mm above the floor, and hair lies on it.
+  sketch b0 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [-1062 mm, 0]) }
+  t0 = extrude(b0, 22 mm)
+  c0 = chamfer(edges(t0.end, t0.sides), 6 mm)
+  sketch b1 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [-944 mm, 0]) }
+  t1 = extrude(b1, 22 mm)
+  c1 = chamfer(edges(t1.end, t1.sides), 6 mm)
+  sketch b2 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [-826 mm, 0]) }
+  t2 = extrude(b2, 22 mm)
+  c2 = chamfer(edges(t2.end, t2.sides), 6 mm)
+  sketch b3 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [-708 mm, 0]) }
+  t3 = extrude(b3, 22 mm)
+  c3 = chamfer(edges(t3.end, t3.sides), 6 mm)
+  sketch b4 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [-590 mm, 0]) }
+  t4 = extrude(b4, 22 mm)
+  c4 = chamfer(edges(t4.end, t4.sides), 6 mm)
+  sketch b5 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [-472 mm, 0]) }
+  t5 = extrude(b5, 22 mm)
+  c5 = chamfer(edges(t5.end, t5.sides), 6 mm)
+  sketch b6 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [-354 mm, 0]) }
+  t6 = extrude(b6, 22 mm)
+  c6 = chamfer(edges(t6.end, t6.sides), 6 mm)
+  sketch b7 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [-236 mm, 0]) }
+  t7 = extrude(b7, 22 mm)
+  c7 = chamfer(edges(t7.end, t7.sides), 6 mm)
+  sketch b8 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [-118 mm, 0]) }
+  t8 = extrude(b8, 22 mm)
+  c8 = chamfer(edges(t8.end, t8.sides), 6 mm)
+  sketch b9 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [0 mm, 0]) }
+  t9 = extrude(b9, 22 mm)
+  c9 = chamfer(edges(t9.end, t9.sides), 6 mm)
+  sketch b10 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [118 mm, 0]) }
+  t10 = extrude(b10, 22 mm)
+  c10 = chamfer(edges(t10.end, t10.sides), 6 mm)
+  sketch b11 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [236 mm, 0]) }
+  t11 = extrude(b11, 22 mm)
+  c11 = chamfer(edges(t11.end, t11.sides), 6 mm)
+  sketch b12 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [354 mm, 0]) }
+  t12 = extrude(b12, 22 mm)
+  c12 = chamfer(edges(t12.end, t12.sides), 6 mm)
+  sketch b13 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [472 mm, 0]) }
+  t13 = extrude(b13, 22 mm)
+  c13 = chamfer(edges(t13.end, t13.sides), 6 mm)
+  sketch b14 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [590 mm, 0]) }
+  t14 = extrude(b14, 22 mm)
+  c14 = chamfer(edges(t14.end, t14.sides), 6 mm)
+  sketch b15 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [708 mm, 0]) }
+  t15 = extrude(b15, 22 mm)
+  c15 = chamfer(edges(t15.end, t15.sides), 6 mm)
+  sketch b16 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [826 mm, 0]) }
+  t16 = extrude(b16, 22 mm)
+  c16 = chamfer(edges(t16.end, t16.sides), 6 mm)
+  sketch b17 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [944 mm, 0]) }
+  t17 = extrude(b17, 22 mm)
+  c17 = chamfer(edges(t17.end, t17.sides), 6 mm)
+  sketch b18 on xy(8 mm) { t = rect(86 mm, 1660 mm, corner: 20 mm, center: [1062 mm, 0]) }
+  t18 = extrude(b18, 22 mm)
+  c18 = chamfer(edges(t18.end, t18.sides), 6 mm)
+  sketch r0 on xy(8 mm) { t = rect(2250 mm, 80 mm, center: [0, -560 mm]) }
+  x0 = extrude(r0, 20.5 mm)
+  sketch r1 on xy(8 mm) { t = rect(2250 mm, 80 mm, center: [0, 0 mm]) }
+  x1 = extrude(r1, 20.5 mm)
+  sketch r2 on xy(8 mm) { t = rect(2250 mm, 80 mm, center: [0, 560 mm]) }
+  x2 = extrude(r2, 20.5 mm)
+}

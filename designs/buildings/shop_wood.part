@@ -1,0 +1,14 @@
+partdown 3
+part "Shop door" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A shop of 5000 mm with a flat above it. The front looks toward -Y.
+  shape = sculpt([
+    slab(rect(1040 mm, 1960 mm, corner: 160 mm, center: [1400 mm, 960 mm]), 190 mm, on: xz, round: 50 mm, at: [0, -1800 mm, 0]),
+    ball([1060 mm, -1920 mm, 900 mm], d: 110 mm),
+    slab(rect(4700 mm, 300 mm, corner: 60 mm, center: [0, 130 mm]), 160 mm, on: xz, round: 50 mm, at: [0, -1810 mm, 0])
+  ], blend: 0 mm, detail: 40 mm)
+}

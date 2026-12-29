@@ -1,0 +1,21 @@
+partdown 3
+part "Daybed mattress and pillows" {
+  material "Cotton" (density: 300 kg/m3)
+  color "#eddbb8"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A daybed of 1570 x 660 x 800 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 376 mm), the pillows (y = 198 mm), the back, the arm tops (z = 464 mm), the arm sides and the front, so their places are fixed.
+  shape = sculpt([
+    slab(rect(1248 mm, 516 mm, corner: 50 mm), 160 mm, on: xy, round: 34 mm, at: [0, -52 mm, 294 mm]),
+    slab(rect(500 mm, 206 mm, corner: 60 mm), 26 mm, on: xz, round: 12 mm, at: [308 mm, 211 mm, 496 mm]),
+    slab(rect(500 mm, 206 mm, corner: 60 mm), 26 mm, on: xz, round: 12 mm, at: [-308 mm, 211 mm, 496 mm]),
+    raise(limb([[158 mm, 198 mm, 452 mm], [458 mm, 198 mm, 460 mm]], d: 20 mm), by: -3 mm, blend: 34 mm),
+    raise(limb([[158 mm, 198 mm, 530 mm], [458 mm, 198 mm, 538 mm]], d: 20 mm), by: -3 mm, blend: 34 mm),
+    raise(limb([[-458 mm, 198 mm, 452 mm], [-158 mm, 198 mm, 460 mm]], d: 20 mm), by: -3 mm, blend: 34 mm),
+    raise(limb([[-458 mm, 198 mm, 530 mm], [-158 mm, 198 mm, 538 mm]], d: 20 mm), by: -3 mm, blend: 34 mm),
+    cut(slab(rect(772 mm, 530 mm, corner: 6 mm), 38 mm, on: xy, round: 4 mm, at: [210 mm, -75 mm, 381 mm])),
+    cut(slab(rect(772 mm, 42 mm, corner: 6 mm), 178 mm, on: xy, round: 4 mm, at: [210 mm, -319 mm, 311 mm]))
+  ], blend: 4 mm, detail: 5 mm)
+}

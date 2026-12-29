@@ -1,0 +1,73 @@
+partdown 3
+part "Mosaic floor, pink" {
+  material "Pink enamel" (density: 2400 kg/m3)
+  color "#d18c87"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A floor panel of 2400 x 1800 mm that cats and people walk over. Its top is 30 mm above the floor, and hair lies on it.
+  sketch s0 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [-1032.5 mm, -737.5 mm]) }
+  t0 = extrude(s0, 10 mm)
+  c0 = chamfer(edges(t0.end, t0.sides), 3 mm)
+  sketch s1 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [-1032.5 mm, -147.5 mm]) }
+  t1 = extrude(s1, 10 mm)
+  c1 = chamfer(edges(t1.end, t1.sides), 3 mm)
+  sketch s2 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [-1032.5 mm, 442.5 mm]) }
+  t2 = extrude(s2, 10 mm)
+  c2 = chamfer(edges(t2.end, t2.sides), 3 mm)
+  sketch s3 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [-737.5 mm, -442.5 mm]) }
+  t3 = extrude(s3, 10 mm)
+  c3 = chamfer(edges(t3.end, t3.sides), 3 mm)
+  sketch s4 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [-737.5 mm, 147.5 mm]) }
+  t4 = extrude(s4, 10 mm)
+  c4 = chamfer(edges(t4.end, t4.sides), 3 mm)
+  sketch s5 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [-737.5 mm, 737.5 mm]) }
+  t5 = extrude(s5, 10 mm)
+  c5 = chamfer(edges(t5.end, t5.sides), 3 mm)
+  sketch s6 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [-442.5 mm, -737.5 mm]) }
+  t6 = extrude(s6, 10 mm)
+  c6 = chamfer(edges(t6.end, t6.sides), 3 mm)
+  sketch s7 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [-147.5 mm, 737.5 mm]) }
+  t7 = extrude(s7, 10 mm)
+  c7 = chamfer(edges(t7.end, t7.sides), 3 mm)
+  sketch s8 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [147.5 mm, -737.5 mm]) }
+  t8 = extrude(s8, 10 mm)
+  c8 = chamfer(edges(t8.end, t8.sides), 3 mm)
+  sketch s9 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [442.5 mm, 737.5 mm]) }
+  t9 = extrude(s9, 10 mm)
+  c9 = chamfer(edges(t9.end, t9.sides), 3 mm)
+  sketch s10 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [737.5 mm, -737.5 mm]) }
+  t10 = extrude(s10, 10 mm)
+  c10 = chamfer(edges(t10.end, t10.sides), 3 mm)
+  sketch s11 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [737.5 mm, -147.5 mm]) }
+  t11 = extrude(s11, 10 mm)
+  c11 = chamfer(edges(t11.end, t11.sides), 3 mm)
+  sketch s12 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [737.5 mm, 442.5 mm]) }
+  t12 = extrude(s12, 10 mm)
+  c12 = chamfer(edges(t12.end, t12.sides), 3 mm)
+  sketch s13 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [1032.5 mm, -442.5 mm]) }
+  t13 = extrude(s13, 10 mm)
+  c13 = chamfer(edges(t13.end, t13.sides), 3 mm)
+  sketch s14 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [1032.5 mm, 147.5 mm]) }
+  t14 = extrude(s14, 10 mm)
+  c14 = chamfer(edges(t14.end, t14.sides), 3 mm)
+  sketch s15 on xy(20 mm) { t = rect(280 mm, 280 mm, corner: 24 mm, center: [1032.5 mm, 737.5 mm]) }
+  t15 = extrude(s15, 10 mm)
+  c15 = chamfer(edges(t15.end, t15.sides), 3 mm)
+  sketch w1 on xy(20 mm) { t = polygon([[376.8 mm, 161.5 mm], [363.9 mm, 188.8 mm], [349.1 mm, 215.1 mm], [332.3 mm, 240.2 mm], [313.7 mm, 264 mm], [293.4 mm, 286.4 mm], [399.5 mm, 392.4 mm], [427.8 mm, 361.4 mm], [453.6 mm, 328.4 mm], [477 mm, 293.5 mm], [497.6 mm, 256.9 mm], [515.4 mm, 218.9 mm]]) }
+  v1 = extrude(w1, 10 mm)
+  sketch w3 on xy(20 mm) { t = polygon([[152.3 mm, 380.7 mm], [123.8 mm, 390.8 mm], [94.7 mm, 398.9 mm], [65.1 mm, 404.8 mm], [35.2 mm, 408.5 mm], [5 mm, 410 mm], [5 mm, 560 mm], [46.9 mm, 558 mm], [88.6 mm, 552.9 mm], [129.8 mm, 544.8 mm], [170.2 mm, 533.5 mm], [209.7 mm, 519.3 mm]]) }
+  v3 = extrude(w3, 10 mm)
+  sketch w5 on xy(20 mm) { t = polygon([[-161.5 mm, 376.8 mm], [-188.8 mm, 363.9 mm], [-215.1 mm, 349.1 mm], [-240.2 mm, 332.3 mm], [-264 mm, 313.7 mm], [-286.4 mm, 293.4 mm], [-392.4 mm, 399.5 mm], [-361.4 mm, 427.8 mm], [-328.4 mm, 453.6 mm], [-293.5 mm, 477 mm], [-256.9 mm, 497.6 mm], [-218.9 mm, 515.4 mm]]) }
+  v5 = extrude(w5, 10 mm)
+  sketch w7 on xy(20 mm) { t = polygon([[-380.7 mm, 152.3 mm], [-390.8 mm, 123.8 mm], [-398.9 mm, 94.7 mm], [-404.8 mm, 65.1 mm], [-408.5 mm, 35.2 mm], [-410 mm, 5 mm], [-560 mm, 5 mm], [-558 mm, 46.9 mm], [-552.9 mm, 88.6 mm], [-544.8 mm, 129.8 mm], [-533.5 mm, 170.2 mm], [-519.3 mm, 209.7 mm]]) }
+  v7 = extrude(w7, 10 mm)
+  sketch w9 on xy(20 mm) { t = polygon([[-376.8 mm, -161.5 mm], [-363.9 mm, -188.8 mm], [-349.1 mm, -215.1 mm], [-332.3 mm, -240.2 mm], [-313.7 mm, -264 mm], [-293.4 mm, -286.4 mm], [-399.5 mm, -392.4 mm], [-427.8 mm, -361.4 mm], [-453.6 mm, -328.4 mm], [-477 mm, -293.5 mm], [-497.6 mm, -256.9 mm], [-515.4 mm, -218.9 mm]]) }
+  v9 = extrude(w9, 10 mm)
+  sketch w11 on xy(20 mm) { t = polygon([[-152.3 mm, -380.7 mm], [-123.8 mm, -390.8 mm], [-94.7 mm, -398.9 mm], [-65.1 mm, -404.8 mm], [-35.2 mm, -408.5 mm], [-5 mm, -410 mm], [-5 mm, -560 mm], [-46.9 mm, -558 mm], [-88.6 mm, -552.9 mm], [-129.8 mm, -544.8 mm], [-170.2 mm, -533.5 mm], [-209.7 mm, -519.3 mm]]) }
+  v11 = extrude(w11, 10 mm)
+  sketch w13 on xy(20 mm) { t = polygon([[161.5 mm, -376.8 mm], [188.8 mm, -363.9 mm], [215.1 mm, -349.1 mm], [240.2 mm, -332.3 mm], [264 mm, -313.7 mm], [286.4 mm, -293.4 mm], [392.4 mm, -399.5 mm], [361.4 mm, -427.8 mm], [328.4 mm, -453.6 mm], [293.5 mm, -477 mm], [256.9 mm, -497.6 mm], [218.9 mm, -515.4 mm]]) }
+  v13 = extrude(w13, 10 mm)
+  sketch w15 on xy(20 mm) { t = polygon([[380.7 mm, -152.3 mm], [390.8 mm, -123.8 mm], [398.9 mm, -94.7 mm], [404.8 mm, -65.1 mm], [408.5 mm, -35.2 mm], [410 mm, -5 mm], [560 mm, -5 mm], [558 mm, -46.9 mm], [552.9 mm, -88.6 mm], [544.8 mm, -129.8 mm], [533.5 mm, -170.2 mm], [519.3 mm, -209.7 mm]]) }
+  v15 = extrude(w15, 10 mm)
+}

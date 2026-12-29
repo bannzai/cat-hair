@@ -1,0 +1,17 @@
+partdown 3
+part "Key" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A key with a tag on a hook. The hook is at the origin, on a board that looks toward -Y.
+  shape = sculpt([
+    limb([[0, 4 mm, 6 mm], [0, -22 mm, 0], [0, -40 mm, 4 mm], [0, -46 mm, 18 mm]], d: 12 mm),
+    ball([0, 2 mm, 6 mm], d: [40 mm, 14 mm, 40 mm]),
+    limb([[26 mm, -26 mm, -34 mm], [22.5 mm, -26 mm, -21 mm], [13 mm, -26 mm, -11.5 mm], [0, -26 mm, -8 mm], [-13 mm, -26 mm, -11.5 mm], [-22.5 mm, -26 mm, -21 mm], [-26 mm, -26 mm, -34 mm], [-22.5 mm, -26 mm, -47 mm], [-13 mm, -26 mm, -56.5 mm], [0, -26 mm, -60 mm], [13 mm, -26 mm, -56.5 mm], [22.5 mm, -26 mm, -47 mm], [26 mm, -26 mm, -34 mm]], d: 10 mm),
+    limb([[0, -26 mm, -58 mm], [0, -26 mm, -172 mm]], d: 15 mm),
+    slab(polygon([[4 mm, -132 mm], [34 mm, -132 mm], [34 mm, -146 mm], [22 mm, -146 mm], [22 mm, -156 mm], [36 mm, -156 mm], [36 mm, -170 mm], [4 mm, -170 mm]]), 10 mm, on: xz, round: 2 mm, at: [0, -26 mm, 0]),
+    limb([[-12 mm, -30 mm, -54 mm], [-20 mm, -32 mm, -90 mm]], d: 6 mm)
+  ], blend: 2 mm, detail: 2.4 mm)
+}

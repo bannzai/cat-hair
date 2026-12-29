@@ -1,0 +1,23 @@
+partdown 3
+part "Road barrier stripes" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A stand of 1540 x 590 x 950 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 950 mm) and on the beam under it, so their places are fixed.
+  shape = sculpt([
+    slab(polygon([[-560 mm, 730 mm], [-450 mm, 730 mm], [-390 mm, 905 mm], [-500 mm, 905 mm]]), 398 mm, on: xz, round: 3 mm),
+    slab(polygon([[-340 mm, 730 mm], [-230 mm, 730 mm], [-170 mm, 905 mm], [-280 mm, 905 mm]]), 398 mm, on: xz, round: 3 mm),
+    slab(polygon([[-120 mm, 730 mm], [-10 mm, 730 mm], [50 mm, 905 mm], [-60 mm, 905 mm]]), 398 mm, on: xz, round: 3 mm),
+    slab(polygon([[100 mm, 730 mm], [210 mm, 730 mm], [270 mm, 905 mm], [160 mm, 905 mm]]), 398 mm, on: xz, round: 3 mm),
+    slab(polygon([[320 mm, 730 mm], [430 mm, 730 mm], [490 mm, 905 mm], [380 mm, 905 mm]]), 398 mm, on: xz, round: 3 mm),
+    slab(rect(139 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-700.5 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-420 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [-140 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [140 mm, 0, 926 mm]),
+    slab(rect(138 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [420 mm, 0, 926 mm]),
+    slab(rect(139 mm, 592 mm, corner: 20 mm), 48 mm, on: xy, round: 18 mm, at: [700.5 mm, 0, 926 mm])
+  ], blend: 0 mm, detail: 5 mm)
+}

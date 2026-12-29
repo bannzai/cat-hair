@@ -1,0 +1,17 @@
+partdown 3
+part "Traffic light hoods" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#1a213b"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Traffic lights in a box of 860 x 200 x 340 mm with cat ears. Its middle is at the origin, and it is alike on both sides.
+  shape = sculpt([
+    slab(circle(d: 226 mm, center: [-250 mm, 0]) - circle(d: 184 mm, center: [-250 mm, 0]), 226 mm, on: xz, round: 8 mm),
+    slab(circle(d: 226 mm, center: [0 mm, 0]) - circle(d: 184 mm, center: [0 mm, 0]), 226 mm, on: xz, round: 8 mm),
+    slab(circle(d: 226 mm, center: [250 mm, 0]) - circle(d: 184 mm, center: [250 mm, 0]), 226 mm, on: xz, round: 8 mm),
+    slab(path([-363 mm, 0], spline([[-330 mm, 80 mm], [-250 mm, 113 mm], [-170 mm, 80 mm], [-137 mm, 0]]), line([-157 mm, 0]), spline([[-184 mm, 66 mm], [-250 mm, 93 mm], [-316 mm, 66 mm], [-343 mm, 0]]), line([-363 mm, 0])), 400 mm, on: xz, round: 6 mm),
+    slab(path([-113 mm, 0], spline([[-80 mm, 80 mm], [0 mm, 113 mm], [80 mm, 80 mm], [113 mm, 0]]), line([93 mm, 0]), spline([[66 mm, 66 mm], [0 mm, 93 mm], [-66 mm, 66 mm], [-93 mm, 0]]), line([-113 mm, 0])), 400 mm, on: xz, round: 6 mm),
+    slab(path([137 mm, 0], spline([[170 mm, 80 mm], [250 mm, 113 mm], [330 mm, 80 mm], [363 mm, 0]]), line([343 mm, 0]), spline([[316 mm, 66 mm], [250 mm, 93 mm], [184 mm, 66 mm], [157 mm, 0]]), line([137 mm, 0])), 400 mm, on: xz, round: 6 mm)
+  ], blend: 0 mm, detail: 5 mm)
+}

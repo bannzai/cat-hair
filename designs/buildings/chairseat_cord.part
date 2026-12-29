@@ -1,0 +1,13 @@
+partdown 3
+part "Chair piping" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The cushions of a chair of 670 x 660 x 1060 mm. The front looks toward -Y.
+  // Hair lies on the seat (z = 486 mm), the front (y = -297 mm), the sides and both faces of the back, so their places are fixed.
+  seat_right = tube(along: [[-0.5 mm, -293 mm, 474 mm], [322 mm, -293 mm, 474 mm], [240 mm, 204 mm, 474 mm], [-0.5 mm, 204 mm, 474 mm]], d: 10 mm, bend: [66 mm, 34 mm])
+  low_right = tube(along: [[-0.5 mm, -292 mm, 274 mm], [321 mm, -292 mm, 274 mm], [240 mm, 204 mm, 274 mm], [-0.5 mm, 204 mm, 274 mm]], d: 10 mm, bend: [66 mm, 34 mm])
+  left = mirror(seat_right + low_right, across: yz)
+}

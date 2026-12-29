@@ -1,0 +1,14 @@
+partdown 3
+part "Key board frame" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A board for the keys of the hotel rooms. The wall is at y = 0, and z is the height above the floor.
+  shape = sculpt([
+    slab(rect(1640 mm, 1090 mm, corner: 70 mm, center: [0, 1600 mm]) - rect(1450 mm, 900 mm, corner: 30 mm, center: [0, 1600 mm]), 76 mm, on: xz, round: 26 mm, at: [0, -38 mm, 0]),
+    slab(path([-460 mm, 2110 mm], line([460 mm, 2110 mm]), spline([[430 mm, 2230 mm], [390 mm, 2320 mm]]), line([360 mm, 2460 mm]), line([210 mm, 2350 mm]), spline([[100 mm, 2364 mm], [0, 2368 mm], [-100 mm, 2364 mm], [-210 mm, 2350 mm]]), line([-360 mm, 2460 mm]), line([-390 mm, 2320 mm]), spline([[-430 mm, 2230 mm], [-460 mm, 2110 mm]])), 60 mm, on: xz, round: 24 mm, at: [0, -32 mm, 0], blend: 10 mm),
+    slab(rect(1450 mm, 40 mm, corner: 10 mm, center: [0, 1600 mm]), 60 mm, on: xz, round: 14 mm, at: [0, -34 mm, 0])
+  ], blend: 4 mm, detail: 5 mm)
+}

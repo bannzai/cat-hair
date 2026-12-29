@@ -1,0 +1,11 @@
+partdown 3
+part "Ceiling lamp shade" {
+  material "Opal glass" (density: 2500 kg/m3)
+  color "#ffe3a8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A ceiling lamp. The ceiling is at z = 0, and the lamp hangs below it.
+  sketch half on xz { wall = path([116 mm, -322 mm], line([140 mm, -322 mm]), spline([[214 mm, -346 mm], [290 mm, -410 mm], [344 mm, -500 mm], [384 mm, -612 mm]]), line([366 mm, -622 mm]), spline([[326 mm, -510 mm], [270 mm, -424 mm], [204 mm, -366 mm], [116 mm, -340 mm]]), line([116 mm, -322 mm])) }
+  shade = revolve(half, axis: y)
+}

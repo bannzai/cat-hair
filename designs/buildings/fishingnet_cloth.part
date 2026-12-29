@@ -1,0 +1,12 @@
+partdown 3
+part "Fishing net sheet" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#14615c"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A floor panel of 2400 x 1800 mm that cats and people walk over. Its top is 30 mm above the floor, and hair lies on it.
+  sketch plan on xy { slab = rect(2400 mm, 1800 mm, corner: 60 mm) }
+  slab = extrude(plan, 27 mm)
+  soft = chamfer(edges(slab.end, slab.sides), 7 mm)
+}

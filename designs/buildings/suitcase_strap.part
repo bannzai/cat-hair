@@ -1,0 +1,22 @@
+partdown 3
+part "Suitcase straps" {
+  material "Leather" (density: 900 kg/m3)
+  color "#66331c"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // It hangs on the pole of a clothes stand, 80 mm above the base so that the base stays visible. The front looks toward -Y.
+  shape = sculpt([
+    slab(rect(56 mm, 394 mm, corner: 20 mm, center: [-190 mm, 310 mm]), 264 mm, on: xz, round: 20 mm),
+    slab(rect(56 mm, 394 mm, corner: 20 mm, center: [190 mm, 310 mm]), 264 mm, on: xz, round: 20 mm),
+    limb([[-96 mm, 0, 496 mm], [-88 mm, 0, 548 mm], [-50 mm, 0, 574 mm], [50 mm, 0, 574 mm], [88 mm, 0, 548 mm], [96 mm, 0, 496 mm]], d: [[30 mm, 34 mm, 24 mm]]),
+    ball([276 mm, -98 mm, 152 mm], d: [90 mm, 76 mm, 80 mm]),
+    ball([276 mm, -98 mm, 468 mm], d: [90 mm, 76 mm, 80 mm]),
+    ball([276 mm, 98 mm, 152 mm], d: [90 mm, 76 mm, 80 mm]),
+    ball([276 mm, 98 mm, 468 mm], d: [90 mm, 76 mm, 80 mm]),
+    ball([-276 mm, -98 mm, 152 mm], d: [90 mm, 76 mm, 80 mm]),
+    ball([-276 mm, -98 mm, 468 mm], d: [90 mm, 76 mm, 80 mm]),
+    ball([-276 mm, 98 mm, 152 mm], d: [90 mm, 76 mm, 80 mm]),
+    ball([-276 mm, 98 mm, 468 mm], d: [90 mm, 76 mm, 80 mm])
+  ], blend: 2 mm, detail: 4 mm)
+}

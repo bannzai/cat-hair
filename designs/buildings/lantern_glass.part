@@ -1,0 +1,12 @@
+partdown 3
+part "Lamp globe" {
+  material "Opal glass" (density: 2500 kg/m3)
+  color "#ffe3a8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A lamp post with a hat that has cat ears. The origin is the middle of the foot.
+  shape = sculpt([
+    ball([0, 0, 2450 mm], d: [256 mm, 256 mm, 290 mm])
+  ], blend: 0 mm, detail: 8 mm)
+}

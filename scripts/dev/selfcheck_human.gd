@@ -188,7 +188,7 @@ func _check_building_objects_touch_model() -> void:
 					skipped.append(&"base_top")
 				_check_faces_touch(
 					"%s の %s%s" % [building, obj.object_kind, " (壁掛け)" if mounted else ""],
-					obj.object_kind, obj.size, model, skipped
+					obj.object_kind, obj.size, model, skipped, true
 				)
 				model.free()
 

@@ -1,0 +1,24 @@
+partdown 3
+part "Market awning, red" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#b33d24"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cart of 1130 x 710 x 800 mm. The front looks toward -Y.
+  // Hair lies on the top (z = 800 mm) and on its four edges, so their places are fixed.
+  shape = sculpt([
+    slab(rect(165 mm, 790 mm, corner: 6 mm), 40 mm, on: xy, round: 14 mm, turn: [9 deg, 0, 0], at: [-495 mm, -12 mm, 1975 mm]),
+    slab(path([-577 mm, 1930 mm], line([-413 mm, 1930 mm]), line([-413 mm, 1800 mm]), spline([[-435 mm, 1756 mm], [-495 mm, 1734 mm], [-555 mm, 1756 mm], [-577 mm, 1800 mm]]), line([-577 mm, 1930 mm])), 30 mm, on: xz, round: 12 mm, at: [0, -392 mm, 0], blend: 8 mm),
+    limb([[-565 mm, -400 mm, 1926 mm], [-425 mm, -400 mm, 1926 mm]], d: 22 mm),
+    slab(rect(165 mm, 790 mm, corner: 6 mm), 40 mm, on: xy, round: 14 mm, turn: [9 deg, 0, 0], at: [-165 mm, -12 mm, 1975 mm]),
+    slab(path([-247 mm, 1930 mm], line([-83 mm, 1930 mm]), line([-83 mm, 1800 mm]), spline([[-105 mm, 1756 mm], [-165 mm, 1734 mm], [-225 mm, 1756 mm], [-247 mm, 1800 mm]]), line([-247 mm, 1930 mm])), 30 mm, on: xz, round: 12 mm, at: [0, -392 mm, 0], blend: 8 mm),
+    limb([[-235 mm, -400 mm, 1926 mm], [-95 mm, -400 mm, 1926 mm]], d: 22 mm),
+    slab(rect(165 mm, 790 mm, corner: 6 mm), 40 mm, on: xy, round: 14 mm, turn: [9 deg, 0, 0], at: [165 mm, -12 mm, 1975 mm]),
+    slab(path([83 mm, 1930 mm], line([247 mm, 1930 mm]), line([247 mm, 1800 mm]), spline([[225 mm, 1756 mm], [165 mm, 1734 mm], [105 mm, 1756 mm], [83 mm, 1800 mm]]), line([83 mm, 1930 mm])), 30 mm, on: xz, round: 12 mm, at: [0, -392 mm, 0], blend: 8 mm),
+    limb([[95 mm, -400 mm, 1926 mm], [235 mm, -400 mm, 1926 mm]], d: 22 mm),
+    slab(rect(165 mm, 790 mm, corner: 6 mm), 40 mm, on: xy, round: 14 mm, turn: [9 deg, 0, 0], at: [495 mm, -12 mm, 1975 mm]),
+    slab(path([413 mm, 1930 mm], line([577 mm, 1930 mm]), line([577 mm, 1800 mm]), spline([[555 mm, 1756 mm], [495 mm, 1734 mm], [435 mm, 1756 mm], [413 mm, 1800 mm]]), line([413 mm, 1930 mm])), 30 mm, on: xz, round: 12 mm, at: [0, -392 mm, 0], blend: 8 mm),
+    limb([[425 mm, -400 mm, 1926 mm], [565 mm, -400 mm, 1926 mm]], d: 22 mm)
+  ], blend: 1 mm, detail: 5 mm)
+}

@@ -1,0 +1,13 @@
+partdown 3
+part "Buoy" {
+  material "Red enamel" (density: 2400 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A buoy, 1000 mm across, with cat ears. The water is at z = 0. The game scales it.
+  shape = sculpt([
+    ball([0, 0, 150 mm], d: 1000 mm),
+    slab(path([130 mm, 520 mm], line([460 mm, 330 mm]), spline([[500 mm, 560 mm], [460 mm, 800 mm], [430 mm, 810 mm]]), spline([[270 mm, 700 mm], [130 mm, 520 mm]])), 240 mm, on: xz, round: 100 mm, pair: true)
+  ], blend: 60 mm, detail: 24 mm)
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "Key board sign" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A board for the keys of the hotel rooms. The wall is at y = 0, and z is the height above the floor.
+  shape = sculpt([
+    slab(rect(560 mm, 190 mm, corner: 80 mm, center: [0, 2222 mm]), 40 mm, on: xz, round: 14 mm, at: [0, -62 mm, 0])
+  ], blend: 0 mm, detail: 4 mm)
+}
