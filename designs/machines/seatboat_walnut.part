@@ -1,0 +1,15 @@
+partdown 3
+part "seatboat walnut" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#66331c"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    slab(rect(3000 mm, 460 mm, corner: 70 mm), 500 mm, on: xy, round: 60 mm, at: [0, 780 mm, -510 mm]),
+    cut(limb([[-1400 mm, 549 mm, -330 mm], [1400 mm, 549 mm, -330 mm]], d: 10 mm)),
+    group([limb([[0, 0, 40 mm], [0, 0, 95 mm], [0, 0, 150 mm], [0, 0, 212 mm]], d: [24 mm, 30 mm, 22 mm, 24 mm]), limb([[28.28 mm, 0, 28.28 mm], [67.18 mm, 0, 67.18 mm], [106.07 mm, 0, 106.07 mm], [149.91 mm, 0, 149.91 mm]], d: [24 mm, 30 mm, 22 mm, 24 mm]), limb([[40 mm, 0, 0], [95 mm, 0, 0], [150 mm, 0, 0], [212 mm, 0, 0]], d: [24 mm, 30 mm, 22 mm, 24 mm]), limb([[28.28 mm, 0, -28.28 mm], [67.18 mm, 0, -67.18 mm], [106.07 mm, 0, -106.07 mm], [149.91 mm, 0, -149.91 mm]], d: [24 mm, 30 mm, 22 mm, 24 mm]), limb([[0, 0, -40 mm], [0, 0, -95 mm], [0, 0, -150 mm], [0, 0, -212 mm]], d: [24 mm, 30 mm, 22 mm, 24 mm]), limb([[-28.28 mm, 0, -28.28 mm], [-67.18 mm, 0, -67.18 mm], [-106.07 mm, 0, -106.07 mm], [-149.91 mm, 0, -149.91 mm]], d: [24 mm, 30 mm, 22 mm, 24 mm]), limb([[-40 mm, 0, 0], [-95 mm, 0, 0], [-150 mm, 0, 0], [-212 mm, 0, 0]], d: [24 mm, 30 mm, 22 mm, 24 mm]), limb([[-28.28 mm, 0, 28.28 mm], [-67.18 mm, 0, 67.18 mm], [-106.07 mm, 0, 106.07 mm], [-149.91 mm, 0, 149.91 mm]], d: [24 mm, 30 mm, 22 mm, 24 mm])], turn: [-17.2 deg, 0.0 deg, 0.0 deg], at: [-380 mm, 720 mm, -200 mm]),
+    limb([[980 mm, 900 mm, -500 mm], [1000 mm, 950 mm, 160 mm]], d: 34 mm)
+  ], blend: 2 mm, detail: 8 mm)
+}

@@ -1,0 +1,26 @@
+partdown 3
+part "seatboat cream" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#eddbb8"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    group([slab(circle(d: 170 mm), 10 mm, on: xz, round: 2 mm, at: [0, 0, 0])], turn: [-40.1 deg, 0.0 deg, 0.0 deg], at: [240 mm, 760 mm, -175 mm]),
+    limb([[-1000 mm, 1000 mm, -620 mm], [-860 mm, 1600 mm, -560 mm], [-520 mm, 2200 mm, -500 mm], [0, 2600 mm, -440 mm]], d: 150 mm),
+    limb([[1000 mm, 1000 mm, -620 mm], [860 mm, 1600 mm, -560 mm], [520 mm, 2200 mm, -500 mm], [0, 2600 mm, -440 mm]], d: 150 mm),
+    limb([[-1104.85 mm, 880 mm, 64.85 mm], [-1126.92 mm, 880 mm, 34.48 mm], [-1138.52 mm, 880 mm, -1.23 mm], [-1138.52 mm, 880 mm, -38.77 mm], [-1126.92 mm, 880 mm, -74.48 mm], [-1104.85 mm, 880 mm, -104.85 mm]], d: 70 mm),
+    limb([[-935.15 mm, 880 mm, -104.85 mm], [-913.08 mm, 880 mm, -74.48 mm], [-901.48 mm, 880 mm, -38.77 mm], [-901.48 mm, 880 mm, -1.23 mm], [-913.08 mm, 880 mm, 34.48 mm], [-935.15 mm, 880 mm, 64.85 mm]], d: 70 mm),
+    limb([[910 mm, 960 mm, 196.19 mm], [910 mm, 985 mm, 290 mm], [910 mm, 960 mm, 383.81 mm]], d: 10 mm),
+    limb([[906.19 mm, 960 mm, 200 mm], [1000 mm, 985 mm, 200 mm], [1093.81 mm, 960 mm, 200 mm]], d: 10 mm),
+    limb([[955 mm, 960 mm, 168.04 mm], [955 mm, 985 mm, 290 mm], [955 mm, 960 mm, 411.96 mm]], d: 10 mm),
+    limb([[878.04 mm, 960 mm, 245 mm], [1000 mm, 985 mm, 245 mm], [1121.96 mm, 960 mm, 245 mm]], d: 10 mm),
+    limb([[1000 mm, 960 mm, 160 mm], [1000 mm, 985 mm, 290 mm], [1000 mm, 960 mm, 420 mm]], d: 10 mm),
+    limb([[870 mm, 960 mm, 290 mm], [1000 mm, 985 mm, 290 mm], [1130 mm, 960 mm, 290 mm]], d: 10 mm),
+    limb([[1045 mm, 960 mm, 168.04 mm], [1045 mm, 985 mm, 290 mm], [1045 mm, 960 mm, 411.96 mm]], d: 10 mm),
+    limb([[878.04 mm, 960 mm, 335 mm], [1000 mm, 985 mm, 335 mm], [1121.96 mm, 960 mm, 335 mm]], d: 10 mm),
+    limb([[1090 mm, 960 mm, 196.19 mm], [1090 mm, 985 mm, 290 mm], [1090 mm, 960 mm, 383.81 mm]], d: 10 mm),
+    limb([[906.19 mm, 960 mm, 380 mm], [1000 mm, 985 mm, 380 mm], [1093.81 mm, 960 mm, 380 mm]], d: 10 mm)
+  ], blend: 3 mm, detail: 8 mm)
+}

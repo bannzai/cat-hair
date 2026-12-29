@@ -1,0 +1,15 @@
+partdown 3
+part "wagon rubber" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#3d3336"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A canvas wagon of folded linen, 890 x 610 mm.
+  shape = sculpt([
+    slab(circle(d: 170 mm) - circle(d: 80 mm), 54 mm, on: yz, round: 20 mm, at: [-395 mm, 263 mm, 85 mm]),
+    slab(circle(d: 170 mm) - circle(d: 80 mm), 54 mm, on: yz, round: 20 mm, at: [-395 mm, -263 mm, 85 mm]),
+    slab(circle(d: 170 mm) - circle(d: 80 mm), 54 mm, on: yz, round: 20 mm, at: [395 mm, 263 mm, 85 mm]),
+    slab(circle(d: 170 mm) - circle(d: 80 mm), 54 mm, on: yz, round: 20 mm, at: [395 mm, -263 mm, 85 mm])
+  ], blend: 2 mm, detail: 4.6 mm)
+}

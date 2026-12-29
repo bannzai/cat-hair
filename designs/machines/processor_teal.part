@@ -1,0 +1,20 @@
+partdown 3
+part "processor teal" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#14615c"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A knee-high machine that rolls cat hair into balls. Its window looks toward +Y.
+  shape = sculpt([
+    slab(rect(500 mm, 500 mm, corner: 105 mm), 540 mm, on: xy, round: 90 mm, at: [0, 0, 330 mm]),
+    cut(slab(circle(d: 296 mm), 24 mm, on: xz, round: 6 mm, at: [0, 256 mm, 405 mm])),
+    cut(limb([[-251 mm, 90 mm, 240 mm], [-251 mm, -90 mm, 240 mm]], d: 14 mm)),
+    cut(limb([[-251 mm, 90 mm, 275 mm], [-251 mm, -90 mm, 275 mm]], d: 14 mm)),
+    cut(limb([[-251 mm, 90 mm, 310 mm], [-251 mm, -90 mm, 310 mm]], d: 14 mm)),
+    cut(limb([[251 mm, 90 mm, 240 mm], [251 mm, -90 mm, 240 mm]], d: 14 mm)),
+    cut(limb([[251 mm, 90 mm, 275 mm], [251 mm, -90 mm, 275 mm]], d: 14 mm)),
+    cut(limb([[251 mm, 90 mm, 310 mm], [251 mm, -90 mm, 310 mm]], d: 14 mm)),
+    cut(limb([[-160 mm, 252 mm, 540 mm], [0, 252 mm, 548 mm], [160 mm, 252 mm, 540 mm]], d: 8 mm))
+  ], blend: 3 mm, detail: 5 mm)
+}

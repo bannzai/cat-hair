@@ -1,0 +1,16 @@
+partdown 3
+part "seatsweeper coral" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#b33d24"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    ball([-360 mm, 710 mm, -140 mm], d: [80 mm, 80 mm, 60 mm]),
+    group([limb([[0, -8 mm, 0], [-8.44 mm, -8 mm, 41.65 mm]], d: [11.9 mm, 7.65 mm]), ball([0, -8 mm, 0], d: [20.4 mm, 20.4 mm, 20.4 mm])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [160 mm, 720 mm, -185 mm]),
+    ball([380 mm, 720 mm, -235 mm], d: [60 mm, 60 mm, 50 mm]),
+    ball([-740 mm, 1850 mm, -260 mm], d: [180 mm, 180 mm, 100 mm]),
+    ball([740 mm, 1850 mm, -260 mm], d: [180 mm, 180 mm, 100 mm])
+  ], blend: 1 mm, detail: 4 mm)
+}

@@ -1,0 +1,17 @@
+partdown 3
+part "seatboat coral" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#b33d24"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    group([limb([[0, -8 mm, 0], [-23.97 mm, -8 mm, 43.88 mm]], d: [14 mm, 9 mm]), ball([0, -8 mm, 0], d: [24 mm, 24 mm, 24 mm])], turn: [-40.1 deg, 0.0 deg, 0.0 deg], at: [240 mm, 760 mm, -175 mm]),
+    ball([551 mm, 830 mm, -100 mm], d: [66 mm, 66 mm, 66 mm]),
+    limb([[-1000 mm, 1000 mm, -550 mm], [-860 mm, 1600 mm, -490 mm], [-520 mm, 2200 mm, -430 mm], [0, 2600 mm, -370 mm]], d: 56 mm),
+    limb([[1000 mm, 1000 mm, -550 mm], [860 mm, 1600 mm, -490 mm], [520 mm, 2200 mm, -430 mm], [0, 2600 mm, -370 mm]], d: 56 mm),
+    limb([[-935.15 mm, 880 mm, 64.85 mm], [-965.52 mm, 880 mm, 86.92 mm], [-1001.23 mm, 880 mm, 98.52 mm], [-1038.77 mm, 880 mm, 98.52 mm], [-1074.48 mm, 880 mm, 86.92 mm], [-1104.85 mm, 880 mm, 64.85 mm]], d: 70 mm),
+    limb([[-1104.85 mm, 880 mm, -104.85 mm], [-1074.48 mm, 880 mm, -126.92 mm], [-1038.77 mm, 880 mm, -138.52 mm], [-1001.23 mm, 880 mm, -138.52 mm], [-965.52 mm, 880 mm, -126.92 mm], [-935.15 mm, 880 mm, -104.85 mm]], d: 70 mm)
+  ], blend: 2 mm, detail: 6 mm)
+}

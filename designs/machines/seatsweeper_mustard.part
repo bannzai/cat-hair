@@ -1,0 +1,14 @@
+partdown 3
+part "seatsweeper mustard" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#db9124"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    ball([480 mm, 720 mm, -235 mm], d: [60 mm, 60 mm, 50 mm]),
+    limb([[-740 mm, 1850 mm, -370 mm], [-740 mm, 1850 mm, -440 mm], [-740 mm, 1850 mm, -540 mm], [-740 mm, 1850 mm, -594 mm]], d: [[456 mm, 456 mm, 44 mm], [584 mm, 584 mm, 80 mm], [704 mm, 704 mm, 80 mm], [744 mm, 744 mm, 52 mm]]),
+    limb([[740 mm, 1850 mm, -370 mm], [740 mm, 1850 mm, -440 mm], [740 mm, 1850 mm, -540 mm], [740 mm, 1850 mm, -594 mm]], d: [[456 mm, 456 mm, 44 mm], [584 mm, 584 mm, 80 mm], [704 mm, 704 mm, 80 mm], [744 mm, 744 mm, 52 mm]])
+  ], blend: 2 mm, detail: 7 mm)
+}

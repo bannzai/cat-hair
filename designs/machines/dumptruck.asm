@@ -1,0 +1,22 @@
+partdown 3
+assembly "dumptruck" {
+  use coral_part = part("dumptruck_coral.part")
+  use cream_part = part("dumptruck_cream.part")
+  use furginger_part = part("dumptruck_furginger.part")
+  use furgray_part = part("dumptruck_furgray.part")
+  use furwhite_part = part("dumptruck_furwhite.part")
+  use glass_part = part("dumptruck_glass.part")
+  use glow_part = part("dumptruck_glow.part")
+  use mustard_part = part("dumptruck_mustard.part")
+  use rubber_part = part("dumptruck_rubber.part")
+  use walnut_part = part("dumptruck_walnut.part")
+  joint cream_joint = fixed(coral_part.base, cream_part.base, same_way: true)
+  joint furginger_joint = fixed(coral_part.base, furginger_part.base, same_way: true)
+  joint furgray_joint = fixed(coral_part.base, furgray_part.base, same_way: true)
+  joint furwhite_joint = fixed(coral_part.base, furwhite_part.base, same_way: true)
+  joint glass_joint = fixed(coral_part.base, glass_part.base, same_way: true)
+  joint glow_joint = fixed(coral_part.base, glow_part.base, same_way: true)
+  joint mustard_joint = fixed(coral_part.base, mustard_part.base, same_way: true)
+  joint rubber_joint = fixed(coral_part.base, rubber_part.base, same_way: true)
+  joint walnut_joint = fixed(coral_part.base, walnut_part.base, same_way: true)
+}

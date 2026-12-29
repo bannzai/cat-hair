@@ -1,0 +1,14 @@
+partdown 3
+part "traderbody bag" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#75171f"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The hair trader, a storybook figure of about 1600 mm in a cape and a cat-eared hood. The feet are on Z = 0 and the face looks toward +Y.
+  shape = sculpt([
+    slab(rect(200 mm, 90 mm, corner: 40 mm), 170 mm, on: xy, round: 32 mm, at: [125 mm, 195 mm, 560 mm]),
+    limb([[45 mm, 205 mm, 640 mm], [125 mm, 208 mm, 640 mm], [205 mm, 205 mm, 640 mm]], d: [48 mm, 56 mm, 48 mm]),
+    slab(rect(208 mm, 92 mm, corner: 36 mm), 86 mm, on: xy, round: 30 mm, at: [125 mm, 212 mm, 612 mm])
+  ], blend: 3 mm, detail: 5 mm)
+}

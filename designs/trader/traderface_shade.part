@@ -1,0 +1,12 @@
+partdown 3
+part "traderface shade" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#1a1717"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The hair trader, a storybook figure of about 1600 mm in a cape and a cat-eared hood. The feet are on Z = 0 and the face looks toward +Y.
+  shape = sculpt([
+    ball([0, 75 mm, 1335 mm], d: [360 mm, 290 mm, 340 mm])
+  ], blend: 1 mm, detail: 4 mm)
+}

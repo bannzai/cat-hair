@@ -1,0 +1,12 @@
+partdown 3
+part "seatsweeper blue" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#3d5c80"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    ball([580 mm, 720 mm, -235 mm], d: [60 mm, 60 mm, 50 mm])
+  ], blend: 1 mm, detail: 3 mm)
+}

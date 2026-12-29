@@ -1,0 +1,13 @@
+partdown 3
+part "sheetroll mustard" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#db9124"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // What is left of a roll of sticky sheet. Its axis is X.
+  shape = sculpt([
+    slab(circle(d: 220 mm) - circle(d: 144 mm), 600 mm, on: yz, round: 10 mm, at: [0, 0, 0]),
+    group([slab(rect(120 mm, 9 mm, corner: 3 mm), 596 mm, on: yz, round: 3 mm, at: [0, 0, 0])], turn: [0.0 deg, 0.0 deg, 0.0 deg], at: [0, -60 mm, -101 mm])
+  ], blend: 2 mm, detail: 3.4 mm)
+}

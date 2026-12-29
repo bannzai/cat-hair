@@ -1,0 +1,22 @@
+partdown 3
+assembly "processor" {
+  use brass_part = part("processor_brass.part")
+  use coral_part = part("processor_coral.part")
+  use cream_part = part("processor_cream.part")
+  use furginger_part = part("processor_furginger.part")
+  use furgray_part = part("processor_furgray.part")
+  use furwhite_part = part("processor_furwhite.part")
+  use mustard_part = part("processor_mustard.part")
+  use navy_part = part("processor_navy.part")
+  use teal_part = part("processor_teal.part")
+  use walnut_part = part("processor_walnut.part")
+  joint coral_joint = fixed(brass_part.base, coral_part.base, same_way: true)
+  joint cream_joint = fixed(brass_part.base, cream_part.base, same_way: true)
+  joint furginger_joint = fixed(brass_part.base, furginger_part.base, same_way: true)
+  joint furgray_joint = fixed(brass_part.base, furgray_part.base, same_way: true)
+  joint furwhite_joint = fixed(brass_part.base, furwhite_part.base, same_way: true)
+  joint mustard_joint = fixed(brass_part.base, mustard_part.base, same_way: true)
+  joint navy_joint = fixed(brass_part.base, navy_part.base, same_way: true)
+  joint teal_joint = fixed(brass_part.base, teal_part.base, same_way: true)
+  joint walnut_joint = fixed(brass_part.base, walnut_part.base, same_way: true)
+}

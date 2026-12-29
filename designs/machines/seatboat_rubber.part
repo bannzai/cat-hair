@@ -1,0 +1,12 @@
+partdown 3
+part "seatboat rubber" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#3d3336"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    group([ball([60.87 mm, -5 mm, 19.78 mm], d: [11 mm, 11 mm, 11 mm]), ball([37.62 mm, -5 mm, 51.78 mm], d: [11 mm, 11 mm, 11 mm]), ball([0, -5 mm, 64 mm], d: [11 mm, 11 mm, 11 mm]), ball([-37.62 mm, -5 mm, 51.78 mm], d: [11 mm, 11 mm, 11 mm]), ball([-60.87 mm, -5 mm, 19.78 mm], d: [11 mm, 11 mm, 11 mm])], turn: [-40.1 deg, 0.0 deg, 0.0 deg], at: [240 mm, 760 mm, -175 mm])
+  ], blend: 1 mm, detail: 4 mm)
+}

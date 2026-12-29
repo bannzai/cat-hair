@@ -1,0 +1,14 @@
+partdown 3
+part "traderbody furgray" {
+  material "Cat hair" (density: 60 kg/m3)
+  color "#5c5c66"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The hair trader, a storybook figure of about 1600 mm in a cape and a cat-eared hood. The feet are on Z = 0 and the face looks toward +Y.
+  shape = sculpt([
+    ball([170 mm, 190 mm, 662 mm], d: [72 mm, 64 mm, 64 mm]),
+    ball([156 mm, 200 mm, 680 mm], d: [36 mm, 36 mm, 32 mm]),
+    ball([186 mm, 182 mm, 676 mm], d: [34 mm, 34 mm, 30 mm])
+  ], blend: 3 mm, detail: 5 mm)
+}

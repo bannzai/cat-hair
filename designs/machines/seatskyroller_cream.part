@@ -1,0 +1,18 @@
+partdown 3
+part "seatskyroller cream" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#eddbb8"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    slab(rect(300 mm, 172 mm, corner: 60 mm), 37 mm, on: xy, round: 16 mm, at: [-1220 mm, 1350 mm, 798 mm], turn: [0, -2.9 deg, 0]),
+    slab(rect(300 mm, 172 mm, corner: 60 mm), 37 mm, on: xy, round: 16 mm, at: [1220 mm, 1350 mm, 798 mm], turn: [0, 2.9 deg, 0]),
+    group([slab(circle(d: 144.5 mm), 10 mm, on: xz, round: 2 mm, at: [0, 0, 0])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [-60 mm, 760 mm, -185 mm]),
+    group([slab(circle(d: 144.5 mm), 10 mm, on: xz, round: 2 mm, at: [0, 0, 0])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [140 mm, 760 mm, -185 mm]),
+    group([slab(circle(d: 144.5 mm), 10 mm, on: xz, round: 2 mm, at: [0, 0, 0])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [340 mm, 760 mm, -185 mm]),
+    slab(circle(d: 500 mm), 1900 mm, on: yz, round: 24 mm, at: [0, 2200 mm, -640 mm]),
+    cut(limb([[-930 mm, 2075 mm, -420 mm], [930 mm, 2075 mm, -420 mm]], d: 14 mm))
+  ], blend: 3 mm, detail: 10 mm)
+}

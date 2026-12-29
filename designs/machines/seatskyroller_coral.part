@@ -1,0 +1,18 @@
+partdown 3
+part "seatskyroller coral" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#b33d24"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    group([limb([[0, -8 mm, 0], [-35.76 mm, -8 mm, 22.96 mm]], d: [11.9 mm, 7.65 mm]), ball([0, -8 mm, 0], d: [20.4 mm, 20.4 mm, 20.4 mm])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [-60 mm, 760 mm, -185 mm]),
+    group([limb([[0, -8 mm, 0], [0, -8 mm, 42.5 mm]], d: [11.9 mm, 7.65 mm]), ball([0, -8 mm, 0], d: [20.4 mm, 20.4 mm, 20.4 mm])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [140 mm, 760 mm, -185 mm]),
+    group([limb([[0, -8 mm, 0], [30.49 mm, -8 mm, 29.61 mm]], d: [11.9 mm, 7.65 mm]), ball([0, -8 mm, 0], d: [20.4 mm, 20.4 mm, 20.4 mm])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [340 mm, 760 mm, -185 mm]),
+    limb([[-440 mm, 696 mm, -262 mm], [-436 mm, 700 mm, -215 mm], [-434 mm, 706 mm, -160 mm]], d: [[56 mm, 60 mm, 28 mm], [62 mm, 68 mm, 68 mm], [56 mm, 60 mm, 52 mm]]),
+    cut(limb([[-470 mm, 664 mm, -240 mm], [-435 mm, 660 mm, -240 mm], [-400 mm, 664 mm, -240 mm]], d: 10 mm)),
+    cut(limb([[-470 mm, 664 mm, -215 mm], [-435 mm, 660 mm, -215 mm], [-400 mm, 664 mm, -215 mm]], d: 10 mm)),
+    cut(limb([[-470 mm, 664 mm, -190 mm], [-435 mm, 660 mm, -190 mm], [-400 mm, 664 mm, -190 mm]], d: 10 mm))
+  ], blend: 1 mm, detail: 3 mm)
+}

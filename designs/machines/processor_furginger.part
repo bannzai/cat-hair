@@ -1,0 +1,36 @@
+partdown 3
+part "processor furginger" {
+  material "Cat hair" (density: 60 kg/m3)
+  color "#db8033"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A knee-high machine that rolls cat hair into balls. Its window looks toward +Y.
+  shape = sculpt([
+    ball([75 mm, -30 mm, 790 mm], d: [156 mm, 156 mm, 117 mm]),
+    ball([132.42 mm, -7.08 mm, 809.52 mm], d: [39.18 mm, 39.18 mm, 33.3 mm]),
+    ball([118.96 mm, -79.22 mm, 799.02 mm], d: [33.61 mm, 33.61 mm, 28.56 mm]),
+    ball([35.16 mm, 16.73 mm, 810.25 mm], d: [41.62 mm, 41.62 mm, 35.38 mm]),
+    ball([63.44 mm, 18.51 mm, 823.65 mm], d: [32.24 mm, 32.24 mm, 27.4 mm]),
+    ball([120.88 mm, -69.03 mm, 812.13 mm], d: [37 mm, 37 mm, 31.45 mm]),
+    ball([110.11 mm, -7.78 mm, 829.5 mm], d: [38.08 mm, 38.08 mm, 32.37 mm]),
+    ball([103.61 mm, -78.71 mm, 817.13 mm], d: [45.52 mm, 45.52 mm, 38.69 mm]),
+    ball([106.71 mm, 19.95 mm, 813.71 mm], d: [36.2 mm, 36.2 mm, 30.77 mm]),
+    ball([49.81 mm, -65.65 mm, 828.2 mm], d: [44.35 mm, 44.35 mm, 37.69 mm]),
+    ball([22.5 mm, 75 mm, 797.5 mm], d: [150 mm, 150 mm, 112.5 mm]),
+    ball([40.49 mm, 15.11 mm, 809.34 mm], d: [39.89 mm, 39.89 mm, 33.91 mm]),
+    ball([-15.41 mm, 97.69 mm, 832.74 mm], d: [35.32 mm, 35.32 mm, 30.02 mm]),
+    ball([-6.32 mm, 65.84 mm, 840.23 mm], d: [42.27 mm, 42.27 mm, 35.93 mm]),
+    ball([17.15 mm, 16.79 mm, 817.95 mm], d: [31.11 mm, 31.11 mm, 26.45 mm]),
+    ball([15.03 mm, 137.86 mm, 806.78 mm], d: [40.19 mm, 40.19 mm, 34.16 mm]),
+    ball([53.69 mm, 84.82 mm, 839.2 mm], d: [35.59 mm, 35.59 mm, 30.25 mm]),
+    ball([44.79 mm, 132.69 mm, 811.24 mm], d: [41.55 mm, 41.55 mm, 35.31 mm]),
+    ball([40.21 mm, 37.01 mm, 834.27 mm], d: [30.37 mm, 30.37 mm, 25.82 mm]),
+    ball([-5.37 mm, 75.8 mm, 841.12 mm], d: [33.19 mm, 33.19 mm, 28.21 mm]),
+    ball([-30 mm, 262 mm, 370 mm], d: [150 mm, 68 mm, 140 mm]),
+    cut(limb([[-100 mm, 284 mm, 344 mm], [-30 mm, 300 mm, 358 mm], [40 mm, 284 mm, 340 mm]], d: 6 mm)),
+    cut(limb([[-100 mm, 284 mm, 370 mm], [-30 mm, 300 mm, 384 mm], [40 mm, 284 mm, 366 mm]], d: 6 mm)),
+    cut(limb([[-100 mm, 284 mm, 396 mm], [-30 mm, 300 mm, 410 mm], [40 mm, 284 mm, 392 mm]], d: 6 mm)),
+    ball([50 mm, 316 mm, 196 mm], d: [92 mm, 92 mm, 92 mm])
+  ], blend: 3 mm, detail: 3.4 mm)
+}

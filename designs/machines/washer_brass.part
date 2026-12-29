@@ -1,0 +1,19 @@
+partdown 3
+part "washer brass" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d49438"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A drum washing machine of 1200 x 780 x 1340 mm. The door looks toward +Y.
+  shape = sculpt([
+    slab(circle(d: 112 mm), 46 mm, on: xz, round: 14 mm, at: [120 mm, 426 mm, 1200 mm]),
+    slab(circle(d: 132 mm) - circle(d: 100 mm), 14 mm, on: xz, round: 5 mm, at: [120 mm, 416 mm, 1200 mm]),
+    slab(circle(d: 112 mm), 46 mm, on: xz, round: 14 mm, at: [300 mm, 426 mm, 1200 mm]),
+    slab(circle(d: 132 mm) - circle(d: 100 mm), 14 mm, on: xz, round: 5 mm, at: [300 mm, 416 mm, 1200 mm]),
+    limb([[-340 mm, 430 mm, 1200 mm], [-325 mm, 448 mm, 1196 mm], [-290 mm, 452 mm, 1194 mm], [-255 mm, 448 mm, 1196 mm], [-240 mm, 430 mm, 1200 mm]], d: [16 mm, 22 mm, 24 mm, 22 mm, 16 mm]),
+    limb([[370 mm, 428 mm, 600 mm], [357.39 mm, 428 mm, 695.76 mm], [320.43 mm, 428 mm, 785 mm], [261.63 mm, 428 mm, 861.63 mm], [185 mm, 428 mm, 920.43 mm], [95.76 mm, 428 mm, 957.39 mm], [0, 428 mm, 970 mm], [-95.76 mm, 428 mm, 957.39 mm], [-185 mm, 428 mm, 920.43 mm], [-261.63 mm, 428 mm, 861.63 mm], [-320.43 mm, 428 mm, 785 mm], [-357.39 mm, 428 mm, 695.76 mm], [-370 mm, 428 mm, 600 mm], [-357.39 mm, 428 mm, 504.24 mm], [-320.43 mm, 428 mm, 415 mm], [-261.63 mm, 428 mm, 338.37 mm], [-185 mm, 428 mm, 279.57 mm], [-95.76 mm, 428 mm, 242.61 mm], [0, 428 mm, 230 mm], [95.76 mm, 428 mm, 242.61 mm], [185 mm, 428 mm, 279.57 mm], [261.63 mm, 428 mm, 338.37 mm], [320.43 mm, 428 mm, 415 mm], [357.39 mm, 428 mm, 504.24 mm], [370 mm, 428 mm, 600 mm]], d: 92 mm),
+    limb([[424 mm, 420 mm, 690 mm], [436 mm, 470 mm, 660 mm], [438 mm, 478 mm, 600 mm], [436 mm, 470 mm, 540 mm], [424 mm, 420 mm, 510 mm]], d: [36 mm, 48 mm, 52 mm, 48 mm, 36 mm]),
+    slab(rect(60 mm, 50 mm, corner: 22.4 mm), 170 mm, on: xy, round: 16 mm, at: [-420 mm, 420 mm, 600 mm])
+  ], blend: 1 mm, detail: 3.4 mm)
+}

@@ -1,0 +1,16 @@
+partdown 3
+part "seatboat clothcream" {
+  material "Canvas" (density: 400 kg/m3)
+  color "#eddbb8"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    slab(path([-116 mm, 90 mm], line([-116 mm, -40 mm]), spline([[-84 mm, -88 mm], [0, -108 mm], [84 mm, -88 mm], [116 mm, -40 mm]]), line([116 mm, 90 mm]), line([-116 mm, 90 mm])), 110 mm, on: xz, round: 44 mm, at: [-960 mm, 920 mm, 680 mm]),
+    slab(path([-116 mm, 90 mm], line([-116 mm, -40 mm]), spline([[-84 mm, -88 mm], [0, -108 mm], [84 mm, -88 mm], [116 mm, -40 mm]]), line([116 mm, 90 mm]), line([-116 mm, 90 mm])), 110 mm, on: xz, round: 44 mm, at: [-480 mm, 920 mm, 680 mm]),
+    slab(path([-116 mm, 90 mm], line([-116 mm, -40 mm]), spline([[-84 mm, -88 mm], [0, -108 mm], [84 mm, -88 mm], [116 mm, -40 mm]]), line([116 mm, 90 mm]), line([-116 mm, 90 mm])), 110 mm, on: xz, round: 44 mm, at: [0, 920 mm, 680 mm]),
+    slab(path([-116 mm, 90 mm], line([-116 mm, -40 mm]), spline([[-84 mm, -88 mm], [0, -108 mm], [84 mm, -88 mm], [116 mm, -40 mm]]), line([116 mm, 90 mm]), line([-116 mm, 90 mm])), 110 mm, on: xz, round: 44 mm, at: [480 mm, 920 mm, 680 mm]),
+    slab(path([-116 mm, 90 mm], line([-116 mm, -40 mm]), spline([[-84 mm, -88 mm], [0, -108 mm], [84 mm, -88 mm], [116 mm, -40 mm]]), line([116 mm, 90 mm]), line([-116 mm, 90 mm])), 110 mm, on: xz, round: 44 mm, at: [960 mm, 920 mm, 680 mm])
+  ], blend: 4 mm, detail: 7 mm)
+}

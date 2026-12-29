@@ -119,6 +119,10 @@ func _check_apply_to_all_rooms() -> void:
 		"材質の検証のため、家具の下にメッシュを置けた",
 	)
 	_check(
+		LookPrototypeRoomScript.NODE_MATERIAL_KINDS.has(String(probe_in_model.name)),
+		"材質の検証に使うメッシュの名前が、材質の表にある",
+	)
+	_check(
 		probe_in_model.material_override == null,
 		"家具 (Model) の下は、材質の表にある名前のメッシュでも試作の材質を上書きしない",
 	)

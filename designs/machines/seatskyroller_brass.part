@@ -1,0 +1,13 @@
+partdown 3
+part "seatskyroller brass" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d49438"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    ball([-1050 mm, 2200 mm, -640 mm], d: [140 mm, 140 mm, 140 mm]),
+    ball([1050 mm, 2200 mm, -640 mm], d: [140 mm, 140 mm, 140 mm])
+  ], blend: 1 mm, detail: 5 mm)
+}

@@ -1,0 +1,41 @@
+partdown 3
+part "dumptruck furgray" {
+  material "Cat hair" (density: 60 kg/m3)
+  color "#5c5c66"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like truck that carries cat hair away, on its patch of paving. The cab looks toward +Y.
+  shape = sculpt([
+    ball([-310 mm, 244 mm, 1550 mm], d: [620 mm, 620 mm, 465 mm]),
+    ball([-275.69 mm, 500.04 mm, 1599.42 mm], d: [140.55 mm, 140.55 mm, 119.46 mm]),
+    ball([-565.9 mm, 295.23 mm, 1590.86 mm], d: [168.79 mm, 168.79 mm, 143.47 mm]),
+    ball([-60.59 mm, 220.35 mm, 1618.37 mm], d: [167.82 mm, 167.82 mm, 142.64 mm]),
+    ball([-191.06 mm, 436.46 mm, 1655.76 mm], d: [184.99 mm, 184.99 mm, 157.24 mm]),
+    ball([-117.37 mm, 397.68 mm, 1626.31 mm], d: [135.75 mm, 135.75 mm, 115.39 mm]),
+    ball([-219.69 mm, 388.03 mm, 1704.03 mm], d: [181.12 mm, 181.12 mm, 153.95 mm]),
+    ball([-123.69 mm, 175.54 mm, 1683.49 mm], d: [148.54 mm, 148.54 mm, 126.26 mm]),
+    ball([-476.75 mm, 234.57 mm, 1705.85 mm], d: [164.7 mm, 164.7 mm, 140 mm]),
+    ball([-230.17 mm, 141.3 mm, 1724.53 mm], d: [164.9 mm, 164.9 mm, 140.16 mm]),
+    ball([-310 mm, -496 mm, 1550 mm], d: [620 mm, 620 mm, 465 mm]),
+    ball([-51.54 mm, -490.6 mm, 1598.87 mm], d: [139.73 mm, 139.73 mm, 118.77 mm]),
+    ball([-129.25 mm, -435.64 mm, 1689.84 mm], d: [135.68 mm, 135.68 mm, 115.33 mm]),
+    ball([-200.38 mm, -476.77 mm, 1731.69 mm], d: [141.08 mm, 141.08 mm, 119.91 mm]),
+    ball([-56.61 mm, -440.66 mm, 1596.28 mm], d: [143.05 mm, 143.05 mm, 121.59 mm]),
+    ball([-420.71 mm, -451.79 mm, 1728.85 mm], d: [171.96 mm, 171.96 mm, 146.17 mm]),
+    ball([-262.37 mm, -275.43 mm, 1656.48 mm], d: [161.12 mm, 161.12 mm, 136.95 mm]),
+    ball([-97.93 mm, -609.36 mm, 1636.33 mm], d: [140.04 mm, 140.04 mm, 119.04 mm]),
+    ball([-214.46 mm, -704.54 mm, 1651.89 mm], d: [147.54 mm, 147.54 mm, 125.41 mm]),
+    ball([-242.03 mm, -583.84 mm, 1731.77 mm], d: [156.77 mm, 156.77 mm, 133.25 mm]),
+    ball([-310 mm, -1236 mm, 1550 mm], d: [620 mm, 620 mm, 465 mm]),
+    ball([-103.96 mm, -1101.06 mm, 1626.54 mm], d: [169.74 mm, 169.74 mm, 144.28 mm]),
+    ball([-194.22 mm, -1079.69 mm, 1686.74 mm], d: [176.61 mm, 176.61 mm, 150.12 mm]),
+    ball([-192 mm, -1345.12 mm, 1709.53 mm], d: [124.92 mm, 124.92 mm, 106.18 mm]),
+    ball([-116.26 mm, -1102.44 mm, 1643.98 mm], d: [150.4 mm, 150.4 mm, 127.84 mm]),
+    ball([-366.61 mm, -1462.92 mm, 1645.98 mm], d: [175.71 mm, 175.71 mm, 149.35 mm]),
+    ball([-210.75 mm, -1455.58 mm, 1635.54 mm], d: [169.78 mm, 169.78 mm, 144.32 mm]),
+    ball([-553.99 mm, -1211.71 mm, 1628.49 mm], d: [154.99 mm, 154.99 mm, 131.74 mm]),
+    ball([-242.87 mm, -1358.97 mm, 1720.11 mm], d: [138.13 mm, 138.13 mm, 117.41 mm]),
+    ball([-411.14 mm, -1143.57 mm, 1721.52 mm], d: [172.57 mm, 172.57 mm, 146.69 mm])
+  ], blend: 30 mm, detail: 16 mm)
+}

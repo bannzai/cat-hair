@@ -1,0 +1,12 @@
+partdown 3
+part "android navy" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#1a213b"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A house robot of 1600 mm that dusts. Its face looks toward +Y.
+  shape = sculpt([
+    slab(rect(360 mm, 230 mm, corner: 96 mm), 70 mm, on: xz, round: 28 mm, at: [0, 165 mm, 1275 mm])
+  ], blend: 2 mm, detail: 4 mm)
+}

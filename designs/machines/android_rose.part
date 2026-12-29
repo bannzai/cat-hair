@@ -1,0 +1,12 @@
+partdown 3
+part "android rose" {
+  material "Rose enamel" (density: 2400 kg/m3)
+  color "#d96b66"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A house robot of 1600 mm that dusts. Its face looks toward +Y.
+  shape = sculpt([
+    slab(path([-46 mm, 8 mm], spline([[-36 mm, 60 mm], [-4 mm, 118 mm], [4 mm, 118 mm]]), spline([[36 mm, 60 mm], [46 mm, 8 mm]]), line([-46 mm, 8 mm])), 34 mm, on: xz, round: 14 mm, at: [135 mm, 42 mm, 1437 mm], pair: true)
+  ], blend: 2 mm, detail: 4 mm)
+}

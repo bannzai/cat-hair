@@ -1,0 +1,13 @@
+partdown 3
+part "android glow" {
+  material "Opal glass" (density: 2500 kg/m3)
+  color "#ffe3a8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A house robot of 1600 mm that dusts. Its face looks toward +Y.
+  shape = sculpt([
+    ball([85 mm, 200 mm, 1295 mm], d: [64 mm, 24 mm, 90 mm], pair: true),
+    limb([[0, 202 mm, 1235 mm], [22 mm, 202 mm, 1220 mm], [42 mm, 202 mm, 1234 mm]], d: 12 mm, pair: true)
+  ], blend: 2 mm, detail: 4 mm)
+}

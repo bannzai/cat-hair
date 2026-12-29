@@ -1,0 +1,15 @@
+partdown 3
+part "wagon cream" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#eddbb8"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A canvas wagon of folded linen, 890 x 610 mm.
+  shape = sculpt([
+    slab(circle(d: 92 mm), 62 mm, on: yz, round: 14 mm, at: [-395 mm, 263 mm, 85 mm]),
+    slab(circle(d: 92 mm), 62 mm, on: yz, round: 14 mm, at: [-395 mm, -263 mm, 85 mm]),
+    slab(circle(d: 92 mm), 62 mm, on: yz, round: 14 mm, at: [395 mm, 263 mm, 85 mm]),
+    slab(circle(d: 92 mm), 62 mm, on: yz, round: 14 mm, at: [395 mm, -263 mm, 85 mm])
+  ], blend: 2 mm, detail: 4.6 mm)
+}

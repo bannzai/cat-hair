@@ -61,9 +61,9 @@
 | 猫の体の表面の毛並み (床の毛とは別) | `FurShells` (`scripts/look/fur_shells.gd`) |
 | 手に持つ道具と手 | 形は `designs/tools/` の設計から作った glb、材質と持ち方は `scripts/tools/hand_tool_models.gd` |
 | 探し物 | `FoundItemShapes` (`scripts/requests/found_item_shapes.gd`)。形は `designs/tools/` の設計から作った glb |
-| 大型の道具・アンドロイド・加工機・ダンプカー・粘着シート | `scripts/tools/big_tool_models.gd` |
-| 乗り物 4 種の運転席 | `scripts/tools/cockpit_models.gd` |
-| 買取業者 | `TraderShape` (`scripts/look/trader_shape.gd`) |
+| 大型の道具・アンドロイド・加工機・ダンプカー・粘着シート | `scripts/tools/big_tool_models.gd`。粘着シートのほかの形は `designs/machines/` の設計から作った glb |
+| 乗り物 4 種の運転席 | `scripts/tools/cockpit_models.gd`。形は `designs/machines/` の設計から作った glb |
+| 買取業者 | `TraderShape` (`scripts/look/trader_shape.gd`)。形は `designs/trader/` の設計から作った glb |
 | ホテルの客室の配色・主役の物・天井の灯り | `HotelDecor` (`scripts/building/hotel_decor.gd`)。形は `designs/buildings/` の設計から作った glb |
 | ホテル・猫島・街に置く物 | 形は `designs/buildings/` の設計から作った glb、置き方は `scripts/building/local_objects.gd` |
 | 猫島と街の床・柵・門・空・遠景と、ホテルの部屋番号の札 | `scripts/building/scenery.gd`。街灯・ヨット・街路樹・灯台・店の形は `designs/buildings/` の設計から作った glb |

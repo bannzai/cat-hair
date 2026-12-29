@@ -1,0 +1,13 @@
+partdown 3
+part "washer glow" {
+  material "Opal glass" (density: 2500 kg/m3)
+  color "#ffe3a8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A drum washing machine of 1200 x 780 x 1340 mm. The door looks toward +Y.
+  shape = sculpt([
+    ball([430 mm, 412 mm, 1230 mm], d: [36 mm, 36 mm, 36 mm]),
+    ball([430 mm, 412 mm, 1170 mm], d: [36 mm, 36 mm, 36 mm])
+  ], blend: 2 mm, detail: 5 mm)
+}

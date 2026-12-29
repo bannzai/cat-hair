@@ -1,0 +1,18 @@
+partdown 3
+part "seatboat brass" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d49438"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    group([slab(circle(d: 90 mm), 44 mm, on: xz, round: 14 mm, at: [0, -16 mm, 0]), ball([0, -40 mm, 0], d: [36 mm, 24 mm, 36 mm])], turn: [-17.2 deg, 0.0 deg, 0.0 deg], at: [-380 mm, 720 mm, -200 mm]),
+    slab(circle(d: 200 mm), 26 mm, on: xy, round: 10 mm, at: [240 mm, 760 mm, -258 mm]),
+    limb([[240 mm, 760 mm, -246 mm], [240 mm, 760 mm, -222 mm]], d: [[164 mm, 164 mm, 28 mm], [116 mm, 116 mm, 40 mm]]),
+    group([slab(circle(d: 200 mm), 60 mm, on: xz, round: 16 mm, at: [0, 30 mm, 0]), limb([[92 mm, 0, 0], [85 mm, 0, 35.21 mm], [65.05 mm, 0, 65.05 mm], [35.21 mm, 0, 85 mm], [0, 0, 92 mm], [-35.21 mm, 0, 85 mm], [-65.05 mm, 0, 65.05 mm], [-85 mm, 0, 35.21 mm], [-92 mm, 0, 0], [-85 mm, 0, -35.21 mm], [-65.05 mm, 0, -65.05 mm], [-35.21 mm, 0, -85 mm], [0, 0, -92 mm], [35.21 mm, 0, -85 mm], [65.05 mm, 0, -65.05 mm], [85 mm, 0, -35.21 mm], [92 mm, 0, 0]], d: 26 mm)], turn: [-40.1 deg, 0.0 deg, 0.0 deg], at: [240 mm, 760 mm, -175 mm]),
+    slab(circle(d: 88 mm), 20 mm, on: xy, round: 8 mm, at: [540 mm, 762 mm, -256 mm]),
+    limb([[540 mm, 760 mm, -260 mm], [550 mm, 820 mm, -120 mm]], d: 28 mm),
+    limb([[1130 mm, 960 mm, 290 mm], [1120.1 mm, 960 mm, 339.75 mm], [1091.92 mm, 960 mm, 381.92 mm], [1049.75 mm, 960 mm, 410.1 mm], [1000 mm, 960 mm, 420 mm], [950.25 mm, 960 mm, 410.1 mm], [908.08 mm, 960 mm, 381.92 mm], [879.9 mm, 960 mm, 339.75 mm], [870 mm, 960 mm, 290 mm], [879.9 mm, 960 mm, 240.25 mm], [908.08 mm, 960 mm, 198.08 mm], [950.25 mm, 960 mm, 169.9 mm], [1000 mm, 960 mm, 160 mm], [1049.75 mm, 960 mm, 169.9 mm], [1091.92 mm, 960 mm, 198.08 mm], [1120.1 mm, 960 mm, 240.25 mm], [1130 mm, 960 mm, 290 mm]], d: 24 mm)
+  ], blend: 1 mm, detail: 4 mm)
+}

@@ -1,0 +1,18 @@
+partdown 3
+part "seatsuctiontruck mustard" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#db9124"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    limb([[-1400 mm, 560 mm, -275 mm], [1400 mm, 560 mm, -275 mm]], d: 34 mm),
+    ball([-1400 mm, 560 mm, -275 mm], d: [52 mm, 52 mm, 52 mm]),
+    ball([1400 mm, 560 mm, -275 mm], d: [52 mm, 52 mm, 52 mm]),
+    limb([[-1120 mm, 900 mm, -500 mm], [-1112 mm, 900 mm, -200 mm], [-1104 mm, 900 mm, 120 mm], [-1100 mm, 900 mm, 360 mm], [-1090.46 mm, 900 mm, 432.47 mm], [-1062.49 mm, 900 mm, 500 mm], [-1017.99 mm, 900 mm, 557.99 mm], [-960 mm, 900 mm, 602.49 mm], [-892.47 mm, 900 mm, 630.46 mm], [-820 mm, 900 mm, 640 mm], [-420 mm, 900 mm, 640 mm], [0, 900 mm, 640 mm], [420 mm, 900 mm, 640 mm], [820 mm, 900 mm, 640 mm], [892.47 mm, 900 mm, 630.46 mm], [960 mm, 900 mm, 602.49 mm], [1017.99 mm, 900 mm, 557.99 mm], [1062.49 mm, 900 mm, 500 mm], [1090.46 mm, 900 mm, 432.47 mm], [1100 mm, 900 mm, 360 mm], [1104 mm, 900 mm, 120 mm], [1112 mm, 900 mm, -200 mm], [1120 mm, 900 mm, -500 mm]], d: 150 mm),
+    group([slab(circle(d: 170 mm), 60 mm, on: xz, round: 16 mm, at: [0, 30 mm, 0]), limb([[78.2 mm, 0, 0], [72.25 mm, 0, 29.93 mm], [55.3 mm, 0, 55.3 mm], [29.93 mm, 0, 72.25 mm], [0, 0, 78.2 mm], [-29.93 mm, 0, 72.25 mm], [-55.3 mm, 0, 55.3 mm], [-72.25 mm, 0, 29.93 mm], [-78.2 mm, 0, 0], [-72.25 mm, 0, -29.93 mm], [-55.3 mm, 0, -55.3 mm], [-29.93 mm, 0, -72.25 mm], [0, 0, -78.2 mm], [29.93 mm, 0, -72.25 mm], [55.3 mm, 0, -55.3 mm], [72.25 mm, 0, -29.93 mm], [78.2 mm, 0, 0]], d: 22.1 mm)], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [140 mm, 720 mm, -185 mm]),
+    group([slab(circle(d: 170 mm), 60 mm, on: xz, round: 16 mm, at: [0, 30 mm, 0]), limb([[78.2 mm, 0, 0], [72.25 mm, 0, 29.93 mm], [55.3 mm, 0, 55.3 mm], [29.93 mm, 0, 72.25 mm], [0, 0, 78.2 mm], [-29.93 mm, 0, 72.25 mm], [-55.3 mm, 0, 55.3 mm], [-72.25 mm, 0, 29.93 mm], [-78.2 mm, 0, 0], [-72.25 mm, 0, -29.93 mm], [-55.3 mm, 0, -55.3 mm], [-29.93 mm, 0, -72.25 mm], [0, 0, -78.2 mm], [29.93 mm, 0, -72.25 mm], [55.3 mm, 0, -55.3 mm], [72.25 mm, 0, -29.93 mm], [78.2 mm, 0, 0]], d: 22.1 mm)], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [340 mm, 720 mm, -185 mm]),
+    slab(rect(1700 mm, 1000 mm, corner: 200 mm), 360 mm, on: xy, round: 150 mm, at: [0, 1450 mm, -560 mm])
+  ], blend: 4 mm, detail: 12 mm)
+}

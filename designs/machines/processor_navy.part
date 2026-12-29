@@ -1,0 +1,12 @@
+partdown 3
+part "processor navy" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#1a213b"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A knee-high machine that rolls cat hair into balls. Its window looks toward +Y.
+  shape = sculpt([
+    slab(circle(d: 272 mm), 24 mm, on: xz, round: 6 mm, at: [0, 244 mm, 405 mm])
+  ], blend: 3 mm, detail: 3.4 mm)
+}

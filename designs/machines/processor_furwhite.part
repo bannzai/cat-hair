@@ -1,0 +1,33 @@
+partdown 3
+part "processor furwhite" {
+  material "Cat hair" (density: 60 kg/m3)
+  color "#ebdbc2"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A knee-high machine that rolls cat hair into balls. Its window looks toward +Y.
+  shape = sculpt([
+    ball([0, 0, 808 mm], d: [216 mm, 216 mm, 162 mm]),
+    ball([33.91 mm, -36.31 mm, 866.86 mm], d: [62.22 mm, 62.22 mm, 52.88 mm]),
+    ball([-62.99 mm, -55.6 mm, 837.7 mm], d: [47.43 mm, 47.43 mm, 40.32 mm]),
+    ball([75.49 mm, -42.04 mm, 833.55 mm], d: [47.56 mm, 47.56 mm, 40.43 mm]),
+    ball([52.78 mm, 69.47 mm, 831.9 mm], d: [47.31 mm, 47.31 mm, 40.21 mm]),
+    ball([36.86 mm, 18.07 mm, 870.49 mm], d: [45.41 mm, 45.41 mm, 38.6 mm]),
+    ball([-15.29 mm, -31.14 mm, 872.62 mm], d: [51.64 mm, 51.64 mm, 43.89 mm]),
+    ball([-41.43 mm, 42.65 mm, 861.51 mm], d: [57.18 mm, 57.18 mm, 48.6 mm]),
+    ball([53.66 mm, -19.43 mm, 862.96 mm], d: [60.77 mm, 60.77 mm, 51.66 mm]),
+    ball([-76.6 mm, -26.11 mm, 842.19 mm], d: [58.81 mm, 58.81 mm, 49.99 mm]),
+    ball([-45 mm, -75 mm, 790 mm], d: [150 mm, 150 mm, 112.5 mm]),
+    ball([-51.92 mm, -125.38 mm, 819.75 mm], d: [31.23 mm, 31.23 mm, 26.54 mm]),
+    ball([-78.2 mm, -128.38 mm, 800.84 mm], d: [30.17 mm, 30.17 mm, 25.64 mm]),
+    ball([-58.05 mm, -135.71 mm, 803.07 mm], d: [34.67 mm, 34.67 mm, 29.47 mm]),
+    ball([-47.75 mm, -11.69 mm, 799.02 mm], d: [39.37 mm, 39.37 mm, 33.47 mm]),
+    ball([-21.4 mm, -101.75 mm, 830.3 mm], d: [41.05 mm, 41.05 mm, 34.9 mm]),
+    ball([-37.07 mm, -106.65 mm, 831.73 mm], d: [40.76 mm, 40.76 mm, 34.65 mm]),
+    ball([3.13 mm, -99.49 mm, 816.45 mm], d: [40.51 mm, 40.51 mm, 34.43 mm]),
+    ball([8.91 mm, -46.45 mm, 805.71 mm], d: [33.78 mm, 33.78 mm, 28.71 mm]),
+    ball([-41.03 mm, -49.6 mm, 834.37 mm], d: [31.41 mm, 31.41 mm, 26.7 mm]),
+    ball([55 mm, 262 mm, 350 mm], d: [104 mm, 68 mm, 96 mm]),
+    ball([-70 mm, 310 mm, 200 mm], d: [100 mm, 100 mm, 100 mm])
+  ], blend: 3 mm, detail: 3.4 mm)
+}
