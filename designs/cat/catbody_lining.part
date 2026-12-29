@@ -1,0 +1,13 @@
+partdown 3
+part "catbody lining" {
+  material "Cat hair" (density: 60 kg/m3)
+  color "#d96b66"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like cat of about 610 mm from nose to tail. The face looks toward +Y and the paws stand on Z = 0.
+  shape = sculpt([
+    limb([[-64.37 mm, 213 mm, 374.03 mm], [-68 mm, 213 mm, 384 mm], [-73.44 mm, 213 mm, 398.95 mm], [-78.52 mm, 213 mm, 412.91 mm], [-82.51 mm, 213 mm, 423.87 mm], [-84.69 mm, 213 mm, 429.85 mm]], d: [[56.85 mm, 28.42 mm, 24.67 mm], [59.84 mm, 29.92 mm, 25.76 mm], [50.27 mm, 25.13 mm, 22.28 mm], [34.71 mm, 17.35 mm, 16.62 mm], [19.75 mm, 9.87 mm, 11.18 mm], [9.57 mm, 4.79 mm, 7.48 mm]]),
+    limb([[64.37 mm, 213 mm, 374.03 mm], [68 mm, 213 mm, 384 mm], [73.44 mm, 213 mm, 398.95 mm], [78.52 mm, 213 mm, 412.91 mm], [82.51 mm, 213 mm, 423.87 mm], [84.69 mm, 213 mm, 429.85 mm]], d: [[56.85 mm, 28.42 mm, 24.67 mm], [59.84 mm, 29.92 mm, 25.76 mm], [50.27 mm, 25.13 mm, 22.28 mm], [34.71 mm, 17.35 mm, 16.62 mm], [19.75 mm, 9.87 mm, 11.18 mm], [9.57 mm, 4.79 mm, 7.48 mm]])
+  ], blend: 2 mm, detail: 2 mm)
+}

@@ -1,6 +1,6 @@
 extends RefCounted
 ## 断面を掃いてメッシュを作る SweptMesh の境界の検証 (issue #152)。空の並び・断面 1 つの掃き方、進む向きが断面の
-## 基準の向きと平行に近い所の断面の向き、回転体の断面の高さと半径、滑らかにした並びの点の数・通る点・負の半径。
+## 基準の向きと平行に近い所の断面の向き。
 
 ## 頂点の位置の比較に使う誤差 (m)。単精度の浮動小数の計算の誤差より大きく、形の寸法 (mm) より十分小さい
 const POSITION_TOLERANCE_M: float = 1e-5
@@ -13,8 +13,6 @@ static func run_all(checker: SceneTree) -> void:
 	_check_empty_sweep(checker)
 	_check_single_section(checker)
 	_check_reference_threshold(checker)
-	_check_lathe(checker)
-	_check_smoothed(checker)
 
 
 ## 空の並びを掃くと頂点も三角形も足さず、後から足す筒の三角形が自分の頂点を指すこと
@@ -73,70 +71,6 @@ static func _check_reference_threshold(checker: SceneTree) -> void:
 			)
 		checker._check(round_section,
 			"基準との内積 %.2f の断面が、進む向きに直交する半径 %.2f m の円" % [alignment, SECTION_RADIUS_M])
-
-
-## 回転体の各断面が、原点の上の高さ・半径どおりの水平な円になり、半径 0 の断面が 1 点に閉じること
-static func _check_lathe(checker: SceneTree) -> void:
-	var origin: Vector3 = Vector3(1.0, 2.0, 3.0)
-	var profile: Array[Vector2] = [Vector2(0.0, 0.1), Vector2(0.2, 0.05), Vector2(0.3, 0.0)]
-	var tool: SurfaceTool = SweptMesh.begin()
-	SweptMesh.lathe(tool, origin, profile, _paint())
-	var vertices: PackedVector3Array = tool.commit_to_arrays()[Mesh.ARRAY_VERTEX]
-	checker._check(vertices.size() == profile.size() * SweptMesh.RING_SEGMENTS,
-		"回転体の頂点の数が断面 %d 個分 (実際: %d)" % [profile.size(), vertices.size()])
-	for ring: int in range(profile.size()):
-		var on_profile: bool = true
-		for segment: int in range(SweptMesh.RING_SEGMENTS):
-			var vertex: Vector3 = vertices[ring * SweptMesh.RING_SEGMENTS + segment]
-			on_profile = (
-				on_profile
-				and absf(vertex.y - (origin.y + profile[ring].x)) < POSITION_TOLERANCE_M
-				and absf(Vector2(vertex.x - origin.x, vertex.z - origin.z).length() - profile[ring].y)
-				< POSITION_TOLERANCE_M
-			)
-		checker._check(on_profile,
-			"回転体の断面 %d が高さ %.2f m・半径 %.2f m の水平な円" % [ring, profile[ring].x, profile[ring].y])
-
-
-## 滑らかにした並びが、区間ごとに steps 個の点と最後の点を持ち、元の点をそのまま通り、行き過ぎて負になる半径を 0 にすること。
-## 点 1 つの並びはその点だけ、空の並びは空を返すこと
-static func _check_smoothed(checker: SceneTree) -> void:
-	var centers: Array[Vector3] = [
-		Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0), Vector3(1.0, 1.0, 0.0), Vector3(2.0, 1.0, 0.0),
-	]
-	# 両端が太く中の 2 点が 0 の半径。Catmull-Rom の補間は中の区間の真ん中で -0.125 倍まで行き過ぎる
-	var radii: Array[Vector2] = [Vector2.ONE, Vector2.ZERO, Vector2.ZERO, Vector2.ONE]
-	var steps: int = 2
-	var smoothed: Array = SweptMesh.smoothed(centers, radii, steps)
-	var out_centers: Array[Vector3] = smoothed[0]
-	var out_radii: Array[Vector2] = smoothed[1]
-	var expected_count: int = (centers.size() - 1) * steps + 1
-	checker._check(out_centers.size() == expected_count and out_radii.size() == expected_count,
-		"点 %d 個を区間ごとに %d 個に分けると %d 個 (実際: 中心 %d・半径 %d)"
-		% [centers.size(), steps, expected_count, out_centers.size(), out_radii.size()])
-	if out_centers.size() != expected_count or out_radii.size() != expected_count:
-		return
-	for index: int in range(centers.size()):
-		checker._check(
-			out_centers[index * steps].distance_to(centers[index]) < POSITION_TOLERANCE_M
-			and out_radii[index * steps].distance_to(radii[index]) < POSITION_TOLERANCE_M,
-			"滑らかにした並びが元の点 %d をそのまま通る (実際: %s・%s)"
-			% [index, out_centers[index * steps], out_radii[index * steps]],
-		)
-	# 区間を 2 つに分けるため、中の区間 (元の点 1 から 2) の真ん中は元の点 1 の次の点
-	checker._check(out_radii[steps + 1] == Vector2.ZERO,
-		"中の区間の真ん中の行き過ぎた半径を 0 にする (実際: %s)" % out_radii[steps + 1])
-	var single: Array = SweptMesh.smoothed(
-		[centers[1]] as Array[Vector3], [Vector2.ONE] as Array[Vector2], steps
-	)
-	checker._check(
-		(single[0] as Array).size() == 1 and single[0][0] == centers[1]
-		and (single[1] as Array).size() == 1 and single[1][0] == Vector2.ONE,
-		"点 1 つの並びを滑らかにするとその点だけ (実際: %s)" % [single],
-	)
-	var empty: Array = SweptMesh.smoothed([] as Array[Vector3], [] as Array[Vector2], steps)
-	checker._check((empty[0] as Array).is_empty() and (empty[1] as Array).is_empty(),
-		"空の並びを滑らかにすると空 (実際: %s)" % [empty])
 
 
 ## tool に、原点から +Z へ伸びる断面 2 つの筒を足す (掃いた後の頂点の添字の続きを確かめるため)

@@ -1,0 +1,24 @@
+partdown 3
+part "robot body" {
+  material "Painted plastic" (density: 1050 kg/m3)
+  color "#14615c"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like robot vacuum of 340 mm across and 85 mm tall with cat ears. The front is +X and the floor is Z = 0.
+  shape = sculpt([
+    slab(circle(d: 340 mm), 63 mm, on: xy, round: 15 mm, at: [0, 0, 40 mm]),
+    cut(limb([[171 mm, 0, 24 mm], [168.89 mm, -26.75 mm, 24 mm], [162.63 mm, -52.84 mm, 24 mm], [152.36 mm, -77.63 mm, 24 mm], [138.34 mm, -100.51 mm, 24 mm], [120.92 mm, -120.92 mm, 24 mm], [100.51 mm, -138.34 mm, 24 mm], [77.63 mm, -152.36 mm, 24 mm], [52.84 mm, -162.63 mm, 24 mm], [26.75 mm, -168.89 mm, 24 mm], [0, -171 mm, 24 mm], [-26.75 mm, -168.89 mm, 24 mm], [-52.84 mm, -162.63 mm, 24 mm], [-77.63 mm, -152.36 mm, 24 mm], [-100.51 mm, -138.34 mm, 24 mm], [-120.92 mm, -120.92 mm, 24 mm], [-138.34 mm, -100.51 mm, 24 mm], [-152.36 mm, -77.63 mm, 24 mm], [-162.63 mm, -52.84 mm, 24 mm], [-168.89 mm, -26.75 mm, 24 mm], [-171 mm, 0, 24 mm], [-168.89 mm, 26.75 mm, 24 mm], [-162.63 mm, 52.84 mm, 24 mm], [-152.36 mm, 77.63 mm, 24 mm], [-138.34 mm, 100.51 mm, 24 mm], [-120.92 mm, 120.92 mm, 24 mm], [-100.51 mm, 138.34 mm, 24 mm], [-77.63 mm, 152.36 mm, 24 mm], [-52.84 mm, 162.63 mm, 24 mm], [-26.75 mm, 168.89 mm, 24 mm], [0, 171 mm, 24 mm], [26.75 mm, 168.89 mm, 24 mm], [52.84 mm, 162.63 mm, 24 mm], [77.63 mm, 152.36 mm, 24 mm], [100.51 mm, 138.34 mm, 24 mm], [120.92 mm, 120.92 mm, 24 mm], [138.34 mm, 100.51 mm, 24 mm], [152.36 mm, 77.63 mm, 24 mm], [162.63 mm, 52.84 mm, 24 mm], [168.89 mm, 26.75 mm, 24 mm], [171 mm, 0, 24 mm]], d: 3.6 mm)),
+    cut(limb([[-140.07 mm, -98.08 mm, 34 mm], [-140.07 mm, -98.08 mm, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-150.98 mm, -80.28 mm, 34 mm], [-150.98 mm, -80.28 mm, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-159.64 mm, -61.28 mm, 34 mm], [-159.64 mm, -61.28 mm, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-165.92 mm, -41.37 mm, 34 mm], [-165.92 mm, -41.37 mm, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-169.73 mm, -20.84 mm, 34 mm], [-169.73 mm, -20.84 mm, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-171 mm, 0, 34 mm], [-171 mm, 0, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-169.73 mm, 20.84 mm, 34 mm], [-169.73 mm, 20.84 mm, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-165.92 mm, 41.37 mm, 34 mm], [-165.92 mm, 41.37 mm, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-159.64 mm, 61.28 mm, 34 mm], [-159.64 mm, 61.28 mm, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-150.98 mm, 80.28 mm, 34 mm], [-150.98 mm, 80.28 mm, 52 mm]], d: 5.2 mm)),
+    cut(limb([[-140.07 mm, 98.08 mm, 34 mm], [-140.07 mm, 98.08 mm, 52 mm]], d: 5.2 mm))
+  ], blend: 2 mm, detail: 2.4 mm)
+}

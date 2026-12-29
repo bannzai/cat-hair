@@ -151,7 +151,7 @@ func cat_ear(
 func design(
 	glb_path: String, materials: Dictionary, frame: Transform3D = Transform3D.IDENTITY
 ) -> void:
-	for part_name: StringName in _design_parts(glb_path):
+	for part_name: StringName in design_parts(glb_path):
 		if not materials.has(part_name):
 			push_error("設計 %s の部品 %s に当てる材質が渡されていない" % [glb_path, part_name])
 			continue
@@ -162,7 +162,7 @@ func design(
 func design_part(
 	glb_path: String, part_name: StringName, material: Material, frame: Transform3D
 ) -> void:
-	_append_arrays(material, _design_parts(glb_path)[part_name], frame)
+	_append_arrays(material, design_parts(glb_path)[part_name], frame)
 
 
 ## 足した部品を 1 つのメッシュにした MeshInstance3D を、名前 node_name で作る
@@ -272,7 +272,7 @@ func _append_arrays(material: Material, arrays: Array, frame: Transform3D) -> vo
 
 
 ## glb の中の部品の名前 -> メッシュの配列。preload にしない理由は FurnitureModels.SCENE_PATHS と同じ
-static func _design_parts(glb_path: String) -> Dictionary:
+static func design_parts(glb_path: String) -> Dictionary:
 	if not _designs.has(glb_path):
 		var arrays_by_part: Dictionary = {}
 		var scene: Node = (load(glb_path) as PackedScene).instantiate()

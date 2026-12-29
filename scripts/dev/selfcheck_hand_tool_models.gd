@@ -107,7 +107,7 @@ func _check_design_parts() -> void:
 				continue
 			count += 1
 			var names: PackedStringArray = file.trim_suffix(".stl.gz").split("_", true, 1)
-			var parts: Dictionary = ModelBuilder._design_parts(
+			var parts: Dictionary = ModelBuilder.design_parts(
 				"res://assets/models/%s/%s.glb" % [group, names[0]]
 			)
 			if not parts.has(StringName(names[1])):

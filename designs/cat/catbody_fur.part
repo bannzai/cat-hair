@@ -1,0 +1,28 @@
+partdown 3
+part "catbody fur" {
+  material "Cat hair" (density: 60 kg/m3)
+  color "#ebdbc2"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like cat of about 610 mm from nose to tail. The face looks toward +Y and the paws stand on Z = 0.
+  shape = sculpt([
+    limb([[0, 128 mm, 199 mm], [0, 90 mm, 195 mm], [0, 20 mm, 186 mm], [0, -60 mm, 183 mm], [0, -130 mm, 183 mm]], d: [[140 mm, 60 mm, 146 mm], [174 mm, 120 mm, 182 mm], [186 mm, 160 mm, 194 mm], [198 mm, 168 mm, 198 mm], [194 mm, 164 mm, 196 mm]]),
+    ball([0, 205 mm, 305 mm], d: [244 mm, 200 mm, 210 mm]),
+    ball([0, 140 mm, 178 mm], d: [116 mm, 76 mm, 108 mm]),
+    ball([-64 mm, -108 mm, 152 mm], d: [84 mm, 128 mm, 120 mm]),
+    ball([-56 mm, 82 mm, 160 mm], d: [80 mm, 92 mm, 112 mm]),
+    ball([-78 mm, 225 mm, 280 mm], d: [84 mm, 84 mm, 72 mm]),
+    limb([[-78 mm, 204 mm, 284 mm], [-100 mm, 200 mm, 266 mm], [-113 mm, 197 mm, 254 mm]], d: [[76 mm, 76 mm, 64 mm], [38 mm, 52 mm, 34 mm], [16 mm, 28 mm, 14 mm]]),
+    limb([[-62.66 mm, 200 mm, 363.34 mm], [-68 mm, 200 mm, 378 mm], [-76 mm, 200 mm, 399.99 mm], [-83.47 mm, 200 mm, 420.51 mm], [-89.34 mm, 200 mm, 436.64 mm], [-92.54 mm, 200 mm, 445.43 mm]], d: [[83.6 mm, 41.8 mm, 34.4 mm], [88 mm, 44 mm, 36 mm], [73.92 mm, 36.96 mm, 30.88 mm], [51.04 mm, 25.52 mm, 22.56 mm], [29.04 mm, 14.52 mm, 14.56 mm], [14.08 mm, 7.04 mm, 9.12 mm]]),
+    ball([64 mm, -108 mm, 152 mm], d: [84 mm, 128 mm, 120 mm]),
+    ball([56 mm, 82 mm, 160 mm], d: [80 mm, 92 mm, 112 mm]),
+    ball([78 mm, 225 mm, 280 mm], d: [84 mm, 84 mm, 72 mm]),
+    limb([[78 mm, 204 mm, 284 mm], [100 mm, 200 mm, 266 mm], [113 mm, 197 mm, 254 mm]], d: [[76 mm, 76 mm, 64 mm], [38 mm, 52 mm, 34 mm], [16 mm, 28 mm, 14 mm]]),
+    limb([[62.66 mm, 200 mm, 363.34 mm], [68 mm, 200 mm, 378 mm], [76 mm, 200 mm, 399.99 mm], [83.47 mm, 200 mm, 420.51 mm], [89.34 mm, 200 mm, 436.64 mm], [92.54 mm, 200 mm, 445.43 mm]], d: [[83.6 mm, 41.8 mm, 34.4 mm], [88 mm, 44 mm, 36 mm], [73.92 mm, 36.96 mm, 30.88 mm], [51.04 mm, 25.52 mm, 22.56 mm], [29.04 mm, 14.52 mm, 14.56 mm], [14.08 mm, 7.04 mm, 9.12 mm]]),
+    limb([[0, 212 mm, 394 mm], [0, 232 mm, 408 mm], [3 mm, 247 mm, 413 mm]], d: [44 mm, 26 mm, 14 mm]),
+    limb([[-11 mm, 214 mm, 394 mm], [-16.5 mm, 232 mm, 403 mm], [-20.9 mm, 243 mm, 406 mm]], d: [32 mm, 18 mm, 10 mm], blend: 5 mm),
+    limb([[11 mm, 214 mm, 394 mm], [16.5 mm, 232 mm, 403 mm], [20.9 mm, 243 mm, 406 mm]], d: [32 mm, 18 mm, 10 mm], blend: 5 mm),
+    limb([[0, -160 mm, 215 mm], [0, -225 mm, 232 mm], [0, -280 mm, 275 mm], [0, -305 mm, 340 mm], [0, -300 mm, 385 mm], [0, -290 mm, 408 mm]], d: [56 mm, 54 mm, 56 mm, 58 mm, 56 mm, 40 mm])
+  ], blend: 12 mm, detail: 3 mm)
+}

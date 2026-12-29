@@ -1,0 +1,13 @@
+partdown 3
+part "robot trim" {
+  material "Painted plastic" (density: 1050 kg/m3)
+  color "#db9124"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like robot vacuum of 340 mm across and 85 mm tall with cat ears. The front is +X and the floor is Z = 0.
+  shape = sculpt([
+    limb([[152 mm, 0, 71 mm], [150.13 mm, -23.78 mm, 71 mm], [144.56 mm, -46.97 mm, 71 mm], [135.43 mm, -69.01 mm, 71 mm], [122.97 mm, -89.34 mm, 71 mm], [107.48 mm, -107.48 mm, 71 mm], [89.34 mm, -122.97 mm, 71 mm], [69.01 mm, -135.43 mm, 71 mm], [46.97 mm, -144.56 mm, 71 mm], [23.78 mm, -150.13 mm, 71 mm], [0, -152 mm, 71 mm], [-23.78 mm, -150.13 mm, 71 mm], [-46.97 mm, -144.56 mm, 71 mm], [-69.01 mm, -135.43 mm, 71 mm], [-89.34 mm, -122.97 mm, 71 mm], [-107.48 mm, -107.48 mm, 71 mm], [-122.97 mm, -89.34 mm, 71 mm], [-135.43 mm, -69.01 mm, 71 mm], [-144.56 mm, -46.97 mm, 71 mm], [-150.13 mm, -23.78 mm, 71 mm], [-152 mm, 0, 71 mm], [-150.13 mm, 23.78 mm, 71 mm], [-144.56 mm, 46.97 mm, 71 mm], [-135.43 mm, 69.01 mm, 71 mm], [-122.97 mm, 89.34 mm, 71 mm], [-107.48 mm, 107.48 mm, 71 mm], [-89.34 mm, 122.97 mm, 71 mm], [-69.01 mm, 135.43 mm, 71 mm], [-46.97 mm, 144.56 mm, 71 mm], [-23.78 mm, 150.13 mm, 71 mm], [0, 152 mm, 71 mm], [23.78 mm, 150.13 mm, 71 mm], [46.97 mm, 144.56 mm, 71 mm], [69.01 mm, 135.43 mm, 71 mm], [89.34 mm, 122.97 mm, 71 mm], [107.48 mm, 107.48 mm, 71 mm], [122.97 mm, 89.34 mm, 71 mm], [135.43 mm, 69.01 mm, 71 mm], [144.56 mm, 46.97 mm, 71 mm], [150.13 mm, 23.78 mm, 71 mm], [152 mm, 0, 71 mm]], d: 8.4 mm),
+    slab(circle(d: 26 mm), 4 mm, on: xy, round: 1.8 mm, at: [-76 mm, 0, 103 mm])
+  ], blend: 1 mm, detail: 1.6 mm)
+}

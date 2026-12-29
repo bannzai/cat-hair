@@ -1,0 +1,14 @@
+partdown 3
+part "catbody muzzle" {
+  material "Cat hair" (density: 60 kg/m3)
+  color "#f0e4d0"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like cat of about 610 mm from nose to tail. The face looks toward +Y and the paws stand on Z = 0.
+  shape = sculpt([
+    ball([-22 mm, 298 mm, 268 mm], d: [60 mm, 44 mm, 48 mm]),
+    ball([22 mm, 298 mm, 268 mm], d: [60 mm, 44 mm, 48 mm]),
+    ball([0, 288 mm, 249 mm], d: [40 mm, 36 mm, 26 mm])
+  ], blend: 3 mm, detail: 2 mm)
+}

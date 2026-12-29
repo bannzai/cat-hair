@@ -57,7 +57,8 @@
 | 屋敷の家具 | 形は `designs/furniture/` の設計から作った glb、部品ごとの材質は `scripts/mansion/furniture_models.gd` ([ADR 0004](adr/0004-furniture-shapes-from-3d-builds-as-glb.md)) |
 | 屋敷のスーツ掛け | 形は `designs/clothes/` の設計から作った glb、置き方は `scripts/mansion/object_shapes.gd` ([ADR 0005](adr/0005-other-object-shapes-from-3d-builds.md)) |
 | 屋敷の部屋ごとの配色・主役の物・壁の飾り・天井の灯り・窓枠とカーテン | `MansionDecor` (`scripts/look/mansion_decor.gd`)。形は `designs/decor/` の設計から作った glb |
-| 猫の形と顔 | `CatShape` (`scripts/automation/cat_shape.gd`) |
+| 猫の形と顔 | `CatShape` (`scripts/automation/cat_shape.gd`)。体と脚の形は `designs/cat/` の設計から作った glb、毛色と毛の長さと顔の部品はコード ([ADR 0006](adr/0006-cat-and-robot-shapes-from-3d-builds.md)) |
+| 掃除ロボット | `LookPrototypeRoom.add_robot_body` (`scripts/look/look_prototype_room.gd`)。形は `designs/robot/` の設計から作った glb |
 | 猫の体の表面の毛並み (床の毛とは別) | `FurShells` (`scripts/look/fur_shells.gd`) |
 | 手に持つ道具と手 | 形は `designs/tools/` の設計から作った glb、材質と持ち方は `scripts/tools/hand_tool_models.gd` |
 | 探し物 | `FoundItemShapes` (`scripts/requests/found_item_shapes.gd`)。形は `designs/tools/` の設計から作った glb |

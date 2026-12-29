@@ -1,0 +1,31 @@
+partdown 3
+part "robot brushes" {
+  material "Painted plastic" (density: 1050 kg/m3)
+  color "#db9124"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like robot vacuum of 340 mm across and 85 mm tall with cat ears. The front is +X and the floor is Z = 0.
+  shape = sculpt([
+    slab(circle(d: 30 mm), 9 mm, on: xy, round: 3 mm, at: [105 mm, 102 mm, 6 mm]),
+    limb([[105 mm, 102 mm, 5 mm], [136.19 mm, 117.89 mm, 4.4 mm], [163.59 mm, 136.51 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, 102 mm, 5 mm], [137.89 mm, 113.97 mm, 4.4 mm], [168.9 mm, 125.26 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, 102 mm, 5 mm], [139.1 mm, 109.87 mm, 4.4 mm], [172.07 mm, 113.22 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, 102 mm, 5 mm], [103.17 mm, 67.05 mm, 4.4 mm], [105.59 mm, 34 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, 102 mm, 5 mm], [98.92 mm, 67.53 mm, 4.4 mm], [93.19 mm, 35.03 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, 102 mm, 5 mm], [94.77 mm, 68.53 mm, 4.4 mm], [81.19 mm, 38.31 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, 102 mm, 5 mm], [75.65 mm, 121.06 mm, 4.4 mm], [45.82 mm, 135.48 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, 102 mm, 5 mm], [78.19 mm, 124.5 mm, 4.4 mm], [52.91 mm, 145.71 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, 102 mm, 5 mm], [81.13 mm, 127.6 mm, 4.4 mm], [61.75 mm, 154.47 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    slab(circle(d: 30 mm), 9 mm, on: xy, round: 3 mm, at: [105 mm, -102 mm, 6 mm]),
+    limb([[105 mm, -102 mm, 5 mm], [139.1 mm, -109.87 mm, 4.4 mm], [172.07 mm, -113.22 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, -102 mm, 5 mm], [137.89 mm, -113.97 mm, 4.4 mm], [168.9 mm, -125.26 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, -102 mm, 5 mm], [136.19 mm, -117.89 mm, 4.4 mm], [163.59 mm, -136.51 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, -102 mm, 5 mm], [81.13 mm, -127.6 mm, 4.4 mm], [61.75 mm, -154.47 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, -102 mm, 5 mm], [78.19 mm, -124.5 mm, 4.4 mm], [52.91 mm, -145.71 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, -102 mm, 5 mm], [75.65 mm, -121.06 mm, 4.4 mm], [45.82 mm, -135.48 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, -102 mm, 5 mm], [94.77 mm, -68.53 mm, 4.4 mm], [81.19 mm, -38.31 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, -102 mm, 5 mm], [98.92 mm, -67.53 mm, 4.4 mm], [93.19 mm, -35.03 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm]),
+    limb([[105 mm, -102 mm, 5 mm], [103.17 mm, -67.05 mm, 4.4 mm], [105.59 mm, -34 mm, 2.6 mm]], d: [6.8 mm, 5.6 mm, 4 mm])
+  ], blend: 1 mm, detail: 1.2 mm)
+}

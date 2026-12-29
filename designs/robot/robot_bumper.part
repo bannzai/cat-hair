@@ -1,0 +1,16 @@
+partdown 3
+part "robot bumper" {
+  material "Painted plastic" (density: 1050 kg/m3)
+  color "#b33d24"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like robot vacuum of 340 mm across and 85 mm tall with cat ears. The front is +X and the floor is Z = 0.
+  shape = sculpt([
+    slab(circle(d: 360 mm) - circle(d: 332 mm), 37 mm, on: xy, round: 6 mm, at: [0, 0, 38 mm]),
+    cut(slab(rect(244 mm, 420 mm, corner: 5.6 mm), 80 mm, on: xy, round: 4 mm, at: [-78 mm, 0, 38 mm])),
+    cut(limb([[73.62 mm, 165.35 mm, 38 mm], [83.02 mm, 160.84 mm, 38 mm], [92.14 mm, 155.79 mm, 38 mm], [100.95 mm, 150.23 mm, 38 mm], [109.43 mm, 144.17 mm, 38 mm], [117.55 mm, 137.63 mm, 38 mm], [125.28 mm, 130.64 mm, 38 mm], [132.59 mm, 123.21 mm, 38 mm], [139.46 mm, 115.37 mm, 38 mm], [145.87 mm, 107.15 mm, 38 mm], [151.8 mm, 98.58 mm, 38 mm], [157.22 mm, 89.68 mm, 38 mm], [162.12 mm, 80.48 mm, 38 mm], [166.49 mm, 71.01 mm, 38 mm], [170.3 mm, 61.31 mm, 38 mm], [173.55 mm, 51.41 mm, 38 mm], [176.22 mm, 41.33 mm, 38 mm], [178.3 mm, 31.12 mm, 38 mm], [179.8 mm, 20.8 mm, 38 mm], [180.7 mm, 10.42 mm, 38 mm], [181 mm, 0, 38 mm], [180.7 mm, -10.42 mm, 38 mm], [179.8 mm, -20.8 mm, 38 mm], [178.3 mm, -31.12 mm, 38 mm], [176.22 mm, -41.33 mm, 38 mm], [173.55 mm, -51.41 mm, 38 mm], [170.3 mm, -61.31 mm, 38 mm], [166.49 mm, -71.01 mm, 38 mm], [162.12 mm, -80.48 mm, 38 mm], [157.22 mm, -89.68 mm, 38 mm], [151.8 mm, -98.58 mm, 38 mm], [145.87 mm, -107.15 mm, 38 mm], [139.46 mm, -115.37 mm, 38 mm], [132.59 mm, -123.21 mm, 38 mm], [125.28 mm, -130.64 mm, 38 mm], [117.55 mm, -137.63 mm, 38 mm], [109.43 mm, -144.17 mm, 38 mm], [100.95 mm, -150.23 mm, 38 mm], [92.14 mm, -155.79 mm, 38 mm], [83.02 mm, -160.84 mm, 38 mm], [73.62 mm, -165.35 mm, 38 mm]], d: 4 mm)),
+    ball([73.21 mm, 164.44 mm, 38 mm], d: [10 mm, 10 mm, 10 mm]),
+    ball([73.21 mm, -164.44 mm, 38 mm], d: [10 mm, 10 mm, 10 mm])
+  ], blend: 3 mm, detail: 2.4 mm)
+}
