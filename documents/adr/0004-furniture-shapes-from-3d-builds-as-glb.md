@@ -21,7 +21,7 @@ Accepted (2026-12-29)
 
 ## Consequences
 
-- 形を変える時は、設計を直し、3D Builds の道具で STL を書き出し、`make pack-models STL_DIR=<書き出し先>`・`make models`・`make import` の順に実行する。手順は [designs/README.md](../../designs/README.md)
+- 形を変える時は、設計を直し、3D Builds の道具で STL を書き出し、`make pack-models STL_DIR=<書き出し先> MODEL_GROUP=furniture`・`make models`・`make import` の順に実行する。手順は [designs/README.md](../../designs/README.md)
 - glb と STL の分だけリポジトリが大きくなる
 - 家具の寸法を大きく変えると、glb は箱に合わせて伸び縮みするだけで、丸みの半径も一緒に伸びる。比率を変える時は設計から直す
 - 家具以外の物に広げる決定は [ADR 0005](0005-other-object-shapes-from-3d-builds.md)
