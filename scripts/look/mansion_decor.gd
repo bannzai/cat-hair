@@ -527,10 +527,10 @@ static func _build_dishes(builder: ModelBuilder) -> void:
 			ModelMaterials.PALETTE[glazes[index % glazes.size()]], 0.35
 		)
 		var x: float = -0.82 + 0.41 * float(index)
-		# 皿は上を壁へ少し倒して立て掛ける
+		# 皿は上を壁へ少し倒して立て掛ける。白い猫の顔が離れても見えるよう、皿を色に、縁と点をクリームにする
 		builder.design(
 			DESIGN_PATH % "plate",
-			{&"cream": cream, &"glaze": glaze},
+			{&"cream": glaze, &"glaze": cream},
 			Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(x, 1.886, 0.06))
 		)
 		_add_cat_face(builder, Vector3(x, 1.89, 0.08), 0.06, ModelMaterials.PALETTE[&"cream"])
