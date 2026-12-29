@@ -1,0 +1,15 @@
+partdown 3
+part "Bookcase posts" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bookcase that hangs on the wall. The wall is at y = 0, and z is the height above the floor.
+  posts = sculpt([
+    slab(rect(56 mm, 206 mm, corner: 18 mm, center: [400 mm, -105 mm]), 1310 mm, on: xy, round: 6 mm, at: [0, 0, 1765 mm], pair: true),
+    limb([[400 mm, -206 mm, 1180 mm], [400 mm, -206 mm, 2340 mm]], d: 26 mm, pair: true, blend: 3 mm),
+    slab(rect(56 mm, 206 mm, corner: 18 mm, center: [1180 mm, -105 mm]), 1310 mm, on: xy, round: 6 mm, at: [0, 0, 1765 mm], pair: true),
+    limb([[1180 mm, -206 mm, 1180 mm], [1180 mm, -206 mm, 2340 mm]], d: 26 mm, pair: true, blend: 3 mm)
+  ], blend: 2 mm, detail: 6 mm)
+}

@@ -1,0 +1,31 @@
+partdown 3
+part "Clock hours and hands" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#33271f"
+  made by cut
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The hands show 10:08. Every third hour has a long mark.
+  marks = sculpt([
+    group([
+      group([slab(slot(from: [0, 226 mm], to: [0, 254 mm], width: 20 mm), 26 mm, on: xz, round: 6 mm)]),
+      group([slab(slot(from: [0, 226 mm], to: [0, 254 mm], width: 20 mm), 26 mm, on: xz, round: 6 mm)], turn: [0, 90 deg, 0]),
+      group([slab(slot(from: [0, 226 mm], to: [0, 254 mm], width: 20 mm), 26 mm, on: xz, round: 6 mm)], turn: [0, 180 deg, 0]),
+      group([slab(slot(from: [0, 226 mm], to: [0, 254 mm], width: 20 mm), 26 mm, on: xz, round: 6 mm)], turn: [0, 270 deg, 0]),
+      ball([120 mm, 0, 208 mm], d: [22 mm, 26 mm, 22 mm]),
+      ball([208 mm, 0, 120 mm], d: [22 mm, 26 mm, 22 mm]),
+      ball([208 mm, 0, -120 mm], d: [22 mm, 26 mm, 22 mm]),
+      ball([120 mm, 0, -208 mm], d: [22 mm, 26 mm, 22 mm]),
+      ball([-120 mm, 0, 208 mm], d: [22 mm, 26 mm, 22 mm]),
+      ball([-208 mm, 0, 120 mm], d: [22 mm, 26 mm, 22 mm]),
+      ball([-208 mm, 0, -120 mm], d: [22 mm, 26 mm, 22 mm]),
+      ball([-120 mm, 0, -208 mm], d: [22 mm, 26 mm, 22 mm])
+    ], at: [0, -174 mm, 2020 mm]),
+    group([
+      limb([[0, 0, 0], [0, 0, 70 mm], [0, 0, 112 mm], [0, 0, 142 mm]], d: [[16 mm, 10 mm, 16 mm], [18 mm, 10 mm, 16 mm], [38 mm, 10 mm, 20 mm], [5 mm, 8 mm, 6 mm]])
+    ], at: [0, -201 mm, 2020 mm], turn: [0, -59 deg, 0]),
+    group([
+      limb([[0, 0, 0], [0, 0, 110 mm], [0, 0, 162 mm], [0, 0, 204 mm]], d: [[14 mm, 9 mm, 14 mm], [14 mm, 9 mm, 14 mm], [30 mm, 9 mm, 20 mm], [5 mm, 8 mm, 6 mm]])
+    ], at: [0, -204 mm, 2020 mm], turn: [0, 48 deg, 0])
+  ], blend: 1 mm, detail: 2.5 mm)
+}

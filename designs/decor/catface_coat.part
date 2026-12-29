@@ -1,0 +1,17 @@
+partdown 3
+part "Cat face fur" {
+  material "Painted plaster" (density: 1200 kg/m3)
+  color "#e09a4e"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A cat face in relief, 100 mm in radius. The game scales it for portraits, plates and ornaments. It looks toward -Y.
+  head = sculpt([
+    ball([0, 0, 0], d: [216 mm, 84 mm, 178 mm]),
+    ball([62 mm, -4 mm, -26 mm], d: [92 mm, 70 mm, 92 mm], pair: true, blend: 24 mm),
+    slab(polygon([[26 mm, 40 mm], [104 mm, 18 mm], [92 mm, 128 mm]], corner: 9 mm), 34 mm, on: xz, round: 16 mm, pair: true, blend: 12 mm),
+    // Tufts on the cheeks.
+    limb([[96 mm, 0, -24 mm], [122 mm, 0, -34 mm]], d: [34 mm, 8 mm], pair: true, blend: 8 mm),
+    limb([[92 mm, 0, -48 mm], [112 mm, 0, -66 mm]], d: [34 mm, 8 mm], pair: true, blend: 8 mm)
+  ], blend: 10 mm, detail: 2 mm)
+}

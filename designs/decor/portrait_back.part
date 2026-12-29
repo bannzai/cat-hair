@@ -1,0 +1,11 @@
+partdown 3
+part "Portrait canvas" {
+  material "Teal carpet" (density: 300 kg/m3)
+  color "#2f8f8b"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A framed portrait. The origin is the middle of the picture on the wall, and it looks toward -Y.
+  sketch plan on xz { canvas = rect(520 mm, 640 mm, corner: 60 mm) }
+  canvas = extrude(plan, 40 mm)
+}

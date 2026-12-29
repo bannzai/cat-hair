@@ -1,0 +1,17 @@
+partdown 3
+part "Tea pot" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A tea pot with its spout on +X. The origin is the middle of the foot.
+  pot = sculpt([
+    ball([0, 0, 96 mm], d: [306 mm, 206 mm, 186 mm]),
+    slab(ellipse(180 mm, 130 mm), 26 mm, on: xy, round: 12 mm, at: [0, 0, 12 mm], blend: 8 mm),
+    limb([[116 mm, 0, 74 mm], [186 mm, 0, 106 mm], [214 mm, 0, 170 mm], [244 mm, 0, 206 mm]], d: [74 mm, 50 mm, 38 mm, 34 mm], blend: 14 mm),
+    limb([[-104 mm, 0, 158 mm], [-186 mm, 0, 186 mm], [-222 mm, 0, 130 mm], [-190 mm, 0, 72 mm], [-124 mm, 0, 62 mm]], d: 30 mm, blend: 10 mm),
+    slab(ellipse(170 mm, 122 mm), 18 mm, on: xy, round: 8 mm, at: [0, 0, 184 mm], blend: 4 mm),
+    ball([0, 0, 196 mm], d: [142 mm, 100 mm, 60 mm], blend: 4 mm)
+  ], blend: 6 mm, detail: 3 mm)
+}

@@ -1,0 +1,13 @@
+partdown 3
+part "Eyes in the cat bed" {
+  material "Opal glass" (density: 2500 kg/m3)
+  color "#ffe3a8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wall of steps, a round bed and a scratching post for cats. The wall is at y = 0, and z is the height above the floor.
+  eyes = sculpt([
+    ball([498 mm, -74 mm, 1904 mm], d: [42 mm, 20 mm, 54 mm]),
+    ball([602 mm, -74 mm, 1904 mm], d: [42 mm, 20 mm, 54 mm])
+  ], blend: 1 mm, detail: 1.6 mm)
+}

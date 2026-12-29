@@ -88,13 +88,12 @@ const NODE_MATERIAL_KINDS: Dictionary = {
 	"KnitDrape": &"knit",
 	"KnitEdges": &"knit",
 	"SuitJacket": &"suit",
-	"SuitShoulders": &"suit",
 	"SleeveLeft": &"suit",
 	"SleeveRight": &"suit",
-	"Base": &"metal",
-	"Pole": &"metal",
+	"StandBase": &"metal",
+	"StandPole": &"metal",
+	"StandBar": &"metal",
 	"Hanger": &"metal",
-	"RackBar": &"metal",
 	"WallHook": &"metal",
 }
 
@@ -454,7 +453,7 @@ func _build_window(window_root: Node3D, room_index: int) -> void:
 	glass_instance.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	window_root.add_child(glass_instance)
 	var trim: MeshInstance3D = MansionDecor.build_window_trim(
-		WINDOW_SIZE_M, MansionDecor.theme(room_index, _layout.building_id)["curtain"],
+		MansionDecor.theme(room_index, _layout.building_id)["curtain"]
 	)
 	trim.rotation.y = PI
 	window_root.add_child(trim)

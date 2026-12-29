@@ -1,0 +1,16 @@
+partdown 3
+part "Ceiling lamp arm" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // One arm of a ceiling lamp. The origin is on the ceiling above the middle of the lamp, and the arm goes toward +X.
+  arm = sculpt([
+    limb([[50 mm, 0, -380 mm], [140 mm, 0, -456 mm], [280 mm, 0, -462 mm], [372 mm, 0, -410 mm], [390 mm, 0, -346 mm]], d: [30 mm, 26 mm, 24 mm, 24 mm, 28 mm]),
+    // A small curl under the bend, and a cup with a rolled rim.
+    limb([[190 mm, 0, -462 mm], [250 mm, 0, -500 mm], [300 mm, 0, -492 mm], [296 mm, 0, -470 mm]], d: [16 mm, 16 mm, 14 mm, 18 mm]),
+    slab(circle(d: 104 mm), 22 mm, on: xy, round: 10 mm, at: [390 mm, 0, -326 mm], blend: 10 mm),
+    ball([390 mm, 0, -348 mm], d: [58 mm, 58 mm, 34 mm], blend: 8 mm)
+  ], blend: 4 mm, detail: 3 mm)
+}

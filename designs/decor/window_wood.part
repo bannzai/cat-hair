@@ -1,0 +1,17 @@
+partdown 3
+part "Window rails and sill" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The frame of a window with an opening of 1500 x 1600 mm. The origin is the middle of the window on the wall.
+  rails = sculpt([
+    slab(rect(1650 mm, 90 mm, corner: 24 mm), 80 mm, on: xz, round: 30 mm, at: [0, -32 mm, 800 mm]),
+    slab(rect(1720 mm, 40 mm, corner: 18 mm), 100 mm, on: xz, round: 26 mm, at: [0, -42 mm, 846 mm], blend: 6 mm),
+    slab(rect(1500 mm, 36 mm), 40 mm, on: xz, round: 16 mm, at: [0, -18 mm, 240 mm]),
+    // The sill has a round nose and a moulding below it.
+    slab(rect(1760 mm, 200 mm, corner: 50 mm), 58 mm, on: xy, round: 28 mm, at: [0, -84 mm, -800 mm]),
+    slab(rect(1620 mm, 70 mm, corner: 24 mm), 50 mm, on: xz, round: 22 mm, at: [0, -24 mm, -850 mm], blend: 8 mm)
+  ], blend: 3 mm, detail: 6 mm)
+}

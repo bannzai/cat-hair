@@ -1,0 +1,15 @@
+partdown 3
+part "Cat ornament" {
+  material "Painted plaster" (density: 1200 kg/m3)
+  color "#e09a4e"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A sitting cat of china, without its face. The origin is the middle of the foot. The game puts a cat face 200 mm up.
+  body = sculpt([
+    limb([[0, 6 mm, 40 mm], [0, 2 mm, 96 mm], [0, -4 mm, 160 mm]], d: [[172 mm, 140 mm, 100 mm], [140 mm, 118 mm, 110 mm], [84 mm, 78 mm, 80 mm]]),
+    limb([[26 mm, -44 mm, 100 mm], [24 mm, -58 mm, 50 mm], [24 mm, -66 mm, 14 mm]], d: [40 mm, 34 mm, 38 mm], pair: true, blend: 8 mm),
+    limb([[64 mm, 30 mm, 16 mm], [104 mm, -6 mm, 18 mm], [86 mm, -52 mm, 16 mm], [54 mm, -72 mm, 15 mm]], d: [34 mm, 32 mm, 30 mm, 24 mm], blend: 5 mm),
+    cut(slab(rect(400 mm, 400 mm), 100 mm, on: xy, round: 1 mm, at: [0, 0, -50 mm]))
+  ], blend: 12 mm, detail: 2.4 mm)
+}

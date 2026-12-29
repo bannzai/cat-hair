@@ -1,0 +1,15 @@
+partdown 3
+part "Shirt collar" {
+  material "Cotton" (density: 300 kg/m3)
+  color "#f5f0e6"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A suit jacket on a stand of 750 x 450 x 1550 mm. The front looks toward -Y, and z is the height above the floor.
+  // Hair lies on the flat front (y = -123.75 mm) and back, so no cloth stands more than 1 mm proud of them.
+  collar = sculpt([
+    limb([[0, 66 mm, 1436 mm], [58 mm, 44 mm, 1434 mm], [80 mm, -10 mm, 1424 mm], [56 mm, -72 mm, 1408 mm], [8 mm, -104 mm, 1392 mm]], d: [[14 mm, 14 mm, 52 mm], [14 mm, 14 mm, 52 mm], [14 mm, 14 mm, 50 mm], [14 mm, 14 mm, 46 mm], [12 mm, 12 mm, 34 mm]], pair: true),
+    // The two points of the collar.
+    limb([[16 mm, -106 mm, 1396 mm], [46 mm, -112 mm, 1384 mm]], d: [[20 mm, 8 mm, 30 mm], [8 mm, 6 mm, 10 mm]], pair: true)
+  ], blend: 4 mm, detail: 2.4 mm)
+}

@@ -1,0 +1,10 @@
+{
+  "bar": 400,
+  "base": 500,
+  "cloth": 4000,
+  "metal": 1200,
+  "pole": 500,
+  "shirt": 800,
+  "trim": 240,
+  "sleeve_cloth": 1500
+}

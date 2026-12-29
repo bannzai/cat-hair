@@ -1,0 +1,12 @@
+partdown 3
+part "Cup" {
+  material "Teal carpet" (density: 300 kg/m3)
+  color "#2f8f8b"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A tea cup, 130 mm high with its handle on +X. The origin is the middle of the foot.
+  sketch half on xz { wall = path([0, 0], line([40 mm, 0]), line([44 mm, 12 mm]), spline([[64 mm, 24 mm], [78 mm, 62 mm], [82 mm, 126 mm]]), spline([[80 mm, 131 mm], [76 mm, 126 mm]]), spline([[72 mm, 66 mm], [58 mm, 32 mm], [0, 22 mm]]), line([0, 0])) }
+  cup = revolve(half, axis: y)
+  handle = tube(along: spline([[74 mm, 0, 104 mm], [108 mm, 0, 108 mm], [120 mm, 0, 78 mm], [102 mm, 0, 48 mm], [66 mm, 0, 42 mm]]), d: 15 mm)
+}

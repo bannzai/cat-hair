@@ -1,6 +1,6 @@
 extends RefCounted
-## 形を自作する物 (ObjectShapes) の検証 (issue #147・#152)。足した形のどれも物の毛の面の毛を覆わないか、上着の縁取り・
-## ボタンとニットの縁の丸みが毛の根元を埋めない浅さか、ハンガーのフックの筒が隣り合う断面で向きを入れ替えてくびれないか。
+## 形を自作する物 (ObjectShapes) の検証 (issue #147・#152・#249)。どの形も物の毛の面の毛を覆わないか、ニットの縁の丸みが
+## 毛の根元を埋めない浅さか。
 
 ## 毛の根元が面から浮く高さ (SURFACE_LIFT_M) を持つスクリプト
 const HairFieldScript := preload("res://scripts/hair_field.gd")
@@ -9,8 +9,9 @@ const HairLookScript := preload("res://scripts/hair_look.gd")
 ## 物の種類 -> その物に MansionWorld が足す ObjectShapes の形の名前 (mansion_world.gd の _add_shape の呼び出しと同じ組)
 const SHAPES_BY_KIND: Dictionary = {
 	MansionLayout.OBJECT_SUIT_RACK: [
-		ObjectShapes.SHAPE_SUIT_SHOULDERS, ObjectShapes.SHAPE_SUIT_FRONT, ObjectShapes.SHAPE_SHIRT_COLLAR,
-		ObjectShapes.SHAPE_SUIT_HANGER, ObjectShapes.SHAPE_RACK_BAR,
+		ObjectShapes.SHAPE_SUIT_JACKET, ObjectShapes.SHAPE_SLEEVE_LEFT, ObjectShapes.SHAPE_SLEEVE_RIGHT,
+		ObjectShapes.SHAPE_SUIT_BUTTONS, ObjectShapes.SHAPE_SHIRT_COLLAR, ObjectShapes.SHAPE_SUIT_HANGER,
+		ObjectShapes.SHAPE_STAND_BASE, ObjectShapes.SHAPE_STAND_POLE, ObjectShapes.SHAPE_STAND_BAR,
 	],
 	MansionLayout.OBJECT_KNIT_CHAIR: [ObjectShapes.SHAPE_KNIT_EDGES, ObjectShapes.SHAPE_KNIT_TASSELS],
 	MansionLayout.OBJECT_CARPET: [ObjectShapes.SHAPE_CARPET_FRINGE],
@@ -21,9 +22,7 @@ const SHAPES_BY_KIND: Dictionary = {
 static func run_all(checker: SceneTree) -> void:
 	_check_every_shape_listed(checker)
 	_check_shapes_clear_of_hair(checker)
-	_check_suit_front(checker)
 	_check_knit_edges(checker)
-	_check_hanger_hook(checker)
 
 
 ## ObjectShapes の形の名前 (SHAPE_ で始まる定数) が、どれも SHAPES_BY_KIND に 1 回だけ載っていること
@@ -50,7 +49,8 @@ static func _check_shapes_clear_of_hair(checker: SceneTree) -> void:
 			var vertices: PackedVector3Array = _vertices(ObjectShapes.mesh(shape, size))
 			for face: Dictionary in MansionBuilder.object_local_faces(kind, size):
 				var highest: float = _highest_over_face(vertices, face)
-				if highest == -INF:
+				# 柱は台の上面の中央に立つ物で、柱の太さの分の毛だけが柱の中に入る
+				if highest == -INF or shape == ObjectShapes.SHAPE_STAND_POLE:
 					continue
 				var face_name: String = String(face["name"]) if not String(face["name"]).is_empty() else "main"
 				print("object_shapes %s %s: 面の長方形の内側で面から出る高さの最大 %.4f m" % [shape, face_name, highest])
@@ -76,17 +76,6 @@ static func _highest_over_face(vertices: PackedVector3Array, face: Dictionary) -
 	return highest
 
 
-## 上着の縁取りとボタンが、前身頃の毛の面から毛の根元の浮きより低くしか出ないこと
-static func _check_suit_front(checker: SceneTree) -> void:
-	var size: Vector3 = MansionBuilder.preset_for_kind(MansionLayout.OBJECT_SUIT_RACK)["size"]
-	var front: float = MansionBuilder.SUIT_JACKET_SIZE_RATIO.z * size.z * 0.5
-	var highest: float = -INF
-	for vertex: Vector3 in _vertices(ObjectShapes.suit_front(size)):
-		highest = maxf(highest, vertex.z - front)
-	checker._check(highest < HairFieldScript.SURFACE_LIFT_M,
-		"上着の縁取りとボタンが前身頃の面から出る高さ (%.4f m) が毛の根元の浮きより低い" % highest)
-
-
 ## ニットの角と裾の丸みが、掛け布の上面と垂れの前の面から毛の根元の浮きより低くしか出ないこと
 static func _check_knit_edges(checker: SceneTree) -> void:
 	var size: Vector3 = MansionBuilder.preset_for_kind(MansionLayout.OBJECT_KNIT_CHAIR)["size"]
@@ -104,27 +93,6 @@ static func _check_knit_edges(checker: SceneTree) -> void:
 		"ニットの角の丸みが上面から出る高さ (%.4f m) が毛の根元の浮きより低い" % above_top)
 	checker._check(before_drape < HairFieldScript.SURFACE_LIFT_M,
 		"ニットの縁の丸みが垂れの前の面から出る高さ (%.4f m) が毛の根元の浮きより低い" % before_drape)
-
-
-## ハンガーのフックの隣り合う断面で、最初の頂点が中心から見て同じ側にあること (逆を向くと筒がくびれて交差する)
-static func _check_hanger_hook(checker: SceneTree) -> void:
-	var size: Vector3 = MansionBuilder.preset_for_kind(MansionLayout.OBJECT_SUIT_RACK)["size"]
-	var tool: SurfaceTool = SweptMesh.begin()
-	ObjectShapes.add_hanger_hook(tool, size)
-	# 断面ごとに RING_SEGMENTS 個ずつ足した順のまま読むため、finish の前の配列を使う
-	var vertices: PackedVector3Array = tool.commit_to_arrays()[Mesh.ARRAY_VERTEX]
-	@warning_ignore("integer_division")
-	var ring_count: int = vertices.size() / SweptMesh.RING_SEGMENTS
-	checker._check(ring_count >= 2, "ハンガーのフックに断面が 2 つ以上ある")
-	var offsets: Array[Vector3] = []
-	for ring: int in range(ring_count):
-		var center: Vector3 = Vector3.ZERO
-		for segment: int in range(SweptMesh.RING_SEGMENTS):
-			center += vertices[ring * SweptMesh.RING_SEGMENTS + segment]
-		offsets.append(vertices[ring * SweptMesh.RING_SEGMENTS] - center / SweptMesh.RING_SEGMENTS)
-	for ring: int in range(ring_count - 1):
-		checker._check(offsets[ring].dot(offsets[ring + 1]) > 0.0,
-			"ハンガーのフックの断面 %d と %d が向きを入れ替えない" % [ring, ring + 1])
 
 
 ## メッシュ mesh の最初の面の頂点

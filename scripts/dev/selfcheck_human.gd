@@ -58,6 +58,7 @@ static func run_all(checker: SceneTree) -> void:
 	suite._check_cat_fur_length()
 	suite._check_furniture_models_fit_box()
 	suite._check_furniture_faces_touch_model()
+	suite._check_suit_rack_faces_touch_shapes()
 	suite._check_building_objects_touch_model()
 	suite._check_robot_bumper_faces_forward()
 
@@ -153,6 +154,19 @@ func _check_furniture_faces_touch_model() -> void:
 		var model: Node3D = FurnitureModels.instantiate_fitted(kind, preset["size"])
 		_check_faces_touch(String(kind), kind, preset["size"], model, skipped, true)
 		model.free()
+
+
+## 屋敷のスーツ掛けの上着と台の毛の面が、設計から作った形の表面にそろい、毛が埋まらないか
+func _check_suit_rack_faces_touch_shapes() -> void:
+	var kind: StringName = MansionLayout.OBJECT_SUIT_RACK
+	var size: Vector3 = MansionBuilderScript.preset_for_kind(kind)["size"]
+	var model: Node3D = Node3D.new()
+	for shape: StringName in ObjectShapes.SUIT_RACK_DESIGNS:
+		var part: MeshInstance3D = MeshInstance3D.new()
+		part.mesh = ObjectShapes.mesh(shape, size)
+		model.add_child(part)
+	_check_faces_touch("屋敷の suit_rack", kind, size, model, [], true)
+	model.free()
 
 
 ## ホテル・猫島・街の物も、すべての毛の面が物の表面にそろうか (床置きと壁掛けの両方)

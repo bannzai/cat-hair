@@ -1,0 +1,13 @@
+partdown 3
+part "Scratching post rope" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f5e6c8"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wall of steps, a round bed and a scratching post for cats. The wall is at y = 0, and z is the height above the floor.
+  sketch core_plan on xy(1470 mm) { core = circle(d: 96 mm, center: [-350 mm, -120 mm]) }
+  core = extrude(core_plan, 620 mm)
+  turns = tube(along: helix(d: 96 mm, pitch: 36 mm, turns: 16, about: place(origin: [-350 mm, -120 mm, 1494 mm], z: [0, 0, 1], x: [1, 0, 0])), d: 32 mm)
+  string = tube(along: [[1150 mm, -146 mm, 1986 mm], [1150 mm, -146 mm, 1540 mm]], d: 12 mm)
+}

@@ -1,0 +1,32 @@
+partdown 3
+part "Cat steps" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wall of steps, a round bed and a scratching post for cats. The wall is at y = 0, and z is the height above the floor.
+  let corbel = formula(is: path([-4 mm, 0], line([-190 mm, 0]), spline([[-150 mm, -34 mm], [-66 mm, -58 mm], [-34 mm, -140 mm]]), line([-4 mm, -150 mm]), line([-4 mm, 0])))
+  wood = sculpt([
+    slab(rect(600 mm, 240 mm, corner: [8 mm, 8 mm, 80 mm, 80 mm], turn: 180 deg), 50 mm, on: xy, round: 22 mm, at: [-1050 mm, -120 mm, 1120 mm]),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [-1260 mm, 0, 1100 mm], blend: 6 mm),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [-840 mm, 0, 1100 mm], blend: 6 mm),
+    slab(rect(600 mm, 240 mm, corner: [8 mm, 8 mm, 80 mm, 80 mm], turn: 180 deg), 50 mm, on: xy, round: 22 mm, at: [-350 mm, -120 mm, 1450 mm]),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [-560 mm, 0, 1430 mm], blend: 6 mm),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [-140 mm, 0, 1430 mm], blend: 6 mm),
+    slab(rect(900 mm, 240 mm, corner: [8 mm, 8 mm, 80 mm, 80 mm], turn: 180 deg), 50 mm, on: xy, round: 22 mm, at: [550 mm, -120 mm, 1620 mm]),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [190 mm, 0, 1600 mm], blend: 6 mm),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [910 mm, 0, 1600 mm], blend: 6 mm),
+    slab(rect(620 mm, 240 mm, corner: [8 mm, 8 mm, 80 mm, 80 mm], turn: 180 deg), 50 mm, on: xy, round: 22 mm, at: [-950 mm, -120 mm, 1980 mm]),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [-1170 mm, 0, 1960 mm], blend: 6 mm),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [-730 mm, 0, 1960 mm], blend: 6 mm),
+    slab(rect(500 mm, 240 mm, corner: [8 mm, 8 mm, 80 mm, 80 mm], turn: 180 deg), 50 mm, on: xy, round: 22 mm, at: [1150 mm, -120 mm, 1180 mm]),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [990 mm, 0, 1160 mm], blend: 6 mm),
+    slab(corbel(), 34 mm, on: yz, round: 14 mm, at: [1310 mm, 0, 1160 mm], blend: 6 mm),
+    // The cap of the scratching post, and the arm that holds the toy.
+    slab(circle(d: 230 mm), 50 mm, on: xy, round: 24 mm, at: [-350 mm, -120 mm, 2096 mm]),
+    ball([-350 mm, -120 mm, 2128 mm], d: [90 mm, 90 mm, 50 mm], blend: 12 mm),
+    limb([[1150 mm, -6 mm, 1900 mm], [1150 mm, -60 mm, 1980 mm], [1150 mm, -160 mm, 1990 mm]], d: [44 mm, 38 mm, 32 mm]),
+    ball([1150 mm, -10 mm, 1890 mm], d: [110 mm, 34 mm, 130 mm], blend: 12 mm)
+  ], blend: 3 mm, detail: 6 mm)
+}

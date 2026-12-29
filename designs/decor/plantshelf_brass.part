@@ -1,0 +1,16 @@
+partdown 3
+part "Shelf brackets" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A small wall shelf. The origin is the middle of the top of the board, on the wall.
+  metal = sculpt([
+    limb([[300 mm, -10 mm, -40 mm], [300 mm, -8 mm, -120 mm], [300 mm, -12 mm, -196 mm]], d: 22 mm, pair: true),
+    limb([[300 mm, -12 mm, -190 mm], [300 mm, -60 mm, -178 mm], [300 mm, -122 mm, -110 mm], [300 mm, -158 mm, -52 mm]], d: 17 mm, pair: true),
+    // A curl fills the corner.
+    limb([[300 mm, -14 mm, -96 mm], [300 mm, -52 mm, -72 mm], [300 mm, -80 mm, -92 mm], [300 mm, -66 mm, -120 mm], [300 mm, -46 mm, -104 mm]], d: 12 mm, pair: true),
+    ball([300 mm, -14 mm, -208 mm], d: 30 mm, pair: true)
+  ], blend: 3 mm, detail: 2.4 mm)
+}

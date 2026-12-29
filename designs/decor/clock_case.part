@@ -1,0 +1,29 @@
+partdown 3
+part "Clock case" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A wall clock with cat ears. The wall is at y = 0, the front looks toward -Y, and z is the height above the floor.
+  let waist = formula(is: path([-190 mm, 1080 mm], line([190 mm, 1080 mm]), spline([[214 mm, 1240 mm], [226 mm, 1420 mm], [214 mm, 1600 mm], [236 mm, 1760 mm]]), line([-236 mm, 1760 mm]), spline([[-214 mm, 1600 mm], [-226 mm, 1420 mm], [-214 mm, 1240 mm], [-190 mm, 1080 mm]])))
+  let door = formula(is: path([-128 mm, 1150 mm], line([128 mm, 1150 mm]), line([128 mm, 1560 mm]), arc([-128 mm, 1560 mm], radius: 128 mm, way: ccw), line([-128 mm, 1150 mm])))
+  let ear = formula(is: polygon([[-120 mm, 0], [120 mm, 0], [30 mm, 215 mm], [-10 mm, 215 mm]], corner: 28 mm))
+
+  wood = sculpt([
+    slab(waist(), 150 mm, on: xz, round: 40 mm, at: [0, -76 mm, 0]),
+    slab(circle(d: 720 mm), 172 mm, on: xz, round: 60 mm, at: [0, -87 mm, 2020 mm], blend: 24 mm),
+    group([
+      slab(ear(), 92 mm, on: xz, round: 44 mm),
+      cut(slab(polygon([[-66 mm, 34 mm], [66 mm, 34 mm], [16 mm, 158 mm], [-12 mm, 158 mm]], corner: 8 mm), 60 mm, on: xz, round: 20 mm, at: [0, -52 mm, 0]))
+    ], at: [208 mm, -78 mm, 2260 mm], turn: [0, 24 deg, 0], pair: true, blend: 22 mm),
+    // A stepped foot with a rounded drop below it.
+    slab(rect(560 mm, 74 mm, corner: 30 mm, center: [0, 1062 mm]), 178 mm, on: xz, round: 40 mm, at: [0, -90 mm, 0], blend: 6 mm),
+    slab(rect(470 mm, 50 mm, corner: 24 mm, center: [0, 1112 mm]), 166 mm, on: xz, round: 36 mm, at: [0, -84 mm, 0], blend: 6 mm),
+    slab(rect(470 mm, 44 mm, corner: 20 mm, center: [0, 1682 mm]), 166 mm, on: xz, round: 34 mm, at: [0, -84 mm, 0], blend: 6 mm),
+    ball([0, -80 mm, 1010 mm], d: [230 mm, 130 mm, 90 mm], blend: 16 mm),
+    cut(slab(door(), 60 mm, on: xz, round: 8 mm, at: [0, -146 mm, 0])),
+    // The dial sits in a dish.
+    cut(slab(circle(d: 604 mm), 30 mm, on: xz, round: 8 mm, at: [0, -178 mm, 2020 mm]))
+  ], blend: 8 mm, detail: 5 mm)
+}

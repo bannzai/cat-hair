@@ -64,15 +64,21 @@ build/.gdignore:
 	@mkdir -p build
 	@touch $@
 
-# 設計 (designs/) から書き出して詰めた STL を、ゲームが読む glb に変える
-models: $(LOG_DIR)/.gdignore
-	"$(BLENDER)" --background --factory-startup --python-exit-code 1 --python scripts/models/convert_designs_to_glb.py -- designs/furniture assets/models/furniture > $(LOG_DIR)/models.log 2>&1
-	grep -q '^convert OK$$' $(LOG_DIR)/models.log
+# 設計のまとまり (designs/ の下の triangles.json を持つディレクトリの名前)。1 つだけ変換する時は MODEL_GROUPS=<名前> を渡す
+MODEL_GROUPS ?= $(patsubst designs/%/triangles.json,%,$(wildcard designs/*/triangles.json))
 
-# 3D Builds が書き出した STL (STL_DIR の <物>_<部品>.stl) を、三角形を減らして designs/furniture に入れる
+# 設計 (designs/<まとまり>/) から書き出して詰めた STL を、ゲームが読む glb (assets/models/<まとまり>/) に変える
+models: $(MODEL_GROUPS:%=models-%)
+
+models-%: $(LOG_DIR)/.gdignore
+	"$(BLENDER)" --background --factory-startup --python-exit-code 1 --python scripts/models/convert_designs_to_glb.py -- designs/$* assets/models/$* > $(LOG_DIR)/models-$*.log 2>&1
+	grep -q '^convert OK$$' $(LOG_DIR)/models-$*.log
+
+# 3D Builds が書き出した STL (STL_DIR の <物>_<部品>.stl) を、三角形を減らして designs/<MODEL_GROUP> に入れる
 pack-models: $(LOG_DIR)/.gdignore
-	"$(BLENDER)" --background --factory-startup --python-exit-code 1 --python scripts/models/pack_stl.py -- "$(STL_DIR)" designs/furniture > $(LOG_DIR)/pack-models.log 2>&1
-	grep -q '^pack OK$$' $(LOG_DIR)/pack-models.log
+	test -n "$(MODEL_GROUP)" -a -d "designs/$(MODEL_GROUP)"
+	"$(BLENDER)" --background --factory-startup --python-exit-code 1 --python scripts/models/pack_stl.py -- "$(STL_DIR)" designs/$(MODEL_GROUP) > $(LOG_DIR)/pack-models-$(MODEL_GROUP).log 2>&1
+	grep -q '^pack OK$$' $(LOG_DIR)/pack-models-$(MODEL_GROUP).log
 
 # アセットのインポート (初回・素材追加後)。.godot/ を生成する
 import: $(LOG_DIR)/.gdignore

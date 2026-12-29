@@ -51,8 +51,6 @@ const DOOR_FRAME_WIDTH_M: float = 0.08
 const DOOR_FRAME_DEPTH_EXTRA_M: float = 0.04
 ## スーツのラックの柱の太さ (m)。家庭用の金属のハンガーラックの柱 (径 2.5〜3 cm) の見当
 const SUIT_RACK_POLE_WIDTH_M: float = 0.03
-## 上着の身頃と袖の角の丸みの半径 (m)。角の近くの毛が 1 cm より浮かない上限
-const SUIT_CORNER_RADIUS_M: float = 0.035
 ## 買取業者を立たせる所の、最初の部屋の西の壁からの距離 (m)
 const TRADER_WEST_OFFSET_M: float = 0.8
 ## 買取業者を立たせる所の、最初の部屋の南の壁 (屋敷の外に面した裏口の側) からの距離 (m)。
@@ -555,16 +553,16 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 			),
 		)
 	elif obj.object_kind == MansionLayoutScript.OBJECT_SUIT_RACK:
+		_add_collision_box(object_root, "Body", MansionBuilderScript.SUIT_JACKET_CENTER_RATIO
+			* obj.size, MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size)
+		if not obj.wall_mounted:
+			var height: float = MansionBuilderScript.SUIT_RACK_BASE_HEIGHT_M
+			_add_collision_box(object_root, "Base", Vector3.UP * height * 0.5,
+				Vector3(object_width, height,
+					object_depth * MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO))
+			_add_collision_box(object_root, "Pole", Vector3.UP * object_height * 0.5,
+				Vector3(SUIT_RACK_POLE_WIDTH_M, object_height, SUIT_RACK_POLE_WIDTH_M))
 		if local:
-			_add_collision_box(object_root, "Body", MansionBuilderScript.SUIT_JACKET_CENTER_RATIO
-				* obj.size, MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size)
-			if not obj.wall_mounted:
-				var height: float = MansionBuilderScript.SUIT_RACK_BASE_HEIGHT_M
-				_add_collision_box(object_root, "Base", Vector3.UP * height * 0.5,
-					Vector3(object_width, height,
-						object_depth * MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO))
-				_add_collision_box(object_root, "Pole", Vector3.UP * object_height * 0.5,
-					Vector3(SUIT_RACK_POLE_WIDTH_M, object_height, SUIT_RACK_POLE_WIDTH_M))
 			return
 		if obj.wall_mounted:
 			# 玄関の北壁から上着の中心まで届く長さ。家具の縮尺と壁際の余白の両方を含む。
@@ -574,81 +572,35 @@ func _build_object_node(obj: MansionLayout.ObjectDef, models: Dictionary) -> voi
 				object_root,
 				"WallHook",
 				# ハンガーのフックが巻く高さに付ける
-				Vector3(0.0, ObjectShapes.hook_bar_height(obj.size), -hook_depth * 0.5),
+				Vector3(0.0, ObjectShapes.HOOK_BAR_HEIGHT_M, -hook_depth * 0.5),
 				# 太さはフックの曲がり (内の径 3 cm 弱) に収まる 2 cm
 				Vector3(0.02, 0.02, hook_depth),
 				_material_metal,
 				false,
 			)
 		else:
-			var base_height: float = MansionBuilderScript.SUIT_RACK_BASE_HEIGHT_M
-			_add_static_box(
-				object_root,
-				"Base",
-				Vector3(0.0, base_height * 0.5, 0.0),
-				Vector3(
-					object_width,
-					base_height,
-					object_depth * MansionBuilderScript.SUIT_RACK_BASE_DEPTH_RATIO,
-				),
-				_material_metal,
-				true,
-				0.02,
+			_add_shape(
+				object_root, "StandBase", ObjectShapes.SHAPE_STAND_BASE, obj.size, _material_metal
 			)
-			_add_static_box(
-				object_root,
-				"Pole",
-				Vector3(0.0, object_height * 0.5, 0.0),
-				Vector3(SUIT_RACK_POLE_WIDTH_M, object_height, SUIT_RACK_POLE_WIDTH_M),
-				_material_metal,
-				true,
-				SUIT_RACK_POLE_WIDTH_M * 0.5,
+			_add_shape(
+				object_root, "StandPole", ObjectShapes.SHAPE_STAND_POLE, obj.size, _material_metal
 			)
-			_add_shape(object_root, "RackBar", ObjectShapes.SHAPE_RACK_BAR, obj.size, _material_metal)
-		_add_static_box(
-			object_root,
-			"SuitJacket",
-			MansionBuilderScript.SUIT_JACKET_CENTER_RATIO * obj.size,
-			MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size,
-			_material_suit,
-			true,
-			SUIT_CORNER_RADIUS_M,
-		)
-		# 肩の丸み・襟の縁と前の合わせとボタン (濃い色の縁取り)・シャツの襟 (白)・ハンガーは、前身頃と袖 (毛の面) の外か、
-		# 毛の根元を隠さない浅さに足す
-		# (ObjectShapes)。袖は前身頃の左右の外に置き、前の毛を遮らない。袖の太さ・長さ・上げ幅・奥行は
-		# MansionBuilder の SUIT_SLEEVE_* (袖の毛の面と同じ値)
+			_add_shape(
+				object_root, "StandBar", ObjectShapes.SHAPE_STAND_BAR, obj.size, _material_metal
+			)
+		# 胴と袖の前・背・外側の面は毛の面にそろえて設計し、縫い目はへこみで表して毛の根元を埋めない
+		_add_shape(object_root, "SuitJacket", ObjectShapes.SHAPE_SUIT_JACKET, obj.size, _material_suit)
+		_add_shape(object_root, "SleeveLeft", ObjectShapes.SHAPE_SLEEVE_LEFT, obj.size, _material_suit)
 		_add_shape(
-			object_root, "SuitShoulders", ObjectShapes.SHAPE_SUIT_SHOULDERS, obj.size, _material_suit
+			object_root, "SleeveRight", ObjectShapes.SHAPE_SLEEVE_RIGHT, obj.size, _material_suit
 		)
 		_add_shape(
-			object_root, "SuitFront", ObjectShapes.SHAPE_SUIT_FRONT, obj.size, _material_suit_trim
+			object_root, "SuitButtons", ObjectShapes.SHAPE_SUIT_BUTTONS, obj.size, _material_suit_trim
 		)
 		_add_shape(
 			object_root, "ShirtCollar", ObjectShapes.SHAPE_SHIRT_COLLAR, obj.size, _material_shirt
 		)
 		_add_shape(object_root, "Hanger", ObjectShapes.SHAPE_SUIT_HANGER, obj.size, _material_metal)
-		var jacket_size: Vector3 = MansionBuilderScript.SUIT_JACKET_SIZE_RATIO * obj.size
-		var sleeve_width: float = MansionBuilderScript.SUIT_SLEEVE_WIDTH_M
-		for side: float in [-1.0, 1.0]:
-			_add_static_box(
-				object_root,
-				"SleeveLeft" if side < 0.0 else "SleeveRight",
-				Vector3(
-					side * (jacket_size.x * 0.5 + sleeve_width * 0.5),
-					MansionBuilderScript.SUIT_JACKET_CENTER_RATIO.y * object_height
-					+ jacket_size.y * MansionBuilderScript.SUIT_SLEEVE_LIFT_RATIO,
-					0.0,
-				),
-				Vector3(
-					sleeve_width,
-					jacket_size.y * MansionBuilderScript.SUIT_SLEEVE_LENGTH_RATIO,
-					jacket_size.z * MansionBuilderScript.SUIT_SLEEVE_DEPTH_RATIO,
-				),
-				_material_suit,
-				false,
-				SUIT_CORNER_RADIUS_M,
-			)
 	elif obj.object_kind == MansionLayoutScript.OBJECT_KNIT_CHAIR:
 		var throw_center: Vector3 = MansionBuilderScript.KNIT_THROW_CENTER_RATIO * obj.size
 		var throw_size: Vector3 = MansionBuilderScript.KNIT_THROW_SIZE_RATIO * obj.size

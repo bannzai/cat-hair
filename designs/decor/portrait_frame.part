@@ -1,0 +1,17 @@
+partdown 3
+part "Portrait frame" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A framed portrait. The origin is the middle of the picture on the wall, and it looks toward -Y.
+  wood = sculpt([
+    slab(rect(660 mm, 780 mm, corner: 110 mm) - rect(500 mm, 620 mm, corner: 60 mm), 46 mm, on: xz, round: 34 mm, at: [0, -24 mm, 0]),
+    slab(rect(610 mm, 730 mm, corner: 90 mm) - rect(520 mm, 640 mm, corner: 66 mm), 60 mm, on: xz, round: 26 mm, at: [0, -31 mm, 0], blend: 5 mm),
+    // Two small ears on the top rail, and a shell on each corner.
+    slab(polygon([[34 mm, 350 mm], [118 mm, 350 mm], [104 mm, 428 mm]], corner: 9 mm), 44 mm, on: xz, round: 20 mm, at: [0, -28 mm, 0], pair: true, blend: 12 mm),
+    ball([284 mm, -44 mm, 344 mm], d: [92 mm, 52 mm, 92 mm], pair: true, blend: 8 mm),
+    ball([284 mm, -44 mm, -344 mm], d: [92 mm, 52 mm, 92 mm], pair: true, blend: 8 mm)
+  ], blend: 5 mm, detail: 4 mm)
+}

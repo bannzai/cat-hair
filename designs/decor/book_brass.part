@@ -1,0 +1,13 @@
+partdown 3
+part "Book gilding" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A book of 50 x 150 x 330 mm, standing with its round spine toward -Y. The game scales it. The origin is the middle of the foot.
+  sketch plan on xy { band = path([-25.6 mm, -40 mm], line([-25.6 mm, -62.4 mm]), arc([25.6 mm, -62.4 mm], radius: 32.4 mm, way: ccw), line([25.6 mm, -40 mm])) }
+  low_band = extrude(plan, 9 mm, from: 40 mm)
+  band = extrude(plan, 9 mm, from: 246 mm)
+  high_band = extrude(plan, 9 mm, from: 288 mm)
+}

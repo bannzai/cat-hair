@@ -1,0 +1,13 @@
+partdown 3
+part "Stand bar" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#b9bcc2"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A garment stand. The jacket hangs from its bar, 1484.5 mm above the floor.
+  bar = sculpt([
+    limb([[-340 mm, 0, 1484.5 mm], [0, 0, 1484.5 mm], [340 mm, 0, 1484.5 mm]], d: 17 mm),
+    ball([344 mm, 0, 1484.5 mm], d: [30 mm, 34 mm, 34 mm], pair: true, blend: 4 mm)
+  ], blend: 1 mm, detail: 2.4 mm)
+}

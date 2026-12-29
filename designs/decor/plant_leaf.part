@@ -1,0 +1,19 @@
+partdown 3
+part "Flower leaves" {
+  material "Painted leaf" (density: 900 kg/m3)
+  color "#5f8f4e"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A potted flower, about 290 mm high. The origin is the middle of the foot.
+  let leaf = formula(is: path([0, 0], spline([[16 mm, 22 mm], [22 mm, 52 mm], [14 mm, 88 mm], [0, 112 mm]]), spline([[-14 mm, 88 mm], [-22 mm, 52 mm], [-16 mm, 22 mm], [0, 0]])))
+  leaves = sculpt([
+    ball([0, 0, 100 mm], d: [116 mm, 116 mm, 28 mm]),
+    group([slab(leaf(), 9 mm, on: xz, round: 8 mm, turn: [58 deg, 0, 0])], at: [0, -16 mm, 104 mm], spin: 7),
+    group([slab(leaf(), 9 mm, on: xz, round: 8 mm, turn: [32 deg, 0, 0])], at: [0, -8 mm, 108 mm], spin: 5),
+    // Stems for the flowers.
+    limb([[0, 0, 100 mm], [4 mm, 0, 170 mm], [0, 0, 226 mm]], d: 8 mm),
+    limb([[0, 0, 100 mm], [44 mm, 20 mm, 160 mm], [56 mm, 26 mm, 192 mm]], d: 8 mm),
+    limb([[0, 0, 100 mm], [-42 mm, 0, 164 mm], [-56 mm, -10 mm, 200 mm]], d: 8 mm)
+  ], blend: 4 mm, detail: 2.2 mm)
+}

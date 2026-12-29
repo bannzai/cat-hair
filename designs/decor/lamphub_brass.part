@@ -1,0 +1,11 @@
+partdown 3
+part "Ceiling lamp hub" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The middle of a ceiling lamp. The origin is on the ceiling.
+  sketch half on xz { wall = path([0, 0], line([128 mm, 0]), spline([[132 mm, -10 mm], [120 mm, -26 mm], [84 mm, -40 mm], [50 mm, -48 mm], [22 mm, -66 mm]]), line([15 mm, -90 mm]), line([15 mm, -290 mm]), spline([[26 mm, -304 mm], [52 mm, -326 mm], [74 mm, -362 mm], [70 mm, -404 mm], [40 mm, -436 mm], [18 mm, -446 mm]]), spline([[26 mm, -458 mm], [22 mm, -474 mm], [0, -486 mm]]), line([0, 0])) }
+  hub = revolve(half, axis: y)
+}

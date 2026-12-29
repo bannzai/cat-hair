@@ -1,11 +1,15 @@
 class_name MansionDecor
 extends RefCounted
-## 屋敷とホテルの部屋の飾り (腰板・回り縁・天井と壁の灯り・窓のカーテン・主役の物・猫の額・棚) を作る。形は ModelBuilder、材質は
-## ModelMaterials で作る。決まりは documents/ART_STYLE.md。ホテルの配色・主役の物・天井の灯りは HotelDecor にある。
+## 屋敷とホテルの部屋の飾り (腰板・回り縁・天井と壁の灯り・窓のカーテン・主役の物・猫の額・棚) を置く。形は designs/decor の
+## 設計から `make models` で作った glb (ADR 0004) で、材質は部品の名前ごとに ModelMaterials を当てる。壁の長さで寸法が変わる
+## 腰板・見切り・回り縁だけは ModelBuilder で作る。決まりは documents/ART_STYLE.md。ホテルの配色・主役の物・天井の灯りは HotelDecor にある。
 ## 飾りはすべて壁か天井に付け、床に立てない。床に立てると、床の毛を置かない範囲と歩ける範囲 (遊びのルール) が変わるため。
 
 ## 屋敷の 3D ノード (壁の厚みと扉の幅の単一の正)
 const MansionWorldScript := preload("res://scripts/mansion/mansion_world.gd")
+
+## 飾りの設計の名前 -> glb のパス
+const DESIGN_PATH: String = "res://assets/models/decor/%s.glb"
 
 ## 部屋の並び順の配色 (ModelMaterials.PALETTE の色の名前) と主役の物。
 ## wall は壁、panel は腰板 (walnut は木、ほかは塗装)、curtain はカーテンの布、arms は天井の灯りの腕の数、
@@ -220,144 +224,59 @@ static func _add_trim(
 ## 部屋の天井の中央に、丸い笠の並ぶ灯りを吊る。光は MansionWorld の RoomLight が出し、灯りの形は影を落とさない
 static func _add_ceiling_lamp(room: MansionLayout.RoomDef, arms: int, content: Node3D) -> void:
 	var builder: ModelBuilder = ModelBuilder.new()
-	var brass: Material = ModelMaterials.brass()
-	var globe: Material = ModelMaterials.glow(ModelMaterials.PALETTE[&"lamp_glow"], LAMP_GLOW_ENERGY)
-	(
-		builder
-		. lathe(
-			brass,
-			Vector3.ZERO,
-			[
-				Vector2(-0.46, 0.02),
-				Vector2(-0.44, 0.06),
-				Vector2(-0.36, 0.075),
-				Vector2(-0.30, 0.03),
-				Vector2(-0.07, 0.018),
-				Vector2(-0.05, 0.10),
-				Vector2(0.0, 0.13),
-			]
-		)
-	)
+	builder.design(DESIGN_PATH % "lamphub", {&"brass": ModelMaterials.brass()})
 	for arm: int in range(arms):
-		var outward: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * float(arm) / float(arms))
-		(
-			builder
-			. tube(
-				brass,
-				[
-					Vector3.DOWN * 0.38,
-					outward * 0.14 + Vector3.DOWN * 0.45,
-					outward * 0.28 + Vector3.DOWN * 0.45,
-					outward * 0.37 + Vector3.DOWN * 0.39,
-					outward * 0.39 + Vector3.DOWN * 0.33,
-				],
-				0.013
-			)
+		builder.design(
+			DESIGN_PATH % "lamparm",
+			_lamp_materials(),
+			Transform3D(Basis(Vector3.UP, TAU * float(arm) / float(arms)), Vector3.ZERO)
 		)
-		(
-			builder
-			. lathe(
-				brass,
-				outward * 0.39 + Vector3.DOWN * 0.35,
-				[
-					Vector2(0.0, 0.025),
-					Vector2(0.02, 0.05),
-					Vector2(0.035, 0.045),
-				]
-			)
-		)
-		builder.ball(globe, outward * 0.39 + Vector3.DOWN * 0.25, Vector3(0.082, 0.078, 0.082))
 	var lamp: MeshInstance3D = builder.build("CeilingLamp")
 	lamp.position = room.center + Vector3(0.0, room.size.y, 0.0)
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	content.add_child(lamp)
 
 
+## 灯りの設計の部品 -> 材質
+static func _lamp_materials() -> Dictionary:
+	return {
+		&"brass": ModelMaterials.brass(),
+		&"globe": ModelMaterials.glow(ModelMaterials.PALETTE[&"lamp_glow"], LAMP_GLOW_ENERGY),
+	}
+
+
 ## 壁の灯り (真鍮の丸い台座・腕・受け皿と、丸い球)。影を落とさない
 static func _build_wall_lamp() -> MeshInstance3D:
 	var builder: ModelBuilder = ModelBuilder.new()
-	var brass: Material = ModelMaterials.brass()
-	var center: Vector3 = Vector3(0.0, WALL_LAMP_HEIGHT_M, 0.0)
-	builder.ball(brass, center + Vector3(0.0, -0.12, 0.01), Vector3(0.06, 0.09, 0.02))
-	(
-		builder
-		. tube(
-			brass,
-			[
-				center + Vector3(0.0, -0.13, 0.02),
-				center + Vector3(0.0, -0.17, 0.07),
-				center + Vector3(0.0, -0.15, 0.12),
-				center + Vector3(0.0, -0.09, 0.13),
-			],
-			0.012
-		)
-	)
-	(
-		builder
-		. lathe(
-			brass,
-			center + Vector3(0.0, -0.10, 0.13),
-			[Vector2(0.0, 0.025), Vector2(0.02, 0.05), Vector2(0.035, 0.045)]
-		)
-	)
-	builder.ball(
-		ModelMaterials.glow(ModelMaterials.PALETTE[&"lamp_glow"], LAMP_GLOW_ENERGY),
-		center + Vector3(0.0, 0.0, 0.13),
-		Vector3(0.085, 0.085, 0.085)
-	)
+	builder.design(DESIGN_PATH % "walllamp", _lamp_materials(), _at(0.0, WALL_LAMP_HEIGHT_M, 0.0))
 	var lamp: MeshInstance3D = builder.build("WallLamp")
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return lamp
 
 
-## 窓の部品 (丸い窓枠・桟・窓台) と、色 curtain のカーテンと窓台の花を作る。原点は窓の中心の壁の面、
-## +X は壁に向かって右、+Z は部屋の内側。窓の光を遮らないよう影を落とさない
-static func build_window_trim(size: Vector2, curtain: StringName) -> MeshInstance3D:
+## 位置 (x, y, z) に、等倍か scale 倍で置く向きの変わらない座標
+static func _at(x: float, y: float, z: float, scale: float = 1.0) -> Transform3D:
+	return Transform3D(Basis.from_scale(Vector3.ONE * scale), Vector3(x, y, z))
+
+
+## 窓の部品 (丸い窓枠・桟・窓台) と、色 curtain のカーテンと窓台の花を作る。大きさは LookPrototypeRoom.WINDOW_SIZE_M の窓に
+## 合わせて設計してある。原点は窓の中心の壁の面、+X は壁に向かって右、+Z は部屋の内側。窓の光を遮らないよう影を落とさない
+static func build_window_trim(curtain: StringName) -> MeshInstance3D:
 	var builder: ModelBuilder = ModelBuilder.new()
-	var wood: Material = ModelMaterials.wood(&"honey_wood")
-	var post: Material = ModelMaterials.wood(&"honey_wood", true)
-	var half: Vector2 = size * 0.5
-	for side: float in [-1.0, 1.0]:
-		builder.box(
-			post, Vector3(side * half.x, 0.0, 0.03), Vector3(0.09, size.y + 0.09, 0.08), 0.025
+	(
+		builder
+		. design(
+			DESIGN_PATH % "window",
+			{
+				&"wood": ModelMaterials.wood(&"honey_wood"),
+				&"post": ModelMaterials.wood(&"honey_wood", true),
+				&"cloth": ModelMaterials.fabric(curtain, ModelMaterials.WEAVE_WOOL),
+				&"brass": ModelMaterials.brass(),
+			}
 		)
-		builder.box(
-			post, Vector3(side * half.x / 3.0, 0.0, 0.018), Vector3(0.035, size.y, 0.04), 0.012
-		)
-	builder.box(wood, Vector3(0.0, half.y, 0.03), Vector3(size.x + 0.13, 0.09, 0.08), 0.025)
-	builder.box(wood, Vector3(0.0, half.y * 0.3, 0.018), Vector3(size.x, 0.035, 0.04), 0.012)
-	builder.box(wood, Vector3(0.0, -half.y, 0.08), Vector3(size.x + 0.24, 0.06, 0.2), 0.022)
-	var cloth: Material = ModelMaterials.fabric(curtain, ModelMaterials.WEAVE_WOOL)
-	var top: float = half.y + 0.17
-	builder.tube(
-		ModelMaterials.brass(),
-		[Vector3(-half.x - 0.42, top, 0.12), Vector3(half.x + 0.42, top, 0.12)],
-		0.016
 	)
-	for side: float in [-1.0, 1.0]:
-		builder.ball(
-			ModelMaterials.brass(),
-			Vector3(side * (half.x + 0.44), top, 0.12),
-			Vector3.ONE * 0.036
-		)
-		for fold: int in range(8):
-			# 上は窓へ開き、窓の下から 3 割の高さで結び、裾でまた広がるひだ
-			var spread: float = float(fold) / 7.0
-			var points: Array[Vector3] = []
-			for step: int in range(13):
-				var height: float = lerpf(top - 0.01, -half.y - 0.12, float(step) / 12.0)
-				var pinch: float = 1.0 - 0.62 * exp(-pow((height + half.y * 0.35) / 0.28, 2.0))
-				var x: float = half.x + 0.36 - spread * 0.52 * pinch
-				points.append(Vector3(side * x, height, 0.10 + 0.028 * float(fold % 2)))
-			builder.tube(cloth, points, 0.046)
-		builder.box(
-			ModelMaterials.brass(),
-			Vector3(side * (half.x + 0.26), -half.y * 0.35, 0.12),
-			Vector3(0.29, 0.05, 0.15),
-			0.022
-		)
-	_add_plant(builder, Vector3(-half.x * 0.45, -half.y + 0.03, 0.09), &"coral", &"mustard")
-	_add_plant(builder, Vector3(half.x * 0.45, -half.y + 0.03, 0.09), &"teal", &"rose")
+	_add_plant(builder, Vector3(-0.34, -0.771, 0.09), &"coral", &"mustard")
+	_add_plant(builder, Vector3(0.34, -0.771, 0.09), &"teal", &"rose")
 	var trim: MeshInstance3D = builder.build("Trim")
 	trim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return trim
@@ -369,80 +288,35 @@ static func _add_plant(
 ) -> void:
 	(
 		builder
-		. lathe(
-			ModelMaterials.paint(ModelMaterials.PALETTE[pot], 0.5),
-			foot,
-			[
-				Vector2(0.0, 0.045),
-				Vector2(0.085, 0.062),
-				Vector2(0.09, 0.07),
-				Vector2(0.115, 0.07),
-			]
+		. design(
+			DESIGN_PATH % "plant",
+			{
+				&"pot": ModelMaterials.paint(ModelMaterials.PALETTE[pot], 0.5),
+				&"leaf": ModelMaterials.paint(ModelMaterials.PALETTE[&"leaf"]),
+				&"petal": ModelMaterials.paint(ModelMaterials.PALETTE[flower]),
+			},
+			Transform3D(Basis.IDENTITY, foot)
 		)
 	)
-	var leaf: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"leaf"])
-	var petal: Material = ModelMaterials.paint(ModelMaterials.PALETTE[flower])
-	for index: int in range(7):
-		var around: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * float(index) / 6.0)
-		var at: Vector3 = foot + Vector3.UP * 0.16 + around * 0.045
-		if index == 6:
-			at = foot + Vector3.UP * 0.20
-		builder.ball(leaf, at, Vector3(0.042, 0.05, 0.042))
-		if index % 2 == 0:
-			builder.ball(
-				petal, at + Vector3.UP * 0.045 + around * 0.012, Vector3(0.02, 0.016, 0.02)
-			)
 
 
 ## 猫の顔 (毛の色 fur) を、中心 center・頭の半径 radius で正面 (+Z) 向きに足す。奥行はつぶす
 static func _add_cat_face(
 	builder: ModelBuilder, center: Vector3, radius: float, fur: Color
 ) -> void:
-	var coat: Material = ModelMaterials.paint(fur)
-	var ink: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"ink"], 0.35)
-	var pink: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"rose"])
-	var white: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"])
-	builder.ball(coat, center, Vector3(radius * 1.1, radius * 0.92, radius * 0.4))
-	for side: float in [-1.0, 1.0]:
-		var ear: Basis = Basis(Vector3.BACK, -side * 0.4) * Basis.from_scale(Vector3(1.0, 1.0, 0.4))
-		var ear_foot: Vector3 = center + Vector3(side * 0.62, 0.52, 0.0) * radius
-		(
-			builder
-			. lathe(
-				coat,
-				ear_foot,
-				[
-					Vector2(0.0, radius * 0.44),
-					Vector2(radius * 0.4, radius * 0.27),
-					Vector2(radius * 0.72, radius * 0.07),
-				],
-				ear
-			)
+	(
+		builder
+		. design(
+			DESIGN_PATH % "catface",
+			{
+				&"coat": ModelMaterials.paint(fur),
+				&"ink": ModelMaterials.paint(ModelMaterials.PALETTE[&"ink"], 0.35),
+				&"pink": ModelMaterials.paint(ModelMaterials.PALETTE[&"rose"]),
+				&"white": ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"]),
+			},
+			# 設計は頭の半径が 0.1 m
+			_at(center.x, center.y, center.z, radius / 0.1)
 		)
-		(
-			builder
-			. lathe(
-				pink,
-				ear_foot + Vector3(0.0, 0.05, 0.1) * radius,
-				[
-					Vector2(0.0, radius * 0.28),
-					Vector2(radius * 0.5, radius * 0.05),
-				],
-				ear
-			)
-		)
-		builder.ball(
-			ink,
-			center + Vector3(side * 0.42, 0.05, 0.36) * radius,
-			Vector3(0.12, 0.16, 0.08) * radius
-		)
-		builder.ball(
-			white,
-			center + Vector3(side * 0.17, -0.27, 0.36) * radius,
-			Vector3(0.24, 0.18, 0.12) * radius
-		)
-	builder.ball(
-		pink, center + Vector3(0.0, -0.13, 0.46) * radius, Vector3(0.09, 0.065, 0.06) * radius
 	)
 
 
@@ -459,58 +333,39 @@ static func _build_cat_portrait(variant: int) -> Node3D:
 	var cloths: Array[StringName] = [&"mustard", &"berry", &"navy", &"teal"]
 	var pick: int = variant % furs.size()
 	var middle: Vector3 = Vector3(0.0, 1.68, 0.0)
-	builder.box(
-		ModelMaterials.wood(&"walnut"),
-		middle + Vector3.BACK * 0.02,
-		Vector3(0.66, 0.78, 0.05),
-		0.024
-	)
-	builder.box(
-		ModelMaterials.brass(), middle + Vector3.BACK * 0.035, Vector3(0.55, 0.67, 0.035), 0.014
-	)
-	builder.box(
-		ModelMaterials.paint(ModelMaterials.PALETTE[backs[pick]]),
-		middle + Vector3.BACK * 0.04,
-		Vector3(0.50, 0.62, 0.035),
-		0.01
-	)
-	# 肩から下は額の下の縁で切れる、蝶ネクタイの服
-	builder.ball(
-		ModelMaterials.fabric(cloths[pick], ModelMaterials.WEAVE_WOOL),
-		middle + Vector3(0.0, -0.215, 0.055),
-		Vector3(0.18, 0.09, 0.03)
+	(
+		builder
+		. design(
+			DESIGN_PATH % "portrait",
+			{
+				&"frame": ModelMaterials.wood(&"walnut"),
+				&"brass": ModelMaterials.brass(),
+				&"back": ModelMaterials.paint(ModelMaterials.PALETTE[backs[pick]]),
+				&"cloth": ModelMaterials.fabric(cloths[pick], ModelMaterials.WEAVE_WOOL),
+				&"tie": ModelMaterials.paint(ModelMaterials.PALETTE[&"coral"]),
+			},
+			Transform3D(Basis.IDENTITY, middle)
+		)
 	)
 	_add_cat_face(builder, middle + Vector3(0.0, 0.0, 0.065), 0.15, furs[pick])
-	for side: float in [-1.0, 1.0]:
-		builder.ball(
-			ModelMaterials.paint(ModelMaterials.PALETTE[&"coral"]),
-			middle + Vector3(side * 0.035, -0.15, 0.10),
-			Vector3(0.035, 0.022, 0.014)
-		)
 	return builder.build("CatPortrait")
 
 
 ## 鉢植え・本・毛糸玉を載せた小さな壁の棚
 static func _build_plant_shelf() -> Node3D:
 	var builder: ModelBuilder = ModelBuilder.new()
-	var wood: Material = ModelMaterials.wood(&"honey_wood")
-	builder.box(wood, Vector3(0.0, 1.45, 0.10), Vector3(0.86, 0.045, 0.2), 0.02)
-	for side: float in [-1.0, 1.0]:
-		(
-			builder
-			. tube(
-				ModelMaterials.brass(),
-				[
-					Vector3(side * 0.3, 1.28, 0.01),
-					Vector3(side * 0.3, 1.32, 0.08),
-					Vector3(side * 0.3, 1.43, 0.15),
-				],
-				0.012
-			)
+	var top: float = 1.472
+	(
+		builder
+		. design(
+			DESIGN_PATH % "plantshelf",
+			{&"board": ModelMaterials.wood(&"honey_wood"), &"brass": ModelMaterials.brass()},
+			_at(0.0, top, 0.0)
 		)
-	_add_plant(builder, Vector3(-0.29, 1.47, 0.10), &"cream", &"coral")
-	_add_books(builder, -0.12, 0.14, 1.472, 0.2, 5)
-	_add_yarn(builder, Vector3(0.29, 1.55, 0.10), 0.08, &"berry")
+	)
+	_add_plant(builder, Vector3(-0.29, top, 0.10), &"cream", &"coral")
+	_add_books(builder, -0.12, 0.14, top, 0.2, 5)
+	_add_yarn(builder, Vector3(0.29, top + 0.078, 0.10), 0.08, &"berry")
 	return builder.build("PlantShelf")
 
 
@@ -518,26 +373,12 @@ static func _build_plant_shelf() -> Node3D:
 static func _add_yarn(
 	builder: ModelBuilder, center: Vector3, radius: float, color: StringName
 ) -> void:
-	var wool: Material = ModelMaterials.fabric(color, ModelMaterials.WEAVE_KNIT)
-	builder.ball(wool, center, Vector3.ONE * radius * 0.95)
-	for turn: int in range(4):
-		var tilt: Basis = Basis(Vector3(1.0, 0.3, 0.2).normalized(), PI * float(turn) / 4.0)
-		var points: Array[Vector3] = []
-		for step: int in range(17):
-			points.append(
-				(
-					center
-					+ (
-						tilt
-						* (
-							Vector3.RIGHT.rotated(Vector3.UP, TAU * float(step) / 16.0)
-							* radius
-							* 0.94
-						)
-					)
-				)
-			)
-		builder.tube(wool, points, radius * 0.09)
+	builder.design(
+		DESIGN_PATH % "yarn",
+		{&"wool": ModelMaterials.fabric(color, ModelMaterials.WEAVE_KNIT)},
+		# 設計は半径が 0.1 m
+		_at(center.x, center.y, center.z, radius / 0.1)
+	)
 
 
 ## x の from〜to に、背の高さと色の違う本を、棚板の上端 floor_y に並べる。種 pattern で並びを変える
@@ -553,21 +394,21 @@ static func _add_books(
 			return
 		var height: float = tallest * rng.randf_range(0.74, 1.0)
 		var color: Color = ModelMaterials.PALETTE[BOOK_COLORS[rng.randi() % BOOK_COLORS.size()]]
-		builder.box(
-			ModelMaterials.paint(color, 0.7),
-			Vector3(x + width * 0.5, floor_y + height * 0.5, 0.115),
-			Vector3(width - 0.003, height, 0.15),
-			0.01,
-			Basis.IDENTITY,
-			1
-		)
-		builder.box(
-			ModelMaterials.brass(),
-			Vector3(x + width * 0.5, floor_y + height * 0.8, 0.19),
-			Vector3(width - 0.008, 0.012, 0.004),
-			0.002,
-			Basis.IDENTITY,
-			1
+		(
+			builder
+			. design(
+				DESIGN_PATH % "book",
+				{
+					&"cover": ModelMaterials.paint(color, 0.7),
+					&"pages": ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"]),
+					&"brass": ModelMaterials.brass(),
+				},
+				# 設計は幅 0.05 m・高さ 0.33 m
+				Transform3D(
+					Basis.from_scale(Vector3((width - 0.003) / 0.05, height / 0.33, 1.0)),
+					Vector3(x + width * 0.5, floor_y, 0.115)
+				)
+			)
 		)
 		x += width
 
@@ -589,200 +430,59 @@ static func _build_feature(kind: StringName) -> Node3D:
 
 ## 猫の耳と顔の付いた大きな振り子時計
 static func _build_clock(builder: ModelBuilder) -> void:
-	var walnut: Material = ModelMaterials.wood(&"walnut", true)
-	var honey: Material = ModelMaterials.wood(&"honey_wood", true)
-	var cream: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.5)
-	var ink: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"ink"], 0.4)
-	var out: Basis = Basis(Vector3.RIGHT, PI * 0.5)
-	var face: Vector3 = Vector3(0.0, 2.02, 0.0)
-	for side: float in [-1.0, 1.0]:
-		(
-			builder
-			. lathe(
-				honey,
-				face + Vector3(side * 0.25, 0.23, 0.09),
-				[
-					Vector2(0.0, 0.16),
-					Vector2(0.12, 0.10),
-					Vector2(0.21, 0.025),
-				],
-				Basis(Vector3.BACK, -side * 0.45) * Basis.from_scale(Vector3(1.0, 1.0, 0.5))
-			)
-		)
-	builder.box(honey, Vector3(0.0, 1.45, 0.08), Vector3(0.46, 0.86, 0.16), 0.05)
-	builder.box(walnut, Vector3(0.0, 1.41, 0.155), Vector3(0.32, 0.58, 0.02), 0.009)
-	builder.box(honey, Vector3(0.0, 1.03, 0.09), Vector3(0.56, 0.10, 0.18), 0.04)
 	(
 		builder
-		. lathe(
-			honey,
-			face,
-			[
-				Vector2(0.0, 0.36),
-				Vector2(0.13, 0.36),
-				Vector2(0.17, 0.335),
-				Vector2(0.18, 0.30),
-			],
-			out
-		)
-	)
-	(
-		builder
-		. lathe(
-			ModelMaterials.brass(),
-			face,
-			[
-				Vector2(0.17, 0.305),
-				Vector2(0.195, 0.30),
-				Vector2(0.20, 0.28),
-			],
-			out
-		)
-	)
-	builder.lathe(cream, face, [Vector2(0.18, 0.275), Vector2(0.205, 0.272)], out)
-	for hour: int in range(12):
-		var angle: float = TAU * float(hour) / 12.0
-		var dot: float = 0.022 if hour % 3 == 0 else 0.012
-		builder.ball(
-			ink,
-			face + Vector3(sin(angle) * 0.225, cos(angle) * 0.225, 0.208),
-			Vector3(dot, dot, 0.006)
-		)
-	# 10 時 8 分の針と、ひげのある鼻
-	for hand: Array in [[-1.03, 0.12, 0.014], [0.84, 0.18, 0.010]]:
-		var tip: Vector3 = Vector3(sin(hand[0]), cos(hand[0]), 0.0) * float(hand[1])
-		builder.tube(ink, [face + Vector3.BACK * 0.218, face + Vector3.BACK * 0.218 + tip], hand[2])
-	builder.ball(
-		ModelMaterials.paint(ModelMaterials.PALETTE[&"rose"]),
-		face + Vector3.BACK * 0.222,
-		Vector3(0.03, 0.022, 0.014)
-	)
-	builder.tube(
-		ModelMaterials.brass(), [Vector3(0.0, 1.68, 0.18), Vector3(0.05, 1.32, 0.18)], 0.008
-	)
-	(
-		builder
-		. lathe(
-			ModelMaterials.brass(),
-			Vector3(0.05, 1.29, 0.17),
-			[
-				Vector2(0.0, 0.08),
-				Vector2(0.015, 0.085),
-				Vector2(0.03, 0.06),
-			],
-			out
+		. design(
+			DESIGN_PATH % "clock",
+			{
+				&"case": ModelMaterials.wood(&"honey_wood", true),
+				&"panel": ModelMaterials.wood(&"walnut", true),
+				&"dial": ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.5),
+				&"ink": ModelMaterials.paint(ModelMaterials.PALETTE[&"ink"], 0.4),
+				&"brass": ModelMaterials.brass(),
+				&"nose": ModelMaterials.paint(ModelMaterials.PALETTE[&"rose"]),
+			}
 		)
 	)
 
 
 ## 猫が登る段・丸い寝床・爪とぎの柱・揺れる毛糸玉の遊び場
 static func _build_cat_shelf(builder: ModelBuilder) -> void:
-	var wood: Material = ModelMaterials.wood(&"honey_wood")
-	var coral: Material = ModelMaterials.fabric(&"coral", ModelMaterials.WEAVE_CARPET)
-	var teal: Material = ModelMaterials.fabric(&"teal", ModelMaterials.WEAVE_CARPET)
-	var rope: Material = ModelMaterials.fabric(&"cream", ModelMaterials.WEAVE_KNIT)
-	for step: Array in [
-		[-1.05, 1.12, 0.6],
-		[-0.35, 1.45, 0.6],
-		[0.55, 1.62, 0.9],
-		[-0.95, 1.98, 0.62],
-		[1.15, 1.18, 0.5]
-	]:
-		builder.box(wood, Vector3(step[0], step[1], 0.12), Vector3(step[2], 0.05, 0.24), 0.024)
-		builder.box(
-			teal if float(step[0]) < 0.0 else coral,
-			Vector3(step[0], float(step[1]) + 0.03, 0.12),
-			Vector3(float(step[2]) - 0.05, 0.03, 0.21),
-			0.014
-		)
-	# 丸い寝床: 正面に丸い入口の開いた、耳の付いた小屋
-	var out: Basis = Basis(Vector3.RIGHT, PI * 0.5)
-	var house: Vector3 = Vector3(0.55, 1.90, 0.0)
-	builder.lathe(
-		coral,
-		house,
-		[Vector2(0.0, 0.26), Vector2(0.18, 0.26), Vector2(0.22, 0.23), Vector2(0.225, 0.17)],
-		out
-	)
 	(
 		builder
-		. lathe(
-			ModelMaterials.paint(ModelMaterials.PALETTE[&"ink"]),
-			house,
-			[
-				Vector2(0.2, 0.165),
-				Vector2(0.228, 0.165),
-			],
-			out
+		. design(
+			DESIGN_PATH % "catshelf",
+			{
+				&"wood": ModelMaterials.wood(&"honey_wood"),
+				&"teal": ModelMaterials.fabric(&"teal", ModelMaterials.WEAVE_CARPET),
+				&"coral": ModelMaterials.fabric(&"coral", ModelMaterials.WEAVE_CARPET),
+				&"rope": ModelMaterials.fabric(&"cream", ModelMaterials.WEAVE_KNIT),
+				&"ink": ModelMaterials.paint(ModelMaterials.PALETTE[&"ink"]),
+				&"eyes": ModelMaterials.glow(ModelMaterials.PALETTE[&"mustard"], 0.8),
+				&"fish": ModelMaterials.fabric(&"mustard", ModelMaterials.WEAVE_KNIT),
+				&"button": ModelMaterials.paint(ModelMaterials.PALETTE[&"ink"], 0.4),
+			}
 		)
 	)
-	for side: float in [-1.0, 1.0]:
-		(
-			builder
-			. lathe(
-				coral,
-				house + Vector3(side * 0.16, 0.18, 0.11),
-				[
-					Vector2(0.0, 0.10),
-					Vector2(0.13, 0.02),
-				],
-				Basis(Vector3.BACK, -side * 0.4)
-			)
-		)
-		builder.ball(
-			ModelMaterials.glow(ModelMaterials.PALETTE[&"mustard"], 0.8),
-			house + Vector3(side * 0.05, 0.0, 0.23),
-			Vector3(0.02, 0.026, 0.008)
-		)
-	# 縄を巻いた爪とぎの柱
-	for turn: int in range(14):
-		(
-			builder
-			. lathe(
-				rope,
-				Vector3(-0.35, 1.49 + 0.042 * float(turn), 0.12),
-				[
-					Vector2(0.0, 0.05),
-					Vector2(0.02, 0.06),
-					Vector2(0.042, 0.05),
-				]
-			)
-		)
-	builder.lathe(
-		wood,
-		Vector3(-0.35, 2.07, 0.12),
-		[Vector2(0.0, 0.10), Vector2(0.03, 0.11), Vector2(0.05, 0.09)]
-	)
-	builder.tube(rope, [Vector3(1.15, 1.98, 0.14), Vector3(1.15, 1.55, 0.14)], 0.005)
-	builder.tube(wood, [Vector3(1.15, 1.98, 0.0), Vector3(1.15, 1.98, 0.16)], 0.018)
-	_add_yarn(builder, Vector3(1.15, 1.49, 0.14), 0.075, &"mustard")
-	# 魚の形のクッション
-	var fish: Material = ModelMaterials.fabric(&"mustard", ModelMaterials.WEAVE_KNIT)
-	builder.ball(fish, Vector3(-0.98, 2.10, 0.13), Vector3(0.16, 0.08, 0.06))
-	builder.ball(fish, Vector3(-0.80, 2.10, 0.13), Vector3(0.05, 0.075, 0.035))
-	builder.ball(
-		ModelMaterials.paint(ModelMaterials.PALETTE[&"ink"], 0.4),
-		Vector3(-1.08, 2.12, 0.18),
-		Vector3(0.012, 0.012, 0.008)
-	)
+	_add_yarn(builder, Vector3(1.15, 1.49, 0.146), 0.075, &"mustard")
 
 
 ## 本と猫の置物の並ぶ大きな吊り本棚
 static func _build_bookshelf(builder: ModelBuilder) -> void:
-	var wood: Material = ModelMaterials.wood(&"honey_wood")
-	var post: Material = ModelMaterials.wood(&"honey_wood", true)
-	builder.box(
-		ModelMaterials.wood(&"walnut"), Vector3(0.0, 1.76, 0.012), Vector3(2.36, 1.30, 0.03), 0.01
-	)
-	for x: float in [-1.18, -0.4, 0.4, 1.18]:
-		builder.box(post, Vector3(x, 1.76, 0.11), Vector3(0.055, 1.34, 0.21), 0.022)
-	for shelf: int in range(4):
-		builder.box(
-			wood, Vector3(0.0, 1.13 + 0.42 * float(shelf), 0.11), Vector3(2.44, 0.05, 0.22), 0.022
+	(
+		builder
+		. design(
+			DESIGN_PATH % "bookshelf",
+			{
+				&"wood": ModelMaterials.wood(&"honey_wood"),
+				&"post": ModelMaterials.wood(&"honey_wood", true),
+				&"back": ModelMaterials.wood(&"walnut"),
+			}
 		)
-	builder.box(wood, Vector3(0.0, 2.44, 0.12), Vector3(2.54, 0.07, 0.24), 0.03)
+	)
 	for shelf: int in range(3):
-		var floor_y: float = 1.155 + 0.42 * float(shelf)
+		# 設計の棚板の上端の高さ。いちばん下の板だけ 4 mm 厚い
+		var floor_y: float = 1.155 if shelf == 0 else 1.151 + 0.42 * float(shelf)
 		for bay: int in range(3):
 			var left: float = -1.145 + 0.785 * float(bay)
 			var cat_bay: bool = (shelf + bay) % 4 == 1
@@ -799,128 +499,47 @@ static func _build_bookshelf(builder: ModelBuilder) -> void:
 				var fur: Color = (
 					ModelMaterials.PALETTE[&"cream"] if bay == 1 else ModelMaterials.PALETTE[&"ginger_fur"]
 				)
-				(
-					builder
-					. lathe(
-						ModelMaterials.paint(fur),
-						ornament,
-						[
-							Vector2(0.0, 0.085),
-							Vector2(0.03, 0.095),
-							Vector2(0.12, 0.065),
-							Vector2(0.16, 0.04),
-						]
-					)
+				builder.design(
+					DESIGN_PATH % "ornament",
+					{&"coat": ModelMaterials.paint(fur)},
+					Transform3D(Basis.IDENTITY, ornament)
 				)
-				_add_cat_face(builder, ornament + Vector3(0.0, 0.20, 0.0), 0.08, fur)
+				_add_cat_face(builder, ornament + Vector3(0.0, 0.20, 0.03), 0.08, fur)
 
 
 ## 絵皿・湯のみ・急須を飾った吊り食器棚
 static func _build_dishes(builder: ModelBuilder) -> void:
-	var wood: Material = ModelMaterials.wood(&"honey_wood")
 	var cream: Material = ModelMaterials.paint(ModelMaterials.PALETTE[&"cream"], 0.35)
-	var out: Basis = Basis(Vector3.RIGHT, PI * 0.5 - 0.12)
 	var glazes: Array[StringName] = [&"teal", &"mustard", &"berry", &"navy"]
-	builder.box(
-		ModelMaterials.wood(&"walnut"), Vector3(0.0, 1.74, 0.012), Vector3(2.1, 1.26, 0.03), 0.01
-	)
-	for side: float in [-1.0, 1.0]:
-		builder.box(
-			ModelMaterials.wood(&"honey_wood", true),
-			Vector3(side * 1.06, 1.74, 0.11),
-			Vector3(0.06, 1.3, 0.21),
-			0.024
+	(
+		builder
+		. design(
+			DESIGN_PATH % "rack",
+			{
+				&"wood": ModelMaterials.wood(&"honey_wood"),
+				&"post": ModelMaterials.wood(&"honey_wood", true),
+				&"back": ModelMaterials.wood(&"walnut"),
+			}
 		)
-	for shelf_y: float in [1.12, 1.68, 2.2]:
-		builder.box(wood, Vector3(0.0, shelf_y, 0.11), Vector3(2.16, 0.05, 0.22), 0.022)
-	builder.box(wood, Vector3(0.0, 2.42, 0.12), Vector3(2.3, 0.08, 0.24), 0.034)
+	)
 	for index: int in range(5):
 		var glaze: Material = ModelMaterials.paint(
 			ModelMaterials.PALETTE[glazes[index % glazes.size()]], 0.35
 		)
-		var plate: Vector3 = Vector3(-0.82 + 0.41 * float(index), 1.89, 0.06)
-		builder.lathe(
-			cream,
-			plate,
-			[Vector2(0.0, 0.10), Vector2(0.02, 0.18), Vector2(0.032, 0.18), Vector2(0.03, 0.13)],
-			out
+		var x: float = -0.82 + 0.41 * float(index)
+		# 皿は上を壁へ少し倒して立て掛ける。白い猫の顔が離れても見えるよう、皿を色に、縁と点をクリームにする
+		builder.design(
+			DESIGN_PATH % "plate",
+			{&"cream": glaze, &"glaze": cream},
+			Transform3D(Basis(Vector3.RIGHT, -0.12), Vector3(x, 1.886, 0.06))
 		)
-		builder.lathe(glaze, plate, [Vector2(0.024, 0.135), Vector2(0.036, 0.13)], out)
-		_add_cat_face(
-			builder, plate + Vector3(0.0, 0.0, 0.045), 0.06, ModelMaterials.PALETTE[&"cream"]
-		)
-		if index == 2:
-			continue
-		var cup: Vector3 = Vector3(plate.x, 1.145, 0.13)
-		(
-			builder
-			. lathe(
-				glaze,
-				cup,
-				[
-					Vector2(0.0, 0.045),
-					Vector2(0.02, 0.07),
-					Vector2(0.10, 0.082),
-					Vector2(0.13, 0.078),
-				]
-			)
-		)
-		(
-			builder
-			. tube(
-				glaze,
-				[
-					cup + Vector3(0.075, 0.10, 0.0),
-					cup + Vector3(0.12, 0.09, 0.0),
-					cup + Vector3(0.12, 0.05, 0.0),
-					cup + Vector3(0.07, 0.035, 0.0),
-				],
-				0.012
-			)
-		)
-	var pot: Vector3 = Vector3(0.0, 1.145, 0.13)
-	(
-		builder
-		. lathe(
-			cream,
-			pot,
-			[
-				Vector2(0.0, 0.07),
-				Vector2(0.03, 0.11),
-				Vector2(0.10, 0.125),
-				Vector2(0.17, 0.09),
-				Vector2(0.19, 0.05),
-			],
-			Basis.from_scale(Vector3(1.25, 1.25, 0.85))
-		)
-	)
-	builder.ball(
-		ModelMaterials.paint(ModelMaterials.PALETTE[&"coral"], 0.35),
-		pot + Vector3.UP * 0.26,
-		Vector3.ONE * 0.028
-	)
-	(
-		builder
-		. tube(
-			cream,
-			[
-				pot + Vector3(0.12, 0.08, 0.0),
-				pot + Vector3(0.20, 0.13, 0.0),
-				pot + Vector3(0.24, 0.21, 0.0),
-			],
-			0.022
-		)
-	)
-	(
-		builder
-		. tube(
-			cream,
-			[
-				pot + Vector3(-0.12, 0.18, 0.0),
-				pot + Vector3(-0.21, 0.18, 0.0),
-				pot + Vector3(-0.22, 0.09, 0.0),
-				pot + Vector3(-0.13, 0.06, 0.0),
-			],
-			0.015
-		)
+		_add_cat_face(builder, Vector3(x, 1.89, 0.08), 0.06, ModelMaterials.PALETTE[&"cream"])
+		if index != 2:
+			builder.design(DESIGN_PATH % "cup", {&"glaze": glaze}, _at(x, 1.145, 0.13))
+	builder.design(
+		DESIGN_PATH % "teapot",
+		{
+			&"cream": cream, &"coral": ModelMaterials.paint(ModelMaterials.PALETTE[&"coral"], 0.35)
+		},
+		_at(0.0, 1.145, 0.12)
 	)

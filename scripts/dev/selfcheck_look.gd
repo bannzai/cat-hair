@@ -101,9 +101,9 @@ func _check_apply_to_all_rooms() -> void:
 	world.rebuild(layout, MansionBuilderScript.build_initial_progress(layout, tuning))
 	var look_room: LookPrototypeRoom = LookPrototypeRoomScript.new()
 	var world_hairs_before: int = world.get_hair_field().get_remaining_count()
-	# 家具 (Model) の下に、材質の表にある名前 (Base) のメッシュを置き、モデルの中を飛ばしているかを確かめる
+	# 家具 (Model) の下に、材質の表にある名前 (StandBase) のメッシュを置き、モデルの中を飛ばしているかを確かめる
 	var probe_in_model: MeshInstance3D = MeshInstance3D.new()
-	probe_in_model.name = "Base"
+	probe_in_model.name = "StandBase"
 	probe_in_model.mesh = BoxMesh.new()
 	for obj: MansionLayout.ObjectDef in layout.objects:
 		var probe_parent: Node = world.get_node_or_null(
@@ -820,7 +820,7 @@ func _check_added_parts() -> void:
 			for sleeve: MeshInstance3D in sleeves:
 				if (
 					sleeve.material_override != look_room.get_material_for_kind(&"suit")
-					or absf(sleeve.position.x) - sleeve.mesh.get_aabb().size.x * 0.5
+					or absf(sleeve.mesh.get_aabb().get_center().x) - sleeve.mesh.get_aabb().size.x * 0.5
 					< jacket_half_width - 0.001
 				):
 					suit_ok = false

@@ -1,0 +1,13 @@
+partdown 3
+part "Clock nose" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#e58a86"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // It covers the pivot of the hands.
+  nose = sculpt([
+    ball([0, -208 mm, 2024 mm], d: [58 mm, 28 mm, 36 mm]),
+    ball([0, -207 mm, 2012 mm], d: [30 mm, 24 mm, 30 mm])
+  ], blend: 8 mm, detail: 1.5 mm)
+}

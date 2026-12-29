@@ -1,0 +1,11 @@
+partdown 3
+part "Bookcase back" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#5b3420"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bookcase that hangs on the wall. The wall is at y = 0, and z is the height above the floor.
+  sketch plan on xz { board = rect(2380 mm, 1330 mm, corner: 20 mm, center: [0, 1765 mm]) }
+  board = extrude(plan, 26 mm)
+}

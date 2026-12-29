@@ -1,0 +1,11 @@
+partdown 3
+part "Plate rack sides" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A plate rack that hangs on the wall. The wall is at y = 0, and z is the height above the floor.
+  let cheek = formula(is: path([-4 mm, 1080 mm], line([-196 mm, 1080 mm]), spline([[-216 mm, 1100 mm], [-206 mm, 1240 mm], [-150 mm, 1420 mm], [-206 mm, 1600 mm], [-214 mm, 1760 mm], [-160 mm, 1960 mm], [-210 mm, 2160 mm], [-214 mm, 2400 mm]]), line([-4 mm, 2400 mm]), line([-4 mm, 1080 mm])))
+  sides = sculpt([slab(cheek(), 58 mm, on: yz, round: 24 mm, at: [1058 mm, 0, 0], pair: true)], blend: 1 mm, detail: 6 mm)
+}

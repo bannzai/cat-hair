@@ -1,13 +1,17 @@
 """Claude 3D Builds の設計から書き出した STL を、Godot が読む glb に変える (`make models` が Blender の中で実行する)。
 
 入力は `<設計のディレクトリ>/<物>_<部品>.stl.gz` (単位 mm、前が -Y、上が +Z)。物ごとに 1 つの glb を作り、部品は
-`<部品>` という名前のメッシュにする。材質は入れず、Godot の側 (scripts/mansion/furniture_models.gd) が部品の名前で当てる。
+`<部品>` という名前のメッシュにする。材質は入れず、Godot の側が部品の名前で当てる。
 同じ入力からは同じ形ができる。
+
+部品に残す三角形の数の上限は `<設計のディレクトリ>/triangles.json` (`<部品>` か `<物>_<部品>` -> 数) に書く。近くで見て輪郭が
+角ばらない範囲で減らし、ふくらみの陰影を持つ大きな面は多く、小さい金具は少なくする。
 
 使い方: blender --background --factory-startup --python-exit-code 1 --python <このファイル> -- <設計のディレクトリ> <glb の出力先>
 """
 
 import gzip
+import json
 import math
 import sys
 import tempfile
@@ -16,26 +20,13 @@ from pathlib import Path
 
 import bpy
 
-# 部品の名前 -> 残す三角形の数の上限。屋敷には家具が多数並ぶため、近くで見て輪郭が角ばらない範囲で減らす。
-# 布は面が大きくふくらみの陰影を持つので多く、金具は小さいので少なくする
-TRIANGLE_LIMITS = {
-    "cloth": 12000,
-    "piping": 5000,
-    "frame": 7000,
-    "legs": 8000,
-    "top": 2000,
-    "cabinet": 2000,
-    "apron": 2000,
-    "drawer": 2000,
-    "brass": 1500,
-}
 # これより急に折れる辺は、陰影をつなげず角として見せる (度)。丸めた角 (数度ずつ曲がる) はなめらかにつながる
 SHARP_ANGLE_DEG = 40.0
 MM_TO_M = 0.001
 
 
-def load_part(stl_path: Path, slot: str) -> bpy.types.Object:
-    """STL 1 つを読み、m に直して三角形を減らし、陰影を整えたメッシュを返す。"""
+def load_part(stl_path: Path, slot: str, limit: int) -> bpy.types.Object:
+    """STL 1 つを読み、m に直して三角形を limit まで減らし、陰影を整えたメッシュを返す。"""
     with tempfile.NamedTemporaryFile(suffix=".stl") as raw:
         raw.write(gzip.decompress(stl_path.read_bytes()))
         raw.flush()
@@ -46,7 +37,6 @@ def load_part(stl_path: Path, slot: str) -> bpy.types.Object:
     part.name = slot
     part.data.name = slot
     triangles = len(part.data.polygons)
-    limit = TRIANGLE_LIMITS[slot]
     if triangles > limit:
         decimate = part.modifiers.new("decimate", "DECIMATE")
         decimate.ratio = limit / triangles
@@ -66,11 +56,13 @@ def main() -> None:
         parts_by_model[model].append((slot, stl_path))
     if not parts_by_model:
         raise SystemExit(f"{design_dir} に *.stl.gz が無い")
+    limits = json.loads((design_dir / "triangles.json").read_text())
     output_dir.mkdir(parents=True, exist_ok=True)
     for model, parts in parts_by_model.items():
         bpy.ops.wm.read_factory_settings(use_empty=True)
         for slot, stl_path in parts:
-            load_part(stl_path, slot)
+            # 同じ部品の名前でも物によって大きさが違うため、<物>_<部品> の値があればそれを使う
+            load_part(stl_path, slot, limits.get(f"{model}_{slot}") or limits[slot])
         bpy.ops.export_scene.gltf(
             filepath=str(output_dir / f"{model}.glb"),
             export_format="GLB",

@@ -1,0 +1,18 @@
+partdown 3
+part "Curtain rod and ties" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d9a441"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The frame of a window with an opening of 1500 x 1600 mm. The origin is the middle of the window on the wall.
+  metal = sculpt([
+    limb([[-1190 mm, -120 mm, 976 mm], [0, -120 mm, 976 mm], [1190 mm, -120 mm, 976 mm]], d: 34 mm),
+    ball([1206 mm, -120 mm, 976 mm], d: 78 mm, pair: true, blend: 6 mm),
+    ball([1250 mm, -120 mm, 976 mm], d: 34 mm, pair: true, blend: 6 mm),
+    limb([[1150 mm, 0, 940 mm], [1150 mm, -70 mm, 936 mm], [1150 mm, -120 mm, 972 mm]], d: 24 mm, pair: true),
+    // The ties hang in a loose curve round the cloth.
+    limb([[1140 mm, -20 mm, -230 mm], [1120 mm, -110 mm, -250 mm], [1010 mm, -186 mm, -300 mm], [890 mm, -150 mm, -276 mm], [866 mm, -60 mm, -240 mm]], d: [[26 mm, 26 mm, 44 mm], [26 mm, 26 mm, 52 mm], [26 mm, 26 mm, 60 mm], [26 mm, 26 mm, 52 mm], [26 mm, 26 mm, 40 mm]], pair: true),
+    ball([1144 mm, -24 mm, -230 mm], d: 64 mm, pair: true, blend: 6 mm)
+  ], blend: 4 mm, detail: 5 mm)
+}

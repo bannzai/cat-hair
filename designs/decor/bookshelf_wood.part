@@ -1,0 +1,20 @@
+partdown 3
+part "Bookcase shelves" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A bookcase that hangs on the wall. The wall is at y = 0, and z is the height above the floor.
+  let front = formula(w, d, is: rect(w, d, corner: [30 mm, 30 mm, 4 mm, 4 mm], center: [0, -d / 2]))
+  boards = sculpt([
+    slab(front(2440 mm, 222 mm), 50 mm, on: xy, round: 22 mm, at: [0, 0, 1130 mm], blend: 4 mm),
+    slab(front(2440 mm, 214 mm), 42 mm, on: xy, round: 20 mm, at: [0, 0, 1550 mm], blend: 4 mm),
+    slab(front(2440 mm, 214 mm), 42 mm, on: xy, round: 20 mm, at: [0, 0, 1970 mm], blend: 4 mm),
+    slab(front(2440 mm, 222 mm), 50 mm, on: xy, round: 22 mm, at: [0, 0, 2390 mm], blend: 4 mm),
+    slab(front(2560 mm, 246 mm), 50 mm, on: xy, round: 24 mm, at: [0, 0, 2436 mm], blend: 4 mm),
+    slab(front(2480 mm, 232 mm), 34 mm, on: xy, round: 16 mm, at: [0, 0, 2466 mm], blend: 4 mm),
+    // A scalloped apron hangs below the lowest shelf.
+    slab(path([-1140 mm, 1120 mm], line([1140 mm, 1120 mm]), line([1140 mm, 1060 mm]), spline([[1000 mm, 1052 mm], [760 mm, 1096 mm], [380 mm, 1050 mm], [0, 1026 mm], [-380 mm, 1050 mm], [-760 mm, 1096 mm], [-1000 mm, 1052 mm], [-1140 mm, 1060 mm]]), line([-1140 mm, 1120 mm])), 30 mm, on: xz, round: 12 mm, at: [0, -150 mm, 0], blend: 4 mm)
+  ], blend: 3 mm, detail: 8 mm)
+}

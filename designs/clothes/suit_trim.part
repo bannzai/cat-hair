@@ -1,0 +1,14 @@
+partdown 3
+part "Jacket buttons" {
+  material "Dark thread" (density: 900 kg/m3)
+  color "#15161c"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A suit jacket on a stand of 750 x 450 x 1550 mm. The front looks toward -Y, and z is the height above the floor.
+  // Hair lies on the flat front (y = -123.75 mm) and back, so no cloth stands more than 1 mm proud of them.
+  buttons = sculpt([
+    slab(circle(d: 25 mm, center: [14 mm, 1080 mm]), 12 mm, on: xz, round: 3 mm, at: [0, -118.7 mm, 0]),
+    slab(circle(d: 25 mm, center: [14 mm, 950 mm]), 12 mm, on: xz, round: 3 mm, at: [0, -118.7 mm, 0])
+  ], blend: 1 mm, detail: 1.4 mm)
+}

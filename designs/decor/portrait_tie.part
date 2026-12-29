@@ -1,0 +1,13 @@
+partdown 3
+part "Portrait bow tie" {
+  material "Coral carpet" (density: 300 kg/m3)
+  color "#e2674a"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A framed portrait. The origin is the middle of the picture on the wall, and it looks toward -Y.
+  bow = sculpt([
+    limb([[8 mm, -98 mm, -150 mm], [44 mm, -98 mm, -148 mm], [66 mm, -96 mm, -148 mm]], d: [[20 mm, 18 mm, 22 mm], [36 mm, 24 mm, 50 mm], [18 mm, 18 mm, 58 mm]], pair: true),
+    ball([0, -104 mm, -150 mm], d: [30 mm, 26 mm, 32 mm], blend: 2 mm)
+  ], blend: 3 mm, detail: 1.8 mm)
+}
