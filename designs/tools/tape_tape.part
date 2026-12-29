@@ -1,0 +1,15 @@
+partdown 3
+part "Wound tape" {
+  material "Packing tape" (density: 900 kg/m3)
+  color "#844015"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Packing tape wound round a flat hand with the sticky side out. The sticky face is at Z = -36 mm.
+  shape = sculpt([
+    slab(ellipse(106 mm, 61.6 mm), 42 mm, on: xz, round: 3 mm, at: [0, 28 mm, 0]),
+    slab(ellipse(106 mm, 61.6 mm), 42 mm, on: xz, round: 3 mm, at: [0, -10 mm, 0]),
+    slab(ellipse(108 mm, 63.6 mm), 17 mm, on: xz, round: 2.4 mm, at: [0, 38 mm, 0]),
+    slab(ellipse(108 mm, 63.6 mm), 17 mm, on: xz, round: 2.4 mm, at: [0, -18 mm, 0])
+  ], blend: 0 mm, detail: 1.8 mm)
+}

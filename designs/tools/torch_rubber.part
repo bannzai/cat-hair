@@ -1,0 +1,11 @@
+partdown 3
+part "Torch body" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#20252b"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A torch that shines toward +Y.
+  sketch half on xy { wall = path([0, -74 mm], line([14 mm, -74 mm]), spline([[18 mm, -73 mm], [19 mm, -69 mm]]), line([19 mm, -60 mm]), line([17.6 mm, -58 mm]), line([17.6 mm, -54 mm]), line([19 mm, -52 mm]), line([19 mm, 84 mm]), spline([[21 mm, 95 mm], [28 mm, 108 mm]]), line([29 mm, 110 mm]), line([29 mm, 113 mm]), line([26 mm, 113.5 mm]), line([26 mm, 116 mm]), line([33 mm, 116.5 mm]), line([33 mm, 120 mm]), line([28 mm, 120.5 mm]), line([28 mm, 123 mm]), line([37 mm, 123.5 mm]), line([38 mm, 128 mm]), spline([[40 mm, 140 mm], [42 mm, 160 mm]]), line([42 mm, 168 mm]), line([40 mm, 173 mm]), line([37.5 mm, 173 mm]), line([33 mm, 160 mm]), line([0, 160 mm]), line([0, -74 mm])) }
+  body = revolve(half, axis: y)
+}

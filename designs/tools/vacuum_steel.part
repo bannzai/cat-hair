@@ -1,0 +1,15 @@
+partdown 3
+part "Vacuum pipe" {
+  material "Steel" (density: 7850 kg/m3)
+  color "#878e96"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The head and pipe of a vacuum cleaner. The mouth is 247 mm wide, and its underside is at Z = -67 mm.
+  shape = sculpt([
+    limb([[0, 184 mm, -18 mm], [0, 170 mm, -8 mm], [0, 150 mm, 6 mm], [0, 98 mm, 30 mm], [0, 72 mm, 41 mm], [0, 50 mm, 42 mm]], d: [36 mm, 36.8 mm, 37.2 mm, 35.2 mm, 34 mm, 34 mm]),
+    limb([[0, 50 mm, 42 mm], [0, -20 mm, 42 mm], [0, -74 mm, 42 mm]], d: [34 mm, 34 mm, 34 mm]),
+    slab(circle(d: 32 mm), 72 mm, on: yz, round: 3 mm, at: [0, 184 mm, -19 mm]),
+    slab(rect(217 mm, 7 mm, corner: 2.8 mm), 5 mm, on: xy, round: 2 mm, at: [0, 245 mm, -26 mm])
+  ], blend: 1 mm, detail: 2 mm)
+}

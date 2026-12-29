@@ -1,0 +1,13 @@
+partdown 3
+part "Glove cuff bands" {
+  material "Yellow thread" (density: 500 kg/m3)
+  color "#d39139"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The wrist of a work glove. The arm runs toward -Y.
+  shape = sculpt([
+    slab(ellipse(88 mm, 68.8 mm) - ellipse(76 mm, 56 mm), 4.6 mm, on: xz, round: 2 mm, at: [0, 8 mm, 0]),
+    slab(ellipse(88 mm, 68.8 mm) - ellipse(76 mm, 56 mm), 4.6 mm, on: xz, round: 2 mm, at: [0, -6 mm, 0])
+  ], blend: 0 mm, detail: 1.5 mm)
+}

@@ -1,0 +1,13 @@
+partdown 3
+part "Sticky side of the tape" {
+  material "Card" (density: 700 kg/m3)
+  color "#b28550"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Packing tape wound round a flat hand with the sticky side out. The sticky face is at Z = -36 mm.
+  shape = sculpt([
+    slab(ellipse(110 mm, 65.2 mm), 2.4 mm, on: xz, round: 1 mm, at: [0, 9 mm, 0]),
+    slab(path([-43 mm, -39 mm], line([-36.9 mm, -44 mm]), line([-30.7 mm, -39 mm]), line([-24.6 mm, -44 mm]), line([-18.4 mm, -39 mm]), line([-12.3 mm, -44 mm]), line([-6.1 mm, -39 mm]), line([0.0 mm, -44 mm]), line([6.1 mm, -39 mm]), line([12.3 mm, -44 mm]), line([18.4 mm, -39 mm]), line([24.6 mm, -44 mm]), line([30.7 mm, -39 mm]), line([36.9 mm, -44 mm]), line([43.0 mm, -39 mm]), line([43 mm, 50 mm]), line([-43 mm, 50 mm]), line([-43 mm, -39 mm])), 7 mm, on: xy, round: 1.6 mm, at: [0, 0, -32.5 mm])
+  ], blend: 0 mm, detail: 1.4 mm)
+}

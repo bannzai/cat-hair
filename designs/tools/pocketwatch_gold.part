@@ -1,0 +1,16 @@
+partdown 3
+part "Pocket watch case" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d4a345"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A pocket watch of 72 mm that lies face up, with 12 o'clock toward +Y.
+  sketch half on xz { wall = path([0, 0], line([24 mm, 0]), spline([[31 mm, 1.4 mm], [36 mm, 6 mm], [36 mm, 11 mm], [34.6 mm, 14.6 mm], [32 mm, 16.4 mm], [30 mm, 15 mm]]), line([29.6 mm, 11 mm]), line([0, 11 mm]), line([0, 0])) }
+  case = revolve(half, axis: y)
+  crown = sculpt([
+    limb([[0, 35 mm, 8 mm], [0, 40 mm, 8 mm]], d: [9.2 mm, 8 mm]),
+    slab(circle(d: 11.2 mm), 6 mm, on: xz, round: 1.4 mm, at: [0, 43 mm, 8 mm]),
+    group([slab(ellipse(20 mm, 19 mm) - ellipse(14 mm, 13 mm), 3.4 mm, on: xy, round: 1.6 mm)], at: [0, 54 mm, 8 mm])
+  ], blend: 0.4 mm, detail: 0.8 mm)
+}

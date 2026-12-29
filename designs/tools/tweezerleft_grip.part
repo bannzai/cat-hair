@@ -1,0 +1,18 @@
+partdown 3
+part "Tweezer grip" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#74351d"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // One arm of a pair of tweezers. It turns about the origin, and the tips meet at Y = 215 mm.
+  shape = sculpt([
+    slab(path([31 mm, 1 mm], spline([[36 mm, 11 mm], [60 mm, 13 mm], [90 mm, 12.4 mm], [120 mm, 14 mm], [130 mm, 11 mm], [133 mm, 2 mm]]), spline([[130 mm, -7 mm], [120 mm, -10 mm], [90 mm, -9.6 mm], [60 mm, -11 mm], [36 mm, -9 mm], [31 mm, 1 mm]])), 10 mm, on: yz, round: 4 mm, at: [-3 mm, 0, 0]),
+    cut(limb([[-8.6 mm, 96 mm, -9 mm], [-8.8 mm, 96 mm, 2 mm], [-8.6 mm, 96 mm, 13 mm]], d: 2.6 mm)),
+    cut(limb([[-8.6 mm, 102 mm, -9 mm], [-8.8 mm, 102 mm, 2 mm], [-8.6 mm, 102 mm, 13 mm]], d: 2.6 mm)),
+    cut(limb([[-8.6 mm, 108 mm, -9 mm], [-8.8 mm, 108 mm, 2 mm], [-8.6 mm, 108 mm, 13 mm]], d: 2.6 mm)),
+    cut(limb([[-8.6 mm, 114 mm, -9 mm], [-8.8 mm, 114 mm, 2 mm], [-8.6 mm, 114 mm, 13 mm]], d: 2.6 mm)),
+    cut(limb([[-8.6 mm, 120 mm, -9 mm], [-8.8 mm, 120 mm, 2 mm], [-8.6 mm, 120 mm, 13 mm]], d: 2.6 mm)),
+    cut(limb([[-8.6 mm, 126 mm, -9 mm], [-8.8 mm, 126 mm, 2 mm], [-8.6 mm, 126 mm, 13 mm]], d: 2.6 mm))
+  ], blend: 1 mm, detail: 1.2 mm)
+}

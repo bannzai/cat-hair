@@ -1,0 +1,19 @@
+partdown 3
+part "Earphones" {
+  material "White plastic" (density: 1050 kg/m3)
+  color "#ededf2"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // Earphones whose cord lies in a loose loop.
+  shape = sculpt([
+    limb([[0, -10 mm, 6 mm], [45 mm, -35 mm, 7 mm], [75 mm, 0, 9 mm], [30 mm, 30 mm, 12 mm], [-35 mm, 20 mm, 9 mm], [-70 mm, -20 mm, 6 mm], [-30 mm, -55 mm, 12 mm], [40 mm, -70 mm, 8 mm], [100 mm, -60 mm, 5 mm]], d: [4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm]),
+    limb([[0, -10 mm, 6 mm], [-22 mm, 25 mm, 10 mm], [-60 mm, 45 mm, 7 mm], [-56 mm, 60 mm, 9 mm], [-50 mm, 75 mm, 14 mm]], d: [4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm]),
+    limb([[0, -10 mm, 6 mm], [22 mm, 25 mm, 10 mm], [60 mm, 45 mm, 7 mm], [56 mm, 60 mm, 9 mm], [50 mm, 75 mm, 14 mm]], d: [4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm, 4.2 mm]),
+    limb([[-44.66 mm, 67.88 mm, 12.66 mm], [-49.41 mm, 74.21 mm, 13.85 mm], [-53.56 mm, 79.75 mm, 14.89 mm]], d: [16 mm, 25.2 mm, 22.8 mm]),
+    limb([[-46.44 mm, 70.25 mm, 8 mm], [-38.13 mm, 59.18 mm, 7 mm]], d: [7.2 mm, 6 mm]),
+    limb([[44.66 mm, 67.88 mm, 12.66 mm], [49.41 mm, 74.21 mm, 13.85 mm], [53.56 mm, 79.75 mm, 14.89 mm]], d: [16 mm, 25.2 mm, 22.8 mm]),
+    limb([[46.44 mm, 70.25 mm, 8 mm], [38.13 mm, 59.18 mm, 7 mm]], d: [7.2 mm, 6 mm]),
+    ball([0, -10 mm, 6 mm], d: [9 mm, 16 mm, 8 mm])
+  ], blend: 1.4 mm, detail: 1.2 mm)
+}

@@ -1,0 +1,20 @@
+partdown 3
+part "Gripping glove" {
+  material "Work glove leather" (density: 900 kg/m3)
+  color "#215053"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A work glove closed round a handle of about 36 mm along Y, with three darts on its back.
+  shape = sculpt([
+    limb([[19 mm, 38 mm, 23 mm], [19 mm, 20 mm, 24 mm], [19 mm, -12 mm, 26 mm], [19 mm, -46 mm, 24 mm], [19 mm, -70 mm, 18 mm], [19 mm, -84 mm, 13 mm]], d: [[40 mm, 28 mm, 22 mm], [66 mm, 36 mm, 34 mm], [74 mm, 48 mm, 38 mm], [74 mm, 48 mm, 44 mm], [66 mm, 40 mm, 46 mm], [64 mm, 20 mm, 46 mm]]),
+    limb([[21 mm, 23 mm, 30 mm], [37 mm, 32 mm, 16 mm], [33 mm, 35 mm, -10 mm], [15 mm, 32 mm, -25 mm], [-6 mm, 29 mm, -26 mm]], d: [26 mm, 23.2 mm, 22.4 mm, 21.2 mm, 17.2 mm], blend: 2 mm),
+    limb([[21 mm, 1 mm, 30 mm], [37 mm, 10 mm, 16 mm], [33 mm, 13 mm, -10 mm], [15 mm, 10 mm, -25 mm], [-6 mm, 7 mm, -26 mm]], d: [26 mm, 23.2 mm, 22.4 mm, 21.2 mm, 17.2 mm], blend: 2 mm),
+    limb([[21 mm, -21 mm, 30 mm], [37 mm, -12 mm, 16 mm], [33 mm, -9 mm, -10 mm], [15 mm, -12 mm, -25 mm], [-6 mm, -15 mm, -26 mm]], d: [26 mm, 23.2 mm, 22.4 mm, 21.2 mm, 17.2 mm], blend: 2 mm),
+    limb([[21 mm, -43 mm, 30 mm], [37 mm, -34 mm, 16 mm], [33 mm, -31 mm, -10 mm], [15 mm, -34 mm, -25 mm], [-6 mm, -37 mm, -26 mm]], d: [26 mm, 23.2 mm, 22.4 mm, 21.2 mm, 17.2 mm], blend: 2 mm),
+    limb([[14 mm, -53 mm, 18 mm], [-12 mm, -33 mm, 14 mm], [-23 mm, -8 mm, 8 mm], [-22 mm, 22 mm, 6 mm], [-17 mm, 41 mm, 6 mm]], d: [36 mm, 32 mm, 28 mm, 24.8 mm, 20 mm], blend: 8 mm),
+    cut(limb([[6 mm, 26 mm, 44.5 mm], [6 mm, -10 mm, 46.5 mm], [6 mm, -46 mm, 46.5 mm]], d: [4.4 mm, 4.4 mm, 4.4 mm])),
+    cut(limb([[19 mm, 26 mm, 44.5 mm], [19 mm, -10 mm, 46.5 mm], [19 mm, -46 mm, 46.5 mm]], d: [4.4 mm, 4.4 mm, 4.4 mm])),
+    cut(limb([[32 mm, 26 mm, 44.5 mm], [32 mm, -10 mm, 46.5 mm], [32 mm, -46 mm, 46.5 mm]], d: [4.4 mm, 4.4 mm, 4.4 mm]))
+  ], blend: 2 mm, detail: 2.2 mm)
+}

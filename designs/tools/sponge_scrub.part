@@ -1,0 +1,12 @@
+partdown 3
+part "Scouring pad" {
+  material "Scouring pad" (density: 200 kg/m3)
+  color "#29ae89"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A kitchen sponge of 143 x 174 mm under a gloved hand. The scouring face is at Z = -61.5 mm.
+  shape = sculpt([
+    slab(path([-46 mm, -32 mm], line([46 mm, -32 mm]), spline([[63 mm, -28 mm], [71.5 mm, -12 mm]]), spline([[68 mm, 28 mm], [66 mm, 55 mm], [68 mm, 82 mm], [71.5 mm, 122 mm]]), spline([[63 mm, 138 mm], [46 mm, 142 mm]]), line([-46 mm, 142 mm]), spline([[-63 mm, 138 mm], [-71.5 mm, 122 mm]]), spline([[-68 mm, 82 mm], [-66 mm, 55 mm], [-68 mm, 28 mm], [-71.5 mm, -12 mm]]), spline([[-63 mm, -28 mm], [-46 mm, -32 mm]])), 11 mm, on: xy, round: 3 mm, at: [0, 0, -56 mm])
+  ], blend: 0 mm, detail: 2.2 mm)
+}

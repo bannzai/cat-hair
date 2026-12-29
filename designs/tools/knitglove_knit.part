@@ -1,0 +1,25 @@
+partdown 3
+part "Knitted glove" {
+  material "Wool knit" (density: 250 kg/m3)
+  color "#2b619e"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A knitted glove that lies on its palm. The fingers point toward +Y.
+  shape = sculpt([
+    limb([[0, -32 mm, 15 mm], [0, 0, 15.6 mm], [0, 30 mm, 14.4 mm]], d: [[66 mm, 28 mm, 26 mm], [78 mm, 44 mm, 28.8 mm], [76 mm, 28 mm, 25.2 mm]]),
+    limb([[-30 mm, 35 mm, 14 mm], [-35 mm, 60 mm, 13 mm], [-39 mm, 78 mm, 12 mm]], d: [20.8 mm, 20.4 mm, 17.6 mm], blend: 3 mm),
+    limb([[-10.5 mm, 35 mm, 14 mm], [-12 mm, 66 mm, 13 mm], [-13.2 mm, 88.32 mm, 12 mm]], d: [20.8 mm, 20.4 mm, 17.6 mm], blend: 3 mm),
+    limb([[10.5 mm, 35 mm, 14 mm], [12.5 mm, 64 mm, 13 mm], [14.1 mm, 84.88 mm, 12 mm]], d: [20.8 mm, 20.4 mm, 17.6 mm], blend: 3 mm),
+    limb([[30 mm, 35 mm, 14 mm], [36 mm, 57 mm, 13 mm], [40.8 mm, 72.84 mm, 12 mm]], d: [20.8 mm, 20.4 mm, 17.6 mm], blend: 3 mm),
+    limb([[-28 mm, -16 mm, 13.4 mm], [-46 mm, 2 mm, 12.6 mm], [-62 mm, 18 mm, 11 mm]], d: [22.8 mm, 21.6 mm, 17.2 mm], blend: 6 mm),
+    cut(limb([[-28 mm, -30 mm, 28 mm], [-28 mm, 0, 28.92 mm], [-28 mm, 34 mm, 26.6 mm]], d: [3 mm, 3 mm, 3 mm])),
+    cut(limb([[-20 mm, -30 mm, 28.4 mm], [-20 mm, 0, 29.4 mm], [-20 mm, 34 mm, 27 mm]], d: [3 mm, 3 mm, 3 mm])),
+    cut(limb([[-12 mm, -30 mm, 28.8 mm], [-12 mm, 0, 29.88 mm], [-12 mm, 34 mm, 27.4 mm]], d: [3 mm, 3 mm, 3 mm])),
+    cut(limb([[-4 mm, -30 mm, 29.2 mm], [-4 mm, 0, 30.36 mm], [-4 mm, 34 mm, 27.8 mm]], d: [3 mm, 3 mm, 3 mm])),
+    cut(limb([[4 mm, -30 mm, 29.2 mm], [4 mm, 0, 30.36 mm], [4 mm, 34 mm, 27.8 mm]], d: [3 mm, 3 mm, 3 mm])),
+    cut(limb([[12 mm, -30 mm, 28.8 mm], [12 mm, 0, 29.88 mm], [12 mm, 34 mm, 27.4 mm]], d: [3 mm, 3 mm, 3 mm])),
+    cut(limb([[20 mm, -30 mm, 28.4 mm], [20 mm, 0, 29.4 mm], [20 mm, 34 mm, 27 mm]], d: [3 mm, 3 mm, 3 mm])),
+    cut(limb([[28 mm, -30 mm, 28 mm], [28 mm, 0, 28.92 mm], [28 mm, 34 mm, 26.6 mm]], d: [3 mm, 3 mm, 3 mm]))
+  ], blend: 1.4 mm, detail: 1.4 mm)
+}

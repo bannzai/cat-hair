@@ -1,0 +1,12 @@
+partdown 3
+part "Watch face" {
+  material "Enamel" (density: 2400 kg/m3)
+  color "#f2eddb"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A pocket watch of 72 mm that lies face up, with 12 o'clock toward +Y.
+  shape = sculpt([
+    slab(circle(d: 60 mm), 3 mm, on: xy, round: 0.6 mm, at: [0, 0, 11.6 mm])
+  ], blend: 0 mm, detail: 0.9 mm)
+}
