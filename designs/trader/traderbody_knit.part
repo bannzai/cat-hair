@@ -1,0 +1,15 @@
+partdown 3
+part "traderbody knit" {
+  material "Wool knit" (density: 250 kg/m3)
+  color "#db9124"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The hair trader, a storybook figure of about 1600 mm in a cape and a cat-eared hood. The feet are on Z = 0 and the face looks toward +Y.
+  shape = sculpt([
+    limb([[0, 0, 178 mm], [0, 0, 192 mm]], d: [[550 mm, 396 mm, 30 mm], [550 mm, 396 mm, 30 mm]]),
+    limb([[0, 0, 818 mm], [0, 0, 832 mm]], d: [[630 mm, 453.6 mm, 30 mm], [630 mm, 453.6 mm, 30 mm]]),
+    limb([[-270 mm, 76 mm, 655 mm], [-270 mm, 73 mm, 675 mm]], d: [[132 mm, 132 mm, 26 mm], [132 mm, 132 mm, 26 mm]]),
+    limb([[270 mm, 76 mm, 655 mm], [270 mm, 73 mm, 675 mm]], d: [[132 mm, 132 mm, 26 mm], [132 mm, 132 mm, 26 mm]])
+  ], blend: 1 mm, detail: 4 mm)
+}

@@ -1,0 +1,17 @@
+partdown 3
+part "seatsuctiontruck rubber" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#3d3336"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    group([limb([[170 mm, 0, 0], [157.06 mm, 0, 65.06 mm], [120.21 mm, 0, 120.21 mm], [65.06 mm, 0, 157.06 mm], [0, 0, 170 mm], [-65.06 mm, 0, 157.06 mm], [-120.21 mm, 0, 120.21 mm], [-157.06 mm, 0, 65.06 mm], [-170 mm, 0, 0], [-157.06 mm, 0, -65.06 mm], [-120.21 mm, 0, -120.21 mm], [-65.06 mm, 0, -157.06 mm], [0, 0, -170 mm], [65.06 mm, 0, -157.06 mm], [120.21 mm, 0, -120.21 mm], [157.06 mm, 0, -65.06 mm], [170 mm, 0, 0]], d: 52 mm), cut(limb([[163 mm, 26 mm, 0], [163 mm, 34 mm, 0]], d: 16 mm)), cut(limb([[150.59 mm, 26 mm, 62.38 mm], [150.59 mm, 34 mm, 62.38 mm]], d: 16 mm)), cut(limb([[115.26 mm, 26 mm, 115.26 mm], [115.26 mm, 34 mm, 115.26 mm]], d: 16 mm)), cut(limb([[62.38 mm, 26 mm, 150.59 mm], [62.38 mm, 34 mm, 150.59 mm]], d: 16 mm)), cut(limb([[0, 26 mm, 163 mm], [0, 34 mm, 163 mm]], d: 16 mm)), cut(limb([[-62.38 mm, 26 mm, 150.59 mm], [-62.38 mm, 34 mm, 150.59 mm]], d: 16 mm)), cut(limb([[-115.26 mm, 26 mm, 115.26 mm], [-115.26 mm, 34 mm, 115.26 mm]], d: 16 mm)), cut(limb([[-150.59 mm, 26 mm, 62.38 mm], [-150.59 mm, 34 mm, 62.38 mm]], d: 16 mm)), cut(limb([[-163 mm, 26 mm, 0], [-163 mm, 34 mm, 0]], d: 16 mm)), cut(limb([[-150.59 mm, 26 mm, -62.38 mm], [-150.59 mm, 34 mm, -62.38 mm]], d: 16 mm)), cut(limb([[-115.26 mm, 26 mm, -115.26 mm], [-115.26 mm, 34 mm, -115.26 mm]], d: 16 mm)), cut(limb([[-62.38 mm, 26 mm, -150.59 mm], [-62.38 mm, 34 mm, -150.59 mm]], d: 16 mm)), cut(limb([[0, 26 mm, -163 mm], [0, 34 mm, -163 mm]], d: 16 mm)), cut(limb([[62.38 mm, 26 mm, -150.59 mm], [62.38 mm, 34 mm, -150.59 mm]], d: 16 mm)), cut(limb([[115.26 mm, 26 mm, -115.26 mm], [115.26 mm, 34 mm, -115.26 mm]], d: 16 mm)), cut(limb([[150.59 mm, 26 mm, -62.38 mm], [150.59 mm, 34 mm, -62.38 mm]], d: 16 mm))], turn: [-25.8 deg, 0.0 deg, 0.0 deg], at: [-360 mm, 680 mm, -210 mm]),
+    group([ball([51.74 mm, -5 mm, 16.81 mm], d: [9.35 mm, 9.35 mm, 9.35 mm]), ball([31.98 mm, -5 mm, 44.01 mm], d: [9.35 mm, 9.35 mm, 9.35 mm]), ball([0, -5 mm, 54.4 mm], d: [9.35 mm, 9.35 mm, 9.35 mm]), ball([-31.98 mm, -5 mm, 44.01 mm], d: [9.35 mm, 9.35 mm, 9.35 mm]), ball([-51.74 mm, -5 mm, 16.81 mm], d: [9.35 mm, 9.35 mm, 9.35 mm])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [140 mm, 720 mm, -185 mm]),
+    group([ball([51.74 mm, -5 mm, 16.81 mm], d: [9.35 mm, 9.35 mm, 9.35 mm]), ball([31.98 mm, -5 mm, 44.01 mm], d: [9.35 mm, 9.35 mm, 9.35 mm]), ball([0, -5 mm, 54.4 mm], d: [9.35 mm, 9.35 mm, 9.35 mm]), ball([-31.98 mm, -5 mm, 44.01 mm], d: [9.35 mm, 9.35 mm, 9.35 mm]), ball([-51.74 mm, -5 mm, 16.81 mm], d: [9.35 mm, 9.35 mm, 9.35 mm])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [340 mm, 720 mm, -185 mm]),
+    limb([[1020 mm, 800 mm, -620 mm], [990 mm, 1000 mm, -360 mm], [980 mm, 1250 mm, -240 mm], [980 mm, 1550 mm, -280 mm], [960 mm, 1850 mm, -480 mm], [940 mm, 2000 mm, -720 mm]], d: 190 mm),
+    ball([-747 mm, 744 mm, -177 mm], d: [16 mm, 16 mm, 18 mm]),
+    ball([-693 mm, 744 mm, -177 mm], d: [16 mm, 16 mm, 18 mm])
+  ], blend: 2 mm, detail: 8 mm)
+}

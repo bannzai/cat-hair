@@ -50,7 +50,9 @@ static func _check_shapes_clear_of_hair(checker: SceneTree) -> void:
 			for face: Dictionary in MansionBuilder.object_local_faces(kind, size):
 				var highest: float = _highest_over_face(vertices, face)
 				# 柱は台の上面の中央に立つ物で、柱の太さの分の毛だけが柱の中に入る
-				if highest == -INF or shape == ObjectShapes.SHAPE_STAND_POLE:
+				if highest == -INF or (
+					shape == ObjectShapes.SHAPE_STAND_POLE and face["name"] == &"base_top"
+				):
 					continue
 				var face_name: String = String(face["name"]) if not String(face["name"]).is_empty() else "main"
 				print("object_shapes %s %s: 面の長方形の内側で面から出る高さの最大 %.4f m" % [shape, face_name, highest])

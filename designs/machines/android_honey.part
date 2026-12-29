@@ -1,0 +1,12 @@
+partdown 3
+part "android honey" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A house robot of 1600 mm that dusts. Its face looks toward +Y.
+  shape = sculpt([
+    limb([[330 mm, 219 mm, 652 mm], [331 mm, 222 mm, 668 mm], [330 mm, 240 mm, 800 mm], [378 mm, 278 mm, 1080 mm]], d: [40 mm, 30 mm, 30 mm, 28 mm])
+  ], blend: 2 mm, detail: 4 mm)
+}

@@ -1,0 +1,16 @@
+partdown 3
+part "android apron" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#b33d24"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A house robot of 1600 mm that dusts. Its face looks toward +Y.
+  shape = sculpt([
+    group([limb([[0, 0, 628 mm], [0, 0, 690 mm], [0, 0, 800 mm], [0, 0, 920 mm], [0, 0, 1000 mm]], d: [[386 mm, 386 mm, 162 mm], [486 mm, 486 mm, 252 mm], [474 mm, 470 mm, 262 mm], [394 mm, 386 mm, 222 mm], [274 mm, 266 mm, 126 mm]]), keep(slab(path([-170 mm, 552 mm], line([170 mm, 552 mm]), spline([[180 mm, 640 mm], [172 mm, 822 mm]]), line([112 mm, 836 mm]), spline([[104 mm, 900 mm], [92 mm, 985 mm]]), line([-92 mm, 985 mm]), spline([[-104 mm, 900 mm], [-112 mm, 836 mm]]), line([-172 mm, 822 mm]), spline([[-180 mm, 640 mm], [-170 mm, 552 mm]])), 400 mm, on: xz, round: 10 mm, at: [0, 200 mm, 0]))]),
+    group([limb([[0, 0, 628 mm], [0, 0, 690 mm], [0, 0, 800 mm], [0, 0, 920 mm], [0, 0, 1000 mm]], d: [[376 mm, 376 mm, 152 mm], [476 mm, 476 mm, 242 mm], [464 mm, 460 mm, 252 mm], [384 mm, 376 mm, 212 mm], [264 mm, 256 mm, 116 mm]]), keep(slab(rect(700 mm, 700 mm, corner: 8.4 mm), 36 mm, on: xy, round: 6 mm, at: [0, 0, 812 mm]))]),
+    group([limb([[0, 0, 628 mm], [0, 0, 690 mm], [0, 0, 800 mm], [0, 0, 920 mm], [0, 0, 1000 mm]], d: [[378 mm, 378 mm, 154 mm], [478 mm, 478 mm, 244 mm], [466 mm, 462 mm, 254 mm], [386 mm, 378 mm, 214 mm], [266 mm, 258 mm, 118 mm]]), keep(slab(rect(36 mm, 200 mm, corner: 6 mm, center: [70 mm, 1010 mm]), 700 mm, on: xz, round: 4 mm))], pair: true),
+    limb([[-10 mm, -236 mm, 812 mm], [-50 mm, -250 mm, 836 mm], [-66 mm, -250 mm, 806 mm], [-12 mm, -238 mm, 808 mm]], d: [26 mm, 36 mm, 32 mm, 20 mm]),
+    limb([[10 mm, -236 mm, 812 mm], [50 mm, -250 mm, 836 mm], [66 mm, -250 mm, 806 mm], [12 mm, -238 mm, 808 mm]], d: [26 mm, 36 mm, 32 mm, 20 mm])
+  ], blend: 1 mm, detail: 4.4 mm)
+}

@@ -1,0 +1,46 @@
+partdown 3
+part "dumptruck cream" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#eddbb8"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like truck that carries cat hair away, on its patch of paving. The cab looks toward +Y.
+  shape = sculpt([
+    slab(rect(1400 mm, 950 mm, corner: 220 mm), 140 mm, on: xy, round: 60 mm, at: [0, 1400 mm, 1900 mm]),
+    slab(rect(1800 mm, 240 mm, corner: 115 mm), 240 mm, on: xy, round: 100 mm, at: [0, 2050 mm, 500 mm]),
+    slab(circle(d: 344 mm) - circle(d: 236 mm), 90 mm, on: xz, round: 28 mm, at: [-560 mm, 2030 mm, 860 mm]),
+    limb([[-868 mm, 1280 mm, 1050 mm], [-892 mm, 1180 mm, 1050 mm], [-868 mm, 1080 mm, 1050 mm]], d: 44 mm),
+    slab(circle(d: 344 mm) - circle(d: 236 mm), 90 mm, on: xz, round: 28 mm, at: [560 mm, 2030 mm, 860 mm]),
+    limb([[868 mm, 1280 mm, 1050 mm], [892 mm, 1180 mm, 1050 mm], [868 mm, 1080 mm, 1050 mm]], d: 44 mm),
+    slab(circle(d: 440 mm), 360 mm, on: yz, round: 44 mm, at: [-830 mm, 1350 mm, 420 mm]),
+    slab(circle(d: 440 mm), 360 mm, on: yz, round: 44 mm, at: [-830 mm, -1150 mm, 420 mm]),
+    slab(circle(d: 440 mm), 360 mm, on: yz, round: 44 mm, at: [830 mm, 1350 mm, 420 mm]),
+    slab(circle(d: 440 mm), 360 mm, on: yz, round: 44 mm, at: [830 mm, -1150 mm, 420 mm]),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, 1350 mm, 550 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, 1237.42 mm, 485 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, 1237.42 mm, 355 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, 1350 mm, 290 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, 1462.58 mm, 355 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, 1462.58 mm, 485 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, -1150 mm, 550 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, -1262.58 mm, 485 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, -1262.58 mm, 355 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, -1150 mm, 290 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, -1037.42 mm, 355 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [-1010 mm, -1037.42 mm, 485 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, 1350 mm, 550 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, 1237.42 mm, 485 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, 1237.42 mm, 355 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, 1350 mm, 290 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, 1462.58 mm, 355 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, 1462.58 mm, 485 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, -1150 mm, 550 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, -1262.58 mm, 485 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, -1262.58 mm, 355 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, -1150 mm, 290 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, -1037.42 mm, 355 mm])),
+    cut(slab(circle(d: 68 mm), 60 mm, on: yz, round: 8 mm, at: [1010 mm, -1037.42 mm, 485 mm])),
+    slab(rect(2020 mm, 2620 mm, corner: 120 mm) - rect(1740 mm, 2340 mm, corner: 60 mm), 140 mm, on: xy, round: 64 mm, at: [0, -620 mm, 1560 mm])
+  ], blend: 4 mm, detail: 12 mm)
+}

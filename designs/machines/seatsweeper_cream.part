@@ -1,0 +1,26 @@
+partdown 3
+part "seatsweeper cream" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#eddbb8"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    limb([[-1400 mm, 560 mm, -275 mm], [1400 mm, 560 mm, -275 mm]], d: 34 mm),
+    ball([-1400 mm, 560 mm, -275 mm], d: [52 mm, 52 mm, 52 mm]),
+    ball([1400 mm, 560 mm, -275 mm], d: [52 mm, 52 mm, 52 mm]),
+    limb([[-1120 mm, 900 mm, -500 mm], [-1112 mm, 900 mm, -200 mm], [-1104 mm, 900 mm, 120 mm], [-1100 mm, 900 mm, 360 mm], [-1090.46 mm, 900 mm, 432.47 mm], [-1062.49 mm, 900 mm, 500 mm], [-1017.99 mm, 900 mm, 557.99 mm], [-960 mm, 900 mm, 602.49 mm], [-892.47 mm, 900 mm, 630.46 mm], [-820 mm, 900 mm, 640 mm], [-420 mm, 900 mm, 640 mm], [0, 900 mm, 640 mm], [420 mm, 900 mm, 640 mm], [820 mm, 900 mm, 640 mm], [892.47 mm, 900 mm, 630.46 mm], [960 mm, 900 mm, 602.49 mm], [1017.99 mm, 900 mm, 557.99 mm], [1062.49 mm, 900 mm, 500 mm], [1090.46 mm, 900 mm, 432.47 mm], [1100 mm, 900 mm, 360 mm], [1104 mm, 900 mm, 120 mm], [1112 mm, 900 mm, -200 mm], [1120 mm, 900 mm, -500 mm]], d: 120 mm),
+    limb([[-360 mm, 760 mm, -260 mm], [-360 mm, 730 mm, -160 mm]], d: 60 mm),
+    slab(circle(d: 104 mm), 22 mm, on: xy, round: 9 mm, at: [-360 mm, 760 mm, -256 mm]),
+    limb([[-360 mm, 730 mm, -160 mm], [-480 mm, 730 mm, -140 mm], [-560 mm, 680 mm, -170 mm], [-590 mm, 600 mm, -200 mm]], d: 36 mm),
+    limb([[-360 mm, 730 mm, -160 mm], [-240 mm, 730 mm, -140 mm], [-160 mm, 680 mm, -170 mm], [-130 mm, 600 mm, -200 mm]], d: 36 mm),
+    group([slab(circle(d: 170 mm), 60 mm, on: xz, round: 16 mm, at: [0, 30 mm, 0]), limb([[78.2 mm, 0, 0], [72.25 mm, 0, 29.93 mm], [55.3 mm, 0, 55.3 mm], [29.93 mm, 0, 72.25 mm], [0, 0, 78.2 mm], [-29.93 mm, 0, 72.25 mm], [-55.3 mm, 0, 55.3 mm], [-72.25 mm, 0, 29.93 mm], [-78.2 mm, 0, 0], [-72.25 mm, 0, -29.93 mm], [-55.3 mm, 0, -55.3 mm], [-29.93 mm, 0, -72.25 mm], [0, 0, -78.2 mm], [29.93 mm, 0, -72.25 mm], [55.3 mm, 0, -55.3 mm], [72.25 mm, 0, -29.93 mm], [78.2 mm, 0, 0]], d: 22.1 mm)], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [160 mm, 720 mm, -185 mm]),
+    group([slab(circle(d: 144.5 mm), 10 mm, on: xz, round: 2 mm, at: [0, 0, 0])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [160 mm, 720 mm, -185 mm]),
+    slab(circle(d: 84 mm), 30 mm, on: xy, round: 10 mm, at: [380 mm, 720 mm, -250 mm]),
+    slab(circle(d: 84 mm), 30 mm, on: xy, round: 10 mm, at: [480 mm, 720 mm, -250 mm]),
+    slab(circle(d: 84 mm), 30 mm, on: xy, round: 10 mm, at: [580 mm, 720 mm, -250 mm]),
+    slab(circle(d: 480 mm), 90 mm, on: xy, round: 36 mm, at: [-740 mm, 1850 mm, -320 mm]),
+    slab(circle(d: 480 mm), 90 mm, on: xy, round: 36 mm, at: [740 mm, 1850 mm, -320 mm])
+  ], blend: 3 mm, detail: 8 mm)
+}

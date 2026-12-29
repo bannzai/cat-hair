@@ -1,0 +1,12 @@
+partdown 3
+part "traderface smile" {
+  material "Doll enamel" (density: 1100 kg/m3)
+  color "#75171f"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The hair trader, a storybook figure of about 1600 mm in a cape and a cat-eared hood. The feet are on Z = 0 and the face looks toward +Y.
+  shape = sculpt([
+    limb([[-55 mm, 231.3 mm, 1282 mm], [-48.12 mm, 234.45 mm, 1277.31 mm], [-41.25 mm, 236.78 mm, 1273.25 mm], [-34.38 mm, 238.49 mm, 1269.81 mm], [-27.5 mm, 239.71 mm, 1267 mm], [-20.62 mm, 240.56 mm, 1264.81 mm], [-13.75 mm, 241.11 mm, 1263.25 mm], [-6.88 mm, 241.42 mm, 1262.31 mm], [0, 241.52 mm, 1262 mm], [6.88 mm, 241.42 mm, 1262.31 mm], [13.75 mm, 241.11 mm, 1263.25 mm], [20.62 mm, 240.56 mm, 1264.81 mm], [27.5 mm, 239.71 mm, 1267 mm], [34.38 mm, 238.49 mm, 1269.81 mm], [41.25 mm, 236.78 mm, 1273.25 mm], [48.12 mm, 234.45 mm, 1277.31 mm], [55 mm, 231.3 mm, 1282 mm]], d: 8.4 mm)
+  ], blend: 0 mm, detail: 1.4 mm)
+}

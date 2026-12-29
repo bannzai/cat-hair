@@ -1,0 +1,21 @@
+partdown 3
+part "android cream" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#eddbb8"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A house robot of 1600 mm that dusts. Its face looks toward +Y.
+  shape = sculpt([
+    limb([[0, 0, 628 mm], [0, 0, 690 mm], [0, 0, 800 mm], [0, 0, 920 mm], [0, 0, 1000 mm]], d: [[344 mm, 344 mm, 120 mm], [444 mm, 444 mm, 210 mm], [432 mm, 428 mm, 220 mm], [352 mm, 344 mm, 180 mm], [232 mm, 224 mm, 84 mm]]),
+    slab(rect(460 mm, 380 mm, corner: 150 mm), 370 mm, on: xy, round: 140 mm, at: [0, 0, 1280 mm]),
+    limb([[105 mm, 0, 168 mm], [105 mm, 0, 200 mm], [105 mm, 0, 262 mm], [105 mm, 0, 304 mm]], d: [[124 mm, 124 mm, 68 mm], [154 mm, 154 mm, 80 mm], [146 mm, 146 mm, 80 mm], [116 mm, 116 mm, 36 mm]], pair: true),
+    limb([[105 mm, 0, 396 mm], [105 mm, 0, 430 mm], [105 mm, 0, 520 mm], [105 mm, 0, 566 mm]], d: [[120 mm, 120 mm, 68 mm], [154 mm, 154 mm, 80 mm], [180 mm, 180 mm, 90 mm], [144 mm, 144 mm, 36 mm]], pair: true),
+    ball([215 mm, 0, 965 mm], d: [150 mm, 150 mm, 150 mm], pair: true),
+    limb([[314.4 mm, 52.8 mm, 784.4 mm], [319 mm, 108 mm, 789 mm], [323.6 mm, 163.2 mm, 793.6 mm]], d: [96 mm, 116 mm, 100 mm]),
+    limb([[-310 mm, 17.6 mm, 740.4 mm], [-310 mm, 36 mm, 699 mm], [-310 mm, 54.4 mm, 657.6 mm]], d: [96 mm, 116 mm, 100 mm]),
+    group([slab(path([-80 mm, -30 mm], spline([[-66 mm, 60 mm], [-34 mm, 130 mm], [-7 mm, 165 mm], [7 mm, 165 mm]]), spline([[34 mm, 130 mm], [66 mm, 60 mm], [80 mm, -30 mm]]), line([-80 mm, -30 mm])), 90 mm, on: xz, round: 30 mm)], at: [135 mm, 10 mm, 1435 mm], pair: true, blend: 14 mm),
+    group([limb([[0, 0, 628 mm], [0, 0, 690 mm], [0, 0, 800 mm], [0, 0, 920 mm], [0, 0, 1000 mm]], d: [[406 mm, 406 mm, 182 mm], [506 mm, 506 mm, 272 mm], [494 mm, 490 mm, 282 mm], [414 mm, 406 mm, 242 mm], [294 mm, 286 mm, 146 mm]]), keep(slab(rect(150 mm, 88 mm, corner: 26 mm), 300 mm, on: xz, round: 8 mm, at: [0, 200 mm, 670 mm]))]),
+    cut(limb([[-226 mm, -60 mm, 1180 mm], [-120 mm, -175 mm, 1140 mm], [0, -196 mm, 1130 mm], [120 mm, -175 mm, 1140 mm], [226 mm, -60 mm, 1180 mm]], d: 8 mm))
+  ], blend: 3 mm, detail: 6 mm)
+}

@@ -1,0 +1,15 @@
+partdown 3
+part "seatsuctiontruck ginger" {
+  material "Ginger enamel" (density: 2400 kg/m3)
+  color "#db8033"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    ball([-720 mm, 800 mm, -185 mm], d: [150 mm, 120 mm, 124 mm]),
+    limb([[-762 mm, 800 mm, -150 mm], [-772 mm, 800 mm, -122 mm], [-777 mm, 800 mm, -106 mm]], d: [52 mm, 30 mm, 10 mm]),
+    limb([[-678 mm, 800 mm, -150 mm], [-668 mm, 800 mm, -122 mm], [-663 mm, 800 mm, -106 mm]], d: [52 mm, 30 mm, 10 mm]),
+    limb([[-720 mm, 800 mm, -250 mm], [-720 mm, 800 mm, -230 mm]], d: [[88 mm, 80 mm, 32 mm], [72 mm, 68 mm, 32 mm]])
+  ], blend: 1 mm, detail: 3 mm)
+}

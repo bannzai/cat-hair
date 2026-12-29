@@ -1,0 +1,13 @@
+partdown 3
+part "washer linenrose" {
+  material "Cotton" (density: 300 kg/m3)
+  color "#d96b66"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A drum washing machine of 1200 x 780 x 1340 mm. The door looks toward +Y.
+  shape = sculpt([
+    ball([130 mm, 436 mm, 440 mm], d: [316 mm, 92 mm, 176 mm]),
+    cut(limb([[20 mm, 478 mm, 440 mm], [120 mm, 486 mm, 465 mm], [240 mm, 474 mm, 430 mm]], d: [14 mm, 14 mm, 14 mm]))
+  ], blend: 2 mm, detail: 5 mm)
+}

@@ -1,0 +1,22 @@
+partdown 3
+part "android rubber" {
+  material "Rubber" (density: 1100 kg/m3)
+  color "#3d3336"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A house robot of 1600 mm that dusts. Its face looks toward +Y.
+  shape = sculpt([
+    limb([[105 mm, 0, 100 mm], [105 mm, 0, 360 mm], [105 mm, 0, 620 mm]], d: 90 mm, pair: true),
+    slab(circle(d: 108 mm) - circle(d: 60 mm), 16 mm, on: xy, round: 6 mm, at: [105 mm, 0, 330 mm], pair: true),
+    slab(circle(d: 108 mm) - circle(d: 60 mm), 16 mm, on: xy, round: 6 mm, at: [105 mm, 0, 352 mm], pair: true),
+    slab(circle(d: 108 mm) - circle(d: 60 mm), 16 mm, on: xy, round: 6 mm, at: [105 mm, 0, 374 mm], pair: true),
+    slab(circle(d: 150 mm), 90 mm, on: xy, round: 18 mm, at: [0, 0, 1060 mm]),
+    slab(circle(d: 168 mm) - circle(d: 100 mm), 14 mm, on: xy, round: 6 mm, at: [0, 0, 1046 mm]),
+    slab(circle(d: 168 mm) - circle(d: 100 mm), 14 mm, on: xy, round: 6 mm, at: [0, 0, 1070 mm]),
+    limb([[-215 mm, 0, 965 mm], [-262 mm, 0, 872 mm], [-310 mm, 0, 780 mm]], d: 72 mm),
+    limb([[215 mm, 0, 965 mm], [262 mm, 0, 872 mm], [310 mm, 0, 780 mm]], d: 72 mm),
+    limb([[310 mm, 0, 780 mm], [330 mm, 240 mm, 800 mm]], d: 72 mm),
+    limb([[-310 mm, 0, 780 mm], [-310 mm, 80 mm, 600 mm]], d: 72 mm)
+  ], blend: 2 mm, detail: 4 mm)
+}

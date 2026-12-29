@@ -1,0 +1,25 @@
+partdown 3
+part "wagon brass" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d49438"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A canvas wagon of folded linen, 890 x 610 mm.
+  shape = sculpt([
+    slab(rect(892 mm, 612 mm, corner: 60 mm) - rect(796 mm, 516 mm, corner: 30 mm), 50 mm, on: xy, round: 22 mm, at: [0, 0, 716 mm]),
+    slab(rect(882 mm, 602 mm, corner: 60 mm) - rect(798 mm, 518 mm, corner: 30 mm), 42 mm, on: xy, round: 19 mm, at: [0, 0, 190 mm]),
+    limb([[-420 mm, 280 mm, 190 mm], [-420 mm, 280 mm, 450 mm], [-420 mm, 280 mm, 710 mm]], d: 42 mm),
+    limb([[-420 mm, -280 mm, 190 mm], [-420 mm, -280 mm, 450 mm], [-420 mm, -280 mm, 710 mm]], d: 42 mm),
+    limb([[420 mm, 280 mm, 190 mm], [420 mm, 280 mm, 450 mm], [420 mm, 280 mm, 710 mm]], d: 42 mm),
+    limb([[420 mm, -280 mm, 190 mm], [420 mm, -280 mm, 450 mm], [420 mm, -280 mm, 710 mm]], d: 42 mm),
+    slab(rect(12 mm, 44 mm, corner: 5 mm), 110 mm, on: xy, round: 4 mm, at: [-437 mm, 263 mm, 120 mm]),
+    slab(rect(12 mm, 44 mm, corner: 5 mm), 110 mm, on: xy, round: 4 mm, at: [-353 mm, 263 mm, 120 mm]),
+    slab(rect(12 mm, 44 mm, corner: 5 mm), 110 mm, on: xy, round: 4 mm, at: [-437 mm, -263 mm, 120 mm]),
+    slab(rect(12 mm, 44 mm, corner: 5 mm), 110 mm, on: xy, round: 4 mm, at: [-353 mm, -263 mm, 120 mm]),
+    slab(rect(12 mm, 44 mm, corner: 5 mm), 110 mm, on: xy, round: 4 mm, at: [353 mm, 263 mm, 120 mm]),
+    slab(rect(12 mm, 44 mm, corner: 5 mm), 110 mm, on: xy, round: 4 mm, at: [437 mm, 263 mm, 120 mm]),
+    slab(rect(12 mm, 44 mm, corner: 5 mm), 110 mm, on: xy, round: 4 mm, at: [353 mm, -263 mm, 120 mm]),
+    slab(rect(12 mm, 44 mm, corner: 5 mm), 110 mm, on: xy, round: 4 mm, at: [437 mm, -263 mm, 120 mm])
+  ], blend: 2 mm, detail: 4.6 mm)
+}

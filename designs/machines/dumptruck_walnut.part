@@ -1,0 +1,13 @@
+partdown 3
+part "dumptruck walnut" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#66331c"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like truck that carries cat hair away, on its patch of paving. The cab looks toward +Y.
+  shape = sculpt([
+    slab(rect(1300 mm, 3900 mm, corner: 98 mm), 240 mm, on: xy, round: 70 mm, at: [0, 100 mm, 520 mm]),
+    slab(rect(3000 mm, 5400 mm, corner: 160 mm), 100 mm, on: xy, round: 40 mm, at: [0, 100 mm, -50 mm])
+  ], blend: 4 mm, detail: 18 mm)
+}

@@ -1,0 +1,12 @@
+partdown 3
+part "wagon linenrose" {
+  material "Cotton" (density: 300 kg/m3)
+  color "#d96b66"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A canvas wagon of folded linen, 890 x 610 mm.
+  shape = sculpt([
+    group([slab(rect(640 mm, 460 mm, corner: 40 mm), 54 mm, on: xy, round: 24 mm, at: [0, 0, -26 mm]), slab(rect(632 mm, 454 mm, corner: 40 mm), 54 mm, on: xy, round: 24 mm, at: [0, 0, 26 mm]), cut(limb([[-324 mm, 228 mm, 0], [-324 mm, -240 mm, 0]], d: 10 mm)), slab(rect(630 mm, 46 mm, corner: 22 mm), 96 mm, on: xy, round: 22 mm, at: [0, 206 mm, 0])], turn: [0.0 deg, 0.0 deg, -1.4 deg], at: [0, 0, 962 mm])
+  ], blend: 2 mm, detail: 4.6 mm)
+}

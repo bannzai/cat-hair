@@ -1,0 +1,17 @@
+partdown 3
+part "seatsuctiontruck cream" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#eddbb8"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    group([limb([[-160 mm, 0, 0], [-70 mm, -6 mm, 0], [0, -10 mm, 0], [70 mm, -6 mm, 0], [160 mm, 0, 0]], d: [34 mm, 40 mm, 60 mm, 40 mm, 34 mm]), limb([[0, -10 mm, 0], [0, -6 mm, -80 mm], [0, 0, -160 mm]], d: [48 mm, 38 mm, 34 mm]), slab(circle(d: 110 mm), 44 mm, on: xz, round: 18 mm, at: [0, -12 mm, 0]), limb([[0, 0, 0], [0, 140 mm, -60 mm]], d: 50 mm)], turn: [-25.8 deg, 0.0 deg, 0.0 deg], at: [-360 mm, 680 mm, -210 mm]),
+    group([slab(circle(d: 144.5 mm), 10 mm, on: xz, round: 2 mm, at: [0, 0, 0])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [140 mm, 720 mm, -185 mm]),
+    group([slab(circle(d: 144.5 mm), 10 mm, on: xz, round: 2 mm, at: [0, 0, 0])], turn: [-14.3 deg, 0.0 deg, 0.0 deg], at: [340 mm, 720 mm, -185 mm]),
+    slab(rect(220 mm, 900 mm, corner: 60 mm), 50 mm, on: xy, round: 22 mm, at: [0, 1450 mm, -390 mm]),
+    slab(rect(620 mm, 300 mm, corner: 90 mm), 200 mm, on: xy, round: 70 mm, at: [940 mm, 2050 mm, -840 mm]),
+    slab(circle(d: 100 mm), 30 mm, on: xy, round: 11 mm, at: [-720 mm, 800 mm, -260 mm])
+  ], blend: 2 mm, detail: 5 mm)
+}

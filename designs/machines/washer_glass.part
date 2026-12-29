@@ -1,0 +1,12 @@
+partdown 3
+part "washer glass" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#3d5c80"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A drum washing machine of 1200 x 780 x 1340 mm. The door looks toward +Y.
+  shape = sculpt([
+    slab(circle(d: 690 mm), 50 mm, on: xz, round: 18 mm, at: [0, 405 mm, 600 mm])
+  ], blend: 2 mm, detail: 5 mm)
+}

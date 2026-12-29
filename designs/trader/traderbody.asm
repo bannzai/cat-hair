@@ -1,0 +1,20 @@
+partdown 3
+assembly "traderbody" {
+  use bag_part = part("traderbody_bag.part")
+  use brass_part = part("traderbody_brass.part")
+  use cape_part = part("traderbody_cape.part")
+  use coat_part = part("traderbody_coat.part")
+  use furginger_part = part("traderbody_furginger.part")
+  use furgray_part = part("traderbody_furgray.part")
+  use furwhite_part = part("traderbody_furwhite.part")
+  use knit_part = part("traderbody_knit.part")
+  use leather_part = part("traderbody_leather.part")
+  joint brass_joint = fixed(bag_part.base, brass_part.base, same_way: true)
+  joint cape_joint = fixed(bag_part.base, cape_part.base, same_way: true)
+  joint coat_joint = fixed(bag_part.base, coat_part.base, same_way: true)
+  joint furginger_joint = fixed(bag_part.base, furginger_part.base, same_way: true)
+  joint furgray_joint = fixed(bag_part.base, furgray_part.base, same_way: true)
+  joint furwhite_joint = fixed(bag_part.base, furwhite_part.base, same_way: true)
+  joint knit_joint = fixed(bag_part.base, knit_part.base, same_way: true)
+  joint leather_joint = fixed(bag_part.base, leather_part.base, same_way: true)
+}

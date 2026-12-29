@@ -1,0 +1,15 @@
+partdown 3
+part "processor walnut" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#66331c"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A knee-high machine that rolls cat hair into balls. Its window looks toward +Y.
+  shape = sculpt([
+    limb([[-160 mm, 160 mm, 14 mm], [-160 mm, 160 mm, 46 mm]], d: [[100 mm, 100 mm, 28 mm], [84 mm, 84 mm, 48 mm]]),
+    limb([[-160 mm, -160 mm, 14 mm], [-160 mm, -160 mm, 46 mm]], d: [[100 mm, 100 mm, 28 mm], [84 mm, 84 mm, 48 mm]]),
+    limb([[160 mm, 160 mm, 14 mm], [160 mm, 160 mm, 46 mm]], d: [[100 mm, 100 mm, 28 mm], [84 mm, 84 mm, 48 mm]]),
+    limb([[160 mm, -160 mm, 14 mm], [160 mm, -160 mm, 46 mm]], d: [[100 mm, 100 mm, 28 mm], [84 mm, 84 mm, 48 mm]])
+  ], blend: 3 mm, detail: 3.4 mm)
+}

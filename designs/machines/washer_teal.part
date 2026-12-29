@@ -1,0 +1,17 @@
+partdown 3
+part "washer teal" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#14615c"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A drum washing machine of 1200 x 780 x 1340 mm. The door looks toward +Y.
+  shape = sculpt([
+    slab(circle(d: 160 mm), 100 mm, on: xy, round: 28 mm, at: [-440 mm, 250 mm, 50 mm]),
+    slab(circle(d: 160 mm), 100 mm, on: xy, round: 28 mm, at: [-440 mm, -250 mm, 50 mm]),
+    slab(circle(d: 160 mm), 100 mm, on: xy, round: 28 mm, at: [440 mm, 250 mm, 50 mm]),
+    slab(circle(d: 160 mm), 100 mm, on: xy, round: 28 mm, at: [440 mm, -250 mm, 50 mm]),
+    slab(rect(1060 mm, 190 mm, corner: 70 mm), 70 mm, on: xz, round: 30 mm, at: [0, 378 mm, 1200 mm]),
+    slab(circle(d: 860 mm) - circle(d: 700 mm), 60 mm, on: xz, round: 26 mm, at: [0, 392 mm, 600 mm])
+  ], blend: 2 mm, detail: 5 mm)
+}

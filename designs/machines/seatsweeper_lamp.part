@@ -1,0 +1,13 @@
+partdown 3
+part "seatsweeper lamp" {
+  material "Amber glass" (density: 2500 kg/m3)
+  color "#db8033"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    ball([-620 mm, 900 mm, 540 mm], d: [110 mm, 110 mm, 140 mm]),
+    ball([620 mm, 900 mm, 540 mm], d: [110 mm, 110 mm, 140 mm])
+  ], blend: 1 mm, detail: 3 mm)
+}

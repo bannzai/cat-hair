@@ -1,0 +1,29 @@
+partdown 3
+part "seatboat honey" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    limb([[-1400 mm, 560 mm, -275 mm], [1400 mm, 560 mm, -275 mm]], d: 34 mm),
+    ball([-1400 mm, 560 mm, -275 mm], d: [52 mm, 52 mm, 52 mm]),
+    ball([1400 mm, 560 mm, -275 mm], d: [52 mm, 52 mm, 52 mm]),
+    group([slab(circle(d: 380 mm) - circle(d: 300 mm), 38 mm, on: xz, round: 14 mm, at: [0, 0, 0]), slab(circle(d: 132 mm), 40 mm, on: xz, round: 14 mm, at: [0, 0, 0]), limb([[0, 0, 205 mm], [0, 0, 232 mm], [0, 0, 254 mm]], d: [24 mm, 40 mm, 32 mm]), limb([[144.96 mm, 0, 144.96 mm], [164.05 mm, 0, 164.05 mm], [179.61 mm, 0, 179.61 mm]], d: [24 mm, 40 mm, 32 mm]), limb([[205 mm, 0, 0], [232 mm, 0, 0], [254 mm, 0, 0]], d: [24 mm, 40 mm, 32 mm]), limb([[144.96 mm, 0, -144.96 mm], [164.05 mm, 0, -164.05 mm], [179.61 mm, 0, -179.61 mm]], d: [24 mm, 40 mm, 32 mm]), limb([[0, 0, -205 mm], [0, 0, -232 mm], [0, 0, -254 mm]], d: [24 mm, 40 mm, 32 mm]), limb([[-144.96 mm, 0, -144.96 mm], [-164.05 mm, 0, -164.05 mm], [-179.61 mm, 0, -179.61 mm]], d: [24 mm, 40 mm, 32 mm]), limb([[-205 mm, 0, 0], [-232 mm, 0, 0], [-254 mm, 0, 0]], d: [24 mm, 40 mm, 32 mm]), limb([[-144.96 mm, 0, 144.96 mm], [-164.05 mm, 0, 164.05 mm], [-179.61 mm, 0, 179.61 mm]], d: [24 mm, 40 mm, 32 mm])], turn: [-17.2 deg, 0.0 deg, 0.0 deg], at: [-380 mm, 720 mm, -200 mm]),
+    limb([[-1080 mm, 950 mm, -500 mm], [-1070 mm, 950 mm, 120 mm], [-1060 mm, 950 mm, 750 mm]], d: 80 mm),
+    limb([[1080 mm, 950 mm, -500 mm], [1070 mm, 950 mm, 120 mm], [1060 mm, 950 mm, 750 mm]], d: 80 mm),
+    slab(path([-890 mm, 950 mm], line([890 mm, 950 mm]), spline([[800 mm, 1560 mm], [500 mm, 2120 mm], [30 mm, 2550 mm]]), line([-30 mm, 2550 mm]), spline([[-500 mm, 2120 mm], [-800 mm, 1560 mm], [-890 mm, 950 mm]])), 60 mm, on: xy, round: 20 mm, at: [0, 0, -680 mm]),
+    cut(limb([[-750 mm, 950 mm, -649 mm], [-750 mm, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[-600 mm, 950 mm, -649 mm], [-600 mm, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[-450 mm, 950 mm, -649 mm], [-450 mm, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[-300 mm, 950 mm, -649 mm], [-300 mm, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[-150 mm, 950 mm, -649 mm], [-150 mm, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[0, 950 mm, -649 mm], [0, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[150 mm, 950 mm, -649 mm], [150 mm, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[300 mm, 950 mm, -649 mm], [300 mm, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[450 mm, 950 mm, -649 mm], [450 mm, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[600 mm, 950 mm, -649 mm], [600 mm, 2600 mm, -649 mm]], d: 14 mm)),
+    cut(limb([[750 mm, 950 mm, -649 mm], [750 mm, 2600 mm, -649 mm]], d: 14 mm))
+  ], blend: 2 mm, detail: 9 mm)
+}

@@ -1,0 +1,15 @@
+partdown 3
+part "traderhood cape" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#14615c"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The hair trader, a storybook figure of about 1600 mm in a cape and a cat-eared hood. The feet are on Z = 0 and the face looks toward +Y.
+  shape = sculpt([
+    ball([0, 0, 1360 mm], d: [480 mm, 410 mm, 480 mm]),
+    ball([0, 130 mm, 1425 mm], d: [336 mm, 260 mm, 156 mm]),
+    raise(limb([[-205 mm, -40 mm, 1440 mm], [-225 mm, -30 mm, 1340 mm], [-190 mm, -20 mm, 1240 mm]], d: 24 mm), by: -7 mm, blend: 22 mm),
+    raise(limb([[205 mm, -40 mm, 1440 mm], [225 mm, -30 mm, 1340 mm], [190 mm, -20 mm, 1240 mm]], d: 24 mm), by: -7 mm, blend: 22 mm)
+  ], blend: 10 mm, detail: 4.5 mm)
+}

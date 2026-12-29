@@ -1,0 +1,19 @@
+partdown 3
+part "traderbody cape" {
+  material "Wool cloth" (density: 250 kg/m3)
+  color "#14615c"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The hair trader, a storybook figure of about 1600 mm in a cape and a cat-eared hood. The feet are on Z = 0 and the face looks toward +Y.
+  shape = sculpt([
+    limb([[0, 0, 832 mm], [0, 0, 870 mm], [0, 0, 940 mm], [0, 0, 1020 mm], [0, 0, 1100 mm], [0, 0, 1160 mm]], d: [[616 mm, 443.52 mm, 56 mm], [632 mm, 455.04 mm, 56 mm], [600 mm, 432 mm, 56 mm], [524 mm, 377.28 mm, 56 mm], [416 mm, 299.52 mm, 56 mm], [320 mm, 230.4 mm, 56 mm]]),
+    raise(limb([[-235 mm, 150 mm, 850 mm], [-202.1 mm, 129 mm, 960 mm], [-145.7 mm, 93 mm, 1080 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[-90 mm, 218 mm, 850 mm], [-77.4 mm, 187.48 mm, 960 mm], [-55.8 mm, 135.16 mm, 1080 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[90 mm, 218 mm, 850 mm], [77.4 mm, 187.48 mm, 960 mm], [55.8 mm, 135.16 mm, 1080 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[235 mm, 150 mm, 850 mm], [202.1 mm, 129 mm, 960 mm], [145.7 mm, 93 mm, 1080 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[-200 mm, -175 mm, 850 mm], [-172 mm, -150.5 mm, 960 mm], [-124 mm, -108.5 mm, 1080 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[0, -226 mm, 850 mm], [0, -194.36 mm, 960 mm], [0, -140.12 mm, 1080 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[200 mm, -175 mm, 850 mm], [172 mm, -150.5 mm, 960 mm], [124 mm, -108.5 mm, 1080 mm]], d: 28 mm), by: -9 mm, blend: 26 mm)
+  ], blend: 3 mm, detail: 5 mm)
+}

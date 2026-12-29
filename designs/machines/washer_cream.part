@@ -1,0 +1,26 @@
+partdown 3
+part "washer cream" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#eddbb8"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A drum washing machine of 1200 x 780 x 1340 mm. The door looks toward +Y.
+  shape = sculpt([
+    slab(rect(1200 mm, 780 mm, corner: 130 mm), 1260 mm, on: xy, round: 110 mm, at: [0, 0, 710 mm]),
+    cut(slab(circle(d: 790 mm), 60 mm, on: xz, round: 20 mm, at: [0, 400 mm, 600 mm])),
+    cut(limb([[-601 mm, 180 mm, 860 mm], [-601 mm, -180 mm, 860 mm]], d: 18 mm)),
+    cut(limb([[-601 mm, 180 mm, 910 mm], [-601 mm, -180 mm, 910 mm]], d: 18 mm)),
+    cut(limb([[-601 mm, 180 mm, 960 mm], [-601 mm, -180 mm, 960 mm]], d: 18 mm)),
+    cut(limb([[-601 mm, 180 mm, 1010 mm], [-601 mm, -180 mm, 1010 mm]], d: 18 mm)),
+    cut(limb([[601 mm, 180 mm, 860 mm], [601 mm, -180 mm, 860 mm]], d: 18 mm)),
+    cut(limb([[601 mm, 180 mm, 910 mm], [601 mm, -180 mm, 910 mm]], d: 18 mm)),
+    cut(limb([[601 mm, 180 mm, 960 mm], [601 mm, -180 mm, 960 mm]], d: 18 mm)),
+    cut(limb([[601 mm, 180 mm, 1010 mm], [601 mm, -180 mm, 1010 mm]], d: 18 mm)),
+    cut(limb([[-520 mm, 392 mm, 1085 mm], [0, 392 mm, 1085 mm], [520 mm, 392 mm, 1085 mm]], d: 14 mm)),
+    cut(limb([[-520 mm, 392 mm, 150 mm], [0, 392 mm, 150 mm], [520 mm, 392 mm, 150 mm]], d: 14 mm)),
+    slab(rect(360 mm, 110 mm, corner: 30 mm), 44 mm, on: xz, round: 16 mm, at: [-290 mm, 410 mm, 1200 mm]),
+    slab(rect(13 mm, 46 mm, corner: 5 mm), 14 mm, on: xz, round: 5 mm, at: [120 mm, 452 mm, 1222 mm]),
+    slab(rect(13 mm, 46 mm, corner: 5 mm), 14 mm, on: xz, round: 5 mm, at: [300 mm, 452 mm, 1222 mm])
+  ], blend: 4 mm, detail: 8 mm)
+}

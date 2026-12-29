@@ -1,0 +1,12 @@
+partdown 3
+part "sheetroll honey" {
+  material "Oak" (density: 700 kg/m3)
+  color "#b86b36"
+  made by carve
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // What is left of a roll of sticky sheet. Its axis is X.
+  shape = sculpt([
+    slab(circle(d: 92 mm) - circle(d: 66 mm), 650 mm, on: yz, round: 5 mm, at: [0, 0, 0])
+  ], blend: 2 mm, detail: 3.4 mm)
+}

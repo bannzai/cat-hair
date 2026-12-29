@@ -1,0 +1,21 @@
+partdown 3
+part "wagon canvas" {
+  material "Canvas" (density: 400 kg/m3)
+  color "#db9124"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A canvas wagon of folded linen, 890 x 610 mm.
+  shape = sculpt([
+    slab(rect(850 mm, 590 mm, corner: 110 mm), 500 mm, on: xy, round: 80 mm, at: [0, 0, 470 mm]),
+    raise(limb([[-240 mm, 300 mm, 260 mm], [-252 mm, 310 mm, 460 mm], [-264 mm, 300 mm, 690 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[-60 mm, 300 mm, 260 mm], [-63 mm, 310 mm, 460 mm], [-66 mm, 300 mm, 690 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[130 mm, 300 mm, 260 mm], [136.5 mm, 310 mm, 460 mm], [143 mm, 300 mm, 690 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[280 mm, 300 mm, 260 mm], [294 mm, 310 mm, 460 mm], [308 mm, 300 mm, 690 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[-260 mm, -300 mm, 260 mm], [-273 mm, -310 mm, 460 mm], [-286 mm, -300 mm, 690 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[-100 mm, -300 mm, 260 mm], [-105 mm, -310 mm, 460 mm], [-110 mm, -300 mm, 690 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[90 mm, -300 mm, 260 mm], [94.5 mm, -310 mm, 460 mm], [99 mm, -300 mm, 690 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    raise(limb([[250 mm, -300 mm, 260 mm], [262.5 mm, -310 mm, 460 mm], [275 mm, -300 mm, 690 mm]], d: 28 mm), by: -9 mm, blend: 26 mm),
+    slab(rect(880 mm, 620 mm, corner: 110 mm), 44 mm, on: xy, round: 18 mm, at: [0, 0, 690 mm])
+  ], blend: 3 mm, detail: 6 mm)
+}

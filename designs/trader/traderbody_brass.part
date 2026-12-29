@@ -1,0 +1,14 @@
+partdown 3
+part "traderbody brass" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d49438"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The hair trader, a storybook figure of about 1600 mm in a cape and a cat-eared hood. The feet are on Z = 0 and the face looks toward +Y.
+  shape = sculpt([
+    ball([0, 200 mm, 1075 mm], d: [68 mm, 68 mm, 68 mm]),
+    limb([[9 mm, 196 mm, 1112 mm], [8.31 mm, 196 mm, 1115.44 mm], [6.36 mm, 196 mm, 1118.36 mm], [3.44 mm, 196 mm, 1120.31 mm], [0, 196 mm, 1121 mm], [-3.44 mm, 196 mm, 1120.31 mm], [-6.36 mm, 196 mm, 1118.36 mm], [-8.31 mm, 196 mm, 1115.44 mm], [-9 mm, 196 mm, 1112 mm], [-8.31 mm, 196 mm, 1108.56 mm], [-6.36 mm, 196 mm, 1105.64 mm], [-3.44 mm, 196 mm, 1103.69 mm], [0, 196 mm, 1103 mm], [3.44 mm, 196 mm, 1103.69 mm], [6.36 mm, 196 mm, 1105.64 mm], [8.31 mm, 196 mm, 1108.56 mm], [9 mm, 196 mm, 1112 mm]], d: 6.8 mm),
+    ball([125 mm, 262 mm, 585 mm], d: [36 mm, 20 mm, 36 mm])
+  ], blend: 1 mm, detail: 3 mm)
+}

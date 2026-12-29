@@ -1,0 +1,12 @@
+partdown 3
+part "processor coral" {
+  material "Painted steel" (density: 7850 kg/m3)
+  color "#b33d24"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A knee-high machine that rolls cat hair into balls. Its window looks toward +Y.
+  shape = sculpt([
+    ball([170 mm, 250 mm, 530 mm], d: [54 mm, 40 mm, 54 mm])
+  ], blend: 3 mm, detail: 3.4 mm)
+}

@@ -1,0 +1,21 @@
+partdown 3
+part "processor furgray" {
+  material "Cat hair" (density: 60 kg/m3)
+  color "#5c5c66"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A knee-high machine that rolls cat hair into balls. Its window looks toward +Y.
+  shape = sculpt([
+    ball([-75 mm, 30 mm, 790 mm], d: [150 mm, 150 mm, 112.5 mm]),
+    ball([-94.96 mm, 10.48 mm, 833.61 mm], d: [42.65 mm, 42.65 mm, 36.25 mm]),
+    ball([-67.98 mm, -0.44 mm, 832.32 mm], d: [39.55 mm, 39.55 mm, 33.61 mm]),
+    ball([-49.62 mm, 23.08 mm, 834.17 mm], d: [33.84 mm, 33.84 mm, 28.76 mm]),
+    ball([-93.33 mm, -20.16 mm, 817.13 mm], d: [38.83 mm, 38.83 mm, 33 mm]),
+    ball([-45.5 mm, 0.75 mm, 827.01 mm], d: [42.48 mm, 42.48 mm, 36.11 mm]),
+    ball([-110.6 mm, 32.7 mm, 830.29 mm], d: [39.37 mm, 39.37 mm, 33.47 mm]),
+    ball([-47.6 mm, 84.28 mm, 806.13 mm], d: [35.38 mm, 35.38 mm, 30.07 mm]),
+    ball([-136.18 mm, 17.99 mm, 802.4 mm], d: [44.6 mm, 44.6 mm, 37.91 mm]),
+    ball([-116.09 mm, 77.02 mm, 802.12 mm], d: [38.74 mm, 38.74 mm, 32.93 mm])
+  ], blend: 3 mm, detail: 3.4 mm)
+}

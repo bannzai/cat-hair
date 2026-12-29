@@ -1,0 +1,12 @@
+partdown 3
+part "seatsuctiontruck rose" {
+  material "Rose enamel" (density: 2400 kg/m3)
+  color "#d96b66"
+  made by mold
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // The seat of a toy-like cleaning vehicle. The driver's eye is the origin and looks toward +Y.
+  shape = sculpt([
+    ball([-720 mm, 741 mm, -195 mm], d: [18 mm, 12 mm, 12 mm])
+  ], blend: 1 mm, detail: 3 mm)
+}

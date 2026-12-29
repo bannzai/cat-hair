@@ -1,0 +1,20 @@
+partdown 3
+part "processor brass" {
+  material "Brass" (density: 8500 kg/m3)
+  color "#d49438"
+  made by cast
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A knee-high machine that rolls cat hair into balls. Its window looks toward +Y.
+  shape = sculpt([
+    limb([[135 mm, 258 mm, 405 mm], [128.39 mm, 258 mm, 446.72 mm], [109.22 mm, 258 mm, 484.35 mm], [79.35 mm, 258 mm, 514.22 mm], [41.72 mm, 258 mm, 533.39 mm], [0, 258 mm, 540 mm], [-41.72 mm, 258 mm, 533.39 mm], [-79.35 mm, 258 mm, 514.22 mm], [-109.22 mm, 258 mm, 484.35 mm], [-128.39 mm, 258 mm, 446.72 mm], [-135 mm, 258 mm, 405 mm], [-128.39 mm, 258 mm, 363.28 mm], [-109.22 mm, 258 mm, 325.65 mm], [-79.35 mm, 258 mm, 295.78 mm], [-41.72 mm, 258 mm, 276.61 mm], [0, 258 mm, 270 mm], [41.72 mm, 258 mm, 276.61 mm], [79.35 mm, 258 mm, 295.78 mm], [109.22 mm, 258 mm, 325.65 mm], [128.39 mm, 258 mm, 363.28 mm], [135 mm, 258 mm, 405 mm]], d: 42 mm),
+    ball([124.72 mm, 280 mm, 456.66 mm], d: [16 mm, 12 mm, 16 mm]),
+    ball([51.66 mm, 280 mm, 529.72 mm], d: [16 mm, 12 mm, 16 mm]),
+    ball([-51.66 mm, 280 mm, 529.72 mm], d: [16 mm, 12 mm, 16 mm]),
+    ball([-124.72 mm, 280 mm, 456.66 mm], d: [16 mm, 12 mm, 16 mm]),
+    ball([-124.72 mm, 280 mm, 353.34 mm], d: [16 mm, 12 mm, 16 mm]),
+    ball([-51.66 mm, 280 mm, 280.28 mm], d: [16 mm, 12 mm, 16 mm]),
+    ball([51.66 mm, 280 mm, 280.28 mm], d: [16 mm, 12 mm, 16 mm]),
+    ball([124.72 mm, 280 mm, 353.34 mm], d: [16 mm, 12 mm, 16 mm])
+  ], blend: 3 mm, detail: 3.4 mm)
+}

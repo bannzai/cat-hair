@@ -1,0 +1,20 @@
+partdown 3
+assembly "android" {
+  use apron_part = part("android_apron.part")
+  use cream_part = part("android_cream.part")
+  use duster_part = part("android_duster.part")
+  use glow_part = part("android_glow.part")
+  use honey_part = part("android_honey.part")
+  use navy_part = part("android_navy.part")
+  use rose_part = part("android_rose.part")
+  use rubber_part = part("android_rubber.part")
+  use teal_part = part("android_teal.part")
+  joint cream_joint = fixed(apron_part.base, cream_part.base, same_way: true)
+  joint duster_joint = fixed(apron_part.base, duster_part.base, same_way: true)
+  joint glow_joint = fixed(apron_part.base, glow_part.base, same_way: true)
+  joint honey_joint = fixed(apron_part.base, honey_part.base, same_way: true)
+  joint navy_joint = fixed(apron_part.base, navy_part.base, same_way: true)
+  joint rose_joint = fixed(apron_part.base, rose_part.base, same_way: true)
+  joint rubber_joint = fixed(apron_part.base, rubber_part.base, same_way: true)
+  joint teal_joint = fixed(apron_part.base, teal_part.base, same_way: true)
+}
