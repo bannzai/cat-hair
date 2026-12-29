@@ -99,7 +99,7 @@ static func _check_surface_choice(checker: SceneTree) -> void:
 static func _check_nap_spots(checker: SceneTree) -> void:
 	var bounds: AABB = CatShape.body_mesh(SurfaceHairScript.COLOR_WHITE).get_aabb()
 	var body_length: float = 2.0 * maxf(absf(bounds.position.z), absf(bounds.end.z))
-	var torso_reach: float = (CatShape.SPINE[-1][0] as Vector2).y
+	var torso_reach: float = CatShape.TORSO_BACK_Z_M
 	for index: int in range(BuildingRulesScript.BUILDING_ORDER.size()):
 		var building_id: StringName = BuildingRulesScript.building_id_at(index)
 		var layout: MansionLayout = MansionBuilder.build_layout(

@@ -51,7 +51,7 @@ const NAP_SURFACE_TYPES: Array[StringName] = [
 ]
 ## 面が上を向いているとみなす、面の法線と真上の向きの内積の下限 (約 25 度までの傾き。ソファの座面は通し、背もたれ・側面を外す)
 const UPWARD_DOT_MIN: float = 0.9
-## 昼寝に使う面の、短い方の辺の下限 (m)。猫の胴 (足元から尻まで 0.212 m。CatShape.SPINE) が、どちらを向いても載る幅。
+## 昼寝に使う面の、短い方の辺の下限 (m)。猫の胴 (足元から尻まで 0.212 m。CatShape.TORSO_BACK_Z_M) が、どちらを向いても載る幅。
 ## ソファの座面 (奥行き約 0.53 m) は通し、肘掛け (幅約 0.19 m) を外す
 const NAP_SURFACE_MIN_SIDE_M: float = 0.43
 ## 立ち止まる所を家具から離す余白 (m)。猫の体が家具にめり込まない幅
@@ -67,7 +67,7 @@ const BRUSH_HAIRS: int = 30
 const BRUSH_REST_SECONDS: float = 10.0
 ## 狙いの光線から猫の体の中心までの距離がこれ以内なら、その猫を狙っているとみなす (m)。
 ## 体の中心から鼻先 (約 0.29 m) と尻 (約 0.24 m) までより広く、頭と胴のどこを狙っても当たる幅
-## (尾の先は外れる。CatShape.SPINE)
+## (尾の先は外れる。CatShape.TORSO_BACK_Z_M)
 const AIM_RADIUS_M: float = 0.35
 ## 猫の体の中心の、足元からの高さ (m)。CatShape の胴の断面の中心の高さ (約 0.23 m) より少し下の、胴の中ほど
 const BODY_CENTER_HEIGHT_M: float = 0.18

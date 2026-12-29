@@ -118,9 +118,10 @@ func _check_cat_fur_length() -> void:
 	var body_fur: float = 1.0
 	var face_fur: float = 0.0
 	for index: int in range(vertices.size()):
-		# 頭の球の面に乗る頂点だけを、球の中心から離れる向きと比べる (口まわりの球の頂点を除く)
+		# 頭の球の面に乗る頂点だけを、球の中心から離れる向きと比べる (頬・耳のふくらみの頂点と、毛がごく短い口元と
+		# 耳の内側の部品の、頭に埋まって見えない裏側の頂点を除く)
 		var from_head: Vector3 = vertices[index] - CatShape.HEAD_CENTER
-		if absf((from_head / CatShape.HEAD_RADII_M).length() - 1.0) < 0.001:
+		if colors[index].a > 0.15 and absf((from_head / CatShape.HEAD_RADII_M).length() - 1.0) < 0.01:
 			head_points += 1
 			if normals[index].dot(from_head) <= 0.0:
 				head_inward += 1

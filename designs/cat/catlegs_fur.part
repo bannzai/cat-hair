@@ -1,0 +1,31 @@
+partdown 3
+part "catlegs fur" {
+  material "Cat hair" (density: 60 kg/m3)
+  color "#ebdbc2"
+  made by sew
+  frame base = place(origin: [0, 0, 0], z: [0, 0, 1])
+
+  // A round toy-like cat of about 610 mm from nose to tail. The face looks toward +Y and the paws stand on Z = 0.
+  shape = sculpt([
+    limb([[-50 mm, 85 mm, 125 mm], [-50 mm, 85 mm, 78 mm], [-50 mm, 87 mm, 50 mm], [-50 mm, 94 mm, 30 mm]], d: [[76 mm, 87.4 mm, 76 mm], [66 mm, 68 mm, 56 mm], [60 mm, 62 mm, 48 mm], [64 mm, 68 mm, 48 mm]]),
+    ball([-50 mm, 98 mm, 17 mm], d: [68 mm, 76 mm, 34 mm]),
+    ball([-70 mm, 120 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    ball([-50 mm, 126 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    ball([-30 mm, 120 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    limb([[50 mm, 85 mm, 125 mm], [50 mm, 85 mm, 78 mm], [50 mm, 87 mm, 50 mm], [50 mm, 94 mm, 30 mm]], d: [[76 mm, 87.4 mm, 76 mm], [66 mm, 68 mm, 56 mm], [60 mm, 62 mm, 48 mm], [64 mm, 68 mm, 48 mm]]),
+    ball([50 mm, 98 mm, 17 mm], d: [68 mm, 76 mm, 34 mm]),
+    ball([30 mm, 120 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    ball([50 mm, 126 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    ball([70 mm, 120 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    limb([[-55 mm, -115 mm, 125 mm], [-55 mm, -115 mm, 78 mm], [-55 mm, -113 mm, 50 mm], [-55 mm, -106 mm, 30 mm]], d: [[92 mm, 105.8 mm, 76 mm], [66 mm, 68 mm, 56 mm], [60 mm, 62 mm, 48 mm], [64 mm, 68 mm, 48 mm]]),
+    ball([-55 mm, -102 mm, 17 mm], d: [68 mm, 76 mm, 34 mm]),
+    ball([-75 mm, -80 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    ball([-55 mm, -74 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    ball([-35 mm, -80 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    limb([[55 mm, -115 mm, 125 mm], [55 mm, -115 mm, 78 mm], [55 mm, -113 mm, 50 mm], [55 mm, -106 mm, 30 mm]], d: [[92 mm, 105.8 mm, 76 mm], [66 mm, 68 mm, 56 mm], [60 mm, 62 mm, 48 mm], [64 mm, 68 mm, 48 mm]]),
+    ball([55 mm, -102 mm, 17 mm], d: [68 mm, 76 mm, 34 mm]),
+    ball([35 mm, -80 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    ball([55 mm, -74 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm),
+    ball([75 mm, -80 mm, 14 mm], d: [24 mm, 28 mm, 28 mm], blend: 2 mm)
+  ], blend: 9 mm, detail: 2.4 mm)
+}

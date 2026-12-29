@@ -23,6 +23,8 @@ import bpy
 # これより急に折れる辺は、陰影をつなげず角として見せる (度)。丸めた角 (数度ずつ曲がる) はなめらかにつながる
 SHARP_ANGLE_DEG = 40.0
 MM_TO_M = 0.001
+# 毛並みの層 (FurShells) が頂点の法線の向きへふくらませる部品。角で法線を分けると層が裂けるため、全部の辺をつなげる
+SEAMLESS_SLOTS = {"fur", "muzzle", "lining"}
 
 
 def load_part(stl_path: Path, slot: str, limit: int) -> bpy.types.Object:
@@ -42,7 +44,8 @@ def load_part(stl_path: Path, slot: str, limit: int) -> bpy.types.Object:
         decimate.ratio = limit / triangles
         bpy.ops.object.modifier_apply(modifier=decimate.name)
     part.data.shade_smooth()
-    part.data.set_sharp_from_angle(angle=math.radians(SHARP_ANGLE_DEG))
+    if slot not in SEAMLESS_SLOTS:
+        part.data.set_sharp_from_angle(angle=math.radians(SHARP_ANGLE_DEG))
     print(f"part {stl_path.name}: {triangles} -> {len(part.data.polygons)} triangles")
     return part
 
