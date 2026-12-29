@@ -60,6 +60,11 @@ const GLOW_LIGHT_ENERGY: float = 6.0
 const GLOW_LIGHT_RANGE_M: float = 5.0
 ## 毛を光らせるライトの広がりの角度 (度)。画面の中央の 3 分の 1 ほどを照らし、狙う所だけが光って見える角度
 const GLOW_LIGHT_ANGLE_DEG: float = 28.0
+## 毛を光らせるライトを目線から後ろへずらす距離 (m)。Godot 4.7 の Forward+ は、カメラが光の円すいの中にいるかを灯りから
+## カメラへの向きで判定し、同じ位置では向きが 0 になって外と扱うため、照らす所が欠ける
+## (servers/rendering/renderer_rd/cluster_builder_rd.h の add_light)。50 cm では手元の道具と手まで明るくなり、
+## 10 cm では照準のまわりだけが明るくなる (issue #255 の実測)
+const GLOW_LIGHT_BACK_M: float = 0.1
 ## 転がした道のりが ToolRules.ROLL_STEP_M に届いたとみなす誤差 (m)。0.15 m ずつ足した浮動小数点の道のりは
 ## 0.15 m の倍数をわずかに下回ることがあり、bot の 0.45 m の 1 回の転がしで 3 回目に取らないことを防ぐ
 ## (毛の根元の間隔より十分小さい 0.1 mm)
@@ -156,6 +161,7 @@ func setup(game_state: Node, world: MansionWorld, hand: HandController, camera: 
 		_glow_light.light_energy = GLOW_LIGHT_ENERGY
 		_glow_light.spot_range = GLOW_LIGHT_RANGE_M
 		_glow_light.spot_angle = GLOW_LIGHT_ANGLE_DEG
+		_glow_light.position = Vector3.BACK * GLOW_LIGHT_BACK_M
 		_glow_light.visible = false
 		camera.add_child(_glow_light)
 	held_view.setup(camera)
