@@ -39,12 +39,12 @@ func _check_products_by_machine() -> void:
 	var by_machine: Array[Dictionary] = ProcessingRulesScript.products_by_machine(stocks, 4)
 	_check(
 		by_machine
-		== [
+		== ([
 			{HairStockScript.FORM_DOLL: 20},
 			{HairStockScript.FORM_BALL: 1},
 			{},
 			{HairStockScript.FORM_DOLL: 1},
-		] as Array[Dictionary],
+		] as Array[Dictionary]),
 		"加工機 4 台は、白の 1 台目が人形 20・黒が毛玉 1・三毛は無し・白の 2 台目が残りで人形 1 を作る (実際: %s)"
 		% str(by_machine),
 	)
