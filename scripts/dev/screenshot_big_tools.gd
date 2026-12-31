@@ -21,6 +21,11 @@ const ProcessingRulesScript := preload("res://scripts/economy/processing_rules.g
 const RNG_SEED: int = 20261127
 ## 撮る前に持たせる在庫 (色ごとの毛のままの本数)。加工機 3 台で色ごとの人形・フェルト・毛玉ができる本数
 const STOCK_HAIRS_PER_COLOR: int = 1240
+## 上限まで並べた加工機を撮る前に持たせる在庫 (色ごとの毛のままの本数)。1 色を 2 台で加工する 6 台の全部が、
+## 人形・フェルト・毛玉の 3 行を出す本数 (1 台目が 8,000 本、2 台目が残りの 1,240 本を使う)
+const FULL_STOCK_HAIRS_PER_COLOR: int = (
+	ProcessingRulesScript.HAIRS_PER_MACHINE_RUN + STOCK_HAIRS_PER_COLOR
+)
 ## アンドロイドを撮る時の、アンドロイドからカメラまでの距離 (m)。背の高さ 1.6 m の全身が縦の画角に収まる距離
 const ANDROID_VIEW_DISTANCE_M: float = 2.6
 ## アンドロイドから離れる距離の上限を、部屋の短い辺に対する割合で表した値。アンドロイドは中央か中央から 4 分の 1 寄った所に
@@ -151,7 +156,7 @@ static func _capture_processing(shooter: SceneTree, main: Node3D, game_state: No
 		if not game_state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_HAIR_PROCESSOR):
 			return "毛の加工機を上限まで買えない"
 	game_state.save_data.building_progress.hair_stocks = (
-		IntegrationBigToolsScript.standard_stocks(STOCK_HAIRS_PER_COLOR)
+		IntegrationBigToolsScript.standard_stocks(FULL_STOCK_HAIRS_PER_COLOR)
 	)
 	game_state.advance_time(ProcessingRulesScript.PROCESS_INTERVAL_SECONDS)
 	await shooter.process_frame

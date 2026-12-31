@@ -48,6 +48,8 @@ const ROBOT_TRACE_STEP_SECONDS: float = 0.25
 ## 掃除ロボットが毛を取った跡を撮る前に時計を進める回数 (0.25 秒 × 60 = 15 秒。部屋に留まる 20 秒の内に収まり、
 ## 輪を 1 周以上走った跡が残る長さ)
 const ROBOT_TRACE_STEPS: int = 60
+## 全部の掃除ロボットが離れて写る時刻を探す秒数の上限。4 台が部屋の中の道順を何周もする長さ
+const ALL_ROBOTS_WAIT_SECONDS: int = 600
 ## 掃除ロボットを撮る時に、掃除ロボットから立つ位置までの水平距離 (m。掃除ロボットと周りの床の毛が画面に収まる距離)
 const ROBOT_VIEW_DISTANCE_M: float = 1.3
 ## 猫を撮る時に、猫から立つ位置までの水平距離 (m。猫の体と名札が画面に収まる距離)
@@ -888,15 +890,38 @@ func _capture_all_robots_working(main: Node3D, room: MansionLayout.RoomDef) -> b
 	)
 	await physics_frame
 	main.automation.auto_advance_effects = false
-	# 買った台が同じ所に重ならず、部屋の中に散るまで進める
-	for _step: int in range(ROBOT_TRACE_STEPS):
-		automation.advance(ROBOT_TRACE_STEP_SECONDS)
-	main.automation.advance_effects(RobotSuction.FLIGHT_SECONDS * 0.6)
-	main.automation.update_positions()
 	main.player.look_at_point(room.center)
+	# 毛は 1 秒ごとに取るため、全部の台が毛を取って離れて写る時刻まで 1 秒ずつ進める
+	var ready: bool = false
+	for _second: int in range(ALL_ROBOTS_WAIT_SECONDS):
+		main.automation.advance_effects(AutomationController.PICK_POPUP_SECONDS)
+		automation.advance(1.0)
+		main.automation.update_positions()
+		ready = _all_robots_in_view(main)
+		if ready:
+			break
+	if not ready:
+		push_error("全部の掃除ロボットが離れて写る時刻が無い")
+		return false
+	main.automation.advance_effects(RobotSuction.FLIGHT_SECONDS * 0.6)
 	var ok: bool = await _capture_frozen(main, "tmp/screenshot-robots-all-working.png")
 	main.automation.auto_advance_effects = true
 	return ok
+
+
+## 全部の掃除ロボットが、毛を取った直後で、互いに離れて画面に入っているか
+func _all_robots_in_view(main: Node3D) -> bool:
+	for index: int in range(RobotRulesScript.MAX_ROBOTS):
+		var position: Vector3 = main.automation.get_robot_node(index).global_position
+		if (
+			not main.automation.get_robot_popup(index).visible
+			or not root.get_camera_3d().is_position_in_frustum(position)
+		):
+			return false
+		for other: int in range(index):
+			if position.distance_to(main.automation.get_robot_node(other).global_position) < 0.5:
+				return false
+	return true
 
 
 ## メインシーンの処理を止めたまま現在の画面を path に保存する。保存できたら true
