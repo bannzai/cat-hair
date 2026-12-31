@@ -25,9 +25,9 @@ static func create(base: Vector3, seconds: float) -> WorkPopup:
 	popup._base = base
 	popup._seconds = seconds
 	popup.font = FONT
-	# 字の大きさと縁取りは猫の名札と同じ
+	# 字の大きさは猫の名札と同じ。縁取りは、名札と同じ 10 では床の毛の上で字が読めなかった (CI の撮影で確かめた) ため太くする
 	popup.font_size = 40
-	popup.outline_size = 10
+	popup.outline_size = 20
 	popup.pixel_size = 0.0022
 	popup.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	# 行が増えても下の物に重ならないよう、下端をそろえて上へ伸ばす

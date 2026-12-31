@@ -31,6 +31,8 @@ const ROBOT_HEIGHT_M: float = LookPrototypeRoom.ROBOT_HEIGHT_M
 const PICK_POPUP_HEIGHT_M: float = ROBOT_HEIGHT_M + 0.2
 ## 取った本数の字を出しておく秒数。次に取る 1 秒後より前に消え、字が重なって続かない長さ
 const PICK_POPUP_SECONDS: float = 0.9
+## 取った本数の字の、加工機の字に対する大きさの倍率。部屋の端 (約 4 m) から見下ろしても読める大きさにする
+const PICK_POPUP_SIZE_RATIO: float = 1.5
 ## 毛を取った時に本体が伸び縮みする秒数
 const GULP_SECONDS: float = 0.5
 ## 毛を取った時に本体が縮む割合 (低い本体でも動いたと分かる大きさ)
@@ -388,7 +390,9 @@ func _build_robot(robot_index: int) -> Node3D:
 	# 番号の札は本体の上 12 cm に浮かせ、猫の名札より低くして、どちらの札か見分けられる高さにする
 	tag.position = Vector3(0.0, ROBOT_HEIGHT_M + 0.12, 0.0)
 	robot.add_child(tag)
-	robot.add_child(WorkPopup.create(Vector3.UP * PICK_POPUP_HEIGHT_M, PICK_POPUP_SECONDS))
+	var popup: WorkPopup = WorkPopup.create(Vector3.UP * PICK_POPUP_HEIGHT_M, PICK_POPUP_SECONDS)
+	popup.pixel_size *= PICK_POPUP_SIZE_RATIO
+	robot.add_child(popup)
 	robot.add_child(RobotSuction.create())
 	return robot
 

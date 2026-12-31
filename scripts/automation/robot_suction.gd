@@ -9,16 +9,19 @@ const HairLook := preload("res://scripts/hair_look.gd")
 ## 1 回に見せる毛の本数の上限。1 回に取る 200 本を全部動かさなくても、周りから集まって見える数
 const MAX_HAIRS: int = 36
 ## 1 本が吸い寄せられるのにかかる秒数。毛を取る間隔 (1 秒) の間に、遅れて出る毛も吸い終わる長さ
-const FLIGHT_SECONDS: float = 0.4
+const FLIGHT_SECONDS: float = 0.5
 ## 最後の毛が最初の毛より遅れて動き出す秒数。1 回でまとまって消えず、続けて吸い込んで見えるようにする
 const STAGGER_SECONDS: float = 0.3
 ## 動き出す所の、掃除ロボットの中心からの距離の範囲 (本体の半径に対する倍率)。取る毛は本体の下のものが多く、
 ## そのままでは本体に隠れて見えないため、本体の外まで離した所から動かす
-const START_RADIUS_RATIO: Vector2 = Vector2(1.4, 2.4)
-## 吸い寄せられる途中で浮く高さ (m)。床の毛の中に紛れず、本体の高さは越えない高さ
-const ARC_M: float = 0.05
-## 吸い終わる時の毛の大きさの倍率
-const END_SCALE: float = 0.35
+const START_RADIUS_RATIO: Vector2 = Vector2(1.8, 3.2)
+## 吸い寄せられる途中で浮く高さ (m)。0.05 m では床の毛に紛れて見えなかった (CI の撮影で確かめた) ため、
+## 本体の高さの 2 倍ほどまで浮かせる
+const ARC_M: float = 0.18
+## 動き出す時の毛の大きさの倍率。床の毛と同じ大きさでは見分けられなかったため、毛の束に見える大きさにする
+const START_SCALE: float = 3.0
+## 吸い終わる時の毛の大きさの倍率。本体に入る時に、はみ出さない大きさ
+const END_SCALE: float = 0.8
 
 ## 全部の台で使い回す毛の形
 static var _hair_mesh: ArrayMesh = null
@@ -108,7 +111,7 @@ func _apply() -> void:
 		var pulled: float = ratio * ratio
 		var start: Transform3D = _starts[index]
 		var origin: Vector3 = start.origin * (1.0 - pulled) + Vector3.UP * ARC_M * sin(PI * ratio)
-		var size: float = lerpf(1.0, END_SCALE, pulled) if ratio < 1.0 else 0.0
+		var size: float = lerpf(START_SCALE, END_SCALE, pulled) if ratio < 1.0 else 0.0
 		multimesh.set_instance_transform(
 			index, Transform3D(start.basis * size, origin)
 		)
