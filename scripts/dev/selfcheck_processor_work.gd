@@ -43,9 +43,9 @@ func _check_products_by_machine() -> void:
 			{HairStockScript.FORM_DOLL: 20},
 			{HairStockScript.FORM_BALL: 1},
 			{},
-			{HairStockScript.FORM_DOLL: 1},
+			{HairStockScript.FORM_DOLL: 1, HairStockScript.FORM_BALL: 2},
 		] as Array[Dictionary]),
-		"加工機 4 台は、白の 1 台目が人形 20・黒が毛玉 1・三毛は無し・白の 2 台目が残りで人形 1 を作る (実際: %s)"
+		"加工機 4 台は、白の 1 台目が人形 20・黒が毛玉 1・三毛は無し・白の 2 台目が残りで人形 1 と毛玉 2 を作る (実際: %s)"
 		% str(by_machine),
 	)
 	var processed: Array[HairStock] = ProcessingRulesScript.process_once(stocks, 4)
