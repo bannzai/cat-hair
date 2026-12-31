@@ -808,7 +808,10 @@ func _capture_automation(main: Node3D) -> String:
 	)
 	await physics_frame
 	main.player.look_at_point(robot_node.position)
-	if not await _capture_frozen(main, "tmp/screenshot-robot-room.png"):
+	if (
+		not await _capture_frozen(main, "tmp/screenshot-robot-room.png")
+		or not await _capture_robot_working(main, robot_node)
+	):
 		return "掃除ロボットが動いている部屋を保存できない"
 
 	var cat_route: Dictionary = automation.get_cat_routes()[0]
@@ -848,6 +851,19 @@ func _capture_automation(main: Node3D) -> String:
 	main.player.show()
 	main.player.get_camera().make_current()
 	return "" if captured else "猫の向きを変えて撮影できない"
+
+
+## 毛を取った直後の、毛が吸い寄せられて取った本数の字が出ている掃除ロボットを撮る。保存できたら true
+func _capture_robot_working(main: Node3D, robot_node: Node3D) -> bool:
+	main.automation.auto_advance_effects = false
+	# 毛は 1 秒ごとに取るため、1 秒進めて必ず取った直後にする
+	main.get_game_state().automation.advance(1.0)
+	main.automation.update_positions()
+	main.automation.advance_effects(RobotSuction.FLIGHT_SECONDS * 0.6)
+	main.player.look_at_point(robot_node.position)
+	var ok: bool = await _capture_frozen(main, "tmp/screenshot-robot-working.png")
+	main.automation.auto_advance_effects = true
+	return ok
 
 
 ## メインシーンの処理を止めたまま現在の画面を path に保存する。保存できたら true

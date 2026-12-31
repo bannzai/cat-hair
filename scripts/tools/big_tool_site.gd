@@ -10,6 +10,8 @@ extends Node3D
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
 ## 道具のルールの計算
 const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
+## 毛の加工機の計算 (次に加工する毛があるか)
+const ProcessingRulesScript := preload("res://scripts/economy/processing_rules.gd")
 ## 大型の道具の見た目
 const BigToolModelsScript := preload("res://scripts/tools/big_tool_models.gd")
 
@@ -36,6 +38,8 @@ const PROCESSOR_NORTH_OFFSET_M: float = 0.2
 ## 東へずらして裏口の前をふさがないようにした (CI の撮影で壁と重ならないことを確かめた)
 const DUMP_TRUCK_OFFSET_M: Vector3 = Vector3(2.0, 0.0, 3.2)
 
+## 加工機の動きと字の時間を毎フレーム進めるか (撮影と検証は、決めた時刻の姿を見るため false にして advance_effects を呼ぶ)
+var auto_advance_effects: bool = true
 ## 本数とお金の正を持つ GameState
 var _game_state: Node = null
 ## 毛を持つ屋敷
@@ -48,6 +52,9 @@ var _android_elapsed: float = 0.0
 var _android_room_id: StringName = &""
 ## 見た目の親 (作り直す時にまとめて消す)
 var _models_root: Node3D = null
+## 加工機の働いている様子 (買った順)。アンドロイドが部屋を移って _models_root を作り直しても動きと字が途切れないよう、
+## _models_root の外に置く
+var _processor_views: Array[ProcessorWorkView] = []
 ## 最後に見た目を作った時の、加工機の台数・ダンプカーとアンドロイドを持っていたか・アンドロイドのいる部屋
 var _models_key: String = ""
 
@@ -57,6 +64,41 @@ func setup(game_state: Node, world: MansionWorld) -> void:
 	_game_state = game_state
 	_world = world
 	BigToolModelsScript.prepare()
+	if not _game_state.hair_processed.is_connected(_on_hair_processed):
+		_game_state.hair_processed.connect(_on_hair_processed)
+
+
+## ツリー離脱時にシグナル接続を外す
+func _exit_tree() -> void:
+	if (
+		_game_state != null
+		and is_instance_valid(_game_state)
+		and _game_state.hair_processed.is_connected(_on_hair_processed)
+	):
+		_game_state.hair_processed.disconnect(_on_hair_processed)
+
+
+## 加工機の動きと字の時間を進める
+func _process(delta: float) -> void:
+	if auto_advance_effects:
+		advance_effects(delta)
+
+
+## 加工機の動きと字の時間を delta 秒進める
+func advance_effects(delta: float) -> void:
+	for view: ProcessorWorkView in _processor_views:
+		view.advance(delta)
+
+
+## 加工機ごとに、作った物を上に出して弾ませる
+func _on_hair_processed(products_by_machine: Array[Dictionary]) -> void:
+	for index: int in range(mini(products_by_machine.size(), _processor_views.size())):
+		_processor_views[index].show_products(products_by_machine[index])
+
+
+## index 台目の加工機の働いている様子を返す (検証用。無ければ null)
+func get_processor_view(index: int) -> ProcessorWorkView:
+	return _processor_views[index] if index >= 0 and index < _processor_views.size() else null
 
 
 ## 遊んだ時間を delta_seconds 秒進め、アンドロイドの掃除の時期が来た回数だけ掃除する。戻り値は取った本数の合計
@@ -134,6 +176,7 @@ func reset_for_new_progress() -> void:
 	_android_elapsed = 0.0
 	_android_room_id = &""
 	_models_key = ""
+	_set_processor_view_count(0)
 	refresh_models()
 
 
@@ -154,6 +197,12 @@ func refresh_models() -> void:
 	)
 	var convoy: bool = _game_state.find_owned_tool(ToolCatalogScript.TOOL_CONVOY) != null
 	var trucks: int = 3 if convoy else int(has_truck)
+	_set_processor_view_count(processors)
+	var next_products: Array[Dictionary] = ProcessingRulesScript.products_by_machine(
+		_game_state.save_data.building_progress.hair_stocks, processors
+	)
+	for index: int in range(processors):
+		_processor_views[index].has_work = not next_products[index].is_empty()
 	var key: String = "%d/%s/%s/%s" % [processors, trucks, has_android, _android_room_id]
 	var machine: bool = _game_state.find_owned_tool(ToolCatalogScript.TOOL_LINEN_MACHINE) != null
 	var wagon: bool = _game_state.find_owned_tool(ToolCatalogScript.TOOL_WAGON) != null
@@ -183,6 +232,8 @@ func refresh_models() -> void:
 		processor.global_position = trader + Vector3(
 			PROCESSOR_ROW_START_M + PROCESSOR_SPACING_M * float(index), 0.0, -PROCESSOR_NORTH_OFFSET_M
 		)
+		_processor_views[index].global_position = processor.global_position
+		_processor_views[index].body = processor.get_node("Body")
 	for i: int in range(trucks):
 		var truck: Node3D = BigToolModelsScript.build_dump_truck()
 		_models_root.add_child(truck)
@@ -193,6 +244,16 @@ func refresh_models() -> void:
 		_models_root.add_child(android)
 		android.global_position = _android_position()
 		android.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+
+
+## 加工機の働いている様子を count 台分にする
+func _set_processor_view_count(count: int) -> void:
+	while _processor_views.size() > count:
+		(_processor_views.pop_back() as ProcessorWorkView).free()
+	while _processor_views.size() < count:
+		var view: ProcessorWorkView = ProcessorWorkView.new()
+		_processor_views.append(view)
+		add_child(view)
 
 
 ## 見た目の親を返す (検証用。まだ作っていなければ null)

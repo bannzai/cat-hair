@@ -24,6 +24,8 @@ const ANDROID_VIEW_DISTANCE_M: float = 2.6
 ## アンドロイドから離れる距離の上限を、部屋の短い辺に対する割合で表した値。アンドロイドは中央か中央から 4 分の 1 寄った所に
 ## 立つため、短い辺の 0.45 倍までなら部屋の中に収まる
 const ANDROID_VIEW_ROOM_RATIO: float = 0.45
+## 加工してから、働いている様子を撮るまでの秒数 (本体が縦に伸びている時刻)
+const WORK_VIEW_SECONDS: float = 0.1
 ## 部屋の中で見下ろす角度 (rad。床に敷いたシートと残った毛が画面の下半分に入る角度)
 const ROOM_PITCH: float = -0.5
 
@@ -124,6 +126,20 @@ static func _capture_processing(shooter: SceneTree, main: Node3D, game_state: No
 	main.player.look_at_point(trader + Vector3(1.6, 0.4, -0.2))
 	if not await shooter._capture_frozen(main, "tmp/screenshot-hair-processor.png"):
 		return "毛の加工機を保存できない"
+	# 加工した直後の、作った物の字が出て本体が弾んでいる所
+	game_state.save_data.building_progress.hair_stocks = (
+		IntegrationBigToolsScript.standard_stocks(STOCK_HAIRS_PER_COLOR)
+	)
+	main.big_tools.auto_advance_effects = false
+	game_state.advance_time(ProcessingRulesScript.PROCESS_INTERVAL_SECONDS)
+	await shooter.process_frame
+	main.big_tools.advance_effects(WORK_VIEW_SECONDS)
+	var working_ok: bool = await shooter._capture_frozen(
+		main, "tmp/screenshot-hair-processor-working.png"
+	)
+	main.big_tools.auto_advance_effects = true
+	if not working_ok:
+		return "加工した直後の毛の加工機を保存できない"
 	main.open_tool_shop()
 	# 道具の行の並びが決まってから、加工機とダンプカーの行が見える所まで送る
 	await shooter.process_frame

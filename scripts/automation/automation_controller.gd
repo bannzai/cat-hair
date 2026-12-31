@@ -27,11 +27,22 @@ const NAP_LOWER_M: float = 0.075
 const ROBOT_RADIUS_M: float = LookPrototypeRoom.ROBOT_RADIUS_M
 ## 掃除ロボットの高さ (m。見た目の試作の置き物と同じ大きさ)
 const ROBOT_HEIGHT_M: float = LookPrototypeRoom.ROBOT_HEIGHT_M
+## 取った本数の字を出す、床からの高さ (m)。番号の札 (本体の上 12 cm) のすぐ上
+const PICK_POPUP_HEIGHT_M: float = ROBOT_HEIGHT_M + 0.2
+## 取った本数の字を出しておく秒数。次に取る 1 秒後より前に消え、字が重なって続かない長さ
+const PICK_POPUP_SECONDS: float = 0.9
+## 毛を取った時に本体が伸び縮みする秒数
+const GULP_SECONDS: float = 0.5
+## 毛を取った時に本体が縮む割合 (低い本体でも動いたと分かる大きさ)
+const GULP_RATIO: float = 0.22
 ## 猫の向きを変える最小の移動 (m)。立ち止まっている間に向きがちらつかないため
 const TURN_MIN_MOVE_M: float = 0.002
 
 ## 屋敷で遊んでいる間に猫と掃除ロボットの時計を進めるか (入力統合テストと撮影は本数を検証で決めた値に保つため false にする)
 var auto_advance: bool = true
+## 掃除ロボットの吸う動きと字の時間を毎フレーム進めるか (撮影と検証は、決めた時刻の姿を見るため false にして
+## advance_effects を呼ぶ)
+var auto_advance_effects: bool = true
 ## タイトルを抜けて屋敷を歩いている間だけ時計を進める (main が設定する)
 var playing: bool = false
 
@@ -45,6 +56,8 @@ var _cats_root: Node3D = null
 var _robots_root: Node3D = null
 ## cat_id -> 猫のノード
 var _cat_nodes: Dictionary = {}
+## 掃除ロボットごとの、最後に毛を取ってからの秒数 (買った順)
+var _gulp_elapsed: Array[float] = []
 ## 面の id -> HairField の表面の添字 (layout.surfaces の並び)
 var _surface_index_by_id: Dictionary = {}
 ## 猫と掃除ロボットの足元の高さを取る、今の屋敷の床の層。
@@ -77,6 +90,7 @@ func rebuild() -> void:
 		remove_child(child)
 		child.free()
 	_cat_nodes.clear()
+	_gulp_elapsed.clear()
 	_surface_index_by_id.clear()
 	_floor_layers.clear()
 	# 猫が落とした毛の置き方を、撮影と録画で毎回同じにする固定の種 (値に意味は無く、作った日付)
@@ -109,6 +123,21 @@ func _process(delta: float) -> void:
 	if playing and auto_advance and _game_state != null:
 		_game_state.automation.advance(delta)
 	update_positions()
+	if auto_advance_effects:
+		advance_effects(delta)
+
+
+## 掃除ロボットの吸う動きと字の時間を delta 秒進める
+func advance_effects(delta: float) -> void:
+	for robot_index: int in range(_gulp_elapsed.size()):
+		get_robot_popup(robot_index).advance(delta)
+		get_robot_suction(robot_index).advance(delta)
+		_gulp_elapsed[robot_index] = minf(GULP_SECONDS, _gulp_elapsed[robot_index] + delta)
+		# 縮んでから戻る。底が原点なので床から離れず、縦に縮む分だけ横へふくらむ
+		var squash: float = GULP_RATIO * sin(PI * _gulp_elapsed[robot_index] / GULP_SECONDS)
+		(get_robot_node(robot_index).get_node("Body") as Node3D).scale = Vector3(
+			1.0 + squash * 0.4, 1.0 - squash, 1.0 + squash * 0.4
+		)
 
 
 ## 猫と掃除ロボットを GameState の時計の位置へ動かす (買った掃除ロボットの台数に合わせてノードも足す)
@@ -146,6 +175,7 @@ func update_positions() -> void:
 	var robots: Array[OwnedTool] = _game_state.automation.get_robots()
 	while _robots_root.get_child_count() < robots.size():
 		_robots_root.add_child(_build_robot(_robots_root.get_child_count()))
+		_gulp_elapsed.append(GULP_SECONDS)
 	var room_sizes: Dictionary = {}
 	for room: MansionLayout.RoomDef in _game_state.current_layout.rooms:
 		room_sizes[room.room_id] = room.size
@@ -205,6 +235,16 @@ func get_robot_node(robot_index: int) -> Node3D:
 	return _robots_root.get_child(robot_index)
 
 
+## robot_index 台目の掃除ロボットが取った本数の字
+func get_robot_popup(robot_index: int) -> WorkPopup:
+	return get_robot_node(robot_index).get_node("WorkPopup") as WorkPopup
+
+
+## robot_index 台目の掃除ロボットに吸い寄せられる毛
+func get_robot_suction(robot_index: int) -> RobotSuction:
+	return get_robot_node(robot_index).get_node("Suction") as RobotSuction
+
+
 ## GameState の本数の変化と同じ本数だけ、猫が落とした毛を立ち止まった所の周りに足し、
 ## 掃除ロボットが取った毛をロボットに近い順に消す
 func _on_automation_advanced(changes: Dictionary) -> void:
@@ -228,9 +268,18 @@ func _on_automation_advanced(changes: Dictionary) -> void:
 			HairFieldScript.add_hair(
 				hair_field, surface_index, stop["point"], DROP_SPREAD_M, group, _rng
 			)
+	# 1 回の変化に同じ台の取った分が 2 つ以上あることがあるため、台ごとの合計を 1 つの字で出す
+	var picked_by_robot: Dictionary = {}
 	for pick: Dictionary in changes["picks"]:
+		var robot_index: int = int(pick["robot_index"])
+		var robot_node: Node3D = get_robot_node(robot_index)
+		if robot_node != null:
+			if not picked_by_robot.has(robot_index):
+				get_robot_suction(robot_index).restart()
+			picked_by_robot[robot_index] = (
+				int(picked_by_robot.get(robot_index, 0)) + int(pick["count"])
+			)
 		var surface_index: int = int(_surface_index_by_id.get(pick["surface_id"], -1))
-		var robot_node: Node3D = get_robot_node(int(pick["robot_index"]))
 		if surface_index < 0:
 			continue
 		remove_picked_hairs(
@@ -239,14 +288,22 @@ func _on_automation_advanced(changes: Dictionary) -> void:
 			pick["color"],
 			int(pick["count"]),
 			robot_node.position if robot_node != null else Vector3.ZERO,
+			get_robot_suction(robot_index) if robot_node != null else null,
 		)
+	for robot_index: int in picked_by_robot:
+		get_robot_popup(robot_index).pop(
+			"+%s 本" % NumberText.grouped(int(picked_by_robot[robot_index]))
+		)
+		_gulp_elapsed[robot_index] = 0.0
 
 
 ## world の表面 surface_index から、色 color_id の毛を count 本、near_point に近い描いている毛から消す (掃除ロボットが取った毛)。
 ## 描いている同じ色の毛が足りない分は埋もれた毛から消し、GameState と同じ本数を減らす。
-## 描いている毛を消すと埋もれた毛から描き足すため、埋もれた毛を先に消す
+## 描いている毛を消すと埋もれた毛から描き足すため、埋もれた毛を先に消す。
+## suction を渡すと、消す毛の一部を near_point へ吸い寄せて見せる
 static func remove_picked_hairs(
-	world: MansionWorld, surface_index: int, color_id: StringName, count: int, near_point: Vector3
+	world: MansionWorld, surface_index: int, color_id: StringName, count: int, near_point: Vector3,
+	suction: RobotSuction = null,
 ) -> void:
 	var hair_field: Node3D = world.get_hair_field()
 	var group: int = SurfaceHairScript.STANDARD_COLORS.find(color_id)
@@ -255,6 +312,8 @@ static func remove_picked_hairs(
 	var picked_ids: PackedInt32Array = hair_field.find_hairs_near(
 		surface_index, near_point, INF, count, true, group
 	)
+	if suction != null:
+		suction.add_hairs(hair_field, picked_ids, near_point)
 	HairFieldScript.remove_buried_hairs(
 		hair_field, surface_index, group, count - picked_ids.size(), near_point,
 	)
@@ -329,6 +388,8 @@ func _build_robot(robot_index: int) -> Node3D:
 	# 番号の札は本体の上 12 cm に浮かせ、猫の名札より低くして、どちらの札か見分けられる高さにする
 	tag.position = Vector3(0.0, ROBOT_HEIGHT_M + 0.12, 0.0)
 	robot.add_child(tag)
+	robot.add_child(WorkPopup.create(Vector3.UP * PICK_POPUP_HEIGHT_M, PICK_POPUP_SECONDS))
+	robot.add_child(RobotSuction.create())
 	return robot
 
 

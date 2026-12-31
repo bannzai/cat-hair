@@ -443,7 +443,40 @@ func _verify_robot_cleaning(main: Node3D, game_state: Node) -> void:
 			game_state.get_total_remaining_hairs()
 		],
 	)
+	await _verify_pick_effects(main, game_state)
 	await _verify_pick_nearest(main, game_state, room)
+
+
+## 掃除ロボットが毛を取ると、取った本数の字が出て毛が吸い寄せられ、本体が縮んで、時間がたつとどれも元に戻るか
+func _verify_pick_effects(main: Node3D, game_state: Node) -> void:
+	var automation: AutomationController = main.automation
+	automation.auto_advance_effects = false
+	automation.advance_effects(10.0)
+	var popup: WorkPopup = automation.get_robot_popup(0)
+	var suction: RobotSuction = automation.get_robot_suction(0)
+	var body: Node3D = automation.get_robot_node(0).get_node("Body")
+	_check(
+		not popup.visible and suction.get_flying_count() == 0 and body.scale == Vector3.ONE,
+		"掃除ロボットが毛を取ってから時間がたつと、本数の字も吸い寄せる毛も消え、本体は元の大きさに戻る",
+	)
+	var picked: int = 0
+	# 部屋へ移っている間は取らないため、取るまで 1 秒ずつ進める (1 部屋の移動と滞在の合計より長い 60 秒まで)
+	for _second: int in range(60):
+		for pick: Dictionary in game_state.automation.advance(1.0)["picks"]:
+			picked += int(pick["count"]) if int(pick["robot_index"]) == 0 else 0
+		if picked > 0:
+			break
+	automation.advance_effects(RobotSuction.FLIGHT_SECONDS * 0.5)
+	_check(
+		picked > 0 and popup.visible and popup.text == "+%s 本" % NumberText.grouped(picked)
+		and suction.get_flying_count() > 0
+		and suction.get_flying_count() <= mini(picked, RobotSuction.MAX_HAIRS)
+		and body.scale.y < 0.99,
+		"掃除ロボットが %d 本取ると、上に同じ本数の字 (%s) が出て、毛 %d 本が吸い寄せられ、本体が縮む"
+		% [picked, popup.text, suction.get_flying_count()],
+	)
+	automation.auto_advance_effects = true
+	await _checker.process_frame
 
 
 ## 掃除ロボットが取った毛は、取った面のうち同じ色で掃除ロボットにいちばん近い毛から消えるか。

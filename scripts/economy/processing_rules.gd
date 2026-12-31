@@ -18,6 +18,12 @@ const FORMS_IN_ORDER: Array[StringName] = [
 	HairStockScript.FORM_FELT,
 	HairStockScript.FORM_DOLL,
 ]
+## 加工した物の形の表示名 (毛のままは含めない)
+const PRODUCT_NAMES: Dictionary = {
+	HairStockScript.FORM_BALL: "毛玉",
+	HairStockScript.FORM_FELT: "フェルト",
+	HairStockScript.FORM_DOLL: "人形",
+}
 ## 加工した物 1 個に使う毛の本数。毛玉 20 本、フェルトは毛玉 5 個分、人形はフェルト 4 枚分。
 ## 毛玉は手で数十本取ればできる量にして最初の加工機ですぐ結果が見え、人形は既定の屋敷の 1 部屋の毛
 ## (既定の毛の本数が 12,000 本だった時の、既定の部屋数で割った本数) を片付けると数体できる大きさにした
@@ -136,11 +142,7 @@ static func process_once(stocks: Array[HairStock], machine_count: int) -> Array[
 	var lines: Array[Array] = processing_lines(machine_count)
 	for line_index: int in range(lines.size()):
 		var colors: Array = lines[line_index]
-		var available: int = 0
-		for color_id: Variant in colors:
-			available += _raw_count(result, StringName(color_id))
-		var used: int = mini(available, line_capacity(machine_count, line_index))
-		used -= used % int(HAIRS_PER_UNIT[HairStockScript.FORM_BALL])
+		var used: int = _line_use(result, machine_count, line_index)
 		if used <= 0:
 			continue
 		var remaining_to_take: int = used
@@ -152,6 +154,23 @@ static func process_once(stocks: Array[HairStock], machine_count: int) -> Array[
 		var products: Dictionary = split_into_products(used)
 		for form: Variant in products.keys():
 			_add_stock(result, StringName(form), product_color, int(products[form]))
+	return result
+
+
+## 加工機 machine_count 台で次に 1 回加工した時に、台ごとに作る物の個数 ({形: 個数}。何も作らない台は空) を、台の並び順に返す。
+## 列が使う毛は、同じ列の台が前から HAIRS_PER_MACHINE_RUN 本ずつ受け持つ。この本数はどの形の 1 個分でも割り切れるため、
+## 台ごとの個数の合計は process_once で在庫に足す個数と同じになる
+static func products_by_machine(
+	stocks: Array[HairStock], machine_count: int
+) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var line_count: int = processing_lines(machine_count).size()
+	for machine_index: int in range(machine_count):
+		var used: int = _line_use(stocks, machine_count, machine_index % line_count)
+		var used_by_earlier: int = _whole_part(machine_index, line_count) * HAIRS_PER_MACHINE_RUN
+		result.append(
+			split_into_products(clampi(used - used_by_earlier, 0, HAIRS_PER_MACHINE_RUN))
+		)
 	return result
 
 
@@ -204,6 +223,15 @@ static func plan_value(stocks: Array[HairStock], plan: Dictionary) -> int:
 		var stock: HairStock = stocks[int(index)]
 		total += unit_price(stock.form, stock.hair_color, stock.rare_hair_id) * int(plan[index])
 	return total
+
+
+## 加工の列 line_index が、次の 1 回の加工で使う毛の本数を返す (上限までの、毛玉にできる 20 本の倍数)
+static func _line_use(stocks: Array[HairStock], machine_count: int, line_index: int) -> int:
+	var available: int = 0
+	for color_id: Variant in processing_lines(machine_count)[line_index]:
+		available += _raw_count(stocks, StringName(color_id))
+	var used: int = mini(available, line_capacity(machine_count, line_index))
+	return used - used % int(HAIRS_PER_UNIT[HairStockScript.FORM_BALL])
 
 
 ## 在庫のうち、色が color_id のふつうの毛のままの本数を返す
