@@ -13,6 +13,8 @@ const ScreenshotHeldTools := preload("res://scripts/dev/screenshot_held_tools.gd
 const LookPrototypeRoomScript := preload("res://scripts/look/look_prototype_room.gd")
 ## 道具の定義
 const ToolCatalogScript := preload("res://scripts/tools/tool_catalog.gd")
+## 道具の数え方 (加工機の台数)
+const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 ## 加工機が 1 回加工する間隔を使う
 const ProcessingRulesScript := preload("res://scripts/economy/processing_rules.gd")
 ## 撮る絵を毎回同じにする、取りこぼしの抽選の乱数のシード
@@ -137,9 +139,32 @@ static func _capture_processing(shooter: SceneTree, main: Node3D, game_state: No
 	var working_ok: bool = await shooter._capture_frozen(
 		main, "tmp/screenshot-hair-processor-working.png"
 	)
-	main.big_tools.auto_advance_effects = true
 	if not working_ok:
 		return "加工した直後の毛の加工機を保存できない"
+	# 持てる上限まで並べても、作った物の字が隣の台の字と重ならないかを見る
+	while (
+		ToolRulesScript.count_owned(
+			game_state.save_data.building_progress.owned_tools, ToolCatalogScript.TOOL_HAIR_PROCESSOR
+		)
+		< ToolCatalogScript.max_owned(ToolCatalogScript.TOOL_HAIR_PROCESSOR)
+	):
+		if not game_state.purchase(GameStateScript.PURCHASE_TOOL, ToolCatalogScript.TOOL_HAIR_PROCESSOR):
+			return "毛の加工機を上限まで買えない"
+	game_state.save_data.building_progress.hair_stocks = (
+		IntegrationBigToolsScript.standard_stocks(STOCK_HAIRS_PER_COLOR)
+	)
+	game_state.advance_time(ProcessingRulesScript.PROCESS_INTERVAL_SECONDS)
+	await shooter.process_frame
+	main.big_tools.advance_effects(WORK_VIEW_SECONDS)
+	main.player.set_spawn(trader + Vector3(2.4, 0.0, -3.0), 0.0)
+	await shooter.physics_frame
+	main.player.look_at_point(trader + Vector3(2.4, 0.5, -0.2))
+	var all_ok: bool = await shooter._capture_frozen(
+		main, "tmp/screenshot-hair-processors-all-working.png"
+	)
+	main.big_tools.auto_advance_effects = true
+	if not all_ok:
+		return "上限まで並べた毛の加工機を保存できない"
 	main.open_tool_shop()
 	# 道具の行の並びが決まってから、加工機とダンプカーの行が見える所まで送る
 	await shooter.process_frame

@@ -811,6 +811,7 @@ func _capture_automation(main: Node3D) -> String:
 	if (
 		not await _capture_frozen(main, "tmp/screenshot-robot-room.png")
 		or not await _capture_robot_working(main, robot_node)
+		or not await _capture_all_robots_working(main, room)
 	):
 		return "掃除ロボットが動いている部屋を保存できない"
 
@@ -862,6 +863,38 @@ func _capture_robot_working(main: Node3D, robot_node: Node3D) -> bool:
 	main.automation.advance_effects(RobotSuction.FLIGHT_SECONDS * 0.6)
 	main.player.look_at_point(robot_node.position)
 	var ok: bool = await _capture_frozen(main, "tmp/screenshot-robot-working.png")
+	main.automation.auto_advance_effects = true
+	return ok
+
+
+## 掃除ロボットを持てる上限まで room に置き、全部の台が毛を取った直後を部屋の端から撮る (数の字が画面を埋めないかを見る)。
+## 保存できたら true
+func _capture_all_robots_working(main: Node3D, room: MansionLayout.RoomDef) -> bool:
+	var automation: RefCounted = main.get_game_state().automation
+	var progress: BuildingProgress = main.get_game_state().save_data.building_progress
+	var money_before: int = progress.money
+	progress.money = RobotRulesScript.ROBOT_PRICE * RobotRulesScript.MAX_ROBOTS
+	while automation.get_robots().size() < RobotRulesScript.MAX_ROBOTS:
+		if not automation.buy_robot(room.room_id):
+			push_error("掃除ロボットを上限まで買えない")
+			return false
+	progress.money = money_before
+	main.player.set_spawn(
+		ViewPointScript.clear_spot(
+			main.get_game_state().current_layout, room, room.center,
+			minf(room.size.x, room.size.z) * 0.35, Vector3(1.0, 0.0, 1.0)
+		),
+		0.0,
+	)
+	await physics_frame
+	main.automation.auto_advance_effects = false
+	# 買った台が同じ所に重ならず、部屋の中に散るまで進める
+	for _step: int in range(ROBOT_TRACE_STEPS):
+		automation.advance(ROBOT_TRACE_STEP_SECONDS)
+	main.automation.advance_effects(RobotSuction.FLIGHT_SECONDS * 0.6)
+	main.automation.update_positions()
+	main.player.look_at_point(room.center)
+	var ok: bool = await _capture_frozen(main, "tmp/screenshot-robots-all-working.png")
 	main.automation.auto_advance_effects = true
 	return ok
 
