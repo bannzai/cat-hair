@@ -214,6 +214,7 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 			and hand.find_child("Cuff", true, false) != null and colors.size() >= 2,
 			"%s に手袋と袖口があり、道具自体に複数の色が見える" % tool_id,
 		)
+		_verify_drawn_over_walls(model, tool_id)
 		_check(main.tool_detail_label.get_line_count() == 1, "%s の右下の表示が一行に収まる" % tool_id)
 	_check(
 		model != null and model.is_visible_in_tree()
@@ -223,6 +224,27 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 		"%s を選ぶと手元に道具の姿が見え、使い方の 1 行「%s」が出て、右下の行は取りこぼしの割合を出さない"
 		% [ToolCatalogScript.find_tool(tool_id)["name"], usage]
 		+ " (実際: %s / %s)" % [guide.text, main.tool_detail_label.text],
+	)
+
+
+## 手元の姿 model の部品と付いた毛が、壁際でも隠れないよう、すべて同じ倍率で壁より手前の奥行きに描かれるか (issue #264)。
+## 倍率がそろわない部品は、前後の順が入れ替わって道具や手に隠れる
+func _verify_drawn_over_walls(model: Node3D, tool_id: StringName) -> void:
+	var behind: Array[String] = []
+	var parts: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
+	for part: MeshInstance3D in parts:
+		for surface: int in range(part.mesh.get_surface_count()):
+			var material: StandardMaterial3D = part.get_active_material(surface) as StandardMaterial3D
+			# カメラの手前の端から倍率の分だけ離れた所が、手元の物の最も奥の奥行きになる
+			var farthest: float = FirstPersonPlayer.CAMERA_NEAR_M / maxf(1.0 - material.z_clip_scale, 0.001)
+			if (
+				not material.use_z_clip_scale or farthest > FirstPersonPlayer.CAPSULE_RADIUS_M * 0.5
+				or material.z_clip_scale != HeldToolViewScript.HandToolModelsScript.DEPTH_SCALE
+			):
+				behind.append(String(part.name))
+	_check(
+		not parts.is_empty() and behind.is_empty(),
+		"%s の手・袖・道具・付いた毛がすべて壁より手前に描かれる (隠れ得る部品: %s)" % [tool_id, behind],
 	)
 
 
@@ -319,6 +341,7 @@ func verify_roller_rolls(main: Node3D, game_state: Node, look_step_px: float) ->
 	var paper_hairs: Node3D = roll_node.get_node_or_null("Hairs")
 	_check(paper_hairs != null and paper_hairs.get_child_count() > 0,
 		"粘着ローラーで取った毛は紙と一緒に回る位置に付く")
+	_verify_drawn_over_walls(tools.held_view.get_model(), roller)
 	var first_sheet: Array[int] = []
 	if paper_hairs != null:
 		for hair: Node in paper_hairs.get_children():
