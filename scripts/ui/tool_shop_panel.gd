@@ -34,12 +34,6 @@ const HairStockScript := preload("res://scripts/data/hair_stock.gd")
 const BuildingRulesScript := preload("res://scripts/building/building_rules.gd")
 ## 掃除代・機嫌の計算 (ご機嫌の線)
 const EconomyRulesScript := preload("res://scripts/economy/economy_rules.gd")
-## 加工した物の形の表示名 (毛のままは含めない)
-const PRODUCT_NAMES: Dictionary = {
-	HairStockScript.FORM_BALL: "毛玉",
-	HairStockScript.FORM_FELT: "フェルト",
-	HairStockScript.FORM_DOLL: "人形",
-}
 ## 屋敷レイアウト型スクリプト (表面の種類の定数を使う)
 const MansionLayoutScript := preload("res://scripts/mansion/mansion_layout.gd")
 ## 道具の札の左に出す道具の絵の 1 辺 (px)。札の 2 段 (名前と説明) の高さに収まる大きさ
@@ -371,12 +365,14 @@ static func card_lines(description: String) -> PackedStringArray:
 static func describe_products(stocks: Array[HairStock]) -> String:
 	var counts: Dictionary = {}
 	for stock: HairStock in stocks:
-		if stock != null and PRODUCT_NAMES.has(stock.form):
+		if stock != null and ProcessingRulesScript.PRODUCT_NAMES.has(stock.form):
 			counts[stock.form] = int(counts.get(stock.form, 0)) + stock.count
 	var parts: PackedStringArray = PackedStringArray()
-	for form: Variant in PRODUCT_NAMES.keys():
+	for form: Variant in ProcessingRulesScript.PRODUCT_NAMES.keys():
 		if int(counts.get(form, 0)) > 0:
-			parts.append("%s %d 個" % [PRODUCT_NAMES[form], int(counts[form])])
+			parts.append("%s %d 個" % [
+				ProcessingRulesScript.PRODUCT_NAMES[form], int(counts[form])
+			])
 	return " / " + "・".join(parts) if not parts.is_empty() else ""
 
 

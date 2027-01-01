@@ -9,6 +9,9 @@ signal state_changed
 ## 猫と掃除ロボットの時間を進めて毛が増減した時に発火する (changes は automation.advance の戻り値)。
 ## 屋敷の毛の見た目 (HairField) を同じ本数だけ増減するため
 signal automation_advanced(changes: Dictionary)
+## 毛の加工機が在庫の毛を加工した時に発火する (products_by_machine は台の並び順の、作った物の {形: 個数})。
+## 加工する毛が無く何も作らなかった時は出さない。加工機の上に作った物を出すため
+signal hair_processed(products_by_machine: Array[Dictionary])
 ## 調整値から屋敷レイアウトが組み立て直された時に発火し、3D 空間を再構築する
 signal mansion_rebuilt(layout: MansionLayout)
 ## 住人の依頼で出来事 (探し物が出てきた・取った・返した、スーツの毛を取り切った、猫が逃げた・届けた) が起きた時に発火する
@@ -522,11 +525,20 @@ func _run_processors(runs: int) -> void:
 	if runs <= 0 or machines <= 0:
 		return
 	var stocks: Array[HairStock] = progress.hair_stocks
+	var made: Array[Dictionary] = []
+	for _machine: int in range(machines):
+		made.append({})
 	# 加工すると売値は必ず上がる (どの段階も毛のままより高い) ため、売値が変わらなくなったら加工する毛が残っていない
 	for _run: int in range(runs):
 		var next_stocks: Array[HairStock] = ProcessingRulesScript.process_once(stocks, machines)
 		if ProcessingRulesScript.stock_value(next_stocks) == ProcessingRulesScript.stock_value(stocks):
 			break
+		var made_in_run: Array[Dictionary] = ProcessingRulesScript.products_by_machine(stocks, machines)
+		for machine_index: int in range(machines):
+			for form: StringName in made_in_run[machine_index]:
+				made[machine_index][form] = (
+					int(made[machine_index].get(form, 0)) + int(made_in_run[machine_index][form])
+				)
 		stocks = next_stocks
 	if (
 		ProcessingRulesScript.stock_value(stocks)
@@ -538,6 +550,7 @@ func _run_processors(runs: int) -> void:
 				kept.append(stock)
 		progress.hair_stocks = kept
 		state_changed.emit()
+		hair_processed.emit(made)
 
 
 ## 所持金から price を払う。値段が負 (買えない物) かお金が足りない時は払わずに false

@@ -24,6 +24,10 @@ const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 撮影と同じ位置から猫を狙う
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 
+## 吸い寄せる動きの検証で、1 回の変化の中で同じ台が 2 度に分けて取る本数。
+## 合計が吸い寄せて見せる上限 (RobotSuction.MAX_HAIRS) を超える数にして、上限で止まることも確かめる
+const PICK_EFFECT_COUNTS: Array[int] = [25, 15]
+
 ## 検証結果を記録する integration の SceneTree 参照
 var _checker: SceneTree = null
 
@@ -443,7 +447,63 @@ func _verify_robot_cleaning(main: Node3D, game_state: Node) -> void:
 			game_state.get_total_remaining_hairs()
 		],
 	)
+	await _verify_pick_effects(main, game_state, room)
 	await _verify_pick_nearest(main, game_state, room)
+
+
+## 掃除ロボットが毛を取ると、取った本数の字が出て毛が吸い寄せられ、本体が縮んで、時間がたつとどれも元に戻るか
+func _verify_pick_effects(main: Node3D, game_state: Node, room: MansionLayout.RoomDef) -> void:
+	var automation: AutomationController = main.automation
+	automation.auto_advance_effects = false
+	automation.advance_effects(10.0)
+	var popup: WorkPopup = automation.get_robot_popup(0)
+	var suction: RobotSuction = automation.get_robot_suction(0)
+	var body: Node3D = automation.get_robot_node(0).get_node("Body")
+	_check(
+		not popup.visible and suction.get_flying_count() == 0 and body.scale == Vector3.ONE,
+		"掃除ロボットが毛を取ってから時間がたつと、本数の字も吸い寄せる毛も消え、本体は元の大きさに戻る",
+	)
+	# 時計を進めると後のブラシの検証で狙う猫の位置が変わるため、時計は進めず、足した毛を取った変化を直接流す。
+	# 同じ台が 1 回の変化で 2 度取った時に、合計が 1 つの字で出ることも確かめる
+	var floor_index: int = _floor_index(game_state.current_layout.surfaces, room)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	# 毎回同じ所に毛を足すための固定の種 (値に意味は無く、issue の番号)
+	rng.seed = 259
+	for _index: int in range(PICK_EFFECT_COUNTS[0] + PICK_EFFECT_COUNTS[1]):
+		HairFieldScript.add_hair(
+			main.get_node("MansionWorld").get_hair_field(), floor_index,
+			automation.get_robot_node(0).position, 0.5,
+			SurfaceHairScript.STANDARD_COLORS.find(SurfaceHairScript.COLOR_WHITE), rng
+		)
+	var picks: Array[Dictionary] = []
+	for count: int in PICK_EFFECT_COUNTS:
+		picks.append({
+			"robot_index": 0,
+			"surface_id": game_state.current_layout.surfaces[floor_index].surface_id,
+			"color": SurfaceHairScript.COLOR_WHITE,
+			"count": count,
+		})
+	game_state.automation_advanced.emit({"drops": [], "picks": picks})
+	automation.advance_effects(RobotSuction.FLIGHT_SECONDS * 0.5)
+	_check(
+		popup.visible and popup.text == "+40 本"
+		and suction.get_flying_count() == RobotSuction.MAX_HAIRS and body.scale.y < 0.99,
+		"掃除ロボットが 25 本と 15 本を取ると、上に「+40 本」が出て、毛 36 本が吸い寄せられ、本体が縮む (実際: %s / %d 本)"
+		% [popup.text, suction.get_flying_count()],
+	)
+	automation.auto_advance_effects = true
+	await _checker.process_frame
+
+
+## room の床の面の添字。部屋の最初の床の面で、後に続く扉の開口の床の面は選ばない (無ければ -1)
+func _floor_index(surfaces: Array[MansionLayout.SurfaceDef], room: MansionLayout.RoomDef) -> int:
+	for index: int in range(surfaces.size()):
+		if (
+			surfaces[index].room_id == room.room_id
+			and surfaces[index].surface_type == MansionLayoutScript.SURFACE_FLOOR
+		):
+			return index
+	return -1
 
 
 ## 掃除ロボットが取った毛は、取った面のうち同じ色で掃除ロボットにいちばん近い毛から消えるか。
@@ -469,15 +529,7 @@ func _verify_pick_nearest(main: Node3D, game_state: Node, room: MansionLayout.Ro
 		% str(robot_position),
 	)
 	var surfaces: Array[MansionLayout.SurfaceDef] = game_state.current_layout.surfaces
-	var floor_index: int = -1
-	for index: int in range(surfaces.size()):
-		if (
-			surfaces[index].room_id == room.room_id
-			and surfaces[index].surface_type == MansionLayoutScript.SURFACE_FLOOR
-		):
-			# 部屋の床 (部屋の最初の床の面)。後に続く扉の開口の床の面は選ばない
-			floor_index = index
-			break
+	var floor_index: int = _floor_index(surfaces, room)
 	# ここまでに掃除ロボットが 1 秒に 200 本ずつ取り、毛の少ない検証の屋敷では部屋の毛が残らないため、掃除ロボットの周りに毛を足す
 	var white: StringName = SurfaceHairScript.COLOR_WHITE
 	var added: SurfaceHair = game_state.save_data.building_progress.find_surface_hair(

@@ -363,6 +363,8 @@ func _verify_processing_and_selling(main: Node3D, game_state: Node) -> void:
 		bought == 3 and root != null and root.get_node_or_null("HairProcessor2") != null,
 		"道具を買う画面で毛の加工機を 3 台並べて買え、買取業者の横に 3 台並ぶ",
 	)
+	await _verify_processor_work_view(main, game_state)
+	progress.hair_stocks = standard_stocks(STOCK_HAIRS_PER_COLOR)
 	progress.elapsed_seconds = ProcessingRulesScript.PROCESS_INTERVAL_SECONDS - 0.01
 	main.auto_advance_time = true
 	await _checker.create_timer(0.3).timeout
@@ -399,6 +401,35 @@ func _verify_processing_and_selling(main: Node3D, game_state: Node) -> void:
 		"加工してから買取業者に売ると %d 円入り、同じ毛を毛のまま売る %d 円より多い (道具を買う画面に人形の個数が出る)"
 		% [earned, raw_value],
 	)
+
+
+## 加工機が毛を待たせている間は揺れ、加工すると弾んで作った物の個数を上に出し、毛が無くなると止まるか
+func _verify_processor_work_view(main: Node3D, game_state: Node) -> void:
+	var progress: BuildingProgress = game_state.save_data.building_progress
+	main.big_tools.auto_advance_effects = false
+	var view: ProcessorWorkView = main.big_tools.get_processor_view(0)
+	progress.hair_stocks = standard_stocks(400)
+	main.big_tools.refresh_models()
+	main.big_tools.advance_effects(0.06)
+	_check(
+		view.has_work and absf(view.body.rotation.z) > 0.001 and not view.popup.visible,
+		"加工する毛がある間、加工機は小さく揺れ、作った物の字はまだ出ない",
+	)
+	progress.elapsed_seconds = 0.0
+	game_state.advance_time(ProcessingRulesScript.PROCESS_INTERVAL_SECONDS)
+	await _checker.process_frame
+	main.big_tools.advance_effects(0.06)
+	_check(
+		view.popup.visible and view.popup.text == "人形 +1" and absf(view.body.scale.y - 1.0) > 0.01,
+		"毛 400 本を加工すると、加工機の上に「人形 +1」が出て本体が弾む (実際: %s)" % view.popup.text,
+	)
+	main.big_tools.advance_effects(ProcessorWorkView.POPUP_SECONDS)
+	_check(
+		not view.has_work and not view.popup.visible
+		and view.body.scale.is_equal_approx(Vector3.ONE) and is_zero_approx(view.body.rotation.z),
+		"加工する毛が無くなると、字が消えて加工機が元の姿で止まる",
+	)
+	main.big_tools.auto_advance_effects = true
 
 
 ## ダンプカーを買うと、買取業者から離れていても道具を買う画面から呼んで在庫を運び出して売れるか
