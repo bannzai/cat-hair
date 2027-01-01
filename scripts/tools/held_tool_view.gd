@@ -23,7 +23,7 @@ const MAX_VISIBLE_HAIRS: int = 240
 const RING_COLOR: Color = Color(0.98, 0.89, 0.69, 0.64)
 ## 届く範囲の輪の線の太さ (m)。輪の内側の毛を隠さず、部屋の床・家具の上で線と分かる太さ
 const RING_WIDTH_M: float = 0.007
-## 届く範囲の輪を表面から浮かせる距離 (m。跡の円盤 (ToolController.TRACE_LIFT_M) より上に置き、重なってもちらつかないように)
+## 届く範囲の輪を表面から浮かせる距離 (m。跡の円盤 (SweepBand.TRACE_LIFT_M) より上に置き、重なってもちらつかないように)
 const RING_LIFT_M: float = 0.008
 ## 使った時に手元の道具を前へ突き出して戻す秒
 const JAB_SECONDS: float = 0.18

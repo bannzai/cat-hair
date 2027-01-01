@@ -69,6 +69,9 @@ static func run_all(checker: SceneTree, main: Node3D, game_state: Node) -> void:
 	await suite._verify_trader_range_and_room_gauge(main)
 	await suite._verify_edge_inputs(main, game_state)
 	await suite._verify_rebuild_resets_tools(main, game_state, dense_tuning)
+	await preload("res://scripts/dev/integration_hair_edge.gd").verify(
+		checker, main, game_state, dense_tuning
+	)
 	main.tools.allow_uncaptured_use = false
 	main.hand.allow_uncaptured_pluck = false
 	Input.action_release(HandController.ACTION_PLUCK)

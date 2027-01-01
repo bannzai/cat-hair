@@ -225,7 +225,7 @@ movie: import
 # 床・上着・ソファの毛をクリックする前後、または手元の道具を使う前・途中・直後を録画し、対応するフレームを動画から切り出す。
 movie-pull movie-tools: import
 	rm -f $(LOG_DIR)/$@.avi $(LOG_DIR)/$@.mp4 $(LOG_DIR)/$(patsubst movie-%,%,$@)-*.png
-	"$(GODOT)" $(ENGINE_LOG) --path . $(WINDOWED_FLAGS) --write-movie $(LOG_DIR)/$@.avi --fixed-fps $(MOVIE_FPS) --quit-after $$((30 * $(MOVIE_FPS))) --script res://scripts/dev/pull_movie.gd $(if $(filter movie-tools,$@),-- --tools --room-count=1 --hair-count=15000) > $(LOG_DIR)/$@.log 2>&1
+	"$(GODOT)" $(ENGINE_LOG) --path . $(WINDOWED_FLAGS) --write-movie $(LOG_DIR)/$@.avi --fixed-fps $(MOVIE_FPS) --quit-after $$((60 * $(MOVIE_FPS))) --script res://scripts/dev/pull_movie.gd $(if $(filter movie-tools,$@),-- --tools --room-count=1 --hair-count=15000) > $(LOG_DIR)/$@.log 2>&1
 	grep -q '^$(patsubst movie-%,%,$@) movie OK$$' $(LOG_DIR)/$@.log
 	bash scripts/ci/check-godot-log.sh --windowed $(LOG_DIR)/$@.log
 	ffmpeg -loglevel error -y -i $(LOG_DIR)/$@.avi -c:v libx264 -pix_fmt yuv420p $(LOG_DIR)/$@.mp4

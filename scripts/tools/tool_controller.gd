@@ -40,6 +40,8 @@ const HeldToolViewScript := preload("res://scripts/tools/held_tool_view.gd")
 const HairFieldScript := preload("res://scripts/hair_field.gd")
 ## 面ごとの毛データ型スクリプト (HairColorGroup の順の色の名前を使う)
 const SurfaceHairScript := preload("res://scripts/data/surface_hair.gd")
+## 道具が通った帯の中の毛と、毛のある範囲の計算
+const SweepBandScript := preload("res://scripts/tools/sweep_band.gd")
 
 ## 持っている道具を次の道具へ持ち替えるキー (左手の指が WASD から届き、ほかの操作に使っていないキー)
 const NEXT_TOOL_KEY: Key = KEY_Q
@@ -50,8 +52,6 @@ const CONTACT_TRACE_COLOR: Color = Color(0.85, 0.78, 0.66, 0.042)
 ## 部屋ごとにかける道具が 1 回に、表面 1 つで 1 本ずつ消す描いている毛の上限。描いている毛は 1 本消すたびに下の毛を
 ## 描き足す処理が要るため、毛の本数を 9,999,999 本にする前の吸引車が触れていた本数に留める (issue #201)
 const MAX_DRAWN_PER_SURFACE: int = 400
-## 跡の円盤を表面から浮かせる距離 (m。表面と重なってちらつかないように)
-const TRACE_LIFT_M: float = 0.004
 ## 毛を光らせるライトの色。部屋の暖かい明かりの中で照らした所が見分けられ、白・黒・三毛の毛の色を変えすぎない薄い青白
 const GLOW_LIGHT_COLOR: Color = Color(0.7, 0.85, 1.0)
 ## 毛を光らせるライトの強さ。部屋の明かりの下でも照らした所の毛が周りより明るく見える強さ
@@ -336,6 +336,8 @@ func _sync_held_views() -> void:
 
 
 ## 採取で毛の高さが変わった後の照準に、道具の先と輪を一緒に合わせる。貼ったテープだけは押した位置に残す。
+## 転がす・こする道具は、照準の先に取れる毛がある間だけ照準に付いていく。毛の無い所へ照準が出たら、遅れて進む帯の先端が
+## 毛のある所を通り終えるまで毛の端で止まり、その後は手元に戻る (毛の無い所まで取ったように見せないため)
 func _update_aim() -> void:
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(_selected_tool_id)
 	var target: Dictionary = {}
@@ -353,7 +355,12 @@ func _update_aim() -> void:
 		return
 	var surface: Basis = _world.get_surface_def(target["surface_index"]).basis
 	if _stroking:
-		held_view.move_contact(target["point"], surface.y)
+		var field: Node3D = _world.get_hair_field()
+		var radius: float = float(tool_def["radius_m"])
+		if SweepBandScript.has_touchable(field, target["surface_index"], target["point"], radius):
+			held_view.move_contact(target["point"], surface.y)
+		elif not SweepBandScript.has_touchable(field, _stroke_surface, _stroke_contact, radius):
+			held_view.end_contact()
 	held_view.place_ring(surface, target["point"], float(tool_def["radius_m"]))
 
 
@@ -400,7 +407,7 @@ func use_selected_tool() -> Dictionary:
 ## use_selected_tool と同じく選んでいる道具を 1 回使い、手に持つ毛を取る道具は画面中央の狙いの代わりに
 ## target ({"surface_index", "point"}。HandController.aim_target の戻り値と同じ形) にかける。
 ## 自動テストプレイの bot は、狙う毛の根元を渡す。
-## 転がす道具 (粘着ローラー) は押し付けた所で 1 回取り (新しい紙を 1 枚使う)、取れた時は転がし始める。
+## 転がす道具 (粘着ローラー) は押し付けた所で 1 回取り (取れる毛があれば新しい紙を 1 枚使う)、使えた時は転がし始める。
 ## 手袋と粘着ローラーは押した所から stroke_toward で表面に沿って動かせる。テープは貼る・はがす 1 往復を行う
 func use_selected_tool_at(target: Dictionary) -> Dictionary:
 	held_view.start_use()
@@ -588,7 +595,8 @@ func _cat_route(cat_id: StringName) -> Dictionary:
 ## パックの道具 (掃除機) のパックが一杯で、アンドロイドを持っている時は先に交換させ、文言の先頭に交換したことを出す。
 ## ただし範囲に取れる毛 (ToolRules.touchable_count が 1 本以上) が無い時は交換させない (交換の値段だけ減って何も吸えないため)。
 ## 消耗品が尽きている時は使わずに、尽きた理由 (アンドロイドがいてもお金が足りない時はそのこと) を文言に入れる
-## roll_from が有限の時は、転がしている道具が roll_from から target の点まで通った帯の毛を取り、使いかけの紙があればその紙で取る
+## roll_from が有限の時は、転がしている道具が roll_from から target の点まで通った帯の毛を取り、使いかけの紙があればその紙で取る。
+## 転がす・こする道具は、範囲に取れる毛が無ければ紙を使わず跡も出さない (_pass_without_hair)
 func _use_sweep_tool(
 	tool_def: Dictionary, target: Dictionary, result: Dictionary, roll_from: Vector3
 ) -> void:
@@ -597,7 +605,11 @@ func _use_sweep_tool(
 	if target.is_empty():
 		result["message"] = "狙いの先に毛の付く表面が無い"
 		return
-	var hair_ids: PackedInt32Array = _hairs_in_reach(tool_def, target, roll_from)
+	var hair_field: Node3D = _world.get_hair_field()
+	var radius: float = float(tool_def["radius_m"])
+	var hair_ids: PackedInt32Array = SweepBandScript.hairs_in_reach(
+		hair_field, target, radius, roll_from
+	)
 	var new_consumable: bool = not _stroking or _roll_steps_left <= 0
 	var has_touchable: bool = (
 		ToolRulesScript.touchable_count(hair_ids.size(), int(tool_def["max_hairs"])) > 0
@@ -610,6 +622,16 @@ func _use_sweep_tool(
 	if new_consumable and not ToolRulesScript.can_use(tool_id, owned.consumable_count):
 		result["message"] = _pack_not_exchanged_message(tool_def, has_touchable)
 		return
+	if not has_touchable and ToolRulesScript.sweeps_along_path(tool_id):
+		_pass_without_hair(tool_def, target, result, hair_ids.size(), roll_from.is_finite())
+		return
+	var trace_band: MeshInstance3D = null
+	if roll_from.is_finite():
+		# 取った毛の位置は後から読めないため、毛のある範囲は取る前に測る
+		trace_band = SweepBandScript.build_trace(
+			hair_field, hair_ids, roll_from, target["point"],
+			_world.get_surface_def(target["surface_index"]).basis.y, radius, _get_trace_material()
+		)
 	_use_sweep_tool_on_target(
 		tool_def, owned, target, hair_ids, result, new_consumable, roll_from.is_finite()
 	)
@@ -617,8 +639,12 @@ func _use_sweep_tool(
 		_roll_steps_left = (
 			ToolRulesScript.ROLL_STEPS_PER_SHEET - 1 if new_consumable else _roll_steps_left - 1
 		)
-	if bool(result["used"]) and roll_from.is_finite():
-		_add_trace_band(roll_from, target["point"], target["surface_index"], tool_def)
+	if trace_band != null:
+		# 1 回の転がしの帯は押し始めの跡の子にまとめ、次に道具をかけた時にまとめて消す
+		if bool(result["used"]) and get_trace() != null:
+			_trace.add_child(trace_band)
+		else:
+			trace_band.free()
 	if exchanged:
 		result["exchanged"] = true
 		result["message"] = "アンドロイドが%sを交換した\n%s" % [
@@ -626,32 +652,23 @@ func _use_sweep_tool(
 		]
 
 
-## 道具 tool_def が target ({"surface_index", "point"}) で届く毛の id を、近い順に返す。roll_from が有限の時は、
-## roll_from から target の点までの線分に沿った帯 (線分の両端の間で、線分からの距離が道具の半径以内) の毛を返す
-func _hairs_in_reach(
-	tool_def: Dictionary, target: Dictionary, roll_from: Vector3
-) -> PackedInt32Array:
-	var hair_field: Node3D = _world.get_hair_field()
-	var radius: float = float(tool_def["radius_m"])
-	var point: Vector3 = target["point"]
-	if not roll_from.is_finite():
-		# 範囲の毛を近い順に全部取る (触れる本数は ToolRules.touchable_count で後から絞る)
-		return hair_field.find_hairs_near(
-			target["surface_index"], point, radius, hair_field.get_remaining_count()
-		)
-	var segment: Vector3 = point - roll_from
-	var length_sq: float = maxf(segment.length_squared(), 1e-9)
-	var nearby: PackedInt32Array = hair_field.find_hairs_near(
-		target["surface_index"], (roll_from + point) * 0.5, segment.length() * 0.5 + radius,
-		hair_field.get_remaining_count()
+## 粘着ローラーかスポンジ tool_def を、範囲に取れる毛が無い target にかけた時の結果を result に入れる。消耗品を使わず、跡も出さない。
+## 押した時 (rolled_band が false) は、前の跡を消し、その後に通る帯の跡の親にする何も描かない節を置く。
+## 探し物は毛が無くても取れる
+func _pass_without_hair(
+	tool_def: Dictionary, target: Dictionary, result: Dictionary, in_range: int, rolled_band: bool
+) -> void:
+	_game_state.requests.apply_tool(
+		tool_def["id"],
+		_game_state.requests.items_in_reach(target["point"], float(tool_def["radius_m"])),
 	)
-	var in_band: PackedInt32Array = PackedInt32Array()
-	for hair_id: int in nearby:
-		var root: Vector3 = hair_field.get_hair_transform(hair_id).origin
-		var along: float = (root - roll_from).dot(segment) / length_sq
-		if along >= 0.0 and along <= 1.0 and root.distance_to(roll_from + segment * along) <= radius:
-			in_band.append(hair_id)
-	return in_band
+	result["used"] = true
+	result["in_range"] = in_range
+	result["left"] = in_range
+	if rolled_band:
+		return
+	_place_trace(null, target["point"], _world.get_surface_def(target["surface_index"]))
+	_finish_result(tool_def, result, in_range, 0, 0)
 
 
 ## 消耗品が尽きていて道具を使えない時の文言を返す。パックの道具で、アンドロイドを持っている時は交換しなかった理由
@@ -893,49 +910,34 @@ static func apply_room_removal(world: MansionWorld, plan: Dictionary) -> void:
 
 ## 道具をかけた表面に半透明の跡を残す。テープは押し当てた長方形、ほかの道具は円で範囲を示す
 func _show_trace(point: Vector3, surface_def: MansionLayout.SurfaceDef, radius: float) -> void:
-	if get_trace() != null:
-		_trace.queue_free()
 	var disc: CylinderMesh = CylinderMesh.new()
 	disc.top_radius = radius
 	disc.bottom_radius = radius
-	# 厚みは浮かせる距離 (TRACE_LIFT_M) より薄くし、跡が毛の根元を隠さない。分割数は半径 0.5 m (掃除機) でも
+	# 厚みは浮かせる距離 (SweepBand.TRACE_LIFT_M) より薄くし、跡が毛の根元を隠さない。分割数は半径 0.5 m (掃除機) でも
 	# 縁の角が目立たない数
 	disc.height = 0.002
 	disc.radial_segments = 32
 	disc.material = _get_trace_material()
-	_trace = MeshInstance3D.new()
-	_trace.name = "ToolTrace"
+	var mesh: PrimitiveMesh = disc
 	if _selected_tool_id == ToolCatalogScript.TOOL_PACKING_TAPE:
 		var imprint: BoxMesh = BoxMesh.new()
 		imprint.size = Vector3(radius * 1.3, disc.height, radius * 1.5)
 		imprint.material = disc.material
-		_trace.mesh = imprint
-	else:
-		_trace.mesh = disc
+		mesh = imprint
+	_place_trace(mesh, point, surface_def)
+
+
+## 前の跡を消し、表面の点 point に形 mesh の跡を置く (null なら何も描かず、転がした帯の跡の親にだけなる)
+func _place_trace(mesh: Mesh, point: Vector3, surface_def: MansionLayout.SurfaceDef) -> void:
+	if get_trace() != null:
+		_trace.queue_free()
+	_trace = MeshInstance3D.new()
+	_trace.name = "ToolTrace"
+	_trace.mesh = mesh
 	_trace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_world.add_child(_trace)
 	var basis: Basis = surface_def.basis.orthonormalized()
-	_trace.global_transform = Transform3D(basis, point + basis.y * TRACE_LIFT_M)
-
-
-## 転がした帯 (from から to まで、道具の半径の 2 倍の幅) の跡を、押し始めの跡の円盤の子に足す。
-## 1 回の転がしの跡は 1 つの円盤の下にまとめ、次に道具をかけた時にまとめて消える
-func _add_trace_band(from: Vector3, to: Vector3, surface_index: int, tool_def: Dictionary) -> void:
-	if get_trace() == null or from.distance_to(to) <= 0.0:
-		return
-	var normal: Vector3 = _world.get_surface_def(surface_index).basis.orthonormalized().y
-	var along: Vector3 = (to - from).normalized()
-	var band_mesh: PlaneMesh = PlaneMesh.new()
-	band_mesh.size = Vector2(float(tool_def["radius_m"]) * 2.0, from.distance_to(to))
-	band_mesh.material = _get_trace_material()
-	var band: MeshInstance3D = MeshInstance3D.new()
-	band.name = "TraceBand"
-	band.mesh = band_mesh
-	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_trace.add_child(band)
-	band.global_transform = Transform3D(
-		Basis(normal.cross(along), normal, along), (from + to) * 0.5 + normal * TRACE_LIFT_M
-	)
+	_trace.global_transform = Transform3D(basis, point + basis.y * SweepBandScript.TRACE_LIFT_M)
 
 
 ## 跡の円盤と帯の材質を返す
