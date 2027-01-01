@@ -11,6 +11,8 @@ const GameStateScript := preload("res://scripts/state/game_state.gd")
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 毛の無い所を作る手順
 const BarePatch := preload("res://scripts/dev/bare_patch.gd")
+## 毛の端の計算
+const SweepBand := preload("res://scripts/tools/sweep_band.gd")
 ## 毛の長さ
 const HairLook := preload("res://scripts/hair_look.gd")
 ## 押した所から毛の無くなる所までの距離 (m)。2 歩目の帯 (0.15〜0.30 m) の途中に置く
@@ -182,6 +184,19 @@ static func _verify_stops_at_edge(
 		and moved < EDGE_M + radius and counts[0] == 2 and counts[1] < 2,
 		"%sを押したまま毛の無い所へ一気に振ると、道具は毛の端まで進んで止まる (押した所から %.2f m・毛 %s 本)"
 		% [label, moved, counts],
+	)
+	# 端より先 (照準の手前) に当たっている時はそこに残り、照準より遠くに当たっている時は端へ戻る
+	var ahead: Vector3 = at.lerp(aim, 0.5)
+	var beyond: Vector3 = aim + (aim - at)
+	var edges: Array[Vector3] = []
+	for held: Vector3 in [Vector3.INF, ahead, beyond]:
+		edges.append(SweepBand.hair_edge(
+			field, {"surface_index": target["surface_index"], "point": aim},
+			target["surface_index"], target["point"], radius, held
+		))
+	tree._check(
+		edges[0].distance_to(at) < 0.001 and edges[1] == ahead and edges[2] == edges[0],
+		"%sは、毛が取れて毛の端が下がっても、当たっている所から後戻りしない" % label,
 	)
 
 

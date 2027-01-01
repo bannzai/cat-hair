@@ -357,7 +357,7 @@ func _update_aim() -> void:
 	var radius: float = float(tool_def["radius_m"])
 	if _stroking:
 		var edge: Vector3 = SweepBandScript.hair_edge(
-			_world.get_hair_field(), target, _stroke_surface, _stroke_contact, radius
+			_world.get_hair_field(), target, _stroke_surface, _stroke_contact, radius, held_view.contact()
 		)
 		if edge.is_finite():
 			held_view.move_contact(edge, surface.y)

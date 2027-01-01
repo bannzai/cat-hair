@@ -187,6 +187,11 @@ func move_contact(point: Vector3, normal: Vector3) -> void:
 		_normal = normal.normalized()
 
 
+## 道具が今当たっている点。当たっていないか、手元へ戻る途中なら Vector3.INF
+func contact() -> Vector3:
+	return _point if _using and not _released else Vector3.INF
+
+
 ## 離した後は道具を手元に戻す。短く押した時も、表面に当たってから戻る
 func end_contact() -> void:
 	_released = true
