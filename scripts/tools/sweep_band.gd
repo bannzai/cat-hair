@@ -44,14 +44,15 @@ static func has_touchable(
 ) -> bool:
 	# 範囲の最後の 1 本は取れないため、2 本見つかれば取れる毛がある
 	return ToolRulesScript.touchable_count(
-		hair_field.find_hairs_near(surface_index, point, radius, 2, false).size(), 1
+		hair_field.find_hairs_near(surface_index, point, radius, 2).size(), 1
 	) > 0
 
 
 ## 照準 target ({"surface_index", "point"}) から、表面 tip_surface の上を遅れて進む帯の先端 tip へ戻りながら、最初に取れる
 ## 毛がある点を返す。照準の先に取れる毛があれば照準の点そのもの。取れる毛が無ければ Vector3.INF。
 ## 照準と先端の表面が違う時は、間をつなぐ線が表面に沿わないため、照準の点だけを調べる。
-## 通った毛が取れて端が先端の側へ下がっても、道具が今当たっている点 held (無ければ Vector3.INF) からは後戻りさせない
+## 通った毛が取れて端が先端の側へ下がっても、道具が今当たっている点 held (無ければ Vector3.INF) からは後戻りさせない。
+## 照準の向きが変わった時のため、held は先端から照準までの線の上の最も近い点に直して比べる
 static func hair_edge(
 	hair_field: Node3D, target: Dictionary, tip_surface: int, tip: Vector3, radius: float,
 	held: Vector3
@@ -63,11 +64,10 @@ static func hair_edge(
 	for step: int in range(steps + 1):
 		var point: Vector3 = aim.lerp(tip, float(step) / maxi(steps, 1))
 		if has_touchable(hair_field, target["surface_index"], point, radius):
-			var held_distance: float = held.distance_to(tip)
-			var ahead: bool = (
-				held_distance > point.distance_to(tip) and held_distance <= aim.distance_to(tip)
-			)
-			return held if ahead else point
+			if not held.is_finite():
+				return point
+			var kept: Vector3 = Geometry3D.get_closest_point_to_segment(held, tip, aim)
+			return kept if kept.distance_to(tip) > point.distance_to(tip) else point
 	return Vector3.INF
 
 

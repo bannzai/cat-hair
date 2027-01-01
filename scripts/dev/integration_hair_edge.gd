@@ -185,18 +185,28 @@ static func _verify_stops_at_edge(
 		"%sを押したまま毛の無い所へ一気に振ると、道具は毛の端まで進んで止まる (押した所から %.2f m・毛 %s 本)"
 		% [label, moved, counts],
 	)
-	# 端より先 (照準の手前) に当たっている時はそこに残り、照準より遠くに当たっている時は端へ戻る
+	# 端より先に当たっている時はそこに残り、照準より遠くなら照準の点へ、先端を挟んだ反対側なら端へ移る
 	var ahead: Vector3 = at.lerp(aim, 0.5)
 	var beyond: Vector3 = aim + (aim - at)
+	var opposite: Vector3 = target["point"] * 2.0 - aim
 	var edges: Array[Vector3] = []
-	for held: Vector3 in [Vector3.INF, ahead, beyond]:
+	for held: Vector3 in [Vector3.INF, ahead, beyond, opposite]:
 		edges.append(SweepBand.hair_edge(
 			field, {"surface_index": target["surface_index"], "point": aim},
 			target["surface_index"], target["point"], radius, held
 		))
 	tree._check(
-		edges[0].distance_to(at) < 0.001 and edges[1] == ahead and edges[2] == edges[0],
-		"%sは、毛が取れて毛の端が下がっても、当たっている所から後戻りしない" % label,
+		edges[0].distance_to(at) < 0.001 and edges[1].distance_to(ahead) < 0.001
+		and edges[2].distance_to(aim) < 0.001 and edges[3] == edges[0],
+		"%sの当たる点は、毛の端より先なら保たれ、照準を越えず、反対側へ振ると毛の端へ移る (%s)" % [label, edges],
+	)
+	tools.held_view.move_contact(
+		ahead, main.mansion_world.get_surface_def(target["surface_index"]).basis.y
+	)
+	tools._update_aim()
+	tree._check(
+		tools.held_view._point.distance_to(ahead) < 0.001,
+		"%sが毛の端より先に当たっている時、次のフレームで毛の端まで後戻りしない" % label,
 	)
 
 
