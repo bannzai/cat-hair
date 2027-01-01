@@ -11,6 +11,8 @@ const GameStateScript := preload("res://scripts/state/game_state.gd")
 const HandAim := preload("res://scripts/dev/hand_aim.gd")
 ## 毛の無い所を作る手順
 const BarePatch := preload("res://scripts/dev/bare_patch.gd")
+## 毛の端の計算
+const SweepBand := preload("res://scripts/tools/sweep_band.gd")
 ## 毛の長さ
 const HairLook := preload("res://scripts/hair_look.gd")
 ## 押した所から毛の無くなる所までの距離 (m)。2 歩目の帯 (0.15〜0.30 m) の途中に置く
@@ -131,11 +133,7 @@ static func _verify_past_edge(
 	tools.use_selected_tool_at(target)
 	main.player.look_at_point(bare)
 	tools._update_aim()
-	tree._check(
-		main.hand.aim_target().get("point", Vector3.INF).distance_to(bare) < 0.05
-		and tools.held_view._point.distance_to(origin) < 0.001 and not tools.held_view._released,
-		"%sを押したまま毛の無い所へ照準を出しても、道具は毛のある所から出ない" % label,
-	)
+	_verify_stops_at_edge(tree, main, target, bare, label)
 	target["point"] = origin + side * Rules.ROLL_STEP_M
 	tools.stroke_toward(target, INF)
 	_verify_partial_band(tree, main, target, side, label)
@@ -164,6 +162,63 @@ static func _verify_past_edge(
 		bool(result["used"]) and int(result["touched"]) == 0 and owned.consumable_count == paper
 		and tools.get_trace().mesh == null,
 		"毛の無い所で%sを押しても、跡が出ず紙も減らない" % label,
+	)
+
+
+## 押した点 target から毛の無い点 bare へ 1 フレームで照準を振ると、道具は押した所に残らず、取れる毛がある最後の所まで
+## 進んで止まるか。その点では半径の中に毛が 2 本以上あり、bare へ少し進むと 2 本未満になる
+static func _verify_stops_at_edge(
+	tree: SceneTree, main: Node3D, target: Dictionary, bare: Vector3, label: String
+) -> void:
+	var tools: ToolController = main.tools
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var radius: float = float(Catalog.find_tool(tools.get_selected_tool_id())["radius_m"])
+	var aim: Vector3 = main.hand.aim_target().get("point", Vector3.INF)
+	var at: Vector3 = tools.held_view._point
+	var counts: Array[int] = []
+	for point: Vector3 in [at, at + (aim - at).normalized() * 0.04]:
+		counts.append(field.find_hairs_near(target["surface_index"], point, radius, 2).size())
+	var moved: float = at.distance_to(target["point"])
+	tree._check(
+		aim.distance_to(bare) < 0.05 and not tools.held_view._released and moved > 0.05
+		and moved < EDGE_M + radius and counts[0] == 2 and counts[1] < 2,
+		"%sを押したまま毛の無い所へ一気に振ると、道具は毛の端まで進んで止まる (押した所から %.2f m・毛 %s 本)"
+		% [label, moved, counts],
+	)
+	# 端より先に当たっている時はそこに残り、照準より遠く・先端を挟んだ反対側・横に当たっている時は端へ移る
+	var normal: Vector3 = main.mansion_world.get_surface_def(target["surface_index"]).basis.y
+	var tip: Vector3 = target["point"]
+	var ahead: Vector3 = at.lerp(aim, 0.5)
+	var beside: Vector3 = tip + (ahead - tip).rotated(normal.normalized(), PI / 4.0)
+	var edges: Array[Vector3] = []
+	for held: Vector3 in [Vector3.INF, ahead, aim * 2.0 - at, tip * 2.0 - aim, beside]:
+		edges.append(SweepBand.hair_edge(
+			field, {"surface_index": target["surface_index"], "point": aim},
+			target["surface_index"], tip, radius, held
+		))
+	tree._check(
+		edges[0].distance_to(at) < 0.001 and edges[1] == ahead
+		and edges.count(edges[0]) == 4,
+		"%sの当たる点は、毛の端より先なら保たれ、照準より遠く・反対側・横にある時は毛の端へ移る (%s)" % [label, edges],
+	)
+	# 毛のある横の向きから毛の無い向きへ、照準を少しずつ回す
+	var held: Vector3 = Vector3.INF
+	var fewest: int = 2
+	for step: int in range(31):
+		var turned: Vector3 = (aim - tip).rotated(normal.normalized(), PI / 2.0 * (1.0 - step / 30.0))
+		held = SweepBand.hair_edge(
+			field, {"surface_index": target["surface_index"], "point": tip + turned},
+			target["surface_index"], tip, radius, held
+		)
+		fewest = mini(
+			fewest, field.find_hairs_near(target["surface_index"], held, radius, 2).size()
+		)
+	tree._check(fewest == 2, "%sの照準を横から毛の無い所へ少しずつ動かしても、道具は毛の無い所へ出ない" % label)
+	tools.held_view.move_contact(ahead, normal)
+	tools._update_aim()
+	tree._check(
+		tools.held_view._point.distance_to(ahead) < 0.001,
+		"%sが毛の端より先に当たっている時、次のフレームで毛の端まで後戻りしない" % label,
 	)
 
 
