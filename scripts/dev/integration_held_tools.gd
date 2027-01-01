@@ -231,6 +231,7 @@ func verify_held_view(main: Node3D, tool_id: StringName) -> void:
 ## 倍率がそろわない部品は、前後の順が入れ替わって道具や手に隠れる
 func _verify_drawn_over_walls(model: Node3D, tool_id: StringName) -> void:
 	var behind: Array[String] = []
+	var depth_scale: float = HeldToolViewScript.HandToolModelsScript.DEPTH_SCALE
 	var parts: Array[Node] = model.find_children("*", "MeshInstance3D", true, false)
 	for part: MeshInstance3D in parts:
 		for surface: int in range(part.mesh.get_surface_count()):
@@ -239,7 +240,7 @@ func _verify_drawn_over_walls(model: Node3D, tool_id: StringName) -> void:
 			var farthest: float = FirstPersonPlayer.CAMERA_NEAR_M / maxf(1.0 - material.z_clip_scale, 0.001)
 			if (
 				not material.use_z_clip_scale or farthest > FirstPersonPlayer.CAPSULE_RADIUS_M * 0.5
-				or material.z_clip_scale != HeldToolViewScript.HandToolModelsScript.DEPTH_SCALE
+				or not is_equal_approx(material.z_clip_scale, depth_scale)
 			):
 				behind.append(String(part.name))
 	_check(
