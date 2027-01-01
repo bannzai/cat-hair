@@ -86,6 +86,8 @@ func setup(camera: Camera3D) -> void:
 	if _ring != null:
 		return
 	_hair_rng.seed = 20261222
+	# 道具だけを手前へ描くと、道具に付いた毛が道具の面の奥に隠れる
+	HandToolModelsScript.draw_over_world(_hair_material)
 	_ring = MeshInstance3D.new()
 	_ring.name = "RangeRing"
 	_ring.mesh = TorusMesh.new()

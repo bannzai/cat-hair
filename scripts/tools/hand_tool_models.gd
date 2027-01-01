@@ -17,6 +17,9 @@ const HELD_ROTATION_DEG: Vector3 = Vector3(9, 36, -14)
 const ROLLER_RADIUS_M: float = 0.045
 ## 手首から袖の最後の断面までの長さ。肘まで伸ばすときの基準にする。
 const SLEEVE_LENGTH_M: float = 0.47
+## 手元の物の奥行きを手前へ寄せて描く倍率 (BaseMaterial3D.z_clip_scale)。カメラの手前の端 0.05 m では、0.7 で手元の物がすべて
+## 0.05 / (1 - 0.7) = 0.17 m より手前の奥行きになる。壁や家具は体の半径 0.35 m より近づかず、画面の端でも奥行きは 0.2 m を超える
+const DEPTH_SCALE: float = 0.7
 ## 反射が強い窓際でも表情が残る、濃い灰色のゴムとつや消し金属
 const RUBBER := Color("20252b")
 const STEEL := Color("878e96")
@@ -193,7 +196,14 @@ static func _material(color: Color, roughness: float, metallic: float = 0) -> St
 	material.albedo_color = color
 	material.roughness = roughness
 	material.metallic = metallic
+	draw_over_world(material)
 	return material
+
+
+## 手元の物の材質 material を、形と位置を変えずに壁や家具より手前へ描く。壁際で袖や手が壁の奥に入っても途切れずに見える。
+static func draw_over_world(material: StandardMaterial3D) -> void:
+	material.use_z_clip_scale = true
+	material.z_clip_scale = DEPTH_SCALE
 
 
 ## 床で見えていた毛束の絵を、道具の面や毛の垂れ方に合わせて曲げた帯に貼る。
