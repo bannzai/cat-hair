@@ -52,7 +52,7 @@ static func has_touchable(
 ## 毛がある点を返す。照準の先に取れる毛があれば照準の点そのもの。取れる毛が無ければ Vector3.INF。
 ## 照準と先端の表面が違う時は、間をつなぐ線が表面に沿わないため、照準の点だけを調べる。
 ## 通った毛が取れて端が先端の側へ下がっても、道具が今当たっている点 held (無ければ Vector3.INF) からは後戻りさせない。
-## 照準の向きが変わった時のため、held は先端から照準までの線の上の最も近い点に直して比べる
+## 照準を別の向きへ動かした時は後戻りに当たらないため、held が先端から照準までの線から EDGE_STEP_M より離れたら、端に移る
 static func hair_edge(
 	hair_field: Node3D, target: Dictionary, tip_surface: int, tip: Vector3, radius: float,
 	held: Vector3
@@ -64,10 +64,15 @@ static func hair_edge(
 	for step: int in range(steps + 1):
 		var point: Vector3 = aim.lerp(tip, float(step) / maxi(steps, 1))
 		if has_touchable(hair_field, target["surface_index"], point, radius):
-			if not held.is_finite():
+			if step == 0 or not held.is_finite():
 				return point
-			var kept: Vector3 = Geometry3D.get_closest_point_to_segment(held, tip, aim)
-			return kept if kept.distance_to(tip) > point.distance_to(tip) else point
+			var on_line: Vector3 = Geometry3D.get_closest_point_to_segment(held, tip, aim)
+			var ahead: bool = (
+				held.distance_to(on_line) <= EDGE_STEP_M
+				and held.distance_to(tip) > point.distance_to(tip)
+			)
+			# 線の上に直した点を返すと、照準を少しずつ横へ動かした時に、毛の無い所へ運ばれる
+			return held if ahead else point
 	return Vector3.INF
 
 

@@ -185,24 +185,36 @@ static func _verify_stops_at_edge(
 		"%sを押したまま毛の無い所へ一気に振ると、道具は毛の端まで進んで止まる (押した所から %.2f m・毛 %s 本)"
 		% [label, moved, counts],
 	)
-	# 端より先に当たっている時はそこに残り、照準より遠くなら照準の点へ、先端を挟んだ反対側なら端へ移る
+	# 端より先に当たっている時はそこに残り、照準より遠く・先端を挟んだ反対側・横に当たっている時は端へ移る
+	var normal: Vector3 = main.mansion_world.get_surface_def(target["surface_index"]).basis.y
+	var tip: Vector3 = target["point"]
 	var ahead: Vector3 = at.lerp(aim, 0.5)
-	var beyond: Vector3 = aim + (aim - at)
-	var opposite: Vector3 = target["point"] * 2.0 - aim
+	var beside: Vector3 = tip + (ahead - tip).rotated(normal.normalized(), PI / 4.0)
 	var edges: Array[Vector3] = []
-	for held: Vector3 in [Vector3.INF, ahead, beyond, opposite]:
+	for held: Vector3 in [Vector3.INF, ahead, aim * 2.0 - at, tip * 2.0 - aim, beside]:
 		edges.append(SweepBand.hair_edge(
 			field, {"surface_index": target["surface_index"], "point": aim},
-			target["surface_index"], target["point"], radius, held
+			target["surface_index"], tip, radius, held
 		))
 	tree._check(
-		edges[0].distance_to(at) < 0.001 and edges[1].distance_to(ahead) < 0.001
-		and edges[2].distance_to(aim) < 0.001 and edges[3] == edges[0],
-		"%sの当たる点は、毛の端より先なら保たれ、照準を越えず、反対側へ振ると毛の端へ移る (%s)" % [label, edges],
+		edges[0].distance_to(at) < 0.001 and edges[1] == ahead
+		and edges.count(edges[0]) == 4,
+		"%sの当たる点は、毛の端より先なら保たれ、照準より遠く・反対側・横にある時は毛の端へ移る (%s)" % [label, edges],
 	)
-	tools.held_view.move_contact(
-		ahead, main.mansion_world.get_surface_def(target["surface_index"]).basis.y
-	)
+	# 毛のある横の向きから毛の無い向きへ、照準を少しずつ回す
+	var held: Vector3 = Vector3.INF
+	var fewest: int = 2
+	for step: int in range(31):
+		var turned: Vector3 = (aim - tip).rotated(normal.normalized(), PI / 2.0 * (1.0 - step / 30.0))
+		held = SweepBand.hair_edge(
+			field, {"surface_index": target["surface_index"], "point": tip + turned},
+			target["surface_index"], tip, radius, held
+		)
+		fewest = mini(
+			fewest, field.find_hairs_near(target["surface_index"], held, radius, 2).size()
+		)
+	tree._check(fewest == 2, "%sの照準を横から毛の無い所へ少しずつ動かしても、道具は毛の無い所へ出ない" % label)
+	tools.held_view.move_contact(ahead, normal)
 	tools._update_aim()
 	tree._check(
 		tools.held_view._point.distance_to(ahead) < 0.001,
