@@ -11,7 +11,14 @@ const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 const GameStateScript := preload("res://scripts/state/game_state.gd")
 ## 録画用の進行で次の建物へ進む条件を満たす。
 const SelfcheckNextBuildingScript := preload("res://scripts/dev/selfcheck_next_building.gd")
+## 床の毛のある所の隣に、毛の無い所を作る。
+const BarePatch := preload("res://scripts/dev/bare_patch.gd")
 
+## 毛の途切れる所を撮る時の、押した所から毛の端までの距離と、振り切るまでの距離 (m)
+const HAIR_EDGE_M: float = 0.25
+const SWING_M: float = 0.8
+## 振り切るまでのフレーム数。30 fps で 0.2 秒 (4 m / 秒) は、道具の進む速さの上限より速い、勢いよく振る速さ
+const SWING_FRAMES: int = 6
 ## 接触中と採取後で床の毛を見比べられるよう、初めの範囲に残す最低本数。
 const MIN_HAIRS: int = 5
 ## 往復中に道具の先と照準が離れてよい距離 (m)。毛の層の床では、先を当てた後に毛が取れて層が下がり、同じフレームの照準が
@@ -79,7 +86,72 @@ static func record(tree: SceneTree, main: Node3D, mouse_button: Callable) -> boo
 		elif not await capture_contact(tree, main, tool_id, mouse_button, _mark.bind(tool_id)):
 			return false
 		await tree.create_timer(0.5).timeout
+		if ToolRulesScript.sweeps_along_path(tool_id) and not await _record_hair_edge(
+			tree, main, tuning, tool_id, mouse_button
+		):
+			return false
 	return true
+
+
+## 毛のある所から毛の無い所へ、押したまま勢いよく振る操作を撮る (issue #261)。振り切る直前と、振り切って押し続けた後の
+## フレームを残す
+static func _record_hair_edge(
+	tree: SceneTree, main: Node3D, tuning: MansionTuning, tool_id: StringName, mouse_button: Callable
+) -> bool:
+	var state: Node = main.get_game_state()
+	state.apply_tuning_and_rebuild(tuning, false)
+	var tool: Dictionary = ToolCatalogScript.find_tool(tool_id)
+	state.save_data.building_progress.money = int(tool["price"])
+	state.purchase(GameStateScript.PURCHASE_TOOL, tool_id)
+	main.tools.select_tool(tool_id)
+	main.tools.set_rng_seed(20261211)
+	if await HandAim.aim_at_floor_hairs(tree, main, float(tool["radius_m"]), MIN_HAIRS) < 0:
+		push_error("%s で毛の途切れる所を撮る床の毛を狙えない" % tool_id)
+		return false
+	var start: Dictionary = main.hand.aim_target()
+	var side: Vector3 = await _swing_direction(tree, main, start)
+	if side == Vector3.ZERO:
+		push_error("%s をどの向きに振っても床を外れる" % tool_id)
+		return false
+	BarePatch.clear_beyond(
+		main.mansion_world.get_hair_field(), start["surface_index"], start["point"], side,
+		HAIR_EDGE_M, SWING_M * 2.0
+	)
+	await tree.create_timer(0.5).timeout
+	_mark("edge-before", tool_id)
+	mouse_button.call(true)
+	await tree.create_timer(0.25).timeout
+	for step: int in range(1, SWING_FRAMES + 1):
+		main.player.look_at_point(start["point"] + side * SWING_M * step / SWING_FRAMES)
+		await tree.process_frame
+	_mark("edge-swing", tool_id)
+	# 粘着ローラーの帯の先端 (0.5 m / 秒) が、振り切った照準に追い付くまで押し続ける
+	await tree.create_timer(1.8).timeout
+	_mark("edge-held", tool_id)
+	mouse_button.call(false)
+	await tree.create_timer(0.35).timeout
+	return true
+
+
+## start から SWING_M 振り切るまで照準が同じ面に留まる向き。画面の右・左・手前の順に試し、どれも外れるなら Vector3.ZERO
+static func _swing_direction(tree: SceneTree, main: Node3D, start: Dictionary) -> Vector3:
+	var right: Vector3 = main.player.get_camera().global_basis.x.slide(Vector3.UP).normalized()
+	var near: Vector3 = (main.player.global_position - start["point"]).slide(Vector3.UP).normalized()
+	var found: Vector3 = Vector3.ZERO
+	for side: Vector3 in [right, -right, near]:
+		var stays: bool = true
+		for part: int in range(1, 6):
+			main.player.look_at_point(start["point"] + side * SWING_M * part / 5.0)
+			await tree.process_frame
+			await tree.process_frame
+			stays = stays and main.hand.aim_target().get("surface_index", -1) == start["surface_index"]
+		if stays:
+			found = side
+			break
+	main.player.look_at_point(start["point"])
+	await tree.process_frame
+	await tree.process_frame
+	return found
 
 
 ## 1 部屋の録画では猫同士が重なることがあるため、実際にブラシが届く猫を探す。
