@@ -336,8 +336,8 @@ func _sync_held_views() -> void:
 
 
 ## 採取で毛の高さが変わった後の照準に、道具の先と輪を一緒に合わせる。貼ったテープだけは押した位置に残す。
-## 転がす・こする道具は、照準の先に取れる毛がある間だけ照準に付いていく。毛の無い所へ照準が出たら、遅れて進む帯の先端が
-## 毛のある所を通り終えるまで毛の端で止まり、その後は手元に戻る (毛の無い所まで取ったように見せないため)
+## 転がす・こする道具は、毛の無い所へ照準が出たら毛の端 (SweepBand.hair_edge) で止まり、遅れて進む帯の先端が
+## 毛のある所を通り終えたら手元に戻る (毛の無い所まで取ったように見せないため)
 func _update_aim() -> void:
 	var tool_def: Dictionary = ToolCatalogScript.find_tool(_selected_tool_id)
 	var target: Dictionary = {}
@@ -354,14 +354,16 @@ func _update_aim() -> void:
 		held_view.place_ring(Basis.IDENTITY, Vector3.ZERO, 0.0)
 		return
 	var surface: Basis = _world.get_surface_def(target["surface_index"]).basis
+	var radius: float = float(tool_def["radius_m"])
 	if _stroking:
-		var field: Node3D = _world.get_hair_field()
-		var radius: float = float(tool_def["radius_m"])
-		if SweepBandScript.has_touchable(field, target["surface_index"], target["point"], radius):
-			held_view.move_contact(target["point"], surface.y)
-		elif not SweepBandScript.has_touchable(field, _stroke_surface, _stroke_contact, radius):
+		var edge: Vector3 = SweepBandScript.hair_edge(
+			_world.get_hair_field(), target, _stroke_surface, _stroke_contact, radius
+		)
+		if edge.is_finite():
+			held_view.move_contact(edge, surface.y)
+		else:
 			held_view.end_contact()
-	held_view.place_ring(surface, target["point"], float(tool_def["radius_m"]))
+	held_view.place_ring(surface, target["point"], radius)
 
 
 ## 道具を使える状態で持っているか (手は最初から持っている)

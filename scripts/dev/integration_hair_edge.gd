@@ -131,11 +131,7 @@ static func _verify_past_edge(
 	tools.use_selected_tool_at(target)
 	main.player.look_at_point(bare)
 	tools._update_aim()
-	tree._check(
-		main.hand.aim_target().get("point", Vector3.INF).distance_to(bare) < 0.05
-		and tools.held_view._point.distance_to(origin) < 0.001 and not tools.held_view._released,
-		"%sを押したまま毛の無い所へ照準を出しても、道具は毛のある所から出ない" % label,
-	)
+	_verify_stops_at_edge(tree, main, target, bare, label)
 	target["point"] = origin + side * Rules.ROLL_STEP_M
 	tools.stroke_toward(target, INF)
 	_verify_partial_band(tree, main, target, side, label)
@@ -164,6 +160,28 @@ static func _verify_past_edge(
 		bool(result["used"]) and int(result["touched"]) == 0 and owned.consumable_count == paper
 		and tools.get_trace().mesh == null,
 		"毛の無い所で%sを押しても、跡が出ず紙も減らない" % label,
+	)
+
+
+## 押した点 target から毛の無い点 bare へ 1 フレームで照準を振ると、道具は押した所に残らず、取れる毛がある最後の所まで
+## 進んで止まるか。その点では半径の中に毛が 2 本以上あり、bare へ少し進むと 2 本未満になる
+static func _verify_stops_at_edge(
+	tree: SceneTree, main: Node3D, target: Dictionary, bare: Vector3, label: String
+) -> void:
+	var tools: ToolController = main.tools
+	var field: Node3D = main.mansion_world.get_hair_field()
+	var radius: float = float(Catalog.find_tool(tools.get_selected_tool_id())["radius_m"])
+	var aim: Vector3 = main.hand.aim_target().get("point", Vector3.INF)
+	var at: Vector3 = tools.held_view._point
+	var counts: Array[int] = []
+	for point: Vector3 in [at, at + (aim - at).normalized() * 0.04]:
+		counts.append(field.find_hairs_near(target["surface_index"], point, radius, 2).size())
+	var moved: float = at.distance_to(target["point"])
+	tree._check(
+		aim.distance_to(bare) < 0.05 and not tools.held_view._released and moved > 0.05
+		and moved < EDGE_M + radius and counts[0] == 2 and counts[1] < 2,
+		"%sを押したまま毛の無い所へ一気に振ると、道具は毛の端まで進んで止まる (押した所から %.2f m・毛 %s 本)"
+		% [label, moved, counts],
 	)
 
 

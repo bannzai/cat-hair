@@ -7,6 +7,8 @@ const ToolRulesScript := preload("res://scripts/tools/tool_rules.gd")
 const HairLookScript := preload("res://scripts/hair_look.gd")
 ## 跡の円盤と帯を表面から浮かせる距離 (m。表面と重なってちらつかないように)
 const TRACE_LIFT_M: float = 0.004
+## 毛の端を探す間隔 (m)。道具の半径より十分に細かく、遅れが 3 m あっても 1 フレームに 100 回ほどの検索で済む
+const EDGE_STEP_M: float = 0.03
 
 
 ## 半径 radius の道具が target ({"surface_index", "point"}) で届く毛の id を、近い順に返す。roll_from が有限の時は、
@@ -44,6 +46,23 @@ static func has_touchable(
 	return ToolRulesScript.touchable_count(
 		hair_field.find_hairs_near(surface_index, point, radius, 2).size(), 1
 	) > 0
+
+
+## 照準 target ({"surface_index", "point"}) から、表面 tip_surface の上を遅れて進む帯の先端 tip へ戻りながら、最初に取れる
+## 毛がある点を返す。照準の先に取れる毛があれば照準の点そのもの。取れる毛が無ければ Vector3.INF。
+## 照準と先端の表面が違う時は、間をつなぐ線が表面に沿わないため、照準の点だけを調べる
+static func hair_edge(
+	hair_field: Node3D, target: Dictionary, tip_surface: int, tip: Vector3, radius: float
+) -> Vector3:
+	var aim: Vector3 = target["point"]
+	if int(target["surface_index"]) != tip_surface:
+		tip = aim
+	var steps: int = ceili(aim.distance_to(tip) / EDGE_STEP_M)
+	for step: int in range(steps + 1):
+		var point: Vector3 = aim.lerp(tip, float(step) / maxi(steps, 1))
+		if has_touchable(hair_field, target["surface_index"], point, radius):
+			return point
+	return Vector3.INF
 
 
 ## from から to まで、幅 radius の 2 倍で転がした帯のうち、毛 hair_ids (1 本以上) のある範囲だけを覆う半透明の跡を作る。
